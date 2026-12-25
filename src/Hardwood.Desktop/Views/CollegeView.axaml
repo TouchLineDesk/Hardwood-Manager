@@ -563,7 +563,7 @@
             <ComboBox ItemsSource="{Binding Ages}" SelectedItem="{Binding Age}" MinWidth="220" Margin="0,0,8,4"/>
             <ComboBox ItemsSource="{Binding Positions}" SelectedItem="{Binding Position}" MinWidth="80" Margin="0,0,8,4"/>
             <Button Content="Open player" Command="{Binding OpenProspectCommand}" IsEnabled="{Binding SelectedProspect, Converter={x:Static ObjectConverters.IsNotNull}}" ToolTip.Tip="Pick a player in the list first" ToolTip.ShowOnDisabled="True" Margin="0,0,8,4"/>
-            <TextBlock Text="Players turn pro at 22, after four years, and join free agency in the summer." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
+            <TextBlock Text="Players turn pro at 22, after four years: the draft takes the best of them in the summer, and the rest are free agents." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,0,4"/>
           </WrapPanel>
           <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,8,0,0" IsVisible="{Binding !HasProspects}">
             <TextBlock Text="{Binding ProspectsEmpty}" Classes="muted" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"/>

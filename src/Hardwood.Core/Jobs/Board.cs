@@ -687,6 +687,15 @@ public static class Board
         {
             if (justWon < previous.TargetWins && e.TargetWins > previous.TargetWins) e.TargetWins = previous.TargetWins;
             int rise = (int)Math.Round(TargetRiseOverWins * ctx.SeasonGames / 82.0);
+            // H741 (run 540): after a season far past its target with the goal met, the next one starts from what the team did, not
+            // from the old goal. Phoenix went 62-20 and was asked for "top three in the division", then "the playoffs" after 57-25.
+            int past = (int)Math.Round(FarPastWins * ctx.SeasonGames / 82.0);
+            if (goalMet && justWon >= previous.TargetWins + past)
+            {
+                var from = justWon >= RoundShare * ctx.SeasonGames ? SeasonGoal.SecondRound : justWon >= PlayoffShare * ctx.SeasonGames ? SeasonGoal.Playoffs : SeasonGoal.Develop;
+                if (e.Goal < from) e.Goal = from;
+                if (e.TargetWins < justWon - past) e.TargetWins = justWon - past;
+            }
             int asked = e.TargetWins;
             if (e.TargetWins > justWon + rise) e.TargetWins = justWon + rise;
             // H624 (run 450): when the cap takes off more than a season's rise, the place the goal names would take far more
@@ -696,8 +705,11 @@ public static class Board
             // takes about 21 wins)" and Anchorage (11-51) "top three in the division (about 16 wins)": the place takes far more.
             if ((!goalMet || previous.Goal == SeasonGoal.Develop) && asked - e.TargetWins >= Math.Max(2, (int)Math.Round(PlaceCutWins * ctx.SeasonGames / 82.0)) && e.Goal > SeasonGoal.Develop && steps.Contains(SeasonGoal.Develop))   // review: never after a place goal met (the finder: 11-51 met "progress", then "top three, about 16 wins")
             {
-                e.Goal = SeasonGoal.Develop; e.PromoteNote = null;
-                e.Demands.Remove(Demand.MakePlayoffs);
+                // H770 (run 540): one of the league's three best squads, asked for a winning record, is asked for the playoffs: the
+                // Spurs, first of 32 on paper, were told to "show progress (about 48 wins)" after one 42-40 season.
+                e.Goal = e.TargetWins >= PlayoffShare * ctx.SeasonGames && ProjectedRank(ctx, team) <= 3 ? SeasonGoal.Playoffs : SeasonGoal.Develop;
+                e.PromoteNote = null;
+                if (e.Goal == SeasonGoal.Develop) e.Demands.Remove(Demand.MakePlayoffs);
             }
         }
         // H189 (run 182): a "build the program" target starts from the season just played. Virginia Tech went 14-16 and was
@@ -706,6 +718,44 @@ public static class Board
         if (ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && previous.Wins is { } lastRegular)
             e.TargetWins = Math.Min(e.TargetWins, Math.Max(lastRegular + CollegeProgressWins, (int)Math.Round(ctx.SeasonGames * 0.4)));
         return e;
+    }
+
+    /// <summary>H741 (run 540): the wins (of 82) past a target that make a season "far past" it, and the most the next target may
+    /// fall short of such a season.</summary>
+    public const int FarPastWins = 12;
+    /// <summary>Run 540: the shares of a season's games won that go with a playoff place and with winning a round.</summary>
+    public const double PlayoffShare = 0.52, RoundShare = 0.67;
+
+    /// <summary>
+    /// H784 (run 540): the goal of a coach hired with the season under way is one the table still allows. Maccabi Rishon LeZion,
+    /// 2-9 and last, asked a new coach to "make the playoffs (14 wins)". When the target needs clearly more from the games left
+    /// than it asked of the season, the goal goes no higher than the record the owner's own pace would still reach. He is judged
+    /// on his own games at the target's rate (<see cref="JudgedRecord"/>), so <see cref="Expectations.TargetWins"/> stays a
+    /// whole season's number, and "show progress" asks for at most <see cref="LateProgressShare"/>.
+    /// </summary>
+    public static void FitToTable(Expectations e, LeagueContext ctx, int wins, int losses)
+    {
+        double full = Math.Max(1, ctx.SeasonGames), left = Math.Max(0, ctx.SeasonGames - wins - losses), pace = e.TargetWins / full;
+        if (wins + losses == 0 || e.Survive || e.TargetWins - wins <= Math.Max(LateRunShare, pace + 0.1) * left) return;
+        double reach = (wins + Math.Min(pace, LateRunShare) * left) / full;
+        var most = reach >= RoundShare ? SeasonGoal.SecondRound : reach >= PlayoffShare ? SeasonGoal.Playoffs : SeasonGoal.Develop;
+        if (e.Goal <= most) return;
+        e.Goal = most; e.PromoteNote = null;
+        if (most != SeasonGoal.Develop) return;
+        e.Demands.Remove(Demand.MakePlayoffs);
+        e.TargetWins = Math.Min(e.TargetWins, (int)Math.Round(LateProgressShare * full));
+    }
+
+    /// <summary>H784 (run 540): a target that needs this share of the games left or less always stands, and the win rate a coach
+    /// hired mid-season is asked for when only progress is left.</summary>
+    public const double LateRunShare = 0.65, LateProgressShare = 0.42;
+
+    /// <summary>H784 (run 540): a mid-season hire's target in words: a rate over the games he has, not a total the club can't reach.</summary>
+    public static string OwnGamesClause(Expectations e, LeagueContext ctx, int wins, int losses)
+    {
+        int left = Math.Max(0, ctx.SeasonGames - wins - losses);
+        return (left == 0 ? "" : $"about {TargetPace(e.TargetWins, left, ctx)} over the {left} {(left == 1 ? "game" : "games")} left, ")
+            + $"the pace of a {e.TargetWins}-win season; you're judged on your own games" + (e.Survive ? ", but only the table decides who stays up" : "");
     }
 
     /// <summary>H633 (run 456): a cut (of 82) this big or bigger turns a place goal into "show progress".</summary>

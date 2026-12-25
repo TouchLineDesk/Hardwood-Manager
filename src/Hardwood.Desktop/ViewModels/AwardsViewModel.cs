@@ -434,7 +434,7 @@ public sealed partial class AwardsViewModel : PageViewModel
             {
                 Player = p, Year = h.Year, Score = h.Score,
                 Club = c?.GamesByTeam.Count > 0 ? s.FindTeam(c.GamesByTeam.MaxBy(x => x.Value).Key) : null,
-                Career = c == null ? "" : $"{c.Seasons} seasons · {c.Points:N0} pts · {c.Ppg:F1}/{c.Rpg:F1}/{c.Apg:F1}",
+                Career = c == null ? "" : CareerWords(p, c),
                 Honours = c == null ? "" : string.Join(" · ", new[] { (c.Mvps, "MVP"), (c.Titles, "title"), (c.FinalsMvps, "Finals MVP"), (c.AllLeague, "All-League"), (c.AllStars, "All-Star"), (c.Dpoys, "DPOY") }.Where(x => x.Item1 > 0).Select(x => $"{x.Item1}× {x.Item2}")),
             });
         }

@@ -389,7 +389,7 @@ public sealed partial class GameSession
                 ? $"The {NationalCup.Name} is every US club's knockout cup: tiers 4 and 5 started in November, and the {ties.Count} clubs " +
                   $"still in it from below the NBA meet the NBA's 32 now. One game a tie at the smaller club's arena; the Round of 32 is on " +
                   $"{NationalCup.Nominal(cup.Season, 4):MMM d}, the final on {NationalCup.Nominal(cup.Season, NationalCup.Final):MMM d}.\n\n" : "";
-            Post($"{NationalCup.Name} {NationalCup.Word(round)}: {(home ? "home to" : "away at")} {opp?.Abbreviation ?? "?"}",
+            Post($"{NationalCup.Name} {NationalCup.Word(round)}: {(home ? "home to" : "away at")} {opp?.FullName ?? "?"}",
                 format + nbaFormat + $"You're drawn {(home ? "at home to" : "away at")} {CupClub(mine.Other(HumanTeam.Id), theirTier)}, {mine.Date:ddd, MMM d}.{why}" + movedLine, "League");
             return;
         }
@@ -441,7 +441,7 @@ public sealed partial class GameSession
             : next == NationalCup.NbaRound ? $" You're in the {NationalCup.Rounds[next]}, where the NBA's 32 clubs join."
             : next == NationalCup.Final ? " You're in the final."
             : $" You're in the draw for the {NationalCup.Word(next)}.";
-        Post($"{NationalCup.Name} {NationalCup.Word(tie.Round)}: {(won ? "W" : "L")} {us.Points}-{them.Points} v {them.Team.Abbreviation}",
+        Post($"{NationalCup.Name} {NationalCup.Word(tie.Round)}: {(won ? "W" : "L")} {us.Points}-{them.Points} v {them.Team.FullName}",
             $"{(won ? "You beat" : "You lost to")} {them.Team.TheFullName} {Math.Max(us.Points, them.Points)}-{Math.Min(us.Points, them.Points)} " +
             $"{(home ? "at home" : $"in {them.Team.City}")}{(r.Overtimes > 0 ? " after overtime" : "")}.{story}{after}" +
             (tie.TopScorer != null ? $" Top scorer for the winners: {tie.TopScorer}." : "") +

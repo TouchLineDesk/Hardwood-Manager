@@ -333,8 +333,10 @@ public sealed partial class CollegeViewModel : PageViewModel
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _bracketologyChips = new();
     public bool HasBracketology => SeedLines.Count > 0;
     partial void OnSeedLinesChanged(List<SeedLine> value) { OnPropertyChanged(nameof(HasBracketology)); OnPropertyChanged(nameof(ShowProjectedField)); }
-    public List<string> Ages { get; } = new() { "Turning pro next summer", "College (18-22)", "High school (14-17)", "All" };
-    [ObservableProperty] private string _age = "Turning pro next summer";
+    /// <summary>H773 (run 540): "next summer" was wrong from April, two months before they leave.</summary>
+    public const string TurningPro = "Turning pro next";
+    public List<string> Ages { get; } = new() { TurningPro, "College (18-22)", "High school (14-17)", "All" };
+    [ObservableProperty] private string _age = TurningPro;
     public List<string> Positions { get; } = new() { "All", "PG", "SG", "SF", "PF", "C" };
     [ObservableProperty] private string _position = "All";
     public ObservableCollection<ProspectListRow> Prospects { get; } = new();
@@ -420,7 +422,7 @@ public sealed partial class CollegeViewModel : PageViewModel
     /// <summary>H163 (run 155): what the Prospects tab says when its filter has nobody ("" when it has rows).</summary>
     [ObservableProperty] private string _prospectsEmpty = "";
     public bool HasProspects => Prospects.Count > 0;
-    public bool ProspectsOfferCollege => !HasProspects && Age == "Turning pro next summer" && Position == "All";
+    public bool ProspectsOfferCollege => !HasProspects && Age == TurningPro && Position == "All";
     [RelayCommand] private void ShowCollegeProspects() => Age = "College (18-22)";
 
     partial void OnAgeChanged(string value) => FillProspects();
@@ -502,7 +504,9 @@ public sealed partial class CollegeViewModel : PageViewModel
             {
                 Classes = classes; OnPropertyChanged(nameof(Classes));
                 TrailClass = Classes[0]; // after signing day the rising seniors come first
-                if (HighSchoolClass != Classes[0]) HighSchoolClass = Classes[0];
+                // H772 (run 540): the class that has just signed is the one to look at until it enrols, not an empty one.
+                string open = ClassLabel(c, senior);
+                if (HighSchoolClass != open) HighSchoolClass = open;
             }
             if (!Classes.Contains(HighSchoolClass)) HighSchoolClass = Classes[0]; else FillHighSchool();
         }
@@ -1037,7 +1041,7 @@ public sealed partial class CollegeViewModel : PageViewModel
         var rows = everyone
             .Where(x => Position == "All" || x.p.PrimaryPosition.ToString() == Position)
             .Select(x => (x.p, x.t, age: x.p.Age(today), left: YearsLeft(x.p)))
-            .Where(x => Age switch { "Turning pro next summer" => x.left <= 1, "College (18-22)" => x.t != null && x.age >= 18, "High school (14-17)" => x.t == null || x.age <= 17, _ => true })
+            .Where(x => Age switch { TurningPro => x.left <= 1, "College (18-22)" => x.t != null && x.age >= 18, "High school (14-17)" => x.t == null || x.age <= 17, _ => true })
             // Ordered by potential (exact since run 289).
             .Select(x => (x.p, x.t, x.age, x.left, pa: Scouting.CollegePotential(x.p, Scouting.CollegeKnowledge(team, x.p,
                 x.t != null ? (c.ClassYearOf(x.p, today)?.Year ?? 1) - 1 : 0, x.t == null && c.RecruitOf(x.p) is { Scouted: true } r && r.CourtedBy == team.Id))))
@@ -1051,9 +1055,9 @@ public sealed partial class CollegeViewModel : PageViewModel
                 Line = st is { G: > 0 } ? $"{st.Ppg:F1} pts · {st.Rpg:F1} reb · {st.Apg:F1} ast" : t == null ? "high school" : "-",
             });
         }
-        // H163 (run 155): after the season the "Turning pro next summer" list was an empty table with a scrollbar under nothing.
+        // H163 (run 155): after the season the "Turning pro next" list was an empty table with a scrollbar under nothing.
         ProspectsEmpty = Prospects.Count > 0 ? ""
-            : Age == "Turning pro next summer" && Position == "All"
+            : Age == TurningPro && Position == "All"
                 ? "Nobody is left in this group: this year's seniors have finished their college careers and turn pro this summer. Next year's seniors are among the college players."
                 : "No players match these filters. Try another position or age group.";
         OnPropertyChanged(nameof(HasProspects)); OnPropertyChanged(nameof(ProspectsOfferCollege));

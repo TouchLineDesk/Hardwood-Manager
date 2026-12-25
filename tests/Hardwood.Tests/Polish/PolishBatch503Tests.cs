@@ -94,7 +94,7 @@ public class PolishBatch503Tests
         var added = s.Inbox.Take(s.Inbox.Count - before).ToList();
         foreach (var m in added) _out.WriteLine($"{m.Category}: {m.Title}");
         var rec = Assert.Single(added, m => m.Title.StartsWith("Recruiting:"));
-        Assert.Equal("Recruiting: a target chose other schools", rec.Title);
+        Assert.Equal("Recruiting: a target chose another school", rec.Title);
         Assert.DoesNotContain("around the world", rec.Title, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Somebody wins something", rec.Body);
         var digest = Assert.Single(added, m => m.Title.StartsWith("Around the world"));

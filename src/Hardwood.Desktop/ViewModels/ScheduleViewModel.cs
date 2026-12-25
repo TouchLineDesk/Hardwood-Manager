@@ -217,7 +217,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         HasViewTabs = s is { Employed: true, InCollege: true } && s.World.College != null;
         ViewTabs = HasViewTabs ? ViewTab.Schedule(Shell, year: false) : Array.Empty<ViewTab>();
         Games.Clear();
-        _all = s.MyGames();
+        _all = s.NeverCoached ? new() : s.MyGames();   // H785 (run 540): the club he only looked at isn't his
         _h2h = s.HeadToHeads(_all);
         var names = ScheduleFilter.For(_all);
         if (_all.Any(g => g.Rivalry != null)) names.Insert(Math.Min(names.Count, 1 + names.Count(n => n is ScheduleFilter.Regular or ScheduleFilter.NonConference or ScheduleFilter.Conference)), RivalryFilter);
@@ -257,6 +257,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
             asOf[g] = h.Line;
         }
         int w = 0, l = 0;
+        // H748 (run 540): a card carries the record of its own competition: after a cup defeat the NBA cards read one loss too many.
+        var groups = new Dictionary<string, (int W, int L)>();
         var nextGame = _all.Where(g => !g.Played).OrderBy(g => g.Date).FirstOrDefault();
         foreach (var g in _all.Where(g => Matches(g, Filter)))
         {
@@ -265,6 +267,9 @@ public sealed partial class ScheduleViewModel : PageViewModel
             if (g.Played)
             {
                 if (g.Won) w++; else l++;
+                string own = s.InCollege ? "" : g.Group;
+                var (gw, gl) = groups.GetValueOrDefault(own);
+                groups[own] = g.Won ? (gw + 1, gl) : (gw, gl + 1);
                 score = $"{g.Us}-{g.Them}" + (r is { Overtimes: > 0 } ? (r.Overtimes == 1 ? " OT" : $" {r.Overtimes}OT") : "");
                 outcome = g.Won ? "W" : "L";
                 var ours = r == null ? null : r.Home.Team == us ? r.Home : r.Away;
@@ -285,7 +290,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
             Games.Add(new GameRow
             {
                 Game = g, Brand = s.BrandFor(g), Holiday = s.HolidayOf(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp,
-                Competition = comp, Score = score, Outcome = outcome, Record = g.Played ? $"{w}-{l}" : "", TopPerformer = top, TopShort = topShort,
+                Competition = comp, Score = score, Outcome = outcome, Record = g.Played && groups[s.InCollege ? "" : g.Group] is var (rw, rl) ? $"{rw}-{rl}" : "", TopPerformer = top, TopShort = topShort,
                 HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–",
                 Derby = s.InCollege ? null : s.DerbyOf(s.HumanTeam, g.Opponent),
             });
@@ -298,7 +303,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
         foreach (var b in boxes) Form.Add(b);
         HasForm = Form.Count > 0;
         // Run 474 (H661): the summer's date, and the one button that gets there; a lower-tier or overseas club past its last game too.
-        SeasonOver = MainViewModel.SeasonOverText(s) is { } over ? $"{char.ToUpper(over[0])}{over[1..]}: the rest of the playoffs go on without you. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there."
+        SeasonOver = s.NeverCoached ? "You don't have a team yet, so there are no games of yours to show. The open jobs are on the Board page."
+            : MainViewModel.SeasonOverText(s) is { } over ? $"{char.ToUpper(over[0])}{over[1..]}: the rest of the playoffs go on without you. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there."
             : MainViewModel.WaitingForSummer(s) && !s.InCollege ? $"Your season is over. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there." : "";
         ShowRival(Selected?.OpponentTeam);
 

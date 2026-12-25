@@ -257,7 +257,7 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
             var outs = known ? then!.Players.Where(id => t.Roster.All(p => p.Id != id)).Select(id => Find(id)).OfType<Player>()
                 .OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Select(p => new Move(p, Left(p))).ToList() : new();
             var rotation = Rotation(t);
-            var rising = t.Roster.Where(p => p.Age(_s.Today) <= 24 && p.PotentialAbility - p.CurrentAbility >= Room).OrderByDescending(p => p.PotentialAbility).ThenBy(p => p.Id).Take(3).ToList();
+            var rising = t.Roster.Where(p => p.Age(_s.Today) <= RisingAge && p.PotentialAbility - p.CurrentAbility >= Room).OrderByDescending(p => p.PotentialAbility).ThenBy(p => p.Id).Take(3).ToList();
             string last = then is null || then.W + then.L == 0 ? "" : $"{then.W}-{then.L}{(then.League != _book.Key ? $" in the {LeagueName(then.League)}" : "")}";
             double? cut = _tables.Cut is { } k ? sim.Share(k) : null;
             string where = _tables.Divisions ? $"{Ord(place)} in {(table.StartsWith("Group", StringComparison.Ordinal) ? table : $"the {table}")}" : $"{Ord(rank)} of {_clubs.Count}";
@@ -281,8 +281,13 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
             return _real ? null : "new signing";   // a free agent, or a man the game made for the club at the end of the summer: which isn't kept
         }
 
+        /// <summary>H769 (run 540): the summer moves every unsigned man under a level out of the game beside the real retirees; one
+        /// younger than this is only said to be out of the league (most went unsigned; which of the two isn't kept).</summary>
+        private const int RetiringAge = 33;
+        private const string OutOfLeague = "out of the league";
+
         private string Left(Player p) =>
-            _retired.Contains(p.Id) ? "retired" : _free.Contains(p.Id) ? "still a free agent" : p.TeamId is { } id && _s.FindTeam(id) is { } club ? $"to {club.TheFullName}" : "gone";
+            _retired.Contains(p.Id) ? p.Age(_s.Today) >= RetiringAge ? "retired" : OutOfLeague : _free.Contains(p.Id) ? "still a free agent" : p.TeamId is { } id && _s.FindTeam(id) is { } club ? $"to {club.TheFullName}" : "gone";
 
         /// <summary>One or two sentences: the most telling facts of the summer and the squad.</summary>
         private string LineOf(Team t, ClosingSquad? then, List<Move> ins, List<Move> outs)
@@ -307,7 +312,7 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
                     facts.Add(("hurt", 8.5, i.ReturnDate > _games.Max(g => g.Date) ? $"{hurt.Name} is out for the season" : $"{hurt.Name} is out until about {Day(i.ReturnDate)}"));
             }
             if (outs.FirstOrDefault() is { } lost && rot.Count > 1 && lost.Player.CurrentAbility >= rot[1].CurrentAbility)
-                facts.Add(("lost", 7, $"{lost.Player.Name} has {(lost.Note == "retired" ? "retired" : lost.Note == "still a free agent" ? "left as a free agent" : lost.Note.StartsWith("to ", StringComparison.Ordinal) ? $"gone {lost.Note}" : "gone")}"));
+                facts.Add(("lost", 7, $"{lost.Player.Name} has {(lost.Note == "retired" ? "retired" : lost.Note == OutOfLeague ? "dropped out of the league" : lost.Note == "still a free agent" ? "left as a free agent" : lost.Note.StartsWith("to ", StringComparison.Ordinal) ? $"gone {lost.Note}" : "gone")}"));
             var byAge = _clubs.OrderBy(c => _age[c]).ThenBy(c => c.Id).ToList();
             if (byAge[0] == t) facts.Add(("age", 5, $"The youngest rotation in the league, {N(_age[t])} on average"));
             else if (byAge[^1] == t) facts.Add(("age", 5, $"The oldest rotation in the league, {N(_age[t])} on average"));
@@ -326,10 +331,13 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
             return was > now && now > 0 ? $"Promoted from the {name}" : was > 0 && was < now ? $"Relegated from the {name}" : $"New to the league from the {name}";
         }
 
+        /// <summary>The oldest a man on the way up is; H771 (run 540): and the oldest with "room to grow" (Garza at 28).</summary>
+        private const int RisingAge = 24;
+
         private string BestCase(Team t, Tally sim)
         {
             string text = $"A good year is {sim.High} wins or more, {Ends(t, sim, w => w >= sim.High)}.";
-            var man = Rotation(t).OrderByDescending(p => p.PotentialAbility - p.CurrentAbility).ThenBy(p => p.Id).FirstOrDefault();
+            var man = Rotation(t).Where(p => p.Age(_s.Today) <= RisingAge).OrderByDescending(p => p.PotentialAbility - p.CurrentAbility).ThenBy(p => p.Id).FirstOrDefault();
             return man == null || man.PotentialAbility - man.CurrentAbility < Room ? text : $"{text} {man.Name} ({man.Age(_s.Today)}) has the most room to grow in the rotation.";
         }
 

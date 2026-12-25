@@ -108,8 +108,8 @@ public sealed partial class CollegeWorld
     /// <summary>What a choice does, in a line (the panel's tip).</summary>
     public static string RoadHelp(RoadEvent e) => e switch
     {
-        RoadEvent.Camp => $"{EliteCamp}: the {EliteCampInvites} best seniors on your board come to campus (interest +{EliteCampInterest:0}). "
-                        + $"{TeamCamp}: your staff see {TeamCampLooks} of the best seniors from your state and region; those from your state join your board with interest +{TeamCampInterest:0}.",
+        RoadEvent.Camp => $"{EliteCamp}: the {EliteCampInvites} best rising seniors on your board come to campus (interest +{EliteCampInterest:0}). "
+                        + $"{TeamCamp}: your staff see {TeamCampLooks} of the best rising seniors from your state and region; those from your state join your board with interest +{TeamCampInterest:0}.",
         RoadEvent.VisitWeekend => $"Up to {VisitWeekendGuests} seniors with your offer take their official visit around Midnight Madness, free of coach hours; a loud crowd helps. "
                         + $"{BringStars}: the highest-ranked. {BringLikely}: the ones closest to saying yes.",
         _ => $"Your staff watch the {EvaluationLooks} best uncommitted prospects of the class you recruit (rising seniors) in one region: your board's prospects there see you courtside (interest +{CourtsideInterest:0}), and sleepers the services missed join your board.",
@@ -222,7 +222,7 @@ public sealed partial class CollegeWorld
             }
         }
         var best = seen[0];
-        string text = $"They watched {seen.Count} of the {region}'s best uncommitted seniors, led by {StarText(best.r.Stars)} {best.p.Name} (No. {best.r.Rank}).";
+        string text = $"They watched {seen.Count} of the {region}'s best uncommitted rising seniors, led by {StarText(best.r.Stars)} {best.p.Name} (No. {best.r.Rank}).";
         if (courtside > 0) text += $" {courtside} on your board saw your staff courtside (interest +{CourtsideInterest:0} each, less for the stars).";
         text += sleepers.Count > 0
             ? $" Sleepers the services missed, now on your board: {string.Join("; ", sleepers)}."
@@ -233,7 +233,7 @@ public sealed partial class CollegeWorld
     private string RunEliteCamp(Team t, int cls)
     {
         var guests = BoardSeniors(t, cls).Take(EliteCampInvites).ToList();
-        if (guests.Count == 0) return $"Nobody came: no uncommitted senior from the Class of {cls} was on your board to invite. Put prospects on your board before next June.";
+        if (guests.Count == 0) return $"Nobody came: no uncommitted rising senior from the Class of {cls} was on your board to invite. Put prospects on your board before next June.";
         var lines = new List<string>();
         foreach (var (p, r) in guests)
         {
@@ -241,7 +241,7 @@ public sealed partial class CollegeWorld
             Gain(r, EliteCampInterest * ContactScale(r));
             lines.Add($"{p.Name} ({StarText(r.Stars)}, {before:0} → {r.Interest:0})");
         }
-        return $"{guests.Count} of your board's best seniors spent three days on campus: {string.Join(", ", lines)}.";
+        return $"{guests.Count} of your board's best rising seniors spent three days on campus: {string.Join(", ", lines)}.";
     }
 
     private string RunTeamCamp(Team t, int cls)
@@ -253,14 +253,14 @@ public sealed partial class CollegeWorld
             .OrderBy(x => x.r.Rank).ToList();
         var seen = pool.Where(x => x.r.State == home).Take(TeamCampLooks / 2).ToList();
         seen = seen.Concat(pool.Where(x => !seen.Contains(x)).Take(TeamCampLooks - seen.Count)).OrderBy(x => x.r.Rank).ToList();
-        if (seen.Count == 0) return $"No uncommitted senior from the Class of {cls} came from your region.";
+        if (seen.Count == 0) return $"No uncommitted rising senior from the Class of {cls} came from your region.";
         int local = 0;
         foreach (var (p, r) in seen)
         {
             Courting(r, t);
             if (r.State == home) { r.OnBoard = true; Gain(r, TeamCampInterest * ContactScale(r)); local++; }
         }
-        return $"Your staff ran the camp for {seen.Count} of the best uncommitted seniors from {StateName(home)} and the {region}"
+        return $"Your staff ran the camp for {seen.Count} of the best uncommitted rising seniors from {StateName(home)} and the {region}"
             + (local > 0 ? $"; the {local} from {StateName(home)} are on your board (interest +{TeamCampInterest:0})." : "; none was from your own state.");
     }
 

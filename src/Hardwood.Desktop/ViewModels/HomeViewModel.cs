@@ -333,7 +333,7 @@ public sealed partial class HomeViewModel : PageViewModel
             // Run 474 (H661): a lower-tier or overseas club past its last game (Tucson's last game was Apr 6; the summer opens in June).
             Opponent = null; NextGame = "Season over"; Scouting = "";
             // U2 (run 478): the owner reviews the season the day it ends; the summer still opens with the Finals.
-            NextDetail = (s.ReviewedThisSeason ? "Your season is done and the owner has reviewed it (in your inbox)." : "Your season is done; the owner's review comes next.")
+            NextDetail = (s.Job.HiredSeason > s.League.Season ? "The club's season was over before you came; yours starts with the next one." : s.ReviewedThisSeason ? "Your season is done and the owner has reviewed it (in your inbox)." : "Your season is done; the owner's review comes next.")
                 + $" The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";
         }
         else if (MainViewModel.CollegeSpring(s))
@@ -341,7 +341,10 @@ public sealed partial class HomeViewModel : PageViewModel
             // H77 (bug hunt Nov 17, run 97): a college coach's spring has no games; say why, and how to move on.
             // Run 107: one button for the whole wait (the top bar's "Skip to the summer").
             Opponent = null; NextGame = "Season over"; Scouting = "";
-            NextDetail = $"Your college season is done. The summer starts {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";   // run 474 (H661): June since run 469
+            string done = s.Job.HiredSeason > s.League.Season ? "The program's season was over before you came; yours starts with the next one." : "Your college season is done.";
+            NextDetail = MainViewModel.SigningDayAhead(s) is { } signing
+                ? $"{done} National Signing Day is {signing:MMM d}: {MainViewModel.ToSigningDayText} takes you there. The summer starts {MainViewModel.SummerOpensWords}."
+                : $"{done} The summer starts {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";   // run 474 (H661): June since run 469
         }
         else { Opponent = null; NextGame = "No game scheduled"; NextDetail = s.Phase == SessionPhase.Offseason ? "It's the offseason." : ""; Scouting = ""; }
 

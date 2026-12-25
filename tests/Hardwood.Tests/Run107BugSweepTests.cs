@@ -138,12 +138,15 @@ public class Run107BugSweepTests
             vm.AfterTick();
             vm.Navigate("Home");
             Assert.True(vm.InCollegeSpring);
-            Assert.Equal(MainViewModel.SkipToSummerText, vm.ContinueText);
+            // H766 (run 540): National Signing Day is still ahead, so the first press stops there.
+            var signing = MainViewModel.SigningDayAhead(s);
+            Assert.NotNull(signing);
+            Assert.Equal(MainViewModel.ToSigningDayText, vm.ContinueText);
             Assert.False(vm.ShowSimButtons);
             Assert.False(vm.ShowNextGameButton);
             var home = (HomeViewModel)vm.CurrentPage!;
             Assert.Equal("Season over", home.NextGame);
-            Assert.Contains("Skip to the summer takes you there", home.NextDetail);
+            Assert.Contains("Continue to signing day takes you there", home.NextDetail);
             Settle(window);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"1480px Home college spring | {p}");
             Snap(window, "run107-college-spring-skip");
@@ -156,7 +159,22 @@ public class Run107BugSweepTests
                 var task = vm.ContinueCommand.ExecuteAsync(null);
                 for (int i = 0; i < 100_000 && !task.IsCompleted; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); Thread.Sleep(1); }
                 Assert.True(task.IsCompleted);
+                if (signing is { } day && s.Today >= day)
+                {
+                    // Stopped for the day, on the board, with its cards still closed.
+                    Assert.InRange(s.Today, day, day.AddDays(1));   // the day's signings are in once it is played
+                    BugFinderTests.AnswerQuestions(vm);
+                    vm.AfterTick();
+                    Assert.Equal(MainViewModel.SkipToSummerText, vm.ContinueText);
+                    vm.Navigate(MainViewModel.SigningDayPage);
+                    var college = Assert.IsType<CollegeViewModel>(vm.CurrentPage);
+                    Assert.True(college.HasSigning);
+                    Assert.Equal(CollegeViewModel.SigningTab, college.Tab);
+                    Assert.Contains("(seniors)", college.HighSchoolClass);   // H772: the class that just signed
+                    signing = null;
+                }
             }
+            Assert.Null(signing);
             Assert.Equal(SessionPhase.Offseason, s.Phase);
             Assert.False(vm.InCollegeSpring);
             Assert.IsType<OffseasonViewModel>(vm.CurrentPage);

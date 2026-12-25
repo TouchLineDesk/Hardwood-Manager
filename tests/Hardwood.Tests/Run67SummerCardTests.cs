@@ -156,9 +156,16 @@ public class Run67SummerCardTests
                 Assert.False(off.ShowTalkPanel);
                 Assert.True(Named<Border>("ProspectPanel").IsEffectivelyVisible);
                 Assert.Same(off.SelectedProspect!.Player, Named<PlayerLink>("ProspectName").Player);
-                // Run 365: the whole board, taken or not, in your order.
+                // Run 365: the whole board, taken or not, in your order; H776 (run 540): on the clock, the men still there first.
                 Assert.True(Named<ItemsControl>("DraftBoard").IsEffectivelyVisible);
-                Assert.Equal(s.MyDraftBoard(), off.DraftPool.Select(r => r.Player));
+                void InOrder()
+                {
+                    var board = s.MyDraftBoard().ToList(); var went = s.Offseason!.Report.Draft.Select(d => d.Player.Id).ToHashSet();
+                    Assert.Equal(off.OnTheClock ? board.Where(p => !went.Contains(p.Id)).Concat(board.Where(p => went.Contains(p.Id))) : board, off.DraftPool.Select(r => r.Player));
+                    // The number stays his place on your board.
+                    Assert.All(off.DraftPool, r => Assert.Equal(board.IndexOf(r.Player) + 1, r.Rank));
+                }
+                InOrder();
                 var second = off.DraftPool.Where(r => r.Taken == null).ElementAt(1);
                 var dc = window.GetVisualDescendants().OfType<Button>().First(b => b.Classes.Contains("sumRow") && b.DataContext == second);
                 dc.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Settle();
@@ -170,6 +177,7 @@ public class Run67SummerCardTests
                 while (!s.Offseason.DraftComplete && s.Offseason.OnTheClock != s.HumanTeam)
                     s.MakePick(s.Offseason.Prospects.First(p => p != second.Player));
                 off.Refresh(); Settle();
+                InOrder();
                 if (off.OnTheClock)
                 {
                     Assert.Same(second.Player, off.SelectedProspect!.Player);

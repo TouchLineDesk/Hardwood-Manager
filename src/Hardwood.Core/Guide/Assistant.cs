@@ -247,9 +247,13 @@ public static class Assistant
         if (!s.Employed)
         {
             // H183 (run 176): out of a college job, the assistant speaks college.
-            yield return new("job", 1, "Apply for a job", s.RecentlySackedFromCollege
+            // H785 (run 540): "The board let us go" was said to a coach who never had a job, and to one who resigned.
+            string smaller = "Open jobs are on the Board page; clubs choose by your reputation against their prestige, so smaller clubs answer first.";
+            yield return new("job", 1, "Apply for a job", s.NeverCoached ? $"You're looking for your first job. {smaller}"
+                : s.Coach.History.LastOrDefault() is { Ended: "Resigned" } ? $"We're between jobs. {smaller}"
+                : s.RecentlySackedFromCollege
                 ? "The athletic director let us go. Open jobs are on the Board page; programs and clubs choose by your reputation against their prestige, so smaller programs answer first."
-                : "The board let us go. Open jobs are on the Board page; clubs choose by your reputation against their prestige, so smaller clubs answer first.", "Board");
+                : $"The board let us go. {smaller}", "Board");
         }
 
         // Run 366: your nation's call-up: it holds the game once it's due. H389 (run 374): out of work too.
@@ -527,7 +531,7 @@ public static class Assistant
     {
         if (s.Job.Current is not { } e) return "";
         var ctx = s.ContextOf(s.HumanTeam);
-        return $"The goal is '{Board.Upper(Board.GoalText(e, ctx))}' ({e.TargetWins} wins).";
+        return $"The goal is '{Board.Upper(Board.GoalText(e, ctx))}' ({(s.MidSeasonGoal ? $"the pace of a {e.TargetWins}-win season, your own games only" : $"{e.TargetWins} wins")}).";
     }
 
     // ------------------------------------------------------------------------------------------

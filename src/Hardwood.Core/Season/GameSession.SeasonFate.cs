@@ -12,12 +12,15 @@ public sealed partial class GameSession
     // ------------------------------------------------------------------------------------------
     // Your job (decisions #70-74)
 
+    /// <summary>H784 (run 540): this season's goal was set for a coach who came with games already played.</summary>
+    public bool MidSeasonGoal => Employed && Job.Current is { } e && Job.HiredSeason == e.Season && Job.HiredWins is not null && Job.HiredLosses is not null;
+
     private void PostExpectations()
     {
         var e = Job.Current!;
         var o = HumanTeam.Owner;
         Post($"Expectations for {e.Season}-{(e.Season + 1) % 100:00}",
-            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} ({(e.Survive ? Jobs.Board.TargetClause(e, "the board") : $"that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning")})."   // H248 (run 385)
+            Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} ({(MidSeasonGoal ? Jobs.Board.OwnGamesClause(e, ContextOf(HumanTeam), Job.HiredWins!.Value, Job.HiredLosses!.Value) : e.Survive ? Jobs.Board.TargetClause(e, "the board") : $"that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning")})."   // H248 (run 385)
             + (InCollege && World.College?.ScheduleTargetNote(HumanTeam.Id, e.Season) is { } note ? " " + note : "")
             + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d))) : "")), "Board");
     }
@@ -35,6 +38,7 @@ public sealed partial class GameSession
     private void WeeklyBoard()
     {
         if (!Employed || ReviewedThisSeason) return;   // U2 (run 478): a reviewed season isn't judged week by week
+        if (Job.HiredSeason > League.Season) return;   // H784 (run 540): nor is one that ended before you came
         var rec = MyBoardRecord;
         var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season, MyLastInDivision);
         if (title != null) Post(Boss(title), Boss(body!), "Board");
