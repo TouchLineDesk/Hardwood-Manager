@@ -284,7 +284,7 @@ public sealed partial class LiveGameViewModel
             string action = l.FouledOut ? "Fouled out" : waiting ? "Going in" : "Sub in";
             bool on = !Complete && !l.FouledOut && !waiting && tired != null;
             string tip = l.FouledOut ? $"{Nm(p)} has fouled out" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"
-                : tired == null ? "All five are already coming off" : $"In for {Nm(tired)} ({100 * _live.EnergyOf(tired):0}%), the most tired man on the floor";
+                : tired == null ? "All five are already coming off" : $"In for {Nm(tired)} ({100 * LineShown(ours, tired).Energy:0}%), the most tired of the five";
             return new LiveBenchRow(p, Nm(p), line, action, l.FouledOut ? LvRedText : waiting ? LvGreenText : LvGoldText, on, tip, new RelayCommand(() => SubIn(p)));
         }).ToList();
         // The command is new each time, so compare what's drawn.

@@ -33,8 +33,6 @@ public partial class LiveGameView : UserControl
     public static readonly Avalonia.Thickness SlimStands = new(40, 4, 40, 4);
     /// <summary>The status line keeps two lines' room, so the court never resizes as its words change.</summary>
     public const double StatusHeight = 32;
-    /// <summary>Under the score bug, the play buttons and the views share a row from this page width.</summary>
-    public const double ButtonsOneRowFrom = 960;
     /// <summary>Below this page width the controls leave out the box score, the shot charts and the game flow.</summary>
     public const double DockSheetsFrom = 1200;
     /// <summary>Below this strip width the momentum bars step aside for the commentary (the run stays).</summary>
@@ -54,6 +52,7 @@ public partial class LiveGameView : UserControl
         DetachedFromVisualTree += (_, _) => { UnwatchWindow(); _vm?.ReleaseAudio(); };
         RootGrid.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         ControlsDock.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
+        foreach (var row in new[] { PlayRow, ViewRow }) row.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         ScoreBar.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
     }
 
@@ -179,7 +178,9 @@ public partial class LiveGameView : UserControl
         Show(ShoutRail, rail && !wide && !board);
         Show(ControlsDock, _vm?.ControlsShown != false && !wide && !board);
         Show(ViewRow, !wide && !board);
-        ScoreButtons.Orientation = stacked && w >= ButtonsOneRowFrom ? Avalonia.Layout.Orientation.Horizontal : Avalonia.Layout.Orientation.Vertical;
+        // Under the score bug the two rows of buttons share a line when they fit on it as they are now.
+        bool share = PlayRow.DesiredSize.Width + ViewRow.DesiredSize.Width + ScoreButtons.Spacing <= w - 28 - 2;
+        ScoreButtons.Orientation = stacked && share ? Avalonia.Layout.Orientation.Horizontal : Avalonia.Layout.Orientation.Vertical;
         // The controls keep to one row, so the court keeps its height: on a narrower page the sheets' buttons step aside (they are
         // on the Stats tab and on B, H and G); only a tight page has the status line over them.
         bool oneRow = !tight;

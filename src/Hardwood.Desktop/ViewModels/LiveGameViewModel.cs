@@ -124,8 +124,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
     {
         if (!ShowBox) return;
         var r = _live.Result;
-        AwayBox = BoxRows(r.Away, _live.AwayOnCourt);
-        HomeBox = BoxRows(r.Home, _live.HomeOnCourt);
+        // Run 542 (review): opened while a possession is being drawn, it is as that possession found it.
+        (AwayBox, HomeBox) = _script != null && _boxShown is { } kept ? kept : (BoxRows(r.Away, _live.AwayOnCourt), BoxRows(r.Home, _live.HomeOnCourt));
     }
 
     public static IReadOnlyList<LiveBoxRow> BoxRows(TeamBox box, IReadOnlyList<Player> floor)

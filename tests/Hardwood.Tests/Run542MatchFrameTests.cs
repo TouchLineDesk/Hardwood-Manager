@@ -69,7 +69,7 @@ public class Run542MatchFrameTests
         var rules = periods == 2 ? Rules.College : Rules.Nba;
         Assert.Equal(new ShotClockRules(full, reset), ShotClockRules.For(rules));
         int trips = 0, seconds = 0, zero = 0, boards = 0, off = 0, dark = 0;
-        for (int seed = 3; seed < 9; seed++)
+        foreach (int seed in new[] { 3, 4, 5, 6, 7, 8, 24 })   // 24 in college: a foul with the clock dark, which used to light it
             MovementProbe.Play(seed, c0 =>
             {
                 var c = PossessionChoreographer.Build(c0.Input with { ShotClock = ShotClockRules.For(rules) });
@@ -104,7 +104,7 @@ public class Run542MatchFrameTests
                 }
             }, rules: rules);
         _out.WriteLine($"{trips} trips, {seconds} readings, {off} off, {boards} second chances, {zero} readings at zero with the clock running, {dark} fouls with it off");
-        Assert.True(boards > 40);
+        Assert.True(boards > 40 && dark > 0);
         Assert.True(zero <= seconds / 1000);
     }
 
@@ -278,7 +278,9 @@ public class Run542MatchFrameTests
                     .Sum(e => e.Kind == PlayKind.FreeThrow ? 1 : e.Kind != PlayKind.Shot ? 0 : e.Zone.ToString().Contains("Three") ? 3 : 2);
                 Assert.Equal(c.Players.Skip(5).OrderBy(p => p.Id), page.TheirFive.Select(r => r.Player).OrderBy(p => p.Id));
                 foreach (var r in page.TheirFive) Assert.Equal(GameCalls.Pts(Points(r.Player)), r.Line);
-                page.Open("matchups");
+                page.Open("box");
+                Assert.Equal(page.CourtShots.Count(x => x.Home && x.Made), int.Parse(page.HomeBox[^1].Fg.Split('-')[0]));
+                page.Open("box"); page.Open("matchups");
                 // The panel's pairs are the ones drawn, when we defend.
                 if (!c.HomeOffense && c.GuardsAt(0) is { } g)
                     for (int k = 0; k < 5; k++)

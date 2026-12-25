@@ -164,7 +164,12 @@ public sealed partial class LiveGameViewModel
     private Dictionary<Player, ShownLine> _shown = new();
     private ShownLine LineNow(TeamBox box, Player p) { var l = box.LineFor(p); return new(l.Points, l.Fouls, _live.EnergyOf(p), l.FouledOut, l.Seconds > 0); }
     /// <summary>Before the engine steps: everyone's line, for a tab opened while the possession is still being drawn.</summary>
-    private void KeepShown() => _shown = new[] { _live.Result.Home, _live.Result.Away }.SelectMany(b => b.Lines.Select(l => (l.Player, L: LineNow(b, l.Player)))).ToDictionary(x => x.Player, x => x.L);
+    private void KeepShown()
+    {
+        _boxShown = (BoxRows(_live.Result.Away, _live.AwayOnCourt), BoxRows(_live.Result.Home, _live.HomeOnCourt));
+        _shown = new[] { _live.Result.Home, _live.Result.Away }.SelectMany(b => b.Lines.Select(l => (l.Player, L: LineNow(b, l.Player)))).ToDictionary(x => x.Player, x => x.L);
+    }
+    private (IReadOnlyList<LiveBoxRow> Away, IReadOnlyList<LiveBoxRow> Home)? _boxShown;
     private ShownLine LineShown(TeamBox box, Player p) => _script != null && _shown.TryGetValue(p, out var l) ? l : LineNow(box, p);
     /// <summary>A side's five in the picture: the engine makes its subs as a possession ends, before that possession is drawn.</summary>
     private IReadOnlyList<Player> FiveShown(bool home) => _script is { } c ? c.Players[home ? ..5 : 5..] : home ? _live.HomeOnCourt : _live.AwayOnCourt;
