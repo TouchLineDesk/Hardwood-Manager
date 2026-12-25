@@ -80,8 +80,8 @@ public sealed partial class GameSession
     private string Nick(Team t) => t.Name.Length == 0 || Abroad && MyLevel == 0 && !InCollege ? t.FullName : ClubNames.Nick(t);
     private string The(Team t) => Nick(t) == t.Name && t.Name != t.FullName ? $"the {t.Name}" : Nick(t);
     /// <summary>K97 (run 546): the same on a night against <paramref name="other"/>: "Brooklyn" and "Long Island" when both are the Nets.</summary>
-    internal string Nick(Team t, Team? other) => other != null && other != t && ClubNames.Clash(t, other) ? ClubNames.Call(t, other) : Nick(t);
-    internal string The(Team t, Team? other) => other != null && other != t && ClubNames.Clash(t, other) ? ClubNames.Call(t, other) : The(t);
+    internal string Nick(Team t, Team? other) => ClubNames.Call(t, other) is var n && n != ClubNames.Nick(t) ? n : Nick(t);
+    internal string The(Team t, Team? other) => ClubNames.Call(t, other) is var n && n != ClubNames.Nick(t) ? n : The(t);
 
     /// <summary>The channel and set for one of your games: the game's own national channel, or (a regional night) your club's, home or away.</summary>
     private (BroadcastNight Night, BroadcastPackage Package, bool Local) StudioNight(Team home, Team away, DateOnly date)

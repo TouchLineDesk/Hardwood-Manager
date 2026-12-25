@@ -93,6 +93,9 @@ public class Run546PolishTests
         var island = w.Clubs.First(t => t.FullName == "Long Island Nets");
         Assert.Equal("Brooklyn", ClubNames.Call(bkn, island)); Assert.Equal("Long Island", ClubNames.TheCall(island, bkn));
         Assert.Equal("Nets", ClubNames.Call(bkn, bos)); Assert.Equal("the Nets", ClubNames.TheCall(bkn, bos));
+        // Review: two clubs of one city, one with a nickname that says nothing.
+        var two = clubs.Where(t => t.Name is "BC" or "FC" or "Basketball Club").Select(t => (t, o: clubs.FirstOrDefault(x => x != t && x.City == t.City))).FirstOrDefault(x => x.o != null);
+        if (two.t != null) Assert.Equal(two.t.FullName, ClubNames.Call(two.t, two.o));
         // H684: a nickname that says nothing gives way to the city.
         var tucson = w.Clubs.FirstOrDefault(t => t.Name == "Basketball Club");
         if (tucson != null) Assert.Equal(tucson.City, ClubNames.Call(tucson, bos));

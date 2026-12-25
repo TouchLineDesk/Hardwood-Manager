@@ -22,8 +22,12 @@ public static class ClubNames
     /// two share one, or the full name when they share the city as well.</summary>
     public static string Call(Team t, Team? other)
     {
-        if (other == null || other == t || !Clash(t, other)) return Nick(t);
-        return string.Equals(t.City, other.City, StringComparison.OrdinalIgnoreCase) ? t.FullName : t.City;
+        string nick = Nick(t);
+        if (other == null || other == t) return nick;
+        bool clash = Clash(t, other), oneCity = string.Equals(t.City, other.City, StringComparison.OrdinalIgnoreCase);
+        // Review: Tucson BC at home to Tucson United isn't "Tucson" either.
+        if (oneCity && t.Name.Length > 0 && (clash || nick == t.City)) return t.FullName;
+        return clash ? t.City : nick;
     }
 
     /// <summary>"the Nets", "United" or, beside a namesake, "Brooklyn".</summary>

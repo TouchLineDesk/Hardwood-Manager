@@ -131,7 +131,7 @@ public sealed partial class LiveGameViewModel
                 ? $"Welcome to the {tour}: {ClubNames.Call(AwayTeam, HomeTeam)} v {ClubNames.Call(HomeTeam, AwayTeam)}, {tf.Group}."
                 : $"Welcome to {HomeTeam.City}: {ClubNames.Call(AwayTeam, HomeTeam)} at {ClubNames.Call(HomeTeam, AwayTeam)}.") +
             (cupNight != null ? $" {Hardwood.Core.Season.NbaCup.Name} night: {cupNight.Group.Name}, {Hardwood.Core.Season.GameSession.CupNightWords(cupNight)}." : "") +
-            " Press Play for the tip.";
+            " Press Play.";
         // K48 (run 250): the tip's first line names the cup and what's at stake for your side.
         _cupNote = cupNight == null ? null
             : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
@@ -147,7 +147,7 @@ public sealed partial class LiveGameViewModel
         {
             NeutralFloor = game.IsNeutral();
             if (Hardwood.Core.College.CollegeNights.Welcome(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), Nick(HomeTeam), Nick(AwayTeam)) is { } welcome)
-                Commentary = welcome + " Press Play for the tip.";
+                Commentary = welcome + " Press Play.";
             _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
