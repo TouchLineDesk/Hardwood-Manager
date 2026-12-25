@@ -20,7 +20,7 @@ namespace Hardwood.Tests;
 /// the game's invariants every day and a save and reload along the way. It writes a ranked report rather than
 /// failing on the first problem.
 /// <para>Off by default (it takes a while): set HW_BUGFINDER to a folder for the report and screenshots;
-/// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired, abroad, abroad-aba);
+/// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired, out-of-work, abroad, abroad-aba);
 /// HW_BUGFINDER_KEEP_NATION=1 never presses the International page's "Step down", so a national job reaches the summer;
 /// HW_BUGFINDER_SEASONS sets how many seasons each plays (default 1); HW_BUGFINDER_SEED plays them all on one seed;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
@@ -93,7 +93,7 @@ public class BugFinderTests
 
     private static void Play(string career, int seasons, MainViewModel vm, MainWindow window, BugFinder bf, Action<string> L)
     {
-        ulong seed = career switch { "nba-rebuild" => 77, "gleague" => 31, "bottom" => 9, "college" => 2026, "college-blue" => 31, "college-low" => 77, "college-mid" => 9, "fired" => 55, "abroad" => 31, "abroad-aba" => 77, _ => 2026 };
+        ulong seed = career switch { "nba-rebuild" => 77, "gleague" => 31, "bottom" => 9, "college" => 2026, "college-blue" => 31, "college-low" => 77, "college-mid" => 9, "fired" => 55, "out-of-work" => 31, "abroad" => 31, "abroad-aba" => 77, _ => 2026 };
         // Bug hunt 21: HW_BUGFINDER_SEED plays every career on another seed, so a hunt can vary the program
         // (CriticBot's `college 3 77` is Providence, sacked in year 3) without a new career name.
         if (ulong.TryParse(Environment.GetEnvironmentVariable("HW_BUGFINDER_SEED"), out var seedOverride)) seed = seedOverride;
@@ -103,6 +103,9 @@ public class BugFinderTests
             "nba-contender" => probe.Teams.OrderByDescending(t => QuickSim.Strength(t)).First().Id,
             "nba-rebuild" => probe.Teams.OrderBy(t => QuickSim.Strength(t)).First().Id,
             "fired" => probe.Teams.OrderBy(t => QuickSim.Strength(t)).ElementAt(10).Id,
+            // Hunt 107: a career begun out of work (run 460), which no finder career had started from; the league's middle club is
+            // only the team he looked at, and he never coaches it.
+            "out-of-work" => probe.Teams.OrderBy(t => QuickSim.Strength(t)).ElementAt(14).Id,
             "gleague" => world[UsaPyramid.Tier2].Clubs.OrderBy(t => QuickSim.Strength(t)).ElementAt(15).Id,
             "bottom" => world[UsaPyramid.Tier5].Clubs.OrderBy(t => QuickSim.Strength(t)).First().Id,
             "college" => world.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(49).Id,
@@ -118,12 +121,17 @@ public class BugFinderTests
             _ => throw new ArgumentException(career),
         };
         var path = Path.Combine(Path.GetTempPath(), $"hw-bug-{career}-{Guid.NewGuid():N}.hwsave");
-        var session = GameSession.NewGame(seed, teamId, path);
+        var session = GameSession.NewGame(seed, teamId, path, outOfWork: career == "out-of-work");
         vm.AttachSession(session);
         bf.Settle();
-        L($"{career}: {session.HumanTeam.FullName} ({session.HumanLeagueName}), seed {seed}, {session.Today:MMM d yyyy}");
+        L($"{career}: {(session.Employed ? $"{session.HumanTeam.FullName} ({session.HumanLeagueName})" : $"no club, looked at {session.HumanTeam.FullName}")}, seed {seed}, {session.Today:MMM d yyyy}");
         bf.SweepAll("first day");
         bf.Invariants();
+        if (career == "out-of-work")
+        {
+            bf.SaveAndReload("first day out of work");
+            FindWork(vm, bf, L);
+        }
 
         int startYear = vm.Session!.League.Season;
         bool livePlayed = false, firedDone = career != "fired", wasEmployed = vm.Session!.Employed;
