@@ -62,7 +62,7 @@ public static class StudioDebates
             // "Yes" is the favourite winning, so the chip reads the same way every night.
             var (yes, no) = a.Pick == fav ? (a, b) : (b, a);
             var dog = fav == show.Home ? show.Away : show.Home;
-            return new StudioDebate($"{Ask(fav)} win tonight?",
+            return new StudioDebate($"{Ask(fav, dog)} win tonight?",
                 new DebateSide(yes.Analyst, $"Yes. {Short(yes.Why)} {fav.Abbreviation} by {yes.Margin}.", true),
                 new DebateSide(no.Analyst, $"No. {Short(no.Why)} {dog.Abbreviation} by {no.Margin}.", false),
                 TakeCheck.Wins, fav.Id, 0, 0);
@@ -87,7 +87,7 @@ public static class StudioDebates
         if (big == null) return null;   // review (PR #304): a rebuilt show whose locked picks are all on the new underdog
         var small = picks.Where(p => p.Pick == fav && p != big).OrderBy(p => p.Margin).FirstOrDefault();
         if (small == null || big.Margin < 10 || small.Margin >= 10) return null;
-        return new StudioDebate($"{Ask(fav)} win by 10 or more?",
+        return new StudioDebate($"{Ask(fav, fav == show.Home ? show.Away : show.Home)} win by 10 or more?",
             new DebateSide(big.Analyst, $"Yes. I've got them by {big.Margin}. This one gets away early.", true),
             new DebateSide(small.Analyst, $"No. {small.Margin} at most. Nobody blows anybody out on night one.", false),
             TakeCheck.WinsBy, fav.Id, 0, 10);
@@ -116,7 +116,7 @@ public static class StudioDebates
         var debaters = new HashSet<string>(show.Debate is { } d ? new[] { d.Yes.Analyst.Key, d.No.Analyst.Key } : Array.Empty<string>());
         StudioPickView? Prefer(IEnumerable<StudioPickView> from) => Choose(from.Where(p => !debaters.Contains(p.Analyst.Key))) ?? Choose(from);
         if (Prefer(picks.Where(p => p.Pick == fav && p.Margin >= 9)) is { } rout)
-            return Make(rout.Analyst, $"{fav.Name} win this by {BlowoutLine} or more. It's over by the fourth.", TakeCheck.WinsBy, fav.Id, 0, BlowoutLine);
+            return Make(rout.Analyst, $"{Presentation.ClubNames.Call(fav, dog)} win this by {BlowoutLine} or more. It's over by the fourth.", TakeCheck.WinsBy, fav.Id, 0, BlowoutLine);
         if (star is var (sp, ppg) && ppg >= 18 && show.Debate?.Check != TakeCheck.Scores)
         {
             var hype = picks.Select(p => p.Analyst).FirstOrDefault(a => a.Voice == GuestPanel.Hype) ?? picks.Select(p => p.Analyst).FirstOrDefault(a => a == StudioShow.Guard);
@@ -124,7 +124,7 @@ public static class StudioDebates
                 return Make(hype, $"{sp.Name} drops {StarNightLine} tonight. Write it down.", TakeCheck.Scores, 0, sp.Id, StarNightLine);
         }
         if (Prefer(picks.Where(p => p.Pick == dog)) is { } upset)
-            return Make(upset.Analyst, $"{dog.Name} don't just win this. They win it by 10.", TakeCheck.WinsBy, dog.Id, 0, 10);
+            return Make(upset.Analyst, $"{Presentation.ClubNames.Call(dog, fav)} don't just win this. They win it by 10.", TakeCheck.WinsBy, dog.Id, 0, 10);
         return null;
     }
 
@@ -160,7 +160,7 @@ public static class StudioDebates
     }
 
     /// <summary>"Do the Raptors" for a plural club name, "Does Real Madrid" otherwise.</summary>
-    public static string Ask(Team t) => t.Name.EndsWith('s') ? $"Do the {t.Name}" : $"Does {t.FullName}";
+    public static string Ask(Team t, Team? other = null) => other != null && Presentation.ClubNames.Clash(t, other) ? $"Do {Presentation.ClubNames.Call(t, other)}" : t.Name.EndsWith('s') ? $"Do the {t.Name}" : $"Does {t.FullName}";
 
     private static string Short(string why)
     {

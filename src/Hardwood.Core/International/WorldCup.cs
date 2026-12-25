@@ -170,25 +170,25 @@ public static class WorldCup
     }
 
     /// <summary>The 32 teams: the host if it has a team, then each zone's places up to its quota (I3, run 210: in qualifying
-    /// order when the zone's qualifiers were played, else by rank), then the best of the rest by rank.</summary>
+    /// order when the zone's qualifiers were played, else by rank), then the best of the rest by rank. H791 (run 546): a last place
+    /// goes to its zone's next team in qualifying order, so no team that finished below another goes in its place.</summary>
     public static List<NationalTeam> Field(IReadOnlyList<NationalTeam> ranked, string host, IReadOnlyDictionary<FibaZone, List<string>>? qualifying = null)
     {
         var eligible = ranked.Where(t => t.Rank > 0).OrderBy(t => t.Rank).ToList();
         var field = new List<NationalTeam>();
         if (eligible.FirstOrDefault(t => t.Name == host) is { } h) field.Add(h);
-        foreach (var (zone, quota) in Quota)
+        List<NationalTeam> InOrder(FibaZone zone)
         {
             var order = qualifying?.GetValueOrDefault(zone) ?? new List<string>();
-            var inZone = eligible.Where(t => t.Nation.Zone == zone && !field.Contains(t))
+            return eligible.Where(t => t.Nation.Zone == zone && !field.Contains(t))
                 .OrderBy(t => order.IndexOf(t.Nation.Code) is var i && i >= 0 ? i : int.MaxValue).ThenBy(t => t.Rank).ToList();
-            foreach (var t in inZone.Take(quota - field.Count(f => f.Nation.Zone == zone)))
+        }
+        foreach (var (zone, quota) in Quota)
+            foreach (var t in InOrder(zone).Take(quota - field.Count(f => f.Nation.Zone == zone)))
                 field.Add(t);
-        }
-        foreach (var t in eligible.Where(t => !field.Contains(t)))
-        {
-            if (field.Count >= Teams) break;
-            field.Add(t);
-        }
+        var next = eligible.Select(t => t.Nation.Zone).Distinct().ToDictionary(z => z, z => new Queue<NationalTeam>(InOrder(z)));
+        while (field.Count < Teams && next.Values.Where(q => q.Count > 0).MinBy(q => q.Peek().Rank) is { } best)
+            field.Add(best.Dequeue());
         return field.OrderBy(t => t.Rank).Take(Teams).ToList();
     }
 
@@ -339,10 +339,22 @@ public static class WorldCup
         var lastEight = rec.Games.Where(g => g.Round == QuarterRound).SelectMany(g => new[] { g.Home, g.Away }).ToHashSet();
         rec.AllStarFive = all.Where(p => p.Games >= 5 && lastEight.Contains(p.Code))
             .OrderByDescending(p => p.Impact).ThenBy(p => p.PlayerId).Take(5).ToList();
-        rec.Mvp = rec.AllStarFive.FirstOrDefault(p => p.Code == rec.Gold) ?? all.Where(p => p.Code == rec.Gold).OrderByDescending(p => p.Impact).FirstOrDefault();
+        rec.Mvp = MvpOf(all, rec.Gold);
         rec.AllStarFive = FiveWith(rec.AllStarFive, rec.Mvp);
         rec.Injuries = Callups.RollInjuries(rec, apps); // I5 (run 213): after the games, from its own seed
         return rec;
+    }
+
+    /// <summary>H794 (run 546): the MVP is the better of the champions' two leading scorers, by points first, then assists and rebounds.
+    /// Points, rebounds and assists counted one for one named Jalen Duren (11.6 points, 9.9 rebounds) over Donovan Mitchell; a man
+    /// needs half of the side's games.</summary>
+    internal static CupPlayer? MvpOf(IReadOnlyList<CupPlayer> all, string gold)
+    {
+        var side = all.Where(p => p.Code == gold && p.Games > 0).ToList();
+        if (side.Count == 0) return null;
+        int most = side.Max(p => p.Games);
+        return side.Where(p => 2 * p.Games >= most).OrderByDescending(p => (double)p.Pts / p.Games).ThenBy(p => p.PlayerId).Take(2)
+            .OrderByDescending(p => (p.Pts + 0.5 * p.Reb + 0.75 * p.Ast) / p.Games).ThenBy(p => p.PlayerId).First();
     }
 
     /// <summary>Run 434 (the medal ceremony): the MVP is always on the all-tournament five, as at FIBA's; a gold medallist named

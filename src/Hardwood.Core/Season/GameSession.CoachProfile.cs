@@ -77,6 +77,7 @@ public sealed partial class GameSession
                 if (a.CoachProgramId is { } p && Me(a.CoachName, p, a.Year))
                     list.Add((a.Year, 2, $"College Coach of the Year with {Name(p)}"));
         }
+        foreach (var c in CoachCups()) list.Add((c.Season, 0, $"{c.Cup} winners with {c.Team}"));   // K95 (run 546)
         list.AddRange(NationalMedals());
         return list.Distinct().OrderByDescending(x => x.Season).ThenBy(x => x.Order)
             .Select(x => new CoachHonour(x.Season, $"{Jobs.JobRecords.Season(x.Season)} · {x.Text}")).ToList();
@@ -95,7 +96,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Run 361: the season begins: your reputation now is the one "this season" is counted from.</summary>
-    private void MarkSeasonStart() { Coach.SeasonStartYear = League.Season; Coach.SeasonStartReputation = Coach.Reputation; }
+    private void MarkSeasonStart() { Coach.SeasonStartYear = League.Season; Coach.SeasonStartReputation = Coach.Reputation; if (Coach.CupsKeptFrom == 0) Coach.CupsKeptFrom = League.Season; }
 
     /// <summary>Run 361 (review): this season counts as yours and its record can be told from your predecessor's. A coach hired once
     /// the regular season was over has no kept "record when you came", so the club's whole season isn't written down as his.</summary>

@@ -89,7 +89,7 @@ public sealed partial class DeskReelViewModel : ObservableObject
     public static SpeechLexicon Lexicon(Team away, Team home)
     {
         var lex = SpeechNames.Lexicon();
-        foreach (var t in new[] { away, home }) if (t.Abbreviation != "" && t.Name != "") lex.Add(t.Abbreviation, t.Name);
+        foreach (var t in new[] { away, home }) if (t.Abbreviation != "" && t.Name != "") lex.Add(t.Abbreviation, ClubNames.Call(t, t == home ? away : home));   // K97 (run 546): not "Nets" for both
         return lex;
     }
 

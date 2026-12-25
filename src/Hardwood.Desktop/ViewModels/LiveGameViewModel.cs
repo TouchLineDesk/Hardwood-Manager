@@ -115,8 +115,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
     // Run 83: the compact live box score (since run 355 a sheet over the court).
     [ObservableProperty] private IReadOnlyList<LiveBoxRow> _awayBox = Array.Empty<LiveBoxRow>();
     [ObservableProperty] private IReadOnlyList<LiveBoxRow> _homeBox = Array.Empty<LiveBoxRow>();
-    public string AwayBoxTitle => $"{Nick(AwayTeam)} (away)";
-    public string HomeBoxTitle => $"{Nick(HomeTeam)} (home)";
+    public string AwayBoxTitle => $"{Hardwood.Core.Presentation.ClubNames.Call(AwayTeam, HomeTeam)} (away)";
+    public string HomeBoxTitle => $"{Hardwood.Core.Presentation.ClubNames.Call(HomeTeam, AwayTeam)} (home)";
 
     /// <summary>The compact box score: everyone who has played (or is on the floor), starters first, then by minutes,
     /// and the team's totals. Only rebuilt while its tab is showing.</summary>

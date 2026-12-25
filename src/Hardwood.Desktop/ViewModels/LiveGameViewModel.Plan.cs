@@ -121,7 +121,7 @@ public sealed partial class LiveGameViewModel
         SettleMatchups(force: true);
         Call = null;
         Status = $"{Nm(d)} takes {Nm(them)}. From the next possession, this game only.";
-        Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {Nm(d)} switches onto {Nm(them)}");
+        Log.Insert(0, $"{ClockNow}  >> {Hardwood.Core.Presentation.ClubNames.Call(Us, Them)}: {Nm(d)} switches onto {Nm(them)}");
         if (IsPlays) UpdatePlays();
         NotifyRail();
         return true;

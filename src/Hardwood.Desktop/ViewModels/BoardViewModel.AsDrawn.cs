@@ -160,6 +160,9 @@ public sealed partial class BoardViewModel
             if (BoardLineBrush != bad) BoardLineBrush = warn;
         }
 
+        // K95 (run 546): a cup won this season is said here too.
+        if (s.CupsThisSeason() is { Count: > 0 } cups) BoardLine = $"You won the {string.Join(" and the ", cups.Select(c => c.Cup))} this season. " + BoardLine;
+
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";
         ZoneParts = new BarPart[] { new(sack, C("#5A2626")), new(35 - sack, C("#5A3420")), new(15, C("#5A4C20")), new(20, C("#2B3B2F")), new(30, C("#1F4A33")) };

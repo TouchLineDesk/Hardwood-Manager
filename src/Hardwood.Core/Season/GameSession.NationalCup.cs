@@ -303,7 +303,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>The final is played: the winner kept in the book and told.</summary>
-    private void CrownNationalCup(NationalCupSeason cup)
+    internal void CrownNationalCup(NationalCupSeason cup)
     {
         var final = cup.RoundTies(NationalCup.Final).FirstOrDefault();
         if (final is not { Played: true }) return;
@@ -311,6 +311,7 @@ public sealed partial class GameSession
         int wp = Math.Max(final.HomePoints!.Value, final.AwayPoints!.Value), lp = Math.Min(final.HomePoints!.Value, final.AwayPoints!.Value);
         string score = $"{wp}-{lp}{(final.Overtimes > 0 ? " (OT)" : "")}";
         League.NationalCup.Winners.Add(new NationalCupWinner(cup.Season, final.WinnerId!.Value, final.LoserId!.Value, score, final.WinnerTier!.Value));
+        KeepCup(NationalCup.Name, final.WinnerId!.Value, final.LoserId!.Value, score);   // K95 (run 546)
         int titles = League.NationalCup.Winners.Count(w => w.WinnerId == final.WinnerId);
         var w = FindTeam(final.WinnerId!.Value);
         string where = FindTeam(final.HomeId) is { } h ? $" in {h.City}" : "";

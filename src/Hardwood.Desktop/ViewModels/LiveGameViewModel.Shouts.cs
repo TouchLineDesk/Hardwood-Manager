@@ -90,7 +90,7 @@ public sealed partial class LiveGameViewModel
         ShowSince(); TickShouts();
         Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}. It counts from the next possession."
                     : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}.";
-        Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
+        Log.Insert(0, $"{ClockNow}  >> {ClubNames.Call(Us, Them)}: {(on ? info.Label : info.Label + " off")}");
         if (IsPlays) UpdatePlays();
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
         NotifyRail();
@@ -176,7 +176,7 @@ public sealed partial class LiveGameViewModel
             string name = Shouts.Info(a.Shout).Label;
             string line = _since.FirstOrDefault(s => s.Kind == "shout" && s.Name == name && s.Trips + s.Faced > 0)?.Line ?? "";
             Status = $"{name} has worn off{(line.Length > 0 ? $": {line}" : "")}.";
-            if (!simmed) Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {name} wears off");   // simmed, the plays are written down later
+            if (!simmed) Log.Insert(0, $"{ClockNow}  >> {ClubNames.Call(Us, Them)}: {name} wears off");   // simmed, the plays are written down later
         }
         // The levers going back is the shout ending, not a new instruction: the commentary doesn't call it one.
         if ((UsHome ? _homeSnap : _awaySnap) is { } snap)

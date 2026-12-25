@@ -128,10 +128,10 @@ public sealed partial class LiveGameViewModel
         var cupNight = CollegeGameNow ? null : Session.CupGroupNight(HomeTeam, AwayTeam, Session.Today);
         // N3b (run 327): a summer tournament game is at a neutral site: the tournament, not the home side's country.
         Commentary = (Session.LiveTournamentTitle is { } tour && Session.LiveNational is { } tf
-                ? $"Welcome to the {tour}: {Nick(AwayTeam)} v {Nick(HomeTeam)}, {tf.Group}."
-                : $"Welcome to {HomeTeam.City}: {Nick(AwayTeam)} at {Nick(HomeTeam)}.") +
+                ? $"Welcome to the {tour}: {ClubNames.Call(AwayTeam, HomeTeam)} v {ClubNames.Call(HomeTeam, AwayTeam)}, {tf.Group}."
+                : $"Welcome to {HomeTeam.City}: {ClubNames.Call(AwayTeam, HomeTeam)} at {ClubNames.Call(HomeTeam, AwayTeam)}.") +
             (cupNight != null ? $" {Hardwood.Core.Season.NbaCup.Name} night: {cupNight.Group.Name}, {Hardwood.Core.Season.GameSession.CupNightWords(cupNight)}." : "") +
-            " Press Play for the tip.";
+            " Press Play.";
         // K48 (run 250): the tip's first line names the cup and what's at stake for your side.
         _cupNote = cupNight == null ? null
             : $"{Hardwood.Core.Season.NbaCup.Name} night. {Session.CupStakes(cupNight, Us, Them)}";
@@ -147,7 +147,7 @@ public sealed partial class LiveGameViewModel
         {
             NeutralFloor = game.IsNeutral();
             if (Hardwood.Core.College.CollegeNights.Welcome(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), Nick(HomeTeam), Nick(AwayTeam)) is { } welcome)
-                Commentary = welcome + " Press Play for the tip.";
+                Commentary = welcome + " Press Play.";
             _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
@@ -231,9 +231,9 @@ public sealed partial class LiveGameViewModel
     /// <summary>The side's name as the commentary says it. K25 (run 174): a broadcast name ("Miami", not "Miami (FL)").</summary>
     private string Short(Team t) => CollegeGameNow
         ? GameCalls.BroadcastName(t.City, (t == HomeTeam ? AwayTeam : HomeTeam).City)
-        : Nick(t);
+        : ClubNames.Call(t, t == HomeTeam ? AwayTeam : HomeTeam);   // K97 (run 546): never "Nets 99, Nets 83"
     /// <summary>The side's nickname, or (a national team, run 215) its country.</summary>
-    internal static string Nick(Team t) => t.Name.Length > 0 ? t.Name : t.City;
+    internal static string Nick(Team t) => ClubNames.Nick(t);
 
     /// <summary>K25 (run 174): every commentary line of the game so far, in order, and the late live-ball sub lines (for tests).</summary>
     public List<CommentaryLine> SaidForTest { get; } = new();

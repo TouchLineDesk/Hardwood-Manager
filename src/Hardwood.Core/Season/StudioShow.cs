@@ -1,5 +1,6 @@
 using Hardwood.Core.Engine;
 using Hardwood.Core.People;
+using Hardwood.Core.Presentation;
 using Hardwood.Core.Model;
 using Hardwood.Core.World;
 
@@ -285,18 +286,19 @@ public sealed partial class GameSession
         string awayIntro = $"{away.FullName}{(show.AwayRecord != "" ? $" ({show.AwayRecord})" : "")}", homeIntro = $"{home.FullName}{(show.HomeRecord != "" ? $" ({show.HomeRecord})" : "")}";
         open.Add(new(host, $"{greeting} " + (neutralFloor ? $"{awayIntro} and {homeIntro} meet on a neutral floor" : $"{awayIntro} visit {homeIntro}") +
                            (venue != "" ? $" at {venue}." : cupTie is { Neutral: true } ? $" in {NbaCup.Venue}." : ".") + (show.Stakes != "" ? $" {show.Stakes}." : "")));
+        string Named(Team x) => ClubNames.Call(x, x == home ? away : home);   // K97 (run 546)
         var fav = margin >= 0 ? home : away;
         double favChance = Math.Max(homeChance, 1 - homeChance);
         open.Add(new(num, favChance >= 0.75
-            ? $"Our numbers make {fav.Name} a clear favourite, {favChance * 100:0}% to win. Anything else is an upset."
-            : favChance >= 0.6 ? $"{fav.Name} are favoured, {favChance * 100:0}%, but that's a game, not a lock."
-            : $"Close to a coin flip on paper: {fav.Name} by a hair, {favChance * 100:0}%."));
+            ? $"Our numbers make {Named(fav)} a clear favourite, {favChance * 100:0}% to win. Anything else is an upset."
+            : favChance >= 0.6 ? $"{Named(fav)} are favoured, {favChance * 100:0}%, but that's a game, not a lock."
+            : $"Close to a coin flip on paper: {Named(fav)} by a hair, {favChance * 100:0}%."));
         var hotTeam = form[home].streak >= form[away].streak ? home : away;
         if (Math.Abs(form[hotTeam].streak) >= 3 && form[hotTeam].streak > 0)
-            open.Add(new(guard, $"{hotTeam.Name} have won {form[hotTeam].streak} straight. You can feel that in the building. {Pick("Momentum is real, I don't care what the spreadsheet says.", "Confidence is a skill in this league.")}"));
+            open.Add(new(guard, $"{Named(hotTeam)} have won {form[hotTeam].streak} straight. You can feel that in the building. {Pick("Momentum is real, I don't care what the spreadsheet says.", "Confidence is a skill in this league.")}"));
         var coldTeam = form[home].streak <= form[away].streak ? home : away;
         if (form[coldTeam].streak <= -3)
-            open.Add(new(big, $"{coldTeam.Name} have dropped {-form[coldTeam].streak} in a row. {Pick("Somebody in that locker room has to stand up tonight.", "That's when you find out who your leaders are.", "Losing becomes a habit if you let it.")}"));
+            open.Add(new(big, $"{Named(coldTeam)} have dropped {-form[coldTeam].streak} in a row. {Pick("Somebody in that locker room has to stand up tonight.", "That's when you find out who your leaders are.", "Losing becomes a habit if you let it.")}"));
         show.Segments.Add(new("THE OPEN", set == StudioSet.Regular && cupNight == null && natTie == null ? "Tonight on HSN" : show.ShowName, open));
 
         // --- Tale of the tape ---
@@ -346,14 +348,14 @@ public sealed partial class GameSession
         if (Math.Abs(depthEdge) >= 3)
         {
             var deeper = depthEdge > 0 ? home : away;
-            watch.Add(new(num, $"Top eight against top eight, {deeper.Name} are {Math.Abs(depthEdge)} points better on our scale. The longer this stays a full-rotation game, the more that tells."));
+            watch.Add(new(num, $"Top eight against top eight, {Named(deeper)} are {Math.Abs(depthEdge)} points better on our scale. The longer this stays a full-rotation game, the more that tells."));
         }
         else watch.Add(new(num, "These two rotations grade out almost identically. It comes down to the stars and the last five minutes."));
         string style = StyleClash(home, away);
         if (style != "") watch.Add(new(big, style));
         foreach (var t in new[] { away, home })
             if (hurt[t].FirstOrDefault() is { } out1)
-                watch.Add(new(host, $"{t.Name} are without {out1.Name}{(out1.IsAvailable(date) ? $" (away with {out1.AwayWith})" : out1.Injury != null ? $" ({out1.Injury.Name.ToLower()}, {Days(out1.Injury.DaysOut(date))})" : "")}" +
+                watch.Add(new(host, $"{Named(t)} are without {out1.Name}{(out1.IsAvailable(date) ? $" (away with {out1.AwayWith})" : out1.Injury != null ? $" ({out1.Injury.Name.ToLower()}, {Days(out1.Injury.DaysOut(date))})" : "")}" +
                                     (hurt[t].Count > 1 ? $" and {hurt[t].Count - 1} more." : ".")));
         show.Segments.Add(new("KEYS TO THE GAME", "What to watch", watch));
 
@@ -367,7 +369,7 @@ public sealed partial class GameSession
         // --- Standings impact ---
         if (euro != null)
         {
-            if (table.Has(us) && table[us].Games > 0) show.ImpactLines.Add(new(StudioShow.Numbers, $"{us.Name} sit {AwardsEngine.Ordinal(euro.PlaceOf(us))} in the {euro.TableName} table."));
+            if (table.Has(us) && table[us].Games > 0) show.ImpactLines.Add(new(StudioShow.Numbers, $"{Named(us)} sit {AwardsEngine.Ordinal(euro.PlaceOf(us))} in the {euro.TableName} table."));
         }
         else if (natTie != null) NationalTieImpact(show, natTie, us);   // K86 (run 502): the cup's stakes, not the league's
         else StandingsImpact(show, table, us, them, series, rng);
@@ -387,7 +389,7 @@ public sealed partial class GameSession
             {
                 // Review (PR #304): the reason follows the locked pick (the debate quotes it).
                 pick = locked.PickId == home.Id ? home : away; by = locked.Margin;
-                why = $"I'm sticking with {pick.Name}. {pick.Abbreviation} by {by}.";
+                why = $"I'm sticking with {Named(pick)}. {pick.Abbreviation} by {by}.";
             }
             var (w, l) = desk.Record(a.Key, League.Season);
             show.Picks.Add(new(a, pick, by, why, w, l));
@@ -508,15 +510,16 @@ public sealed partial class GameSession
         if (ours == 0 && theirs == 0) return $"Game 1 of a {best}";
         if (ours == theirs) return $"The series is tied {ours}-{theirs}";
         if (theirs == s.WinsNeeded - 1 && ours == s.WinsNeeded - 1) return $"Tied {ours}-{theirs}: winner takes the series";
-        if (theirs == s.WinsNeeded - 1) return $"{them.Name} lead {theirs}-{ours}: {us.Name} face elimination";
-        string lead = ours > theirs ? $"{us.Name} lead {ours}-{theirs}" : $"{them.Name} lead {theirs}-{ours}";
+        if (theirs == s.WinsNeeded - 1) return $"{ClubNames.Call(them, us)} lead {theirs}-{ours}: {ClubNames.Call(us, them)} face elimination";
+        string lead = ours > theirs ? $"{ClubNames.Call(us, them)} lead {ours}-{theirs}" : $"{ClubNames.Call(them, us)} lead {theirs}-{ours}";
         return ours == s.WinsNeeded - 1 ? $"{lead}: one win from moving on" : lead;
     }
 
     private static string SeriesStakes(Series s, Team us)
     {
+        var them = s.Higher == us ? s.Lower : s.Higher;
         int ours = s.Higher == us ? s.HigherWins : s.LowerWins, theirs = s.Higher == us ? s.LowerWins : s.HigherWins;
-        string win = ours + 1 >= s.WinsNeeded ? $"Win tonight and {us.Name} are through" : $"Win tonight and it's {ours + 1}-{theirs}";
+        string win = ours + 1 >= s.WinsNeeded ? $"Win tonight and {ClubNames.Call(us, them)} are through" : $"Win tonight and it's {ours + 1}-{theirs}";
         string lose = theirs + 1 >= s.WinsNeeded ? "lose and the season's over" : $"lose and it's {ours}-{theirs + 1}";
         return $"{win}; {lose}.";
     }
@@ -559,19 +562,20 @@ public sealed partial class GameSession
 
     private static string StyleClash(Team home, Team away)
     {
+        string Named(Team x) => ClubNames.Call(x, x == home ? away : home);
         var th = home.Tactic; var ta = away.Tactic;
         if (Math.Abs(th.Pace - ta.Pace) >= 1.5)
         {
             var fast = th.Pace > ta.Pace ? home : away; var slow = fast == home ? away : home;
-            return $"Tempo is the fight. {fast.Name} want to run; {slow.Name} want to grind it out in the half court. Whoever sets the pace early wins this.";
+            return $"Tempo is the fight. {Named(fast)} want to run; {Named(slow)} want to grind it out in the half court. Whoever sets the pace early wins this.";
         }
         if (Math.Abs(th.ThreePointEmphasis - ta.ThreePointEmphasis) >= 2)
         {
             var shoot = th.ThreePointEmphasis > ta.ThreePointEmphasis ? home : away;
-            return $"{shoot.Name} will let it fly from three. Make them put it on the floor and they look ordinary. Leave them open and it's a long night.";
+            return $"{Named(shoot)} will let it fly from three. Make them put it on the floor and they look ordinary. Leave them open and it's a long night.";
         }
         if (th.System != ta.System)
-            return $"{home.Name} run {Systems.Name(th.System).ToLower()}, {away.Name} run {Systems.Name(ta.System).ToLower()}. The coaching chess match is worth watching.";
+            return $"{Named(home)} run {Systems.Name(th.System).ToLower()}, {Named(away)} run {Systems.Name(ta.System).ToLower()}. The coaching chess match is worth watching.";
         return "";
     }
 
@@ -638,7 +642,7 @@ public sealed partial class GameSession
         if (theirCoach is { Length: > 0 } && theirCoach != "Interim coach" && rng.Chance(0.5))
             lines.Add(new(big, $"On the other bench, {theirCoach}. {Pick(rng, "Watch his first timeout: it tells you whether he likes what he sees.", "His teams always come out with a plan.", "Smart coach. He'll make adjustments at the half.")}"));
         else if (theirCoach == "Interim coach")
-            lines.Add(new(guard, $"{them.Name} are playing for an interim coach. Players are auditioning for whoever gets the job."));
+            lines.Add(new(guard, $"{ClubNames.Call(them, us)} are playing for an interim coach. Players are auditioning for whoever gets the job."));
         // The world's digest: the last ten days' stories about either club.
         var stories = WorldDigest.Where(d => d.Date >= date.AddDays(-10) && (Mentions(d, them) || Mentions(d, us))).OrderByDescending(d => d.Date).Take(2).ToList();
         foreach (var d in stories) lines.Add(new(host, $"In the news: {d.Title}. {FirstLine(d.Line)}"));
@@ -696,9 +700,9 @@ public sealed partial class GameSession
         int mine = home ? tie.HomeTier : tie.AwayTier, theirs = home ? tie.AwayTier : tie.HomeTier;
         show.ImpactLines.Add(new(num, $"The {NationalCup.Name}'s {NationalCup.Word(tie.Round)}: one game, and the loser is out. Nothing changes in the league table tonight."));
         if (theirs > mine)
-            show.ImpactLines.Add(new(big, $"{us.Name} are the bigger club, and that's the danger: a small gym, a full house, and a side with nothing to lose."));
+            show.ImpactLines.Add(new(big, $"{ClubNames.Call(us, FindTeam(tie.Other(us.Id)))} are the bigger club, and that's the danger: a small gym, a full house, and a side with nothing to lose."));
         else if (theirs < mine)
-            show.ImpactLines.Add(new(big, $"Nobody expects {us.Name} to win this. That's the best kind of night to play."));
+            show.ImpactLines.Add(new(big, $"Nobody expects {ClubNames.Call(us, FindTeam(tie.Other(us.Id)))} to win this. That's the best kind of night to play."));
     }
 
     /// <summary>K48 (run 250): the cup group's table and both sides' stakes, ahead of the league's.</summary>
@@ -722,7 +726,7 @@ public sealed partial class GameSession
         if (series != null)
         {
             show.ImpactLines.Add(new(num, series.Round == "Finals"
-                ? $"Win and {us.Name} are {((series.Higher == us ? series.HigherWins : series.LowerWins) + 1 >= series.WinsNeeded ? "champions" : "one step closer to the title")}."
+                ? $"Win and {ClubNames.Call(us, them)} are {((series.Higher == us ? series.HigherWins : series.LowerWins) + 1 >= series.WinsNeeded ? "champions" : "one step closer to the title")}."
                 : Postseason.IsThirdPlace(series.Round) ? $"The third-place winner takes {Postseason.ThirdPlacePrizeFor(true) / 1_000_000.0:F1} million dollars and a trophy; the runner-up half the money."
                 : SeriesStakes(series, us)));
             return;
@@ -754,8 +758,8 @@ public sealed partial class GameSession
             int ifWin = PlaceAfter(ourDiv, us, them, win: true), ifLose = PlaceAfter(ourDiv, us, them, win: false);
             string zNow = Zone(level, now), zWin = Zone(level, ifWin), zLose = Zone(level, ifLose);
             show.ImpactLines.Add(new(num, ifWin == ifLose
-                ? $"{us.Name} stay {AwardsEngine.Ordinal(now)} in the {us.Division} whatever happens tonight{(zNow != "" ? $", in {ZonePhrase(zNow)}" : "")}."
-                : $"A win puts {us.Name} {AwardsEngine.Ordinal(ifWin)} in the {us.Division}{(zWin != "" ? $", {ZonePhrase(zWin)}" : "")}; a loss leaves them {AwardsEngine.Ordinal(ifLose)}{(zLose != "" ? $", {ZonePhrase(zLose)}" : "")}."));
+                ? $"{ClubNames.Call(us, them)} stay {AwardsEngine.Ordinal(now)} in the {us.Division} whatever happens tonight{(zNow != "" ? $", in {ZonePhrase(zNow)}" : "")}."
+                : $"A win puts {ClubNames.Call(us, them)} {AwardsEngine.Ordinal(ifWin)} in the {us.Division}{(zWin != "" ? $", {ZonePhrase(zWin)}" : "")}; a loss leaves them {AwardsEngine.Ordinal(ifLose)}{(zLose != "" ? $", {ZonePhrase(zLose)}" : "")}."));
             bool sameDivision = them.Division == us.Division && them.Conference == us.Conference;
             if (sameDivision) show.ImpactLines.Add(new(big, "A division game: it counts twice. You win, you take one from the team you're chasing."));
             int gamesLeft = Schedule.Count(g => (g.Home == us || g.Away == us) && !Results.ContainsKey(g.Index));
@@ -781,7 +785,7 @@ public sealed partial class GameSession
             int rank = conf.FindIndex(r => r.Team == us) + 1;
             // H485 (run 375): no conference place before a conference game, nor on a March night.
             bool placed = !InCollege || (table.Has(us) && table[us].Games > 0 && show.MarchRound == "");
-            if (rank > 0 && placed) show.ImpactLines.Add(new(num, $"{us.Name} sit {AwardsEngine.Ordinal(rank)} in the {(InNabl ? us.Conference.ToString() : MyTableName)} table."));
+            if (rank > 0 && placed) show.ImpactLines.Add(new(num, $"{ClubNames.Call(us, them)} sit {AwardsEngine.Ordinal(rank)} in the {(InNabl ? us.Conference.ToString() : MyTableName)} table."));
         }
         if (MyRecord.Games < 5) show.ImpactLines.Add(new(big, Pick(rng, "It's early. Nobody's season is decided in the first two weeks.", "Too early for the standings to mean much, but you don't want to dig a hole.")));
     }
@@ -881,14 +885,15 @@ public sealed partial class GameSession
         int by = Math.Clamp((int)Math.Round(Math.Abs(m)), 1, 25);
         if (voice != "numbers") by = Math.Clamp(by + rng.Next(-1, 3), 1, 25);
         var other = pick == home ? away : home;
+        string Named(Team x) => ClubNames.Call(x, x == home ? away : home);
         string why = voice switch
         {
-            "contrarian" => pick == (margin >= 0 ? away : home) ? $"Everybody's on {other.Name}. I'll take {pick.Name} by {by}." : $"Even I can't fade {pick.Name} tonight. {pick.Abbreviation} by {by}.",
-            "numbers" => $"The model has {pick.Name} by {by}. I don't argue with it.",
-            "big" => pick == home ? $"Home floor, {pick.Name} control the paint. {pick.Abbreviation} by {by}." : $"{pick.Name} are just bigger and tougher. They win on the road by {by}.",
-            "guard" => form[pick].streak >= 3 ? $"{pick.Name} are rolling. Ride the hot team: {pick.Abbreviation} by {by}."
-                     : pick == (margin >= 0 ? away : home) ? $"I'm calling the upset. {pick.Name} by {by}, and you heard it here first." : $"{Possessive(pick.Name)} stars are better. {pick.Abbreviation} by {by}.",
-            _ => hurt[other].Count > hurt[pick].Count ? $"{other.Name} are short-handed. Healthy teams win: {pick.Abbreviation} by {by}." : $"{pick.Name} execute better late. {pick.Abbreviation} by {by}.",
+            "contrarian" => pick == (margin >= 0 ? away : home) ? $"Everybody's on {Named(other)}. I'll take {Named(pick)} by {by}." : $"Even I can't fade {Named(pick)} tonight. {pick.Abbreviation} by {by}.",
+            "numbers" => $"The model has {Named(pick)} by {by}. I don't argue with it.",
+            "big" => pick == home ? $"Home floor, {Named(pick)} control the paint. {pick.Abbreviation} by {by}." : $"{Named(pick)} are just bigger and tougher. They win on the road by {by}.",
+            "guard" => form[pick].streak >= 3 ? $"{Named(pick)} are rolling. Ride the hot team: {pick.Abbreviation} by {by}."
+                     : pick == (margin >= 0 ? away : home) ? $"I'm calling the upset. {Named(pick)} by {by}, and you heard it here first." : $"{Possessive(Named(pick))} stars are better. {pick.Abbreviation} by {by}.",
+            _ => hurt[other].Count > hurt[pick].Count ? $"{Named(other)} are short-handed. Healthy teams win: {pick.Abbreviation} by {by}." : $"{Named(pick)} execute better late. {pick.Abbreviation} by {by}.",
         };
         return (pick, by, why);
     }

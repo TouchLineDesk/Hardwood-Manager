@@ -464,7 +464,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         {
             var opp = next.Opponent;
             var (ts, td) = (read.TheirSystem, read.TheirScheme);
-            BoardTitle = $"Matchup board: {team.Name} vs {opp.Name}";
+            BoardTitle = $"Matchup board: {Hardwood.Core.Presentation.ClubNames.Call(team, opp)} vs {Hardwood.Core.Presentation.ClubNames.Call(opp, team)}";
             double ours = read.Attack(PlannedSystem), theirs = read.Defence(PlannedScheme);
             (_plannedAttack, _plannedDefence) = (ours, theirs);
             BoardNote = BoardNoteFor(read, rotNow, PlannedSystem, PlannedScheme, Lvl);

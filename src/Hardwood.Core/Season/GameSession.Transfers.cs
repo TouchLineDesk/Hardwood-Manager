@@ -314,10 +314,15 @@ public sealed partial class GameSession
         return reply;
     }
 
+    /// <summary>H798 (run 546): the bids for your players you can still answer. One lapses the morning after its last day, before that
+    /// day is played: on Feb 1, the window shut, two January bids still asked for an answer and went through.</summary>
+    public IEnumerable<IncomingBid> OpenBids => IncomingBids.Where(b => b.Expires >= Today);
+
     /// <summary>Accept a bid for one of your players: he talks to them and, if he agrees, leaves.</summary>
     public string AcceptBid(IncomingBid bid)
     {
         if (RosterMovesClosed is { } closed) return closed; // H43 (run 81): a bid left from a job you no longer have
+        if (bid.Expires < Today) { IncomingBids.Remove(bid); return "That bid has lapsed."; }   // H798 (run 546)
         if (SaleBlocked() is { } blocked) return blocked;  // H592 (run 456): no selling below the roster minimum in season
         IncomingBids.Remove(bid);
         var p = HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId);

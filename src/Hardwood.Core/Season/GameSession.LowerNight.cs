@@ -60,12 +60,15 @@ public sealed partial class GameSession
     private static bool PlaysToday(PromotionRace.State r, Team t, Team opp, DateOnly day) => t != opp && t != r.Me.Team
         && r.Comp.Season.Fixtures.Any(f => f.Date == day && f.Stage == CompetitionSeason.RegularSeason && (f.HomeId == t.Id || f.AwayId == t.Id));
 
+    /// <summary>K97 (run 546): another club in tonight's table lines: by its city when it shares a nickname with either side.</summary>
+    private string Rival(Team t, Team opp) => The(t, t != opp && Presentation.ClubNames.Clash(t, opp) ? opp : HumanTeam);
+
     /// <summary>Review (run 494): the clubs still to play tonight whose win would bring them level with you or past you at the
     /// top after your result: ", unless the Herd win too", ", unless one of the clubs chasing wins too", or "".</summary>
     private string TopHedge(PromotionRace.State r, Team opp, DateOnly day, TableAfter a)
     {
         var threats = a.Order.Where(c => c != a.Me && PlaysToday(r, c.Team, opp, day) && (double)(c.W + 1) / (c.W + c.L + 1) >= a.Me.Pct).ToList();
-        return threats.Count == 0 ? "" : threats.Count == 1 ? $", unless {The(threats[0].Team)} win too" : ", unless one of the clubs chasing wins too";
+        return threats.Count == 0 ? "" : threats.Count == 1 ? $", unless {Rival(threats[0].Team, opp)} win too" : ", unless one of the clubs chasing wins too";
     }
 
     /// <summary>Review (run 494): off the bottom only holds if a club stays below you: when every club below you after your
@@ -74,7 +77,7 @@ public sealed partial class GameSession
     {
         var below = a.Order.Where(c => c != a.Me && c.Pct < a.Me.Pct).ToList();
         if (below.Count == 0 || !below.All(c => PlaysToday(r, c.Team, opp, day) && (double)(c.W + 1) / (c.W + c.L + 1) >= a.Me.Pct)) return "";
-        return below.Count == 1 ? $", unless {The(below[0].Team)} win too" : ", unless the clubs below win too";
+        return below.Count == 1 ? $", unless {Rival(below[0].Team, opp)} win too" : ", unless the clubs below win too";
     }
 
     /// <summary>L10: the commentator's lines on the table before the tip (at most two; one when a derby is also told).</summary>
@@ -83,32 +86,32 @@ public sealed partial class GameSession
     internal List<string> TableTipLines(PromotionRace.State r, Team opp, DateOnly day, int most = 2)
     {
         var lines = new List<(int Weight, string Text)>();
-        string us = Cap(The(HumanTeam)), div = $"the {r.Division}", prize = UpPrize(r);
+        string us = Cap(The(HumanTeam, opp)), div = $"the {r.Division}", prize = UpPrize(r);
         var win = After(r, opp, true); var loss = After(r, opp, false);
         string Could(PromotionRace.Club c) => PlaysToday(r, c.Team, opp, day) && c.Team != opp ? " can" : "";
         // The top of the division.
         if (r.UpAlive)
         {
-            if (!r.First && win.Top) lines.Add((3, $"A win tonight puts {The(HumanTeam)} top of {div}{TopHedge(r, opp, day, win)}: {prize}."));
-            else if (!r.First && win.LevelTop) lines.Add((2, $"A win tonight pulls {The(HumanTeam)} level with {The(win.Leader.Team)} at the top of {div}{TopHedge(r, opp, day, win)}."));
+            if (!r.First && win.Top) lines.Add((3, $"A win tonight puts {The(HumanTeam, opp)} top of {div}{TopHedge(r, opp, day, win)}: {prize}."));
+            else if (!r.First && win.LevelTop) lines.Add((2, $"A win tonight pulls {The(HumanTeam, opp)} level with {Rival(win.Leader.Team, opp)} at the top of {div}{TopHedge(r, opp, day, win)}."));
             else if (r.First && r.Back < 0 && !loss.Top)
             {
                 var chaser = loss.Leader;
                 string by = Games(-r.Back);
                 lines.Add((3, loss.LevelTop
-                    ? $"{us} top {div} by {by}. Lose tonight and {The(chaser.Team)}{Could(chaser)} draw level at the top."
-                    : $"{us} top {div} by {by}. Lose tonight and {The(chaser.Team)}{(Could(chaser).Length > 0 ? " can go top with a win" : " go top")}."));
+                    ? $"{us} top {div} by {by}. Lose tonight and {Rival(chaser.Team, opp)}{Could(chaser)} draw level at the top."
+                    : $"{us} top {div} by {by}. Lose tonight and {Rival(chaser.Team, opp)}{(Could(chaser).Length > 0 ? " can go top with a win" : " go top")}."));
             }
             else if (r.First) lines.Add((1, r.Back < 0 ? $"{us} top {div} by {Games(-r.Back)}, and a win keeps them in {prize}." : $"{us} are level at the top of {div}, and a win tonight is worth more than most."));
-            else if (Worth(r)) lines.Add((1, $"{us} are {AwardsEngine.Ordinal(r.Place)} in {div}, {Games(r.Back)} back of {The(r.Leader.Team)}, with {Games(r.Me.Left)} to play."));
+            else if (Worth(r)) lines.Add((1, $"{us} are {AwardsEngine.Ordinal(r.Place)} in {div}, {Games(r.Back)} back of {Rival(r.Leader.Team, opp)}, with {Games(r.Me.Left)} to play."));
         }
         // The bottom (tiers 2–4 send last down).
         if (r.DownAlive)
         {
-            if (r.Bottom && !win.Bottom && !win.LevelBottom) lines.Add((3, $"A win tonight lifts {The(HumanTeam)} off the bottom of {div}{BottomHedge(r, opp, day, win)}, out of the relegation place."));
-            else if (r.Bottom && win.LevelBottom) lines.Add((2, $"A win tonight pulls {The(HumanTeam)} level with {The(win.Last.Team)} at the bottom of {div}."));
-            else if (!r.Bottom && loss.Bottom) lines.Add((3, $"Lose tonight and {The(HumanTeam)} drop to the bottom of {div}, the relegation place."));
-            else if (!r.Bottom && loss.LevelBottom) lines.Add((2, $"Lose tonight and {The(HumanTeam)} are level with {The(loss.Last.Team)} at the bottom of {div}."));
+            if (r.Bottom && !win.Bottom && !win.LevelBottom) lines.Add((3, $"A win tonight lifts {The(HumanTeam, opp)} off the bottom of {div}{BottomHedge(r, opp, day, win)}, out of the relegation place."));
+            else if (r.Bottom && win.LevelBottom) lines.Add((2, $"A win tonight pulls {The(HumanTeam, opp)} level with {Rival(win.Last.Team, opp)} at the bottom of {div}."));
+            else if (!r.Bottom && loss.Bottom) lines.Add((3, $"Lose tonight and {The(HumanTeam, opp)} drop to the bottom of {div}, the relegation place."));
+            else if (!r.Bottom && loss.LevelBottom) lines.Add((2, $"Lose tonight and {The(HumanTeam, opp)} are level with {Rival(loss.Last.Team, opp)} at the bottom of {div}."));
             else if (r.Bottom) lines.Add((1, $"{us} are bottom of {div}, {Games(-r.AboveLast)} from safety, with {Games(r.Me.Left)} to play."));
             else if (Worth(r) && r.AboveLast <= 2) lines.Add((1, $"{us} are {Games(r.AboveLast)} clear of the bottom of {div}, with {Games(r.Me.Left)} to play."));
         }
@@ -124,7 +127,7 @@ public sealed partial class GameSession
     internal string? TableResultLine(PromotionRace.State r, Team opp, bool won, DateOnly day)
     {
         var a = After(r, opp, won);
-        string us = The(HumanTeam), div = $"the {r.Division}";
+        string us = The(HumanTeam, opp), div = $"the {r.Division}";
         string still = TopHedge(r, opp, day, a).Length > 0 ? " for tonight at least" : "";
         if (a.Top && !r.First) return $"That takes {us} top of {div}{still}: {UpPrize(r)}";
         if (a.Top && r.First) return r.Back >= -1.5 ? $"{Cap(us)} stay top of {div}" : null;

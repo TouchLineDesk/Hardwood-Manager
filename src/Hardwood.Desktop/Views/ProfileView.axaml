@@ -96,7 +96,7 @@
           <Border x:Name="HonoursPanel" Classes="recruitCard" Padding="12">
             <StackPanel Spacing="8">
               <TextBlock Text="HONOURS" Classes="drawnHead"/>
-              <TextBlock Text="None yet: titles, finals, Coach of the Year awards and medals with a national team." Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !HasHonours}"/>
+              <TextBlock Text="None yet: titles, cups, finals, Coach of the Year awards and medals with a national team." Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !HasHonours}"/>
               <ItemsControl ItemsSource="{Binding HonourRows}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:HonourRow">
                   <Border Background="#1D222C" CornerRadius="6" Padding="9,7" Margin="0,0,0,6">

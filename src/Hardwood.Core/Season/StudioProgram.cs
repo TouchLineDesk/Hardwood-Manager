@@ -77,8 +77,11 @@ public static class LocalDesk
 public sealed partial class GameSession
 {
     /// <summary>What the local desk calls a club: "Celtics", or the whole name abroad ("Real Madrid").</summary>
-    private string Nick(Team t) => t.Name.Length == 0 || Abroad && MyLevel == 0 && !InCollege ? t.FullName : t.Name;
-    private string The(Team t) => Nick(t) == t.FullName ? t.FullName : $"the {t.Name}";
+    private string Nick(Team t) => t.Name.Length == 0 || Abroad && MyLevel == 0 && !InCollege ? t.FullName : ClubNames.Nick(t);
+    private string The(Team t) => Nick(t) == t.Name && t.Name != t.FullName ? $"the {t.Name}" : Nick(t);
+    /// <summary>K97 (run 546): the same on a night against <paramref name="other"/>: "Brooklyn" and "Long Island" when both are the Nets.</summary>
+    internal string Nick(Team t, Team? other) => ClubNames.Call(t, other) is var n && n != ClubNames.Nick(t) ? n : Nick(t);
+    internal string The(Team t, Team? other) => ClubNames.Call(t, other) is var n && n != ClubNames.Nick(t) ? n : The(t);
 
     /// <summary>The channel and set for one of your games: the game's own national channel, or (a regional night) your club's, home or away.</summary>
     private (BroadcastNight Night, BroadcastPackage Package, bool Local) StudioNight(Team home, Team away, DateOnly date)
@@ -142,7 +145,7 @@ public sealed partial class GameSession
             // Review: after the final, tonight counts (it is recorded on Continue).
             int w = MyRecord.Wins + (won == true && LiveGameCountsInRecord ? 1 : 0), l = MyRecord.Losses + (won == false && LiveGameCountsInRecord ? 1 : 0);
             if (w + l > 0) notes.Add($"Record {w}-{l}");
-            notes.AddRange(MyGames().Where(g => !g.Played && g.Date > date).Take(2).Select((g, i) => $"{(i == 0 ? "Next" : "Then")}: {(g.Neutral ? "v" : g.Home ? "home to" : "at")} {(InCollege ? g.Opponent.City : Nick(g.Opponent))}, {g.Date:ddd MMM d}"));
+            notes.AddRange(MyGames().Where(g => !g.Played && g.Date > date).Take(2).Select((g, i) => $"{(i == 0 ? "Next" : "Then")}: {(g.Neutral ? "v" : g.Home ? "home to" : "at")} {(InCollege ? g.Opponent.City : Nick(g.Opponent, us))}, {g.Date:ddd MMM d}"));
             return ($"{Nick(us).ToUpperInvariant()} NOTEBOOK", notes);
         }
         if (InNabl && Phase == SessionPhase.Postseason)
@@ -238,7 +241,7 @@ public sealed partial class GameSession
         {
             var rows = s.Tape.Where(t => t.Label is "Last 10" or "Top-8 strength" or "Out injured").Select(t => new DeskRow(t.Label, t.Away, t.Home, t.Edge)).ToList();
             double fav = Math.Max(s.HomeChance, 1 - s.HomeChance);
-            string say = fav >= 0.7 ? $"Thirty years on the sideline taught me this: the favourite beats itself. {Cap(The(s.HomeChance >= 0.5 ? s.Home : s.Away))} just have to be boring tonight."
+            string say = fav >= 0.7 ? $"Thirty years on the sideline taught me this: the favourite beats itself. {Cap(s.HomeChance >= 0.5 ? The(s.Home, s.Away) : The(s.Away, s.Home))} just have to be boring tonight."
                 : fav >= 0.58 ? "Thirty years on the sideline: the first five minutes after halftime tell you which coach did his homework."
                 : "Thirty years on the sideline: games like this are decided in the last four minutes, by whoever keeps their composure.";
             all.Add(new("COACH'S CORNER", StudioShow.Coach.Name, rows, new(StudioShow.Coach, say)));
@@ -259,11 +262,11 @@ public sealed partial class GameSession
     private List<DeskBeat> LocalPregame(StudioShow s, IReadOnlyList<DeskRow> matchup, StudioAnalyst host, StudioAnalyst pal)
     {
         var us = HumanTeam; var them = s.Home == us ? s.Away : s.Home; bool atHome = s.Home == us;
-        string we = The(us), they = The(them), rec = atHome ? s.HomeRecord : s.AwayRecord, theirs = atHome ? s.AwayRecord : s.HomeRecord;
+        string we = The(us, them), they = The(them, us), rec = atHome ? s.HomeRecord : s.AwayRecord, theirs = atHome ? s.AwayRecord : s.HomeRecord;
         string R(string r) => r is "" or "0-0" ? "" : $" ({r})";
         var beats = new List<DeskBeat>();
         // Tonight.
-        string title = $"{Nick(us)} {(s.Neutral || atHome ? "v" : "at")} {Nick(them)}";
+        string title = $"{Nick(us, them)} {(s.Neutral || atHome ? "v" : "at")} {Nick(them, us)}";
         string from = s.Neutral ? $"{we}{R(rec)} and {they}{R(theirs)} meet on a neutral floor" : InCollege ? (atHome ? $"{they}{R(theirs)} visit {we}{R(rec)}" : $"{we}{R(rec)} visit {they}{R(theirs)}")   // a program's "city" is its school
             : DerbyOf(us, them) is { SameCity: true } cd ? (atHome ? $"it's {cd.Name}: {they}{R(theirs)} come across town to face {we}{R(rec)}" : $"it's {cd.Name}: {we}{R(rec)} go across town to face {they}{R(theirs)}")   // L2 (run 475, K81): not "in Milwaukee" for a same-city game
             : DerbyOf(us, them) is { SameMetro: true } md ? (atHome ? $"it's {md.Name}: {they}{R(theirs)} make the short trip to face {we}{R(rec)}" : $"it's {md.Name}: {we}{R(rec)} make the short trip to face {they}{R(theirs)}")

@@ -15,7 +15,7 @@ public sealed partial class GameSession
     {
         var h = HeadToHead(opponent);
         if (h.Games == 0) return null;
-        return h.Wins > h.Losses ? $"You lead {d.Name} {h.Wins}-{h.Losses}" : h.Wins < h.Losses ? $"{Cap(The(opponent))} lead {d.Name} {h.Losses}-{h.Wins}"
+        return h.Wins > h.Losses ? $"You lead {d.Name} {h.Wins}-{h.Losses}" : h.Wins < h.Losses ? $"{Cap(The(opponent, HumanTeam))} lead {d.Name} {h.Losses}-{h.Wins}"
             : $"{Cap(d.Name)} is level at {h.Wins}-{h.Losses}";
     }
 
@@ -25,14 +25,14 @@ public sealed partial class GameSession
         var lines = new List<string>();
         if (!Employed || (home != HumanTeam && away != HumanTeam) || DerbyOf(home, away) is not { } d) return lines;
         var opp = home == HumanTeam ? away : home;
-        lines.Add(d.SameCity ? $"It's {d.Name} tonight. {Cap(The(away))} have come across town, and this place is split down the middle."
-            : d.SameMetro ? $"It's {d.Name} tonight. {Cap(The(away))} have made the short trip, and they've brought plenty of their own."
+        lines.Add(d.SameCity ? $"It's {d.Name} tonight. {Cap(The(away, home))} have come across town, and this place is split down the middle."
+            : d.SameMetro ? $"It's {d.Name} tonight. {Cap(The(away, home))} have made the short trip, and they've brought plenty of their own."
             : d.Abroad ? $"It's {d.Name} tonight, the biggest rivalry these two clubs have, and nobody here has forgotten the last one."
             : $"It's {d.Name} tonight: two clubs from one state, and the bragging rights go home with the winner.");
         var h = HeadToHead(opp);
-        lines.Add(h.Games == 0 ? $"The first derby of this coach's time with {The(HumanTeam)}. Nobody here needs telling what it means."
-            : $"{Cap(The(HumanTeam))} are {h.Wins}-{h.Losses} against {The(opp)} in this coach's time here"
-              + (h.LastDate != null ? $", and {(h.LastUs > h.LastThem ? The(HumanTeam) : The(opp))} took the last one, {Math.Max(h.LastUs, h.LastThem)}-{Math.Min(h.LastUs, h.LastThem)}." : "."));
+        lines.Add(h.Games == 0 ? $"The first derby of this coach's time with {The(HumanTeam, opp)}. Nobody here needs telling what it means."
+            : $"{Cap(The(HumanTeam, opp))} are {h.Wins}-{h.Losses} against {The(opp, HumanTeam)} in this coach's time here"
+              + (h.LastDate != null ? $", and {(h.LastUs > h.LastThem ? The(HumanTeam, opp) : The(opp, HumanTeam))} took the last one, {Math.Max(h.LastUs, h.LastThem)}-{Math.Min(h.LastUs, h.LastThem)}." : "."));
         return lines;
     }
 
@@ -42,7 +42,7 @@ public sealed partial class GameSession
         if (!Employed || (home != HumanTeam && away != HumanTeam) || DerbyOf(home, away) is not { } d) return null;
         if (homePts == awayPts) return $"Level at {homePts} in {d.Name}. Twenty-four minutes for the bragging rights.";
         var (lead, by) = homePts > awayPts ? (home, homePts - awayPts) : (away, awayPts - homePts);
-        return $"The second half of {d.Name}, and {The(lead)} lead by {by}. Nobody in this building is sitting down.";
+        return $"The second half of {d.Name}, and {The(lead, lead == home ? away : home)} lead by {by}. Nobody in this building is sitting down.";
     }
 
     /// <summary>Tonight's derby title for the result call and the score bug ("Milwaukee derby"), or null.</summary>

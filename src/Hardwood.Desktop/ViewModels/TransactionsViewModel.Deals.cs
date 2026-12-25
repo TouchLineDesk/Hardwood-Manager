@@ -315,7 +315,7 @@ public sealed partial class TransactionsViewModel
     {
         var s = Session; var squad = Squad();
         Incoming.Clear();
-        foreach (var b in s.IncomingBids.ToList())
+        foreach (var b in s.OpenBids.ToList())
         {
             var p = s.HumanTeam.Roster.FirstOrDefault(x => x.Id == b.PlayerId);
             var from = s.FindTeam(b.FromTeamId);
