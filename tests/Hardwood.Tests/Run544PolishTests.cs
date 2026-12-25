@@ -116,9 +116,25 @@ public class Run544PolishTests
             Assert.Equal(SeasonGoal.Develop, Next(14, false).Goal);
             Assert.Equal(SeasonGoal.Develop, Next(15, true).Goal);   // one short of the number he named
             Assert.DoesNotContain(Demand.MakePlayoffs, Next(14, false).Demands);
+            Assert.True(Next(14, false).TargetWins <= 16 && Next(15, true).TargetWins <= 16, "no more wins than the target just missed");
             if (Next(18, true).Goal > SeasonGoal.Develop) harder++;   // progress made: the goal may rise, as before
         }
         Assert.True(harder > 0);
+    }
+
+    // ---- H807: the season's welcome to a coach without a club
+
+    [Fact]
+    public void Out_of_work_the_welcome_speaks_of_no_game_and_no_rotation()
+    {
+        foreach (bool out_ in new[] { true, false })
+        {
+            var s = GameSession.NewGame(31, 5, savePath: null, outOfWork: out_);
+            string body = s.SeasonWelcomeBody(new SeasonSummary { Season = 2025, ChampionTeamId = 5, RunnerUpTeamId = 6 });
+            _out.WriteLine(body);
+            Assert.Equal(!out_, body.Contains("Your first game is on") && body.Contains("rotation"));
+            Assert.Equal(out_, body.Contains("open jobs are on the Board page"));
+        }
     }
 
     // ---- H803: one verdict for the coach hired in mid-season
@@ -139,6 +155,8 @@ public class Run544PolishTests
         Assert.Contains("is content: your 9-14 fell behind the target's pace (10-13), but it is better than the 3-10 you took over.", better);
         Assert.DoesNotContain("the goal was met, and", better);
         Assert.DoesNotContain("better than", Review(7, 6));
+        var up = new JobState { Current = new Expectations { Season = 2026, Goal = SeasonGoal.Develop, Survive = true, TargetWins = 15 }, Confidence = 70, HiredSeason = 2026, HiredWins = 3, HiredLosses = 10 };
+        Assert.Contains("the goal was met", Board.SeasonReview(up, new Coach(), ctx, league.Teams[0], SeasonGoal.Develop, 12, 24, new Dictionary<int, PlayerSeasonStats>(), new DateOnly(2027, 5, 20), 2026).body);
     }
 
     // ---- H795: the release clause caps what a club asks

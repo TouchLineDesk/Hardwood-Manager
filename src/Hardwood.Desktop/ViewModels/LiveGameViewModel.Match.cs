@@ -386,7 +386,7 @@ public sealed partial class LiveGameViewModel
             if (Hardwood.Core.Season.GameSession.SeriesLateLine(sl, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } late) notes.Add(late);
         }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
-        notes.AddRange(TakeChangeNotes());
+        notes.AddRange(TakeChangeNotes($"{PeriodShort(_scriptPeriod > 0 ? _scriptPeriod : Math.Max(1, _live.Period))} {GameFlow.ClockText(start)}"));
         notes.AddRange(clutchNotes);
         // M5: the calls on the last possession are said as this one starts; this one's are kept for the next.
         var calls = _pendingCalls;

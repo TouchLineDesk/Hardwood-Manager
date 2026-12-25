@@ -149,7 +149,7 @@ public sealed partial class ProfileViewModel
         }
         // H792 (run 544): the national teams you coached are jobs too.
         var nation = s.NationalJobState;
-        if (nation.Code != null) jobs.Add(new JobRow(null, $"{nation.Name} national team · {(nation.Since is { } d ? $"since {d:MMM yyyy}" : "now")}", "current job, beside your club's"));
+        if (nation.Code != null) jobs.Add(new JobRow(null, $"{nation.Name} national team · {(nation.Since is { } d ? $"since {d:MMM yyyy}" : "now")}", !s.Employed ? "current job" : s.InCollege ? "current job, beside your program's" : "current job, beside your club's"));
         foreach (var h in coach.History.AsEnumerable().Reverse())
             jobs.Add(new JobRow(s.FindTeam(h.TeamId) ?? s.World.College?.Program(h.TeamId), $"{h.TeamName} · {JobRecords.Seasons(h)}", $"{h.Ended} · {h.Wins}-{h.Losses} in {JobRecords.Season(h.ToSeason)}"));
         foreach (var x in nation.Past.AsEnumerable().Reverse())

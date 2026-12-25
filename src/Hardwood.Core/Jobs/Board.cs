@@ -714,8 +714,9 @@ public static class Board
         }
         // H806 (run 544): "show progress" is the lowest step, so no place reached falls short of it and the rule on missed goals above
         // never saw it fail. George Mason went 15-16, 15-17 and 14-18, read "the program went backwards", and was asked for March
-        // Madness. A season the review found short of progress, or short of the wins it named, is followed by the same goal.
-        if (ctx.IsCollege && previous is { Goal: SeasonGoal.Develop, Survive: false, Achieved: SeasonGoal.Develop } && (previous.Met == false || previous.Wins < previous.TargetWins) && e.Goal > SeasonGoal.Develop)
+        // Madness. A season the review found short of progress, or short of the wins it named, is followed by the same goal, at no more wins than the target just missed.
+        bool shortOfProgress = ctx.IsCollege && previous is { Goal: SeasonGoal.Develop, Survive: false, Achieved: SeasonGoal.Develop } && (previous.Met == false || previous.Wins < previous.TargetWins);
+        if (shortOfProgress && e.Goal > SeasonGoal.Develop)
         {
             e.Goal = SeasonGoal.Develop;
             e.Demands.Remove(Demand.MakePlayoffs);
@@ -725,6 +726,7 @@ public static class Board
         // wins and a few more, never below a .400 season nor above what the program's rank would ask.
         if (ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && previous.Wins is { } lastRegular)
             e.TargetWins = Math.Min(e.TargetWins, Math.Max(lastRegular + CollegeProgressWins, (int)Math.Round(ctx.SeasonGames * 0.4)));
+        if (shortOfProgress && previous.TargetWins > 0) e.TargetWins = Math.Min(e.TargetWins, previous.TargetWins);
         return e;
     }
 
@@ -1774,7 +1776,7 @@ public static class Board
             : midSeasonHire && !relegated && lateHire && diff < 1 ? $"{owner} won't judge you on this season: you came too late ({mineW}-{mineL}). Board confidence: {job.Confidence:0}/100."
             : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? winsVsTarget >= 0 ? $"{owner} is pleased: the goal was met, and {OwnPace()}."
                 // H803 (run 544): "content: the goal was met, and your 9-14 fell behind the target's pace" said two things at once.
-                : e.Goal == SeasonGoal.Develop && BetterThanFound() ? $"{owner} is content: {OwnPace()}, but it is better than the {job.HiredWins}-{job.HiredLosses} you took over."
+                : e.Goal == SeasonGoal.Develop && !e.Survive && BetterThanFound() ? $"{owner} is content: {OwnPace()}, but it is better than the {job.HiredWins}-{job.HiredLosses} you took over."
                 : $"{owner} is content: the goal was met, though {OwnPace()}."
                 : winsVsTarget >= 0 ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
             // H549 (run 417): a season that went backwards says so, whatever the target did.

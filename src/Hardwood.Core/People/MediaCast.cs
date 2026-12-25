@@ -216,7 +216,7 @@ public static class MediaCast
                     $"There isn't a version of the model that likes this roster. {P} of {of}.")
                 : Say(season, $"{team} project {P}: a middle-of-the-table rotation on paper.",
                     $"{P}. A few close games either way and that number looks silly.",
-                    $"The model sees an average team, and average is {P} this year."),
+                    $"The model has them in the pack, and {P} is where it put them."),
             ColumnVoice.OldSchool => top ? Say(season, $"{team} have the bodies to win it. {P} and I won't lose sleep over it.",
                     $"They know how to play, and they know how to win. {P}.",
                     $"I like how this team goes about its business. {P}, and don't make me regret it.")
@@ -294,7 +294,7 @@ public static class MediaCast
                 "I expected more fight than that."),
             (ColumnVoice.OldSchool, -2) => Say(season, "I said they'd be good. They weren't tough enough to be.",
                 "All that talent and nobody to take a charge.",
-                "I vouched for them. That's the last time for a while."),
+                "I expected a good deal more, and I don't say that about everybody."),
             (ColumnVoice.OldSchool, _) => exact ? Say(season, "Told you so.",
                     "Right on the nose. Forty years of watching will do that.",
                     "You can check the column. I'll wait.")
@@ -303,7 +303,7 @@ public static class MediaCast
                     "A place here, a place there. I'm not sending the column back."),
             (ColumnVoice.Beat, 2) => Say(season, "I'd like my October column back. Nobody in this town saw that coming, me included.",
                 "I have never been so glad to be wrong in print.",
-                "People will talk about this season here for years, and I had it all wrong in October."),
+                "I had it all wrong in October, and I've enjoyed every week of finding out."),
             (ColumnVoice.Beat, 1) => Say(season, "Better than I wrote in October, and I'm glad to say so.",
                 "They gave this town more than I promised it.",
                 "I undersold them, and a few of you have written in to say so."),
@@ -311,8 +311,8 @@ public static class MediaCast
                 "There was a better season in this group than the one we got.",
                 "It got away from them, and I'm still not sure when."),
             (ColumnVoice.Beat, -2) => Say(season, "I believed in this group. The season said otherwise, and the questions start now.",
-                "I told you to get excited. I'm sorry about that.",
-                "This was supposed to be the year. It's going to be a noisy summer."),
+                "I expected a good deal more than this, and so did they.",
+                "Whatever I saw in October, it never turned into wins. It's going to be a noisy summer."),
             (ColumnVoice.Beat, _) => exact ? Say(season, "Just what I wrote in October. This town knew what it had.",
                     "I called it to the place, and I'll be hard to live with for a week.",
                     "October's column holds up word for word.")
@@ -321,7 +321,7 @@ public static class MediaCast
                     "Near enough to October's guess, though it felt like a longer road than that."),
             (_, 2) => Say(season, $"One of the stories of the season in the {table}.",
                 "I didn't give them enough credit, and they reminded me of it all season.",
-                "The best coaching jobs are the ones none of us predicted."),
+                "The best coaching jobs are the ones I don't see coming."),
             (_, 1) => Say(season, "A step ahead of where I had them.",
                 $"They made up ground in the {table} that I didn't expect.",
                 "A better program than I gave them credit for in the autumn."),

@@ -120,7 +120,7 @@ public sealed partial class LiveGameViewModel
     }
 
     /// <summary>What both benches changed since the last possession, as commentary lines (said as the next one starts).</summary>
-    private List<string> TakeChangeNotes()
+    private List<string> TakeChangeNotes(string clock)
     {
         var notes = new List<string>();
         if (_homeSnap == null || _awaySnap == null) InitShouts();
@@ -133,7 +133,7 @@ public sealed partial class LiveGameViewModel
             if (TacticSnapshot.Line(Short(team), said) is { } line)
             {
                 notes.Add(line);
-                Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {line}");
+                Log.Insert(0, $"{clock}  >> {line}");   // H811: as the trip about to be shown starts
             }
             if (home) _homeSnap = now; else _awaySnap = now;
         }
