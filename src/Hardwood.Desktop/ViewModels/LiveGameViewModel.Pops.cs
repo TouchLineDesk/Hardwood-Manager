@@ -16,6 +16,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>How long a pop-up stays, and how long before a less important one may replace it.</summary>
     public static readonly TimeSpan PopHold = TimeSpan.FromSeconds(4), PopFresh = TimeSpan.FromSeconds(1.5);
 
+    private static readonly Avalonia.Media.Immutable.ImmutableSolidColorBrush PopGold = new(0xFFF2B632);
     private readonly BugPops _pops = new();
     private BugPop? _pendingPop;
     private DateTime _popShownAt, _popUntil;
@@ -32,6 +33,8 @@ public sealed partial class LiveGameViewModel
     public string PopSub => Pop?.Sub ?? "";
     [ObservableProperty] private IBrush _popFill = Brushes.Black;
     [ObservableProperty] private IBrush _popInk = Brushes.White;
+    /// <summary>Run 544: gold, or the headline's ink on a club colour gold doesn't read on (the Spurs' silver).</summary>
+    [ObservableProperty] private IBrush _popKickerInk = Brushes.White;
     /// <summary>Counts the replay wipes asked for; the view plays one each time it moves.</summary>
     [ObservableProperty] private int _wipeTick;
     [ObservableProperty] private IBrush _wipeA = Brushes.Black;
@@ -48,6 +51,7 @@ public sealed partial class LiveGameViewModel
         var team = p.Home ? HomeTeam : AwayTeam;
         var (fill, ink, _, _) = GameNightViewModel.Colours(team);
         PopFill = fill; PopInk = ink;
+        PopKickerInk = fill is ISolidColorBrush f && ThemeService.Contrast(f.Color, PopGold.Color) >= 3 ? PopGold : ink;
         Pop = p; PopUp = true; _popShownAt = t; _popUntil = t + PopHold;
         PopsForTest.Add(p);
         // Review: the pop goes when its time is up whether or not the frames run (paused, Step, a break).

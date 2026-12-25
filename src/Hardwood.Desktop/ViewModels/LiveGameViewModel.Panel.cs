@@ -106,7 +106,10 @@ public sealed partial class LiveGameViewModel
         : !IsNationalGame && !CollegeGameNow && Session.TableChip(HomeTeam, AwayTeam) is { Length: > 0 } chip ? $"{Night.Slot} · {chip}"   // L10 (run 494): your place in the division
         : Night.Slot;
     public string NetworkTip => $"{Look.Name} · {(Night.OnNationalTv ? "national TV" : Night.Small ? "the club's own stream" : "regional TV")}";
-    public IBrush HomeInk => new SolidColorBrush(ThemeService.ReadableOn(HomeKit, Colors.White));
+    /// <summary>H805 (run 544): the ink for the colour it is printed on, the club's own (<see cref="HomeBrush"/>). It was picked for
+    /// the kit, which turns dark for a light club: the Spurs' score was white on their silver.</summary>
+    public IBrush HomeInk => new SolidColorBrush(BugInkOn(HomeTeam.PrimaryColor));
+    public static Color BugInkOn(string background) => ThemeService.ReadableOn(Color.Parse(background), Colors.White);
     /// <summary>H462 (run 373): white, like the away score: a club's blue or grey didn't read on the dark box.</summary>
     public IBrush AwayInk => Brushes.White;
     /// <summary>H460 (run 373): a surname, with an initial (or the first name) when someone shares it; K76 (run 467): over

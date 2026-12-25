@@ -126,7 +126,10 @@ public static class TransferMarket
         if (bid >= ask) return new(BidAnswer.Accepted, bid, $"{seller.FullName} accept your bid of ${bid / 1e6:F2}M for {p.Name}.");
         var stance = Stance(p, seller);
         if (bid >= ask * (stance.Stance == TransferStance.WontSell ? 0.85 : 0.75))
-            return new(BidAnswer.Countered, ask, $"{seller.FullName} want more for {p.Name}: they'd sell for ${ask / 1e6:F2}M.");
+            // H795 (run 544): they can't refuse his release clause, so they never ask for more than it.
+            return clause > 0 && ask >= clause
+                ? new(BidAnswer.Countered, clause, $"{seller.FullName} want more for {p.Name}: his release clause is ${clause / 1e6:F2}M, and they can't refuse that.")
+                : new(BidAnswer.Countered, ask, $"{seller.FullName} want more for {p.Name}: they'd sell for ${ask / 1e6:F2}M.");
         return new(BidAnswer.Rejected, ask, $"{seller.FullName} reject the bid out of hand. {p.Name} isn't leaving for that.");
     }
 

@@ -8,6 +8,9 @@ namespace Hardwood.Desktop.Views;
 
 public partial class ScheduleView : UserControl
 {
+    /// <summary>H812 (run 544): the least width the title and its record keep beside the tabs.</summary>
+    public const double HeadNeed = 420;
+
     public ScheduleView()
     {
         InitializeComponent();
@@ -51,6 +54,8 @@ public partial class ScheduleView : UserControl
         };
         // The tiles exist only once the list is laid out: reveal again then (the first visit, and back from a box score).
         GameTiles.Loaded += (_, _) => { if (DataContext is ScheduleViewModel vm) Reveal(vm); };
+        // The season's line reads on one or two lines, or the tabs and the button go under it.
+        Controls.Reflow.Watch(Head, HeadText, HeadTools, leftNeed: () => HeadNeed);
         // Tiles need room for two side by side; the table for every column.
         var reflow = Controls.Reflow.Watch(Page, Results, SideScroll,
             leftNeed: () => DataContext is ScheduleViewModel { ShowCards: true } ? 2 * (204 + 14) + 20 : Controls.Reflow.TableWidth(games));

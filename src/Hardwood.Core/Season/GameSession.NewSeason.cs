@@ -72,8 +72,7 @@ public sealed partial class GameSession
         var last = League.History.Last();
         if (InCollege && Employed) Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}", CollegeSeasonWelcomeBody(), "Board"); // K26 (run 179)
         else
-        Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}",
-            ChampionsLine(last) + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + " Review your rotation before the first game.", "Board");
+        Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}", SeasonWelcomeBody(last), "Board");
         // Money news for your club (critic review, Nov 10): parachute payments and the debt embargo.
         var m = HumanTeam.Money;
         if (Employed && m.Embargo)
@@ -85,6 +84,12 @@ public sealed partial class GameSession
             Post("Parachute payment", ParachuteNote(m) + (FirstParachuteYear(m) ? " The relegation wage cut has brought every contract down to the new league's scale (never below half)." : "")
                 + " Use the time to bring the payroll down to what this league pays.", "Board");
     }
+
+    /// <summary>The season Welcome outside college. H807 (run 544): out of work, the next game on the schedule is his old club's, and
+    /// there is no rotation to review.</summary>
+    public string SeasonWelcomeBody(SeasonSummary last) => !Employed
+        ? $"{ChampionsLine(last)}Opening night is {OpeningNight:MMM d}. You start the season without a club: open jobs are on the Board page."
+        : ChampionsLine(last) + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + " Review your rotation before the first game.";
 
     /// <summary>H296 (run 381): the season Welcome's champions are your own league's: the NBA's in the NBA and its pyramid,
     /// your league's abroad (none named before it has finished a season). H669 (run 480): the pyramid's tiers 2-5 name their own
