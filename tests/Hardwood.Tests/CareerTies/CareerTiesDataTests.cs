@@ -94,7 +94,8 @@ public class CareerTiesDataTests
                 Assert.Equal(cw.OriginOf(x.p.Id)!.State, tie.State);
                 Assert.Null(tie.To);
             });
-            var seniors = rostered.Where(x => cw.ClassYearOf(x.p, s.Today)?.Final == true).ToList();
+            // H813: Americans only: a player from abroad keeps his country as his home, not a state.
+            var seniors = rostered.Where(x => x.p.Nationality == "USA" && cw.ClassYearOf(x.p, s.Today)?.Final == true).ToList();
             Assert.NotEmpty(seniors);
             var watched = seniors.Take(40).ToDictionary(x => x.p.Id, x => (State: cw.OriginOf(x.p.Id)!.State, Program: x.t));
 

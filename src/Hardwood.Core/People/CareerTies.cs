@@ -93,6 +93,7 @@ public static class CareerTies
         Team? now = college?.Programs.FirstOrDefault(t => t.Roster.Contains(p));
 
         string? state = origin?.State is { Length: > 0 } o ? o : tie?.State is { Length: > 0 } ts ? ts : null;
+        if (!us) state = null;   // H813: a recruit from abroad came through an American school; his home is his country
         bool known = state != null;
         if (state == null && us && !isReal) state = HashedState(p.Id);
 

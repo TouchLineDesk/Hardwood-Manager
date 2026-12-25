@@ -90,8 +90,8 @@ public static class PlayerStories
     public static string StarWord(int stars) => stars switch { 5 => "five", 4 => "four", 3 => "three", _ => "two" };
 
     /// <summary>"From Ohio · a four-star recruit, No. 57 in the class of 2027", for his player page.</summary>
-    public static string OriginLine(PlayerOrigin o, bool walkOn) =>
-        $"From {CollegeWorld.StateName(o.State)} · " + (walkOn ? "a walk-on" : RecruitText(o));
+    public static string OriginLine(Player p, PlayerOrigin o, bool walkOn) =>
+        $"From {InternationalRecruits.From(p, o.State)} · " + (walkOn ? "a walk-on" : RecruitText(o));
 
     private static string Line(StatLine st) => $"{st.Ppg:F1} points, {st.Rpg:F1} rebounds and {st.Apg:F1} assists a game over {st.G} games";
 
@@ -109,7 +109,7 @@ public static class PlayerStories
                 + (leadsTeam ? ", the team's best." : ".")
                 + (o != null && !walkOn ? $" He came in as {RecruitText(o)}." : "")
                 + " The staff say he's only getting started.");
-        if (o != null && o.State.Length > 0 && o.State == CollegeWorld.HomeState(t) && (st.Gs >= MinGames || st.Ppg >= HometownPpg))
+        if (o != null && p.Nationality == "USA" && o.State.Length > 0 && o.State == CollegeWorld.HomeState(t) && (st.Gs >= MinGames || st.Ppg >= HometownPpg))
             yield return ("hometown", $"The hometown hero: {p.Name}",
                 $"{p.Name} grew up in {CollegeWorld.StateName(o.State)} and stayed home to play for {school}. "
                 + (st.Gs >= MinGames ? $"He has started {st.Gs} games" : $"He's scoring {st.Ppg:F1} a game")
@@ -131,7 +131,7 @@ public static class PlayerStories
         if (o == null || honours.Count == 0 || (o.Stars > 3 && !walkOn)) return null;
         string who = walkOn ? "a walk-on" : RecruitText(o);
         return ("overlooked", $"The one they overlooked: {p.Name}",
-            $"{p.Name} came to {t.FullName} as {who} from {CollegeWorld.StateName(o.State)}. This season: {string.Join("; ", honours)}. "
+            $"{p.Name} came to {t.FullName} as {who} from {InternationalRecruits.From(p, o.State)}. This season: {string.Join("; ", honours)}. "
             + "Plenty of programs passed on him. They won't forget the name now.");
     }
 

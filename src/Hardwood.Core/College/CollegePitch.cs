@@ -84,7 +84,7 @@ public sealed partial class CollegeWorld
         int crowd = board.AtPosition.GetValueOrDefault((t.Id, p.PrimaryPosition));
         return k switch
         {
-            RecruitPriority.Home => near >= 14 ? $"you're in his home state, {StateName(r.State)}"
+            RecruitPriority.Home => near >= 14 ? p.Nationality == "USA" ? $"you're in his home state, {StateName(r.State)}" : $"you're in the state where he goes to school, {StateName(r.State)}"
                 : near > 0 ? $"{StateName(home)} is in his region" : $"{StateName(home)} is a long way from {StateName(r.State)}",
             RecruitPriority.Prestige => $"your prestige is {prestige:0}; a big name is {PrestigeTrue:0}+",
             // H585 (run 438): the truth reads the program's rating (its results over recent seasons), not this season's record,

@@ -25,10 +25,10 @@ public class CareerPathTests
     }
 
     /// <summary>A coach at the NBA club with the lowest standing as a job, so most others are a step up.</summary>
-    private static GameSession WeakNbaCareer(ulong seed, string? path, double reputation = 95)
+    private static GameSession WeakNbaCareer(ulong seed, string? path, double reputation = 95, int fromBottom = 0)
     {
         var probe = GameSession.NewGame(seed, 1, null);
-        var weakest = probe.League.Teams.OrderBy(t => probe.JobPrestige(t)).First().Id;
+        var weakest = probe.League.Teams.OrderBy(t => probe.JobPrestige(t)).Skip(fromBottom).First().Id;
         var coach = new Coach { FirstName = "Danny", LastName = "Garrett", Background = CoachBackground.ExPro, Licence = CoachLicence.Pro, Reputation = reputation };
         return GameSession.NewGame(seed, weakest, path, coach: coach);
     }
@@ -179,14 +179,19 @@ public class CareerPathTests
     [Fact]
     public void A_career_that_beats_expectations_gets_offers_in_the_summer_and_climbs()
     {
-        // Run 508 (H571): seed 2026, not 31. With your assistant's rest nights seed 31's weakest club now stays up through the
-        // promotion playoff, and a club saved by the playoff is never "beating expectations" (H385), whatever the target.
-        var s = WeakNbaCareer(2026, null);
-        var start = s.HumanTeam;
-        // U2 (run 478): the college carousel turns the night of the national final, before the NBA's postseason.
-        var collegeCoaches = s.World.College!.Programs.ToDictionary(p => p.Id, p => p.CoachName);
-        int guard = 0;
-        while (s.Phase != SessionPhase.Postseason && s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+        // A lower club that didn't end last in its division: one that did and was saved by the promotion playoff is never "beating
+        // expectations" (H385), whatever the target. The weakest club made this test hang on that one series (run 508 moved the
+        // seed for it; H813's call-ups abroad moved the cup draw, and the series with it), so the test looks for the club it needs.
+        GameSession s; Team start; Dictionary<int, string?> collegeCoaches; int guard; int up = 8;
+        do
+        {
+            s = WeakNbaCareer(2026, null, fromBottom: up);
+            start = s.HumanTeam;
+            // U2 (run 478): the college carousel turns the night of the national final, before the NBA's postseason.
+            collegeCoaches = s.World.College!.Programs.ToDictionary(p => p.Id, p => (string?)p.CoachName);
+            guard = 0;
+            while (s.Phase != SessionPhase.Postseason && s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
+        } while (s.Standings.All().Last(r => r.Team.Division == start.Division).Team == start && (up += 2) <= 14);
         s.Job.Current!.TargetWins = 0; // whatever the record, he beat it
         while (s.Phase != SessionPhase.Offseason && guard++ < 600) s.AdvanceDay();
         Assert.Equal(SessionPhase.Offseason, s.Phase);

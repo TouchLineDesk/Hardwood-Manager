@@ -48,8 +48,11 @@ public class Run326SummerTournamentTests
         Assert.Equal(f.Away, stop.NextAway!.Abbreviation);
         Assert.Equal("World Cup 2027", stop.Title);
 
-        // Your result, the opposite of the engine's: only that pairing changes in the group stage.
+        // Your result, the opposite of the engine's: only that pairing changes in the group stage, and what the man-by-man minutes
+        // of it carry into: this made-up result has none, so your opponent's men are fresher in their own later games (S3 part 3).
         bool homeWon = first.HomePts > first.AwayPts;
+        string opponent = f.Home == code ? f.Away : f.Home;
+        int others = 0;
         var mine = Fake(f, homeWon ? 60 : 99, homeWon ? 99 : 60);
         var played = WorldCup.Play(s, 2027, null, new CoachedPlay { Code = code, Key = "WC2027", Games = new[] { mine } })!;
         var groups = played.Games.Where(g => g.Round.StartsWith("Group ")).ToList();
@@ -58,8 +61,9 @@ public class Run326SummerTournamentTests
         {
             Assert.Equal((a.Round, a.Home, a.Away), (b.Round, b.Home, b.Away));
             if (a.Home == f.Home && a.Away == f.Away) Assert.Equal((mine.HomePts, mine.AwayPts), (b.HomePts, b.AwayPts));
-            else if (a.Home != code && a.Away != code) Assert.Equal(a, b);
+            else if (a.Home != code && a.Away != code && a.Home != opponent && a.Away != opponent) { Assert.Equal(a, b); others++; }
         }
+        Assert.Equal(48 - 5, others); // all 48 but your three games and your opponent's other two
 
         // With that result kept, the next stop is your second game.
         var stop2 = new CoachedPlay { Code = code, Key = "WC2027", Games = new[] { mine }, StopAtNext = true };

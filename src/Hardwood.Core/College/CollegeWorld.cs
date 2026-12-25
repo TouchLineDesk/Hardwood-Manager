@@ -471,7 +471,9 @@ public sealed partial class CollegeWorld
     {
         int g = destined ?? DestinedAbility(rng, Math.Min(1, BasePrograms / (double)Math.Max(1, Programs.Count)), GoodScale);
         int ca = Math.Max(20, (int)Math.Round(g * Share(age) + rng.NextGaussian(0, 2)));
-        var p = gen.Generate((Position)rng.Next(0, 5), ca, age, on, Heritages.All.First(h => h.Key == "us"), "USA");
+        // H813: part of every class is from abroad. The top band is the only one drawn with its potential.
+        var (heritage, nation) = InternationalRecruits.Pick(rng.Seed, gen.NextId, on.Year + EnrollAge - age, top: potential != null);
+        var p = gen.Generate((Position)rng.Next(0, 5), ca, age, on, heritage, nation);
         p.PotentialAbility = potential is { } pa ? Math.Max(ca, pa)
             : Math.Max(ca, g + (int)Math.Round(Math.Max(0, rng.NextGaussian(g >= 100 ? 10 : 5, 6))));
         Destined[p.Id] = g;
