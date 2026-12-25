@@ -40,7 +40,8 @@ public sealed partial class LiveGameViewModel
     private void PlayChoices(List<QuickChoice> rows, FloorSide us, FloorSide them)
     {
         double read = _live.PlayRead(Us);
-        LiveAdvice.PlayGain Gain(CalledPlay p, Player m) => LiveAdvice.Play(us, them, p, m, read, _live.Config, _live.Rules.OneAndOne);
+        var bench = new LiveAdvice.PlayBench(us, them, _live.Config, _live.Rules.OneAndOne);
+        LiveAdvice.PlayGain Gain(CalledPlay p, Player m) => bench.Gain(p, m, read);
         string Why(LiveAdvice.PlayGain g) => PlayWhy(g, g.Guard is { } d ? Nm(d) : null, TheirScheme(them.Tactic.Scheme), read);
         if (Explain)
             QuickNote = read >= 0.5 ? "They remember your last calls, so another one so soon is worth less. Let a few trips go by."
