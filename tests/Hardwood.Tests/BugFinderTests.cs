@@ -24,7 +24,7 @@ namespace Hardwood.Tests;
 /// HW_BUGFINDER_KEEP_NATION=1 never presses the International page's "Step down", so a national job reaches the summer;
 /// HW_BUGFINDER_SEASONS sets how many seasons each plays (default 1); HW_BUGFINDER_SEED plays them all on one seed;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
-/// "live game" adds the live court and its box score tab, mid-game and at the final; "nation" shoots Squad, Tactics and Rotation
+/// "live game" adds the live court and its box score tab, mid-game and at the final, and the match screen's views and tabs; "nation" shoots Squad, Tactics and Rotation
 /// with a national job's flag on, which every sweep now also visits; "mid-March" shoots the sweep on the first day from Mar 15,
 /// after Selection Sunday, each season; "deadline day" shoots a pro career's trade deadline; "after the Final Four" shoots a
 /// college career's first day from Apr 9; "during the Finals" shoots an NBA career with the Finals one to three games in;
@@ -355,6 +355,7 @@ public class BugFinderTests
         QuickControls(live, window, bf, L);
         // The 2D tracker and the live box score (v0.98.0): step into the game, then look at the court and the box tab.
         LiveTracker(live, window, bf, 60, "mid-game");
+        MatchFrame(live, window, bf);
         var sim = Find(window, "Sim to end");
         if (sim == null) { bf.Add("dead end", "Live game", "no Sim to end button", true); live.SimToEnd(); }
         else Click(sim);
@@ -376,6 +377,64 @@ public class BugFinderTests
         if (vm.InLiveGame) { bf.Add("dead end", "Live game", "still in the live game after Continue (the sidebar stays locked)", true); vm.InLiveGame = false; }
         vm.Navigate("Home");
         L($"live game played: {vm.Session!.MyRecord.Wins}-{vm.Session.MyRecord.Losses}");
+    }
+
+    /// <summary>Hunt 109: run 542's match screen: every panel folded and opened by its own button, the views, the tabs, the filters
+    /// and every shout on and off, mid-game. Checks that each press does what it says, that a cancelled shout puts the tactics back,
+    /// and that nothing is ahead of the scoreboard. Tour shots (with "live game"): "live game Coach view" and so on.</summary>
+    private static void MatchFrame(LiveGameViewModel live, MainWindow window, BugFinder bf)
+    {
+        const string page = "Match screen";
+        bool Press(string name)
+        {
+            if (Named(window, name) is not { } b) { bf.Add("dead end", page, $"no {name} on screen", true); return false; }
+            Click(b); bf.Settle(); return true;
+        }
+        void Check(bool ok, string what) { if (!ok) bf.Add("no feedback", page, what, true); }
+        var before = live.Layout;
+        try
+        {
+            if (live.Complete || live.BoardUp || live.ShowBreak) { bf.Log?.Invoke($"match frame not pressed: the game is {(live.Complete ? "over" : "at a break")}"); return; }
+            foreach (var (view, name, on) in new (string, string, Func<bool>)[] { ("Full court", "CourtViewButton", () => live.IsFullCourt), ("Coach", "CoachViewButton", () => live.IsCoach) })
+            {
+                if (Press(name)) Check(on(), $"\"{view}\" didn't set the view");
+                bf.Scan(page, $"live game {view} view"); bf.Tour($"Match {view}", $"live game {view} view");
+            }
+            // On a page too narrow for both side panels only one shows: open the one that waits as its tab first.
+            if (live.RailFolded && Press("OpenRail")) Check(live.RailShown, "Shouts didn't open the shouts");
+            if (Press("FoldRail")) Check(live.RailFolded, "Fold left the shouts open");
+            if (live.PanelFolded && Press("OpenPanel")) Check(live.PanelShown, "Players didn't open the players' panel");
+            if (Press("FoldPanel")) Check(live.PanelFolded, "the fold button left the players' panel open");
+            if (Press("FoldControls")) Check(live.ControlsFolded, "Hide left the controls open");
+            if (Press("OpenControls")) Check(live.ControlsShown, "Controls didn't bring the controls back");
+            if (Press("SaveViewButton")) Check(live.IsMine, "\"Save view\" didn't make this layout My view");
+            if (Press("BroadcastViewButton")) { Check(live.IsBroadcast, "\"Broadcast\" didn't set the view"); bf.Scan(page, "live game Broadcast view"); bf.Tour("Match Broadcast", "live game Broadcast view"); }
+            // Broadcast folds the controls, and the views' buttons stay on the bar above the court.
+            if (Press("MyViewButton")) Check(live.IsMine, "\"My view\" didn't bring the saved layout back");
+            if (Press("CoachViewButton") && live.PanelFolded) Press("OpenPanel");
+            foreach (var (tab, on) in new (string, Func<bool>)[] { ("MatchupsTab", () => live.IsMatchups), ("TheirsTab", () => live.IsTheirs), ("SubsTab", () => live.IsSubs) })
+            {
+                if (Press(tab)) Check(on(), $"{tab} didn't open");
+                bf.Scan(page, $"live game {tab}"); bf.Tour($"Match {tab}", $"live game {tab}");
+            }
+            if (live.OurFive.Count != 5 || live.TheirFive.Count != 5) bf.Add("wrong number", page, $"{live.OurFive.Count} of ours and {live.TheirFive.Count} of theirs on the floor", true);
+            // Every filter off and on again: the court must draw without an error.
+            foreach (var f in live.Filters.ToList()) { bool was = f.On; f.On = !was; bf.Settle(); Check(live.Marks.HasFlag(f.Mark) == !was, $"the {f.Label} filter didn't change the court"); f.On = was; }
+            // Every shout on and off again: it says so, and the tactics are as they were.
+            if (live.RailFolded) Press("OpenRail");
+            foreach (var row in live.ShoutRows.ToList())
+            {
+                var was = Hardwood.Core.Presentation.TacticSnapshot.Of(live.Us.Tactic);
+                live.ToggleShoutCommand.Execute(row.Key); bf.Settle();
+                Check(row.IsOn, $"the shout \"{row.Label}\" didn't go on");
+                Check(row.Plus.Length > 0 && row.Minus.Length > 0, $"the shout \"{row.Label}\" doesn't say what it gives and costs");
+                live.ToggleShoutCommand.Execute(row.Key); bf.Settle();
+                if (Hardwood.Core.Presentation.TacticSnapshot.Of(live.Us.Tactic) != was) bf.Add("wrong number", page, $"\"{row.Label}\" on and off left the tactics changed", true);
+            }
+            if (Hardwood.Desktop.Controls.MatchCourt.LastRenderError is { } err) bf.Add("crash", page, $"the court: {err}", true);
+        }
+        catch (Exception ex) { bf.Add("crash", page, (ex.InnerException ?? ex).Message, true); }
+        finally { live.Layout = before; bf.Settle(); }
     }
 
     /// <summary>A visible button by its name.</summary>
