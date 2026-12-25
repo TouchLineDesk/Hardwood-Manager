@@ -818,7 +818,7 @@ public static class PossessionChoreographer
         // A whistle at 0:00 with a shot still to come (the engine plays on) leaves that shot a moment.
         double ReleaseClock(int i, double from) => ev[i].Kind == PlayKind.Shot && EndsThePeriod(ev, i)
             ? Math.Max(ev[i].Clock, Math.Min(ReleaseShare * Engine.LiveBall.Flight(ev[i].Zone, ev[i].Blocked), 0.45 * from))
-            : ev[i].Kind == PlayKind.Foul && ev.Skip(i + 1).Any(x => x.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal)
+            : ev[i].Kind == PlayKind.Foul && ev.Skip(i + 1).Any(x => x.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal or PlayKind.Foul)
                 ? Math.Max(ev[i].Clock, Math.Min(2.5, 0.5 * from)) : ev[i].Clock;
         int firstAt = firstBall == null ? -1 : ev.TakeWhile(e => !ReferenceEquals(e, firstBall)).Count();
         double D = Math.Max(0, input.StartClock - (firstBall == null ? input.EndClock : ReleaseClock(firstAt, input.StartClock)));
@@ -836,9 +836,10 @@ public static class PossessionChoreographer
         // up with the clock stopped and it starts on the catch; after a rebound or a steal the ball goes straight up the floor,
         // and a man who can't get to his spot in time throws it up from where he is. These trips were drawn whole (a walk-up, a
         // pass and a shot in up to 12 s) while the clock crawled through its last second.
+        bool dead0 = input.Timeout || input.How != PossessionStart.AfterStop;
         bool lastTrip = input.ShowStoppages && input.Start != null && firstBall is { Kind: PlayKind.Shot } && input.How != PossessionStart.PeriodStart
-            && input.StartClock <= LastSeconds && ev.Any(e => e.Kind == PlayKind.PeriodEnd);
-        bool lastSet = lastTrip && (input.Timeout || input.How != PossessionStart.AfterStop);
+            && input.StartClock <= (dead0 ? LastSet : LastSeconds) && ev.Any(e => e.Kind == PlayKind.PeriodEnd);
+        bool lastSet = lastTrip && dead0;
         c.LastPlay = lastTrip;
         int lastShooter = lastTrip ? Slot(firstBall!.Actor) : -1, lastPasser = lastTrip && firstBall!.Made ? Slot(firstBall.Other) : -1;
         bool direct = lastPasser < 0 || D < DirectSeconds;   // the inbound goes straight to the shooter
@@ -1036,8 +1037,13 @@ public static class PossessionChoreographer
                 if (quick) pushOn.Add(handler);
             }
             // K93: the last seconds are said as such, as they set up (or as the ball goes up the floor).
-            if (lastTrip) c.Lines.Add(new(sayAt + NoteTime * said.Count, input.StartClock < 1 ? $"Less than a second left, {offName} ball"
-                : Vary(input.Index, $"{CrunchCalls.TimeLeft(input.StartClock)} left, {offName} ball", $"{offName} have {CrunchCalls.TimeLeft(input.StartClock)}"), false));
+            // With the clock as the bug shows it; left out when the benches' lines would push it onto the shot (review).
+            if (lastTrip)
+            {
+                double says = sayAt + NoteTime * said.Count;
+                string left = Engine.GameFlow.ClockText(input.StartClock);
+                if (says < lead + D - 0.4) c.Lines.Add(new(says, Vary(input.Index, $"{left} seconds left, {offName} ball", $"{offName} have {left} seconds"), false));
+            }
             else c.Lines.Add(new(Math.Max(lead, sayAt + NoteTime * said.Count), input.How switch
             {
                 // K25 (run 174): the same walk-up said three ways (by the possession's number, never the random stream),
@@ -1186,10 +1192,10 @@ public static class PossessionChoreographer
                     int has = c.Ball.Count > 0 && c.Ball[^1] is { Mode: BallMode.Held or BallMode.Pass } hb ? (hb.Mode == BallMode.Held ? hb.Holder : hb.To) : handler;
                     if (has < 0 || has / 5 != offBase / 5) has = handler;
                     var spot = lastSet ? lastSpot : ShotSpot(e.Zone, bx, rng, cur[target]);
-                    bool three = e.Zone.IsThree();
-                    if (!lastSet && !e.Blocked && (three || !e.Made) && Motion.TimeFor(cur[target], spot) > D + 0.5)
+                    if (!lastSet && !e.Blocked && e.Zone == ShotZone.AboveBreakThree && Motion.TimeFor(cur[target], spot) > D + 0.5)
                     {
-                        // He can't get there: a heave from as far as he gets (a two that went in is never moved out).
+                        // He can't get there: a heave from as far as he gets (review: a three from up top only. A two or a corner three
+                        // is taken where the box score has it, and the clock waits the moment that needs).
                         var launch = Toward(cur[target], spot, Math.Max(0, D - 0.3) * Motion.Push);
                         spot = launch.DistanceTo(rim) < HeaveFrom ? Toward(rim, launch, HeaveFrom) : launch.Clamp();
                         c.Heave = true;
@@ -2346,10 +2352,10 @@ public static class PossessionChoreographer
         return before <= 0 && before + worth >= -CrunchCalls.OnePossession;
     }
 
-    /// <summary>K93: how long a period's last trip may have to be played as its last seconds; under how many the inbound goes
+    /// <summary>K93: how long a period's last trip may have to be played as its last seconds (on the run; from a dead ball); under how many the inbound goes
     /// straight to the shooter; how fast the ten jog to their places (ft/s); how fast a long pass and a heave fly (ft/s); the
     /// nearest a heave is thrown from (ft); and the share of its flight a last shot has left on the clock when it goes.</summary>
-    public const double LastSeconds = 6, DirectSeconds = 2.2, LastPlayJog = 13, LongPass = 60, HeaveSpeed = 38, HeaveFrom = 26, ReleaseShare = 0.6;
+    public const double LastSeconds = 6, LastSet = 8, DirectSeconds = 2.2, LastPlayJog = 13, LongPass = 60, HeaveSpeed = 38, HeaveFrom = 26, ReleaseShare = 0.6;
 
     /// <summary>Where a heave came from, by its distance from the rim.</summary>
     public static string HeavePlace(double feet) => feet >= 50 ? "his own half" : feet >= 38 ? "half court" : "way out";

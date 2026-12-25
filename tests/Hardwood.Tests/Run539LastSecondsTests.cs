@@ -129,7 +129,7 @@ public class Run539LastSecondsTests
                 hs, aw, true, "Home", "Away", h.Tactic.Scheme, a.Tactic.Scheme, next, r.Periods, false)
             {
                 HomeSystem = h.Tactic.System, AwaySystem = a.Tactic.System, EnergyOf = live.EnergyOf, BallWith = ballWith, AfterSteal = steal, StartVelocity = vel,
-                HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace, ShowStoppages = true, Timeout = r.Timeouts.Count + r.MediaTimeouts.Count > to, DeadBallAt = dead,
+                HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace, ShowStoppages = true, Calls = index % 3 == 0 ? new[] { "A call from the last trip" } : Array.Empty<string>(), Timeout = r.Timeouts.Count + r.MediaTimeouts.Count > to, DeadBallAt = dead,
             });
             yield return (c, r);
             spots = c.FinalSpots(); vel = over ? null : c.FinalVelocities(); next = c.Next; ballWith = c.EndHolder; steal = c.EndedOnSteal; dead = c.Sample(c.Length).Ball;
@@ -141,7 +141,7 @@ public class Run539LastSecondsTests
     {
         int periods = 0, last = 0, heaves = 0, sets = 0, horns = 0; double worst = 0;
         foreach (var (name, rules) in new[] { ("NBA", Rules.Nba), ("College", Rules.College), ("FIBA", Rules.Fiba) })
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 18; i++)
                 foreach (var (c, r) in Drawn(i, rules))
                 {
                     if (c.LastPlay) { last++; if (c.Heave) heaves++; else if (c.InboundCaught != null) sets++; Moves(c); }
@@ -166,7 +166,8 @@ public class Run539LastSecondsTests
     }
 
     /// <summary>Danny's 2D rule: nobody moves faster than a man sprints, the ball leaves the shooter's hand where the shot is
-    /// from, and the clock runs at a clock's rate once the ball is in.</summary>
+    /// from, and after an inbound the clock runs at a clock's rate (on the run it can
+    /// wait for a man who has the floor to cover); the time is said before the shot, as the bug has it.</summary>
     private static void Moves(Choreography c)
     {
         const double dt = 1 / 30.0;
@@ -181,7 +182,12 @@ public class Run539LastSecondsTests
         var e = c.Input.Events.First(x => x.Kind == PlayKind.Shot);
         double d = c.Sample(shot.T0).Players[shot.Holder].DistanceTo(new Spot(c.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25));
         Assert.True(c.Heave ? d > 23.5 : e.Zone == ShotZone.Rim ? d < 8.5 : e.Zone.IsThree() ? d > 20.5 : d is > 4 and < 24, $"{e.Zone} drawn from {d:0.0} ft (heave {c.Heave})");
-        if (c.Heave) Assert.True(e.Zone.IsThree() || !e.Made, "a two that went in was drawn as a heave");
+        if (c.Heave) Assert.Equal(ShotZone.AboveBreakThree, e.Zone);   // the box score has it from there
+        foreach (var l in c.Lines.Where(l => l.Text.Contains(" seconds left, ") || l.Text.Contains(" have ") && l.Text.EndsWith(" seconds")))
+        {
+            Assert.Contains(GameFlow.ClockText(c.Input.StartClock), l.Text);
+            Assert.True(l.T < shot.T0, $"\"{l.Text}\" at {l.T:0.0}, the shot at {shot.T0:0.0}");
+        }
         if (c.InboundCaught is { } caught)
         {
             Assert.Equal(c.Input.StartClock, c.ClockAt(caught), 6);

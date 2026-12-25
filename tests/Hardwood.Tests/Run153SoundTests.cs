@@ -298,7 +298,7 @@ public class Run153SoundTests
                         // Run 303 (B): a whistle stands for a stoppage (a foul, a dead-ball turnover, out of bounds, a timeout,
                         // a dead-ball sub, a period's end).
                         case Cue.Whistle: Assert.Contains(Reactions.Stoppages(c), s => Math.Abs(s.T - q.T) < 1e-9); break;
-                        case Cue.Buzzer: Assert.Contains(at, e => e.Kind == PlayKind.PeriodEnd); break;
+                        case Cue.Buzzer: Assert.Equal(c.HornAt!.Value, q.T, 9); break;   // K93 (run 539): as the clock reaches zero
                         case Cue.Applause: Assert.True(c.Actions.Any(a => a.Tag == "sub") || c.Moments.Any(m => m.E.Kind == PlayKind.PeriodEnd)); break;
                         case Cue.FanWhistle: Assert.Contains(c.Moments, m => m.E.Kind == PlayKind.FreeThrow && !m.E.Home); break;
                     }

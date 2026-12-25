@@ -77,7 +77,8 @@ public static class StoppagePicture
         Choreography? prev = null;
         var moves = MovementProbe.Play(seed, c =>
         {
-            bool deadStart = c.Input.How == PossessionStart.DeadBall && c.Input.Events.Count > 0;
+            // K93 (run 539): a period's last play after a basket is set up with the clock stopped too.
+            bool deadStart = c.Input.Events.Count > 0 && (c.Input.How == PossessionStart.DeadBall || c.LastPlay && c.Input.How == PossessionStart.AfterMake);
             if (deadStart) dead++;
             if (c.Input.Timeout && c.Input.How != PossessionStart.PeriodStart && c.Input.Events.Count > 0)
             {
