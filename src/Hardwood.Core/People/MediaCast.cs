@@ -197,30 +197,59 @@ public static class MediaCast
 
     private static string Ord(int n) => AwardsEngine.Ordinal(n);
 
-    /// <summary>The columnist's preseason line about your team, in his voice.</summary>
-    public static string PreseasonLine(Columnist w, int pick, int of, string team, string table)
+    /// <summary>H685 (run 544): a writer has three ways to say each thing and takes the next one each season, so no line comes back
+    /// two years running (Usti's coach read the same three columns every September and every spring).</summary>
+    private static string Say(int season, params string[] ways) => ways[(season % ways.Length + ways.Length) % ways.Length];
+
+    /// <summary>The columnist's preseason line about your team, in his voice (<paramref name="season"/> picks the wording).</summary>
+    public static string PreseasonLine(Columnist w, int pick, int of, string team, string table, int season = 0)
     {
         bool top = pick <= Math.Max(1, of / 5), bottom = pick > of - Math.Max(1, of / 4);
+        string P = Ord(pick);
         string q = w.Voice switch
         {
-            ColumnVoice.Numbers => top ? $"The roster grades out near the top of the {table}. {Ord(pick)} is where the numbers put {team}."
-                : bottom ? $"I ran it every way I could. The rotation projects {Ord(pick)} of {of}."
-                : $"{team} project {Ord(pick)}: a middle-of-the-table rotation on paper.",
-            ColumnVoice.OldSchool => top ? $"{team} have the bodies to win it. {Ord(pick)} and I won't lose sleep over it."
-                : bottom ? $"Too young, too soft. {Ord(pick)}, and that's being kind."
-                : $"{Ord(pick)}. Nobody wins anything in October.",
-            ColumnVoice.Beat => top ? $"I've watched every practice. This group is good enough to finish {Ord(pick)}, and I don't say that lightly."
-                : bottom ? $"It's going to be a long winter. I have {team} {Ord(pick)}."
-                : $"I have {team} {Ord(pick)}. Another year like last and the questions start.",
-            _ => top ? $"{team} are a real contender in the {table}. I have them {Ord(pick)}."
-                : bottom ? $"A rebuilding year: {Ord(pick)} of {of} in the {table}."
-                : $"{Ord(pick)} in the {table}: good enough to be in the conversation, not yet at the top of it.",
+            ColumnVoice.Numbers => top ? Say(season, $"The roster grades out near the top of the {table}. {P} is where the numbers put {team}.",
+                    $"Run the season a thousand times and {team} are up there in most of them. {P}.",
+                    $"There aren't many rosters in the {table} the model likes more. {P} for {team}.")
+                : bottom ? Say(season, $"I ran it every way I could. The rotation projects {P} of {of}.",
+                    $"The projection is {P} of {of}. I'd be happy to be wrong.",
+                    $"There isn't a version of the model that likes this roster. {P} of {of}.")
+                : Say(season, $"{team} project {P}: a middle-of-the-table rotation on paper.",
+                    $"{P}. A few close games either way and that number looks silly.",
+                    $"The model sees an average team, and average is {P} this year."),
+            ColumnVoice.OldSchool => top ? Say(season, $"{team} have the bodies to win it. {P} and I won't lose sleep over it.",
+                    $"They know how to play, and they know how to win. {P}.",
+                    $"I like how this team goes about its business. {P}, and don't make me regret it.")
+                : bottom ? Say(season, $"Too young, too soft. {P}, and that's being kind.",
+                    $"Somebody has to finish down there. {P}.",
+                    $"Show me one stop when it matters and I'll move them up. Until then, {P}.")
+                : Say(season, $"{P}. Nobody wins anything in October.",
+                    $"{P}. Good enough to scare you, not good enough to scare me.",
+                    $"Ask me again when it's cold out. For now, {P}."),
+            ColumnVoice.Beat => top ? Say(season, $"I've watched every practice. This group is good enough to finish {P}, and I don't say that lightly.",
+                    $"Expectations are high in this town, and they should be. I have {team} {P}.",
+                    $"I tried to talk myself out of it and couldn't. {P} for {team}.")
+                : bottom ? Say(season, $"It's going to be a long winter. I have {team} {P}.",
+                    $"Bring patience to the arena this year. {P} is where I have {team}.",
+                    $"I'd love to write something kinder, but I see {team} {P}.")
+                : Say(season, $"I have {team} {P}. Another year like last and the questions start.",
+                    $"{P} for {team}. I can see it going better than that, and I can see it going worse.",
+                    $"Nobody I talk to agrees about this team, so I'll split the difference: {P}."),
+            _ => top ? Say(season, $"{team} are a real contender in the {table}. I have them {P}.",
+                    $"If you want to win the {table}, you'll have to go through {team}. {P}.",
+                    $"This is a program that expects to be near the top of the {table}, and I agree: {P}.")
+                : bottom ? Say(season, $"A rebuilding year: {P} of {of} in the {table}.",
+                    $"The {table} is no place to be short of players. {P} of {of}.",
+                    $"I don't see enough here to climb the {table} yet. {P} of {of}.")
+                : Say(season, $"{P} in the {table}: good enough to be in the conversation, not yet at the top of it.",
+                    $"A few good weeks could change my mind, but I start {team} {P} in the {table}.",
+                    $"The middle of the {table} is crowded, and that's where I see {team}: {P}."),
         };
         return $"{w.Name} ({w.Outlet}): \"{q}\"";
     }
 
     /// <summary>The verdict on a columnist's call about your team, in his voice ("He picked you 11th. You won the conference.").</summary>
-    public static string VerdictLine(Columnist w, int pick, int finish, string team, string table, int of = 0, bool college = true)
+    public static string VerdictLine(Columnist w, int pick, int finish, string team, string table, int of = 0, bool college = true, int season = 0)
     {
         int delta = pick - finish; // positive: better than picked
         // Three steps each way: about right (within two places), a clear miss (3-4), a big miss (5+, or a title from 4th or lower).
@@ -233,28 +262,81 @@ public static class MediaCast
                 : $"{w.Name} ({w.Outlet}) picked you to finish top of the {table}, and you did.")
             : finish == 1 ? $"{w.Name} ({w.Outlet}) picked you {Ord(pick)}. {won}"
             : $"{w.Name} ({w.Outlet}) picked you {Ord(pick)}. You finished {Ord(finish)}.";
+        bool exact = delta == 0;
         string q = (w.Voice, step) switch
         {
-            (ColumnVoice.Numbers, 2) => $"My model had {team} {Ord(pick)}. The model was wrong, and I'll say so: they were far better than their numbers.",
-            (ColumnVoice.Numbers, 1) => "Better than the model said. I'll be looking at why.",
-            (ColumnVoice.Numbers, -1) => "A little under what the roster projected.",
-            (ColumnVoice.Numbers, -2) => $"I had them {Ord(pick)}. On paper this roster was much better than {Ord(finish)}. Something didn't translate.",
-            (ColumnVoice.Numbers, _) => "About where the numbers said. The model will take it.",
-            (ColumnVoice.OldSchool, 2) => "I was wrong about them. Good for them. Don't expect me to make a habit of it.",
-            (ColumnVoice.OldSchool, 1) => "Tougher than I gave them credit for.",
-            (ColumnVoice.OldSchool, -1) => "Soft. I've seen it before.",
-            (ColumnVoice.OldSchool, -2) => "I said they'd be good. They weren't tough enough to be.",
-            (ColumnVoice.OldSchool, _) => delta == 0 ? "Told you so." : "Close enough. I'll take it.",
-            (ColumnVoice.Beat, 2) => "I'd like my October column back. Nobody in this town saw that coming, me included.",
-            (ColumnVoice.Beat, 1) => "Better than I wrote in October, and I'm glad to say so.",
-            (ColumnVoice.Beat, -1) => "Not quite what I expected in October.",
-            (ColumnVoice.Beat, -2) => "I believed in this group. The season said otherwise, and the questions start now.",
-            (ColumnVoice.Beat, _) => "Close to what I wrote in October. This town knew what it had.",
-            (_, 2) => $"One of the stories of the season in the {table}.",
-            (_, 1) => "A step ahead of where I had them.",
-            (_, -1) => "A step short of where I had them.",
-            (_, -2) => "A disappointing year for a program with that kind of talent.",
-            _ => "Right where they belonged.",
+            (ColumnVoice.Numbers, 2) => Say(season, $"My model had {team} {Ord(pick)}. The model was wrong, and I'll say so: they were far better than their numbers.",
+                $"{Ord(pick)} was a bad miss, and it was mine. They beat almost everything I measure.",
+                "I've gone back through the inputs twice. This team simply played far above them."),
+            (ColumnVoice.Numbers, 1) => Say(season, "Better than the model said. I'll be looking at why.",
+                "They finished above their projection, and by enough that it isn't noise.",
+                "The model was low on them. That goes in the notes for next year."),
+            (ColumnVoice.Numbers, -1) => Say(season, "A little under what the roster projected.",
+                "Below the projection, and not all of it is bad luck.",
+                "The roster said better than this. The results didn't."),
+            (ColumnVoice.Numbers, -2) => Say(season, $"I had them {Ord(pick)}. On paper this roster was much better than {Ord(finish)}. Something didn't translate.",
+                "A bad miss. The talent graded out and the season didn't.",
+                $"Nothing in the numbers in October pointed to {Ord(finish)}."),
+            (ColumnVoice.Numbers, _) => exact ? Say(season, "Exactly where the numbers said. The model will take it.",
+                    "The projection landed on the number. Enjoy it, it won't happen every year.",
+                    "No error at all on this one. I've printed it out.")
+                : Say(season, "About where the numbers said. The model will take it.",
+                    "Within a place or two, which is as close as October gets.",
+                    "A small error, and I'll live with small errors."),
+            (ColumnVoice.OldSchool, 2) => Say(season, "I was wrong about them. Good for them. Don't expect me to make a habit of it.",
+                "They made me look foolish. I've had worse company.",
+                "Didn't see it. Should have. They play the game the right way."),
+            (ColumnVoice.OldSchool, 1) => Say(season, "Tougher than I gave them credit for.",
+                "They won games I didn't think they had in them.",
+                "I'll tip my cap. Once."),
+            (ColumnVoice.OldSchool, -1) => Say(season, "Soft. I've seen it before.",
+                "They let games go that a serious team wins.",
+                "I expected more fight than that."),
+            (ColumnVoice.OldSchool, -2) => Say(season, "I said they'd be good. They weren't tough enough to be.",
+                "All that talent and nobody to take a charge.",
+                "I vouched for them. That's the last time for a while."),
+            (ColumnVoice.OldSchool, _) => exact ? Say(season, "Told you so.",
+                    "Right on the nose. Forty years of watching will do that.",
+                    "You can check the column. I'll wait.")
+                : Say(season, "Close enough. I'll take it.",
+                    "Near enough for a man without a computer.",
+                    "A place here, a place there. I'm not sending the column back."),
+            (ColumnVoice.Beat, 2) => Say(season, "I'd like my October column back. Nobody in this town saw that coming, me included.",
+                "I have never been so glad to be wrong in print.",
+                "People will talk about this season here for years, and I had it all wrong in October."),
+            (ColumnVoice.Beat, 1) => Say(season, "Better than I wrote in October, and I'm glad to say so.",
+                "They gave this town more than I promised it.",
+                "I undersold them, and a few of you have written in to say so."),
+            (ColumnVoice.Beat, -1) => Say(season, "Not quite what I expected in October.",
+                "There was a better season in this group than the one we got.",
+                "It got away from them, and I'm still not sure when."),
+            (ColumnVoice.Beat, -2) => Say(season, "I believed in this group. The season said otherwise, and the questions start now.",
+                "I told you to get excited. I'm sorry about that.",
+                "This was supposed to be the year. It's going to be a noisy summer."),
+            (ColumnVoice.Beat, _) => exact ? Say(season, "Just what I wrote in October. This town knew what it had.",
+                    "I called it to the place, and I'll be hard to live with for a week.",
+                    "October's column holds up word for word.")
+                : Say(season, "Close to what I wrote in October. This town knew what it had.",
+                    "A place or two off my October column. No complaints here.",
+                    "Near enough to October's guess, though it felt like a longer road than that."),
+            (_, 2) => Say(season, $"One of the stories of the season in the {table}.",
+                "I didn't give them enough credit, and they reminded me of it all season.",
+                "The best coaching jobs are the ones none of us predicted."),
+            (_, 1) => Say(season, "A step ahead of where I had them.",
+                $"They made up ground in the {table} that I didn't expect.",
+                "A better program than I gave them credit for in the autumn."),
+            (_, -1) => Say(season, "A step short of where I had them.",
+                $"They slipped in the {table}, and I hadn't seen it coming.",
+                "I thought this group had a little more in it."),
+            (_, -2) => Say(season, "A disappointing year for a program with that kind of talent.",
+                $"I had higher hopes for them in the {table} than this.",
+                "A season to learn from, and there's plenty in it."),
+            _ => exact ? Say(season, "Right where they belonged.",
+                    $"I had the {table} wrong in places, but not here.",
+                    "Some programs are what you think they are.")
+                : Say(season, "Close to where they belonged.",
+                    "Within a couple of places, which I'll take in this league.",
+                    "About the season I expected from them."),
         };
         return $"{fact} \"{q}\"";
     }

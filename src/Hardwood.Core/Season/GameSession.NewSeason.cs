@@ -72,8 +72,10 @@ public sealed partial class GameSession
         var last = League.History.Last();
         if (InCollege && Employed) Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}", CollegeSeasonWelcomeBody(), "Board"); // K26 (run 179)
         else
-        Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}",
-            ChampionsLine(last) + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + " Review your rotation before the first game.", "Board");
+        Post($"Welcome to {League.Season}-{(League.Season + 1) % 100:00}", !Employed
+            // H807 (run 544): out of work, the next game on his schedule is his old club's; there is no rotation to review.
+            ? $"{ChampionsLine(last)}Opening night is {OpeningNight:MMM d}. You start the season without a club: open jobs are on the Board page."
+            : ChampionsLine(last) + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + " Review your rotation before the first game.", "Board");
         // Money news for your club (critic review, Nov 10): parachute payments and the debt embargo.
         var m = HumanTeam.Money;
         if (Employed && m.Embargo)

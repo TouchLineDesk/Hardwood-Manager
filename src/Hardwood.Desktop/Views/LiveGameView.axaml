@@ -147,7 +147,8 @@
             <TextBlock x:Name="ShotClockText" Text="{Binding ShotClock}" FontSize="23" FontWeight="Black" Foreground="#FFD27A" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
         </StackPanel>
-          <StackPanel x:Name="BugInfo" Grid.Column="1" Spacing="3" VerticalAlignment="Center" HorizontalAlignment="Left" Width="356" Margin="12,0,0,0">
+          <Border x:Name="BugInfo" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Width="356" MinHeight="48" Margin="12,0,0,0">
+          <StackPanel x:Name="BugLines" Spacing="3" VerticalAlignment="Center" IsVisible="{Binding !PopVisible}">
             <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="Timeouts left: yours, then theirs">
               <TextBlock Text="Timeouts" Foreground="#9AA3B2" FontSize="11"/>
               <ItemsControl x:Name="TimeoutPips" ItemsSource="{Binding TimeoutPips}" VerticalAlignment="Center">
@@ -166,6 +167,22 @@
               <TextBlock x:Name="TheirTagText" Text="{Binding TheirTag}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="What they are running"/>
             </StackPanel>
           </StackPanel>
+          </Border>
+          <!-- Run 544 (H809): the score bug's pop-up comes out beside the bug, in the place of the timeouts and fouls for its four
+               seconds; over the court it hid players. Its height is theirs, so nothing moves. -->
+          <Border x:Name="BugPopCard" Grid.Column="1" Grid.ColumnSpan="2" IsVisible="{Binding PopVisible}" Height="48" MinWidth="300" MaxWidth="560" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0"
+                  IsHitTestVisible="False" Opacity="{Binding PopOpacity}" CornerRadius="6" ClipToBounds="True" Background="#0B0D12" BorderBrush="#F2B632" BorderThickness="0,0,0,3">
+            <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.3"/></Transitions></Border.Transitions>
+            <Grid ColumnDefinitions="Auto,*">
+              <Border Background="{Binding PopFill}" Padding="12,0">
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock x:Name="PopKickerText" Text="{Binding PopKicker}" Foreground="{Binding PopKickerInk}" FontSize="10.5" FontWeight="Black" LetterSpacing="1.2"/>
+                  <TextBlock x:Name="PopHeadText" Text="{Binding PopHead}" Foreground="{Binding PopInk}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="18"/>
+                </StackPanel>
+              </Border>
+              <TextBlock x:Name="PopSubText" Grid.Column="1" Text="{Binding PopSub}" Foreground="#E8EBF0" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,10,0" TextWrapping="Wrap"/>
+            </Grid>
+          </Border>
         <StackPanel x:Name="ScoreButtons" Grid.Column="3" Spacing="4" VerticalAlignment="Center">
         <StackPanel x:Name="PlayRow" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
           <Button x:Name="PlayButton" Classes="lv gold" Command="{Binding PlayPauseCommand}" IsVisible="{Binding !Complete}" MinWidth="92" MinHeight="34" Margin="0,0,6,0"
@@ -266,27 +283,14 @@
             </StackPanel>
           </StackPanel>
         </Border>
-        <!-- Run 514 (broadcast package item 3, game night part 2): the scores ticker along the top of the disc court, the score
-             bug's pop-up under it, and the team-colour replay wipe for a run or a milestone. Presentation only: none of them
+        <!-- Run 514 (broadcast package item 3, game night part 2): the scores ticker along the top of the disc court (the score
+             bug's pop-up is beside the bug), and the team-colour replay wipe for a run or a milestone. Presentation only: none of them
              takes a click or holds the game. -->
         <Border x:Name="CourtTicker" IsVisible="{Binding CourtTickerVisible}" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="14,8,14,0"
                 Background="#E60B0D12" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="4" Height="26" IsHitTestVisible="False">
           <Grid ColumnDefinitions="Auto,*">
             <Border Background="#F2B632" CornerRadius="3,0,0,3" Padding="8,0"><TextBlock x:Name="CourtTickerLabelText" Text="{Binding CourtTickerLabel}" Foreground="#10131A" FontSize="10.5" FontWeight="Black" LetterSpacing="1" VerticalAlignment="Center"/></Border>
             <TextBlock x:Name="CourtTickerItems" Grid.Column="1" Text="{Binding CourtTickerText}" Foreground="#E8EBF0" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0"/>
-          </Grid>
-        </Border>
-        <Border x:Name="BugPopCard" IsVisible="{Binding PopVisible}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="14,42,0,0" MaxWidth="560" IsHitTestVisible="False"
-                Opacity="{Binding PopOpacity}" CornerRadius="6" ClipToBounds="True" Background="#F20B0D12" BorderBrush="#F2B632" BorderThickness="0,0,0,3">
-          <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.3"/></Transitions></Border.Transitions>
-          <Grid ColumnDefinitions="Auto,*">
-            <Border Background="{Binding PopFill}" Padding="14,6">
-              <StackPanel VerticalAlignment="Center">
-                <TextBlock x:Name="PopKickerText" Text="{Binding PopKicker}" Foreground="#F2B632" FontSize="11" FontWeight="Black" LetterSpacing="1.2"/>
-                <TextBlock x:Name="PopHeadText" Text="{Binding PopHead}" Foreground="{Binding PopInk}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="22"/>
-              </StackPanel>
-            </Border>
-            <TextBlock x:Name="PopSubText" Grid.Column="1" Text="{Binding PopSub}" Foreground="#E8EBF0" FontSize="13" FontWeight="Bold" VerticalAlignment="Center" Margin="12,0,14,0" TextWrapping="Wrap"/>
           </Grid>
         </Border>
         <v:ReplayWipe x:Name="CourtWipe"/>

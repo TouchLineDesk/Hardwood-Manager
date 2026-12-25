@@ -360,7 +360,8 @@ public sealed partial class LiveGameViewModel
         double start = end + duration;
         _scriptEndsPeriod = events.Any(e => e.Kind == PlayKind.PeriodEnd);
         BarHomeScore = _startHome = homeBefore; BarAwayScore = _startAway = awayBefore;
-        if (events.FirstOrDefault() is { } first && first.Period > 0) BarPeriod = BugPeriodName(first.Period, r.Periods);
+        _scriptPeriod = 0;
+        if (events.FirstOrDefault() is { } first && first.Period > 0) { BarPeriod = BugPeriodName(first.Period, r.Periods); _scriptPeriod = first.Period; }
         // M3: the levers the engine just played with are the ones drawn, and any change since the last possession is said.
         // #1064 (run 168): a timeout comes first, at the dead ball before the possession.
         var notes = MediaNotes(mediaBefore);

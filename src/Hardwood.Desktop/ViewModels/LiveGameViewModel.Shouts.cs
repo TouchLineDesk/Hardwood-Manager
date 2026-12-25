@@ -77,7 +77,7 @@ public sealed partial class LiveGameViewModel
         foreach (var row in ShoutRows) row.IsOn = _shouts.Any(a => a.Shout == row.Info.Shout);
         Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}. It counts from the next possession."
                     : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}.";
-        Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
+        Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
         if (IsPlays) UpdatePlays();
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
         NotifyRail();
@@ -107,6 +107,11 @@ public sealed partial class LiveGameViewModel
         var w = RailWords.Changes(a, b);
         return w.Count == 0 ? "already at the limit" : string.Join(", ", w);
     }
+
+    /// <summary>H811 (run 544): the clock on screen, for what you do yourself. The engine's own is a trip ahead of the picture.</summary>
+    private string ClockNow => _script != null && _scriptPeriod > 0 ? $"{PeriodShort(_scriptPeriod)} {BarClock}" : $"{_live.PeriodText} {_live.ClockText}";
+    private int _scriptPeriod;
+    private string PeriodShort(int period) => period <= _live.Result.Periods ? $"{(_live.Result.Periods == 2 ? "H" : "Q")}{period}" : $"OT{period - _live.Result.Periods}";
 
     private void InitShouts()
     {

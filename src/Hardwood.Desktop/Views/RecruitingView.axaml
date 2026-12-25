@@ -28,7 +28,7 @@
             <Border Classes="recruitCard" BorderBrush="{Binding Edge}" BorderThickness="0,3,0,0" Margin="0,0,10,10" Padding="12,9" ToolTip.Tip="{Binding Tip}">
               <StackPanel Spacing="3">
                 <TextBlock Text="{Binding Key}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="18" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Value}" Foreground="{Binding ValueBrush}" FontSize="{Binding ValueSize}" FontWeight="ExtraBold" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" MaxLines="3"/>
               </StackPanel>
             </Border>

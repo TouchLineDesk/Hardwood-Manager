@@ -132,7 +132,7 @@ public sealed partial class ProfileViewModel
         HonourRows = s.CoachHonours().Select(h =>
         {
             string text = h.Text[(h.Text.IndexOf('·') + 2)..];
-            bool title = text.Contains("hampions with"), coy = text.Contains("Coach of the Year");
+            bool title = text.Contains("hampions with") || text.Contains("gold medal with"), coy = text.Contains("Coach of the Year");
             int w = text.LastIndexOf(" with ", StringComparison.Ordinal);
             return new HonourRow(w > 0 ? text[..w] : text, JobRecords.Season(h.Season) + (w > 0 ? $" · {text[(w + 6)..]}" : ""), title ? "Trophy" : coy ? "Star" : "Award", title || coy ? Drawn.SoftGold : Drawn.Ink);
         }).ToList();
@@ -147,8 +147,13 @@ public sealed partial class ProfileViewModel
             jobs.Add(new JobRow(s.HumanTeam, $"{s.HumanTeam.FullName} · {(waiting ? "from " + JobRecords.Season(from) : JobRecords.Season(from) + " to now")}",
                 (waiting ? "starts with the new season" : mine.Count == 0 ? "current job" : $"{mine.Sum(x => x.W)}-{mine.Sum(x => x.L)}{(mine.Count < s.League.Season - from + 1 ? $" in {Drawn.Plural(mine.Count, "listed season")}" : "")} · current job") + (coach.History.Count == 0 ? " · your first head job" : "")));
         }
+        // H792 (run 544): the national teams you coached are jobs too.
+        var nation = s.NationalJobState;
+        if (nation.Code != null) jobs.Add(new JobRow(null, $"{nation.Name} national team · {(nation.Since is { } d ? $"since {d:MMM yyyy}" : "now")}", "current job, beside your club's"));
         foreach (var h in coach.History.AsEnumerable().Reverse())
             jobs.Add(new JobRow(s.FindTeam(h.TeamId) ?? s.World.College?.Program(h.TeamId), $"{h.TeamName} · {JobRecords.Seasons(h)}", $"{h.Ended} · {h.Wins}-{h.Losses} in {JobRecords.Season(h.ToSeason)}"));
+        foreach (var x in nation.Past.AsEnumerable().Reverse())
+            jobs.Add(new JobRow(null, $"{x.Name} national team · {x.From:MMM yyyy} to {x.To:MMM yyyy}", x.Sacked ? "Let go by the federation" : "Stepped down"));
         JobRows = jobs;
         BuildRivals();
         BuildLegacy();
@@ -253,7 +258,7 @@ public sealed partial class ProfileViewModel
             new(whole ? s.Employed && s.Abroad && !college ? "LEAGUE RECORD" : "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
             college ? new("MARCH", $"{Drawn.Plural(book.Bids + lateBid, "bid")} · {Drawn.Plural(nationalFinals, "final")}", Drawn.Ink, "NCAA tournaments and national finals.")
                     : new("PLAYOFFS", $"{Drawn.Plural(playoffs, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs and finals, counted at each review."),
-            new("HONOURS", honours.Count.ToString(), honours.Count > 0 ? Drawn.Gold : Drawn.Ink, "Titles, finals and Coach of the Year awards."),
+            new("HONOURS", honours.Count.ToString(), honours.Count > 0 ? Drawn.Gold : Drawn.Ink, "Titles, finals, Coach of the Year awards and medals with a national team."),
         };
 
         var miles = book.Milestones.Select(m => (Key: m.Date, Row: new MilestoneRow(m.Date.ToString("MMM d, yyyy"), m.Text))).ToList();

@@ -31,6 +31,9 @@ public partial class LiveGameView : UserControl
     /// height is what limits the court, the stands above and below it are thinner.</summary>
     public const double SlimStripFrom = 1200, SlimStripHeight = 40;
     public static readonly Avalonia.Thickness SlimStands = new(40, 4, 40, 4);
+    /// <summary>H808 (run 544): where height limits a court this narrow, the strip gives up height for it: the slim strip, with two
+    /// smaller lines of commentary. Full court drew the same court as the panel's view at 1280 px and 130% text.</summary>
+    public const double SqueezedText = 13, SqueezedGap = 4, StripGap = 10;
     /// <summary>The status line keeps two lines' room, so the court never resizes as its words change.</summary>
     public const double StatusHeight = 32;
     /// <summary>Below this page width the controls leave out the box score, the shot charts and the game flow.</summary>
@@ -166,10 +169,10 @@ public partial class LiveGameView : UserControl
         bool clock = 28 + CompetitionTag.DesiredSize.Width + 12 + ScoreBug.DesiredSize.Width + 12 + ShotClockBox.Width <= w;
         if (ShotClockBox.IsVisible != clock) ShotClockBox.IsVisible = clock;
         Place(BugInfo, under ? 1 : 0, under ? 0 : 1, under ? 4 : 1, new Avalonia.Thickness(under ? 0 : 12, under ? 5 : 0, 0, 0));
+        Place(BugPopCard, under ? 1 : 0, under ? 0 : 1, under ? 4 : 2, new Avalonia.Thickness(under ? 0 : 12, under ? 5 : 0, 0, 0));
         Place(ScoreButtons, under ? 2 : stacked ? 1 : 0, stacked ? 0 : 3, stacked ? 4 : 1, new Avalonia.Thickness(0, stacked ? 5 : 0, 0, 0));
         if (NetworkBug.IsVisible != network) NetworkBug.IsVisible = network;   // the competition's mark stays
         if (RunTextBlock.IsVisible == tight) RunTextBlock.IsVisible = !tight;
-        CommentaryText.FontSize = tight ? 12 : 15;
         // Run 357: on a small court his card is the question and the two buttons (the why is on Do it's tooltip).
         if (CallWhy.IsVisible == stacked) CallHead.IsVisible = CallWhy.IsVisible = !stacked;
         double panel = tight ? TightPanelWidth : PanelWidth;
@@ -177,10 +180,16 @@ public partial class LiveGameView : UserControl
         bool rail = _vm?.RailShown == true, side = _vm?.PanelShown != false;
         double court = w - (rail ? RailWidth : 0) - (side ? panel : 0);
         if (BenchPanel.Width != panel) BenchPanel.Width = panel;
-        bool slim = court >= SlimStripFrom;
-        double stripHeight = slim ? SlimStripHeight : StripHeight;
+        double roomH = h - ScoreBar.Bounds.Height - (ControlsDock.IsVisible ? ControlsDock.Bounds.Height : 0);
+        double ScaleWith(double strip) => MatchCourt.Fit(new Avalonia.Size(court, roomH - strip), SlimStands).Scale;
+        bool squeezed = court < SlimStripFrom && ScaleWith(SlimStripHeight + SqueezedGap) > ScaleWith(StripHeight + StripGap) + 0.05;
+        bool slim = court >= SlimStripFrom || squeezed;
+        double stripHeight = slim ? SlimStripHeight : StripHeight, gap = squeezed ? SqueezedGap : StripGap;
+        double words = tight ? 12 : squeezed ? SqueezedText : 15;
+        if (CommentaryText.FontSize != words) CommentaryText.FontSize = words;
+        if (CommentaryBar.Margin.Bottom != gap) { CommentaryBar.Margin = new Avalonia.Thickness(14, 0, 14, gap); OpenControls.Margin = new Avalonia.Thickness(0, 0, 14, gap); }
         if (CommentaryBar.Height != stripHeight) CommentaryBar.Height = stripHeight;
-        double courtH = h - ScoreBar.Bounds.Height - (ControlsDock.IsVisible ? ControlsDock.Bounds.Height : 0) - stripHeight - 10;
+        double courtH = roomH - stripHeight - gap;
         var stands = MatchCourt.Fit(new Avalonia.Size(court, courtH), SlimStands).Scale > MatchCourt.Fit(new Avalonia.Size(court, courtH), Stands).Scale + 0.05 ? SlimStands : Stands;
         if (Match.Reserve != stands) Match.Reserve = stands;
         bool bars = court - 28 >= BarsFrom;

@@ -712,6 +712,14 @@ public static class Board
                 if (e.Goal == SeasonGoal.Develop) e.Demands.Remove(Demand.MakePlayoffs);
             }
         }
+        // H806 (run 544): "show progress" is the lowest step, so no place reached falls short of it and the rule on missed goals above
+        // never saw it fail. George Mason went 15-16, 15-17 and 14-18, read "the program went backwards", and was asked for March
+        // Madness. A season the review found short of progress, or short of the wins it named, is followed by the same goal.
+        if (ctx.IsCollege && previous is { Goal: SeasonGoal.Develop, Survive: false, Achieved: SeasonGoal.Develop } && (previous.Met == false || previous.Wins < previous.TargetWins) && e.Goal > SeasonGoal.Develop)
+        {
+            e.Goal = SeasonGoal.Develop;
+            e.Demands.Remove(Demand.MakePlayoffs);
+        }
         // H189 (run 182): a "build the program" target starts from the season just played. Virginia Tech went 14-16 and was
         // asked for 20; Providence 14-15 and 20 again, and was sacked short of it. Progress is last season's regular-season
         // wins and a few more, never below a .400 season nor above what the program's rank would ask.
@@ -1720,6 +1728,10 @@ public static class Board
             : lastPct is { } p0 ? $", after winning {p0 * 100:0}% of the regular season last year" : "";
         string OwnPace() => $"your {mineW}-{mineL} {(winsVsTarget >= 0 ? "kept up with" : $"{mineW}-{mineL}" == TargetPace(e.TargetWins, mineW + mineL, ctx) ? "fell just short of" : "fell behind")} the target's pace ({TargetPace(e.TargetWins, mineW + mineL, ctx)})";
 
+        // The games before you came (the hire's record) against your own.
+        bool BetterThanFound() => job.HiredWins is { } bw && job.HiredLosses is { } bl && bw + bl > 0 && mineW + mineL > 0
+            && mineW / (double)(mineW + mineL) > bw / (double)(bw + bl);
+
         string Verdict() => sacked && downAgain ? $"{owner} gave you a season to rebuild after the last relegation, and the club has gone down again. {owner} has decided to make a change. You have been sacked."
             : sacked && warningKept ? $"{owner} gave you a final warning last season, and {(relegated ? "the club has gone down" : TargetPhrase(wins, losses, e.TargetWins))}. {owner} has decided to make a change. You have been sacked."
             // H625 (run 500): a relegation on a losing record is the one sacking the board doesn't warn first (H483), so the
@@ -1760,7 +1772,10 @@ public static class Board
             : champions ? $"{owner} is delighted: the team won the {(ctx.IsCollege ? "national championship" : ctx.IsNabl || ctx.PlayoffTeams > 1 ? "championship" : "league")}. Board confidence: {job.Confidence:0}/100."
             // H265 (run 375): a coach hired mid-season reads about his own games, never "the record was on target" at 29-53.
             : midSeasonHire && !relegated && lateHire && diff < 1 ? $"{owner} won't judge you on this season: you came too late ({mineW}-{mineL}). Board confidence: {job.Confidence:0}/100."
-            : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? $"{owner} is {(winsVsTarget >= 0 ? "pleased" : "content")}: the goal was met, and {OwnPace()}."
+            : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? winsVsTarget >= 0 ? $"{owner} is pleased: the goal was met, and {OwnPace()}."
+                // H803 (run 544): "content: the goal was met, and your 9-14 fell behind the target's pace" said two things at once.
+                : e.Goal == SeasonGoal.Develop && BetterThanFound() ? $"{owner} is content: {OwnPace()}, but it is better than the {job.HiredWins}-{job.HiredLosses} you took over."
+                : $"{owner} is content: the goal was met, though {OwnPace()}."
                 : winsVsTarget >= 0 ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
             // H549 (run 417): a season that went backwards says so, whatever the target did.
             : declined && diff < 0

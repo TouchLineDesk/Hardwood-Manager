@@ -42,7 +42,7 @@ public sealed partial class GameSession
     public int SeasonsCoached() => CoachedSeasons().Select(x => x.Season).Distinct().Count();
 
     /// <summary>Your honours, newest first: titles and finals in the NBA, the leagues below and abroad and college, and Coach
-    /// of the Year awards, each for a club you coached that season.</summary>
+    /// of the Year awards, each for a club you coached that season, and the medals of the national teams you coached.</summary>
     public List<CoachHonour> CoachHonours()
     {
         var mine = CoachedSeasons(toTheEnd: true);
@@ -77,8 +77,21 @@ public sealed partial class GameSession
                 if (a.CoachProgramId is { } p && Me(a.CoachName, p, a.Year))
                     list.Add((a.Year, 2, $"College Coach of the Year with {Name(p)}"));
         }
+        list.AddRange(NationalMedals());
         return list.Distinct().OrderByDescending(x => x.Season).ThenBy(x => x.Order)
             .Select(x => new CoachHonour(x.Season, $"{Jobs.JobRecords.Season(x.Season)} · {x.Text}")).ToList();
+    }
+
+    /// <summary>H792 (run 544): the medals your national teams won under you. The federation's verdict on each tournament
+    /// ("World Cup 2027: gold, seeded …") is kept for the nation you coached that day, so it says which were yours. The Olympic
+    /// qualifying tournaments give a place, not a medal, and aren't here.</summary>
+    private IEnumerable<(int Season, int Order, string Text)> NationalMedals()
+    {
+        var h = World.International;
+        foreach (var rec in h.WorldCups.Concat(h.Olympics).Concat(h.Continentals).Concat(h.YouthCups))
+            foreach (var (code, medal, order) in new[] { (rec.Gold, "gold", 0), (rec.Silver, "silver", 1), (rec.Bronze, "bronze", 1) })
+                if (code != "" && h.Coaching.Verdicts.Any(v => v.StartsWith($"{rec.Short}: {medal}, ", StringComparison.Ordinal)))
+                    yield return (rec.Year - 1, order, $"{rec.Short} {medal} medal with {rec.NameOf(code)}");
     }
 
     /// <summary>Run 361: the season begins: your reputation now is the one "this season" is counted from.</summary>

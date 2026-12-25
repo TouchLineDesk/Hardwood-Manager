@@ -79,7 +79,7 @@ public sealed partial class GameSession
             });
             int pick = order.IndexOf(HumanTeam.Id) + 1;
             string top = string.Join(", ", order.Take(3).Select((id, i) => $"{i + 1}. {NameOf(teams, id)}"));
-            lines.Add($"• {MediaCast.PreseasonLine(w, pick, teams.Count, HumanTeam.FullName, table)}\n  {w.HeCap} picks {top}.");
+            lines.Add($"• {MediaCast.PreseasonLine(w, pick, teams.Count, HumanTeam.FullName, table, year)}\n  {w.HeCap} picks {top}.");
         }
         Media.Columns.Picks.RemoveAll(p => p.Season < year - 12); // the almanac (W2) reads a dozen seasons back at most
         string footer = $"The picks are kept: at the end of the regular season they'll be held to them.";
@@ -119,7 +119,7 @@ public sealed partial class GameSession
         {
             // Review (PR): the writer who made the picks judges them, by his saved name (a rename keeps the old writer).
             var w = (cast.GetValueOrDefault(p.Key) ?? new Columnist(p.Key, p.Name, p.Outlet, ColumnVoice.Numbers, false)) with { Name = p.Name, Outlet = p.Outlet };
-            lines.Add("• " + MediaCast.VerdictLine(w, p.PickOf(HumanTeam.Id), finish, HumanTeam.FullName, table, p.Order.Count, InCollege));
+            lines.Add("• " + MediaCast.VerdictLine(w, p.PickOf(HumanTeam.Id), finish, HumanTeam.FullName, table, p.Order.Count, InCollege, p.Season));
         }
         // Around the table: each writer's best call and biggest miss (the almanac, W2, keeps them).
         var calls = new List<string>();
