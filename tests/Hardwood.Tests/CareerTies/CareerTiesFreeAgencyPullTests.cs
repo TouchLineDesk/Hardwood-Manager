@@ -76,7 +76,7 @@ public class CareerTiesFreeAgencyPullTests
         _out.WriteLine($"free agents {s.League.FreeAgents.Count}, talkable {pool.Count}");
         var other = pool.First(p => s.RootsOf(p).State != "MA" && cw.Ties.GetValueOrDefault(p.Id) == null);
         // A free agent who grew up in Massachusetts (kept on his college tie, as the college game keeps it).
-        var local = pool.First(p => p != other && cw.Ties.GetValueOrDefault(p.Id) == null);
+        var local = pool.First(p => p != other && p.Nationality == "USA" && cw.Ties.GetValueOrDefault(p.Id) == null);
         var program = cw.Programs.First();
         cw.Ties[local.Id] = new PlayerTie { State = "MA", ProgramId = program.Id, From = 2022, To = 2025 };
         Assert.Equal("MA", s.RootsOf(local).State);
