@@ -244,6 +244,11 @@ public class Run543QuickControlTests
             Take("plan", r => r.Label == "Protect the lead"); Assert.Contains("Protect the lead", Names()); Assert.DoesNotContain(Systems.Name(DefensiveScheme.SwitchEverything), Names());
             Take("offence", r => r.Label == Systems.Name(OffensiveSystem.Isolation)); Assert.DoesNotContain("Protect the lead", Names());
 
+            // The assistant's read takes the plan's place: its count ends.
+            Assert.Contains(Systems.Name(OffensiveSystem.Isolation), Names());
+            game.ApplyRead(page.Us, OffensiveSystem.Motion, DefensiveScheme.Man); NextTrip(page);
+            Assert.DoesNotContain(Systems.Name(OffensiveSystem.Isolation), Names());
+
             // Calling off a second sub leaves the first, already on, in the list.
             Player? Sub()
             {

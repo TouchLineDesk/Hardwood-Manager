@@ -20,7 +20,7 @@ public sealed record FloorSide(IReadOnlyList<Player> Five, Tactic Tactic, Func<P
 /// <para>Checked against the engine by <c>hardwood liveadvice</c>: at a moment in a game a coin decides whether the coach
 /// follows the tag, and the next four minutes are counted (3,500 NBA games a line, points per 100 trips against leaving things
 /// alone). Good: offence +4.0 and +4.2, defence +4.3 and +4.8, a sub +3.0. Poor: −4.5 and −6.1, −4.9 and −4.8, −6.4. OK: within
-/// 1.2 of nothing. College (14,000 games) agrees: Good +3.2 and +2.9, Poor −4.2 and −4.8. Run it again after an engine change.</para>
+/// 1.2 of nothing. College (14,000 games) agrees: Good +3.2 and +2.9, Poor −4.2 and −4.8; but not on a Good sub (−0.2), which the page doesn't claim there. Run it again after an engine change.</para>
 /// </summary>
 public static class LiveAdvice
 {
@@ -47,11 +47,11 @@ public static class LiveAdvice
 
     // ---------------------------------------------------------------- the plan
     /// <summary>A change of system or scheme, in points per 100 trips: how much better it suits the five on the floor, how much
-    /// better it does against what they run, how much better your side knows it, and the shots (and lost balls) it makes.</summary>
-    public readonly record struct PlanGain(double Suits, double Against, double Known, double Shots)
+    /// better it does against what they run, how much better your side knows it, the shots it makes, and the ball lost (or won).</summary>
+    public readonly record struct PlanGain(double Suits, double Against, double Known, double Shots, double Ball)
     {
-        public double Total => Suits + Against + Known + Shots;
-        public static PlanGain operator +(PlanGain a, PlanGain b) => new(a.Suits + b.Suits, a.Against + b.Against, a.Known + b.Known, a.Shots + b.Shots);
+        public double Total => Suits + Against + Known + Shots + Ball;
+        public static PlanGain operator +(PlanGain a, PlanGain b) => new(a.Suits + b.Suits, a.Against + b.Against, a.Known + b.Known, a.Shots + b.Shots, a.Ball + b.Ball);
     }
 
     private static double Suits(FloorSide us, OffensiveSystem s, EngineConfig cfg, bool college) =>
@@ -66,7 +66,7 @@ public static class LiveAdvice
         double Lost(OffensiveSystem s) => 100 * PerTurnover * Tactics.TurnoverShift(new Tactic { System = s }, Straight);
         return new(Suits(us, to, cfg, college) - Suits(us, from, cfg, college), k * (Tactics.Matchup(to, theirs) - Tactics.Matchup(from, theirs)),
             PerLogit * cfg.FamiliarityLogit * (Familiarity.Of(us.Known, to) - Familiarity.Of(us.Known, from)),
-            Scored(us, them, cfg, to, theirs).Shots - Scored(us, them, cfg, from, theirs).Shots - (Lost(to) - Lost(from)));
+            Scored(us, them, cfg, to, theirs).Shots - Scored(us, them, cfg, from, theirs).Shots, Lost(from) - Lost(to));
     }
     private static readonly Tactic Straight = new() { System = OffensiveSystem.Balanced, Scheme = DefensiveScheme.Man };
 
@@ -74,10 +74,11 @@ public static class LiveAdvice
     public static PlanGain Defence(FloorSide us, FloorSide them, OffensiveSystem theirs, DefensiveScheme from, DefensiveScheme to, EngineConfig cfg, bool college)
     {
         double k = PerLogit * (college ? cfg.CollegeMatchupLogit : cfg.MatchupLogit);
-        double Won(DefensiveScheme d) => 100 * PerTurnover * Tactics.TurnoverShift(Straight, new Tactic { Scheme = d }) - Misses * PerBoard * Tactics.ZoneOffRebound(d);
+        double Won(DefensiveScheme d) => 100 * PerTurnover * Tactics.TurnoverShift(Straight, new Tactic { Scheme = d });
+        double Second(DefensiveScheme d) => Misses * PerBoard * Tactics.ZoneOffRebound(d);   // their second chances
         return new(Suits(us, to, cfg, college) - Suits(us, from, cfg, college), k * (Tactics.Matchup(theirs, from) - Tactics.Matchup(theirs, to)),
             PerLogit * cfg.FamiliarityLogit * (Familiarity.Of(us.Known, to) - Familiarity.Of(us.Known, from)),
-            Scored(them, us, cfg, theirs, from).Shots - Scored(them, us, cfg, theirs, to).Shots + Won(to) - Won(from));
+            Scored(them, us, cfg, theirs, from).Shots - Scored(them, us, cfg, theirs, to).Shots + Second(from) - Second(to), Won(to) - Won(from));
     }
 
     // ---------------------------------------------------------------- the men

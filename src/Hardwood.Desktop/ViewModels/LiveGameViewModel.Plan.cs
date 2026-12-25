@@ -68,14 +68,14 @@ public sealed partial class LiveGameViewModel
         _changed.Clear();
     }
 
-    private void Change(string what, string said, Action<Tactic> set)
+    private void Change(string what, string said, Action<Tactic> set, bool follow = true)
     {
         if (Complete) return;
         _changed.Add(what);
         DropShoutsOn(what);
         set(Us.Tactic);
         // Run 543: what has happened since, wherever the change was made.
-        if (what == "system") Track("offence", Systems.Name(Us.Tactic.System)); else if (what == "scheme") Track("defence", Systems.Name(Us.Tactic.Scheme));
+        if (follow && what == "system") Track("offence", Systems.Name(Us.Tactic.System)); else if (follow && what == "scheme") Track("defence", Systems.Name(Us.Tactic.Scheme));
         bool late = (UsHome ? _clutchHome : _clutchAway) && what is not ("roles" or "levers");   // the late-game plan has its own
         Status = $"{said}. {(late ? "Counts when your main plan comes back" : "From the next possession")}, this game only.";
         foreach (var n in new[] { nameof(Pace), nameof(PaceOffset), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar), nameof(FullCourtPress), nameof(OffenseChoice), nameof(DefenseChoice) }) OnPropertyChanged(n);

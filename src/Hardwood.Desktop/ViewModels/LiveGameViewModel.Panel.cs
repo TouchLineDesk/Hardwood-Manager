@@ -241,7 +241,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>Send a man in at the next dead ball for the most tired player on the floor.</summary>
     public void SubIn(Player p)
     {
-        if (Complete) return;
+        if (Complete || LastTrip()) return;
         // Review: a five part-picked by hand is kept, and this man goes into it.
         var box = UsHome ? _live.Result.Home : _live.Result.Away;
         var picked = Lineup.Select(s => s.Selected).OfType<Player>().Distinct().ToList();

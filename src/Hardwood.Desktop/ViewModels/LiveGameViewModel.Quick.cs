@@ -116,13 +116,23 @@ public sealed partial class LiveGameViewModel
 
     // ---------------------------------------------------------------- the choices
     /// <summary>The ten in the picture, with their energy as the picture has it: advice never runs ahead of what you have seen.</summary>
-    private (FloorSide Us, FloorSide Them)? Sides()
+    /// <param name="playing">With the late-game plan in place of the main one while it is on, as the engine plays it (a sub is about
+    /// what is being run); a change of plan is about the main plan.</param>
+    private (FloorSide Us, FloorSide Them)? Sides(bool playing)
     {
         var (us, them) = (FiveShown(UsHome).ToList(), FiveShown(!UsHome).ToList());
         if (us.Count != 5 || them.Count != 5) return null;
         var r = _live.Result;
         double Energy(Player p) => LineShown(r.Home.Team.Roster.Contains(p) ? r.Home : r.Away, p).Energy;
-        return (FloorSide.Of(Us, us, Energy, _live.Rules.OneAndOne), FloorSide.Of(Them, them, Energy, _live.Rules.OneAndOne));
+        FloorSide Side(Team t, List<Player> five, bool late)
+        {
+            var side = FloorSide.Of(t, five, Energy, _live.Rules.OneAndOne);
+            if (!playing || !late || t.Tactic.Presets.FirstOrDefault(p => p.Name == t.Tactic.LateGamePreset) is not { } preset) return side;
+            var tac = new Tactic { Roles = t.Tactic.Roles, StarStopperId = t.Tactic.StarStopperId, Levers = t.Tactic.Levers };
+            preset.ApplyTo(tac);
+            return side with { Tactic = tac };
+        }
+        return (Side(Us, us, LateOn), Side(Them, them, UsHome ? _clutchAway : _clutchHome));
     }
 
     private static (string, IBrush) TagOf(double gain) => LiveAdvice.Tag(gain) switch
@@ -144,11 +154,15 @@ public sealed partial class LiveGameViewModel
     private static string PlanWhy(LiveAdvice.PlanGain g, string now, string theirs, bool attack = true)
     {
         var (plus, minus) = (new List<string>(), new List<string>());
-        void Say(double v, string better, string worse) { if (v >= Worth) plus.Add(better); else if (v <= -Worth) minus.Add(worse); }
+        // A Good or a Poor always gives its biggest reason, even when it is made of small ones.
+        double least = Worth;
+        if (LiveAdvice.Tag(g.Total) != AdviceTag.Ok) least = Math.Min(least, new[] { g.Suits, g.Against, g.Known, g.Shots, g.Ball }.Max(v => v * Math.Sign(g.Total)));
+        void Say(double v, string better, string worse) { if (v >= least) plus.Add(better); else if (v <= -least) minus.Add(worse); }
         Say(g.Suits, "suits the five out there better", "suits the five out there less");
         Say(g.Against, $"works better against {theirs}", $"works worse against {theirs}");
         Say(g.Known, "your team knows it better", "your team has run it less");
         Say(g.Shots, attack ? "gets you better shots" : "gives them tougher shots", attack ? "gets you worse shots" : "gives them easier shots");
+        Say(g.Ball, attack ? "loses the ball less" : "wins the ball more", attack ? "loses the ball more" : "wins the ball less");
         return Because(g.Total, plus, minus, $"little between it and {now}");
     }
 
@@ -175,7 +189,7 @@ public sealed partial class LiveGameViewModel
     private void BuildQuick()
     {
         if (!QuickOpen || _live == null) return;
-        if (_live.Complete || Sides() is not { } sides) { CloseQuick(); return; }
+        if (_live.Complete || Sides(playing: Quick is "sub" or "matchup") is not { } sides) { CloseQuick(); return; }
         // Whoever the second step is about has gone off: back to the first.
         if (QuickMan is { } gone && !(Quick == "sub" ? sides.Us : sides.Them).Five.Contains(gone)) QuickMan = null;
         var rows = new List<QuickChoice>();
@@ -254,7 +268,7 @@ public sealed partial class LiveGameViewModel
     {
         if (Complete) return;
         foreach (var lever in PlanLevers.Skip(1)) { _changed.Add(lever); DropShoutsOn(lever); }
-        Change("system", $"Plan: {p.Name}", p.ApplyTo);
+        Change("system", $"Plan: {p.Name}", p.ApplyTo, follow: false);
         Track("plan", p.Name);
         CloseQuick();
     }
@@ -287,7 +301,9 @@ public sealed partial class LiveGameViewModel
         foreach (var (p, gain) in bench)
         {
             var l = LineShown(box, p);
-            var (tag, back) = TagOf(gain.Total);
+            // Under college rules a Good sub did no better than leaving it to the assistant (−0.2, se 1.5, over 3,500 games), so it is
+            // not promised there. A Poor one was worse by 6.
+            var (tag, back) = _live.Rules.OneAndOne && LiveAdvice.Tag(gain.Total) == AdviceTag.Good ? ("OK", TagOk) : TagOf(gain.Total);
             rows.Add(new(Nm(p), $"{p.PrimaryPosition} · {100 * l.Energy:0}% energy · {l.Fouls}F", tag, back, "", SubWhy(gain), false, true, () => SubFor(man, p)));
         }
         QuickNote = rows.Count == 0 ? "Nobody on the bench can go in."
@@ -404,13 +420,17 @@ public sealed partial class LiveGameViewModel
     {
         _since.RemoveAll(s => s.Name == name || kind switch
         {
-            "offence" => s.Kind is "offence" or "plan", "defence" => s.Kind is "defence" or "plan", "plan" => s.Kind is "offence" or "defence" or "plan", _ => false,
+            "offence" => s.Kind is "offence" or "plan", "defence" => s.Kind is "defence" or "plan", "plan" => s.Kind is "offence" or "defence" or "plan",
+            // Another man on him: the one before no longer has him.
+            "guard" => s.Kind == "guard" && s.Name.EndsWith(name[name.LastIndexOf(" on ", StringComparison.Ordinal)..], StringComparison.Ordinal), _ => false,
         });
         // The trip being drawn was already played when this was asked for.
         _since.Insert(0, new Since { Kind = kind, Name = name, Wait = _script != null ? 2 : 1, Held = kind is "offence" or "defence" or "plan" && LateOn });
         while (_since.Count > SinceKept) _since.RemoveAt(_since.Count - 1);
         ShowSince();
     }
+    /// <summary>The assistant's halftime read goes on, or comes off: what you ran before is no longer being played.</summary>
+    private void EndPlanCounts() { if (_since.RemoveAll(s => s.Kind is "offence" or "defence" or "plan") > 0) ShowSince(); }
     private int _startHome, _startAway;
     /// <summary>The engine has played another trip: what was asked for before it is on.</summary>
     private void TripPlayed() { foreach (var s in _since) s.Asked = false; }
