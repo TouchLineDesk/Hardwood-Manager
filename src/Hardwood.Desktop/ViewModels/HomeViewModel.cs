@@ -341,9 +341,10 @@ public sealed partial class HomeViewModel : PageViewModel
             // H77 (bug hunt Nov 17, run 97): a college coach's spring has no games; say why, and how to move on.
             // Run 107: one button for the whole wait (the top bar's "Skip to the summer").
             Opponent = null; NextGame = "Season over"; Scouting = "";
+            string done = s.Job.HiredSeason > s.League.Season ? "The program's season was over before you came; yours starts with the next one." : "Your college season is done.";
             NextDetail = MainViewModel.SigningDayAhead(s) is { } signing
-                ? $"Your college season is done. National Signing Day is {signing:MMM d}: {MainViewModel.ToSigningDayText} takes you there. The summer starts {MainViewModel.SummerOpensWords}."
-                : $"Your college season is done. The summer starts {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";   // run 474 (H661): June since run 469
+                ? $"{done} National Signing Day is {signing:MMM d}: {MainViewModel.ToSigningDayText} takes you there. The summer starts {MainViewModel.SummerOpensWords}."
+                : $"{done} The summer starts {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there.";   // run 474 (H661): June since run 469
         }
         else { Opponent = null; NextGame = "No game scheduled"; NextDetail = s.Phase == SessionPhase.Offseason ? "It's the offseason." : ""; Scouting = ""; }
 
