@@ -793,6 +793,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         ClearPop();   // run 514
         _script = null;
         _live.Finish();
+        ReadEnergy();   // run 541
         RestoreRead();
         Refresh();
         Complete = true;

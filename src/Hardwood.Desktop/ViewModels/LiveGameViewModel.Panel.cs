@@ -13,6 +13,8 @@ public sealed record LiveFloorRow(Player Player, string Name, int Cond, IBrush C
     public const double BarMax = 84;
     public double BarWidth => Math.Max(3, BarMax * Cond / 100.0);
     public string CondText => $"{Cond}%";
+    /// <summary>Run 541: what the disc's rim says (your five only; null shows no tip).</summary>
+    public string? Tip { get; init; }
 }
 /// <summary>Run 355: a player on the bench: press to send him in for the most tired man on the floor.</summary>
 public sealed record LiveBenchRow(Player Player, string Name, string Line, string Action, IBrush ActionFg, bool Enabled, string Tip, IRelayCommand Pick);
@@ -205,8 +207,11 @@ public sealed partial class LiveGameViewModel
     {
         var l = box.LineFor(p);
         double e = _live.EnergyOf(p);
-        return new LiveFloorRow(p, Nm(p), (int)Math.Round(100 * e), e >= 0.85 ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
-            $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, Hardwood.Core.Presentation.GameCalls.Pts(l.Points));
+        return new LiveFloorRow(p, Nm(p), (int)Math.Round(100 * e), e >= Hardwood.Desktop.Controls.MatchCourt.TiredBelow ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
+            $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, Hardwood.Core.Presentation.GameCalls.Pts(l.Points))
+        {
+            Tip = box.Team == Us ? $"{p.Name}: {100 * e:0}% energy. His disc's rim on the court empties with it: amber under {100 * Hardwood.Desktop.Controls.MatchCourt.TiredBelow:0}%, red under {100 * Hardwood.Desktop.Controls.MatchCourt.WornBelow:0}%." : null,
+        };
     }
 
     /// <summary>The five that will be out there next: the one asked for while it waits for a dead ball, else the floor.</summary>

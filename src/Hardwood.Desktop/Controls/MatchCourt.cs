@@ -26,6 +26,10 @@ public sealed class MatchCourt : Control
     public static readonly StyledProperty<Color> AwayKitProperty = AvaloniaProperty.Register<MatchCourt, Color>(nameof(AwayKit), Colors.White);
     public static readonly StyledProperty<Color> AwayTrimProperty = AvaloniaProperty.Register<MatchCourt, Color>(nameof(AwayTrim), Colors.Navy);
     public static readonly StyledProperty<IReadOnlyDictionary<Player, int>?> NumbersProperty = AvaloniaProperty.Register<MatchCourt, IReadOnlyDictionary<Player, int>?>(nameof(Numbers));
+    /// <summary>Run 541: your players' energy, 0.3–1.0, for the rims that empty as they tire (null, or a man not in it: a
+    /// plain rim).</summary>
+    public static readonly StyledProperty<IReadOnlyDictionary<Player, double>?> EnergyProperty = AvaloniaProperty.Register<MatchCourt, IReadOnlyDictionary<Player, double>?>(nameof(Energy));
+    public IReadOnlyDictionary<Player, double>? Energy { get => GetValue(EnergyProperty); set => SetValue(EnergyProperty, value); }
     /// <summary>Room kept clear at the top (the score bar) and bottom (the commentary bar), in pixels.</summary>
     public static readonly StyledProperty<Thickness> ReserveProperty = AvaloniaProperty.Register<MatchCourt, Thickness>(nameof(Reserve), new Thickness(44, 124, 44, 66));
 
@@ -42,7 +46,7 @@ public sealed class MatchCourt : Control
 
     static MatchCourt()
     {
-        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, ReserveProperty);
+        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, EnergyProperty, ReserveProperty);
         ClipToBoundsProperty.OverrideDefaultValue<MatchCourt>(true);
     }
 
@@ -76,6 +80,7 @@ public sealed class MatchCourt : Control
     private static readonly IBrush BallFill = new SolidColorBrush(Color.Parse("#FF8A1E"));
     private static readonly IPen BallEdge = new Pen(new SolidColorBrush(Color.Parse("#6B2C00")), 1.2);
     private static readonly IPen PaintedRing = new Pen(new SolidColorBrush(Colors.White), 1.6);
+    private static readonly IBrush WhiteFill = new SolidColorBrush(Colors.White);
     private static readonly IPen HandEdge = new Pen(new SolidColorBrush(Colors.White), 1.2);
     private static readonly IPen BallSeam = new Pen(new SolidColorBrush(Color.Parse("#6B2C00")), 1);
     private static readonly IBrush TagBack = new SolidColorBrush(Color.FromArgb(205, 10, 12, 16));
@@ -490,19 +495,19 @@ public sealed class MatchCourt : Control
     {
         var f = Frame;
         if (f == null) return;
-        // A make's gold ring or a block's white ring.
-        if (f.Burst is { } b)
+        double r = Math.Max(7, s * 1.05);
+        var k = KitFor(r);
+        DrawTrails(ctx, f, k, r, P);
+        // A make's gold ring.
+        if (f.Burst is { Made: true } b)
         {
-            var col = b.Made ? Color.FromArgb((byte)(255 * (1 - f.BurstAge)), 242, 182, 50) : Color.FromArgb((byte)(255 * (1 - f.BurstAge)), 255, 255, 255);
+            var col = Color.FromArgb((byte)(255 * (1 - f.BurstAge)), 242, 182, 50);
             ctx.DrawEllipse(null, new Pen(new SolidColorBrush(col), Math.Max(2, s * 0.3)), P(b.At.X, b.At.Y), (0.8 + f.BurstAge * 4) * s, (0.8 + f.BurstAge * 4) * s);
         }
-        double r = Math.Max(7, s * 1.05);
+        DrawFlashes(ctx, f, k, s, r, P);
         DrawCall(ctx, f, s, P);
         var shadow = Shadow;
         var ring = Dress?.Broadcast is { Wood.Length: > 0 } ? PaintedRing : null;
-        var homeFill = new SolidColorBrush(HomeKit); var homeEdge = new Pen(new SolidColorBrush(HomeTrim), Math.Max(2, r * 0.22));
-        var awayFill = new SolidColorBrush(AwayKit); var awayEdge = new Pen(new SolidColorBrush(AwayTrim), Math.Max(2, r * 0.22));
-        var homeArrow = new SolidColorBrush(HomeTrim); var awayArrow = new SolidColorBrush(Lift(AwayTrim));
         Color homeNum = Luma(HomeKit) < 0.6 ? Colors.White : Color.Parse("#14171C");
         // H462 (run 382): a light away kit takes its trim for the number only if the trim reads on it (the Spurs' silver didn't).
         Color awayNum = Luma(AwayKit) < 0.6 ? Colors.White : AwayNumberOn(AwayKit, AwayTrim);
@@ -516,31 +521,45 @@ public sealed class MatchCourt : Control
             var t = Text(n.ToString(CultureInfo.InvariantCulture), r * 0.85, Color.FromArgb(150, 255, 255, 255), true);
             ctx.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
         }
+        // Run 541: the man with the ball: a soft gold glow and a white ring, under everyone.
+        if (f.Holder is >= 0 and < 10)
+        {
+            var c = P(f.Players[f.Holder].X, f.Players[f.Holder].Y);
+            ctx.DrawEllipse(HolderGlow, null, c, r * 2.3, r * 2.3);
+            ctx.DrawEllipse(null, k.HolderRing, c, r * HolderRingAt, r * HolderRingAt);
+        }
         for (int i = 0; i < 10; i++)
         {
             bool home = i < 5;
             var c = P(f.Players[i].X, f.Players[i].Y);
             ctx.DrawEllipse(shadow, null, new Point(c.X + r * 0.2, c.Y + r * 0.3), r, r * 0.78);
             double a = f.Headings[i];
-            var arrow = new StreamGeometry();
-            using (var g = arrow.Open())
+            var trim = home ? k.HomeArrow : k.AwayArrow;
+            // Run 541: a bolder point where he faces, and the man guarding the ball spreads his arms.
+            using (ctx.PushTransform(Matrix.CreateScale(r, r) * Matrix.CreateRotation(a) * Matrix.CreateTranslation(c.X, c.Y)))
             {
-                g.BeginFigure(new Point(c.X + Math.Cos(a) * r * 1.6, c.Y + Math.Sin(a) * r * 1.6), true);
-                g.LineTo(new Point(c.X + Math.Cos(a + 0.45) * r * 1.02, c.Y + Math.Sin(a + 0.45) * r * 1.02));
-                g.LineTo(new Point(c.X + Math.Cos(a - 0.45) * r * 1.02, c.Y + Math.Sin(a - 0.45) * r * 1.02));
-                g.EndFigure(true);
+                ctx.DrawGeometry(trim, null, Shapes.FacingPoint);
+                if (f.Guard == i) ctx.DrawGeometry(null, home ? k.HomeArms : k.AwayArms, Shapes.Arms);
             }
-            ctx.DrawGeometry(home ? homeArrow : awayArrow, null, arrow);
             // Run 291 (B2): a closeout or a contest gets a hand up: a small glove off his leading side.
             if (f.HandsUp.Length > i && f.HandsUp[i])
             {
                 var hand = new Point(c.X + Math.Cos(a - 0.75) * r * 1.45, c.Y + Math.Sin(a - 0.75) * r * 1.45);
-                ctx.DrawEllipse(home ? homeArrow : awayArrow, HandEdge, hand, r * 0.34, r * 0.34);
+                ctx.DrawEllipse(trim, HandEdge, hand, r * 0.34, r * 0.34);
             }
             // Run 356: on a painted cup floor a thin white ring keeps a blue kit off the blue wood.
             if (ring != null) ctx.DrawEllipse(null, ring, c, r * 1.16, r * 1.16);
-            ctx.DrawEllipse(home ? homeFill : awayFill, home ? homeEdge : awayEdge, c, r, r);
             var who = f.Who[i];
+            // Run 541: his rim is his energy: it empties as he tires, amber and red where the panel's bars are (a more
+            // orange amber than the panel's, so it isn't taken for a gold trim).
+            if (Energy != null && Energy.TryGetValue(who, out double energy) && energy < FullRim)
+            {
+                ctx.DrawEllipse(home ? k.HomeFill : k.AwayFill, k.RimTrack, c, r, r);
+                var pen = energy < WornBelow ? k.RimWorn : energy < TiredBelow ? k.RimTired : home ? k.HomeRim : k.AwayRim;
+                using (ctx.PushTransform(Matrix.CreateScale(r, r) * Matrix.CreateTranslation(c.X, c.Y)))
+                    ctx.DrawGeometry(null, pen, Shapes.Rims[Math.Clamp((int)Math.Round(energy * 100), 1, 99)]);
+            }
+            else ctx.DrawEllipse(home ? k.HomeFill : k.AwayFill, home ? k.HomeEdge : k.AwayEdge, c, r, r);
             int n = Numbers != null && Numbers.TryGetValue(who, out var num) ? num : i;
             var t = Text(n.ToString(CultureInfo.InvariantCulture), r * 0.95, home ? homeNum : awayNum, true);
             ctx.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
@@ -554,6 +573,233 @@ public sealed class MatchCourt : Control
         ctx.DrawEllipse(BallFill, BallEdge, lifted, br, br);
         ctx.DrawLine(BallSeam, new Point(lifted.X - br, lifted.Y), new Point(lifted.X + br, lifted.Y));
     }
+
+    // ---------------------------------------------------------------- run 541: the updated discs (Danny, Dec 23)
+    /// <summary>Energy from here up shows a full rim; below <see cref="TiredBelow"/> the rim is amber and below
+    /// <see cref="WornBelow"/> red. The last two are the panel's bars' (green, amber, red), so the two always agree.</summary>
+    public const double FullRim = 0.95, TiredBelow = 0.85, WornBelow = 0.70;
+    /// <summary>A trail starts at <see cref="TrailFrom"/> ft/s and is at its strongest at <see cref="TrailFull"/>.</summary>
+    public const double TrailFrom = 16, TrailFull = 17.5;
+    /// <summary>How far back a trail reaches (seconds).</summary>
+    public const double TrailTime = 0.28;
+    /// <summary>The ball handler's ring, in disc radii.</summary>
+    public const double HolderRingAt = 1.5;
+    /// <summary>What the last frame drew of run 541's marks (tests read them).</summary>
+    public int TrailsDrawn { get; private set; }
+    public string LastWord { get; private set; } = "";
+    public Rect LastWordBox { get; private set; }
+
+    /// <summary>The pens and brushes that follow the kits and the disc's size: made once for each, not every frame.</summary>
+    private sealed record KitPaints(Color Home, Color HomeT, Color Away, Color AwayT, Color Floor, double R)
+    {
+        public required IBrush HomeFill, AwayFill, HomeArrow, AwayArrow;
+        public required IBrush[] HomeTrail, AwayTrail;
+        public required IPen HomeEdge, AwayEdge, HomeArms, AwayArms, HolderRing, RimTrack, HomeRim, AwayRim, RimTired, RimWorn, HomeShot, AwayShot, Burst, Rays, BurstEdge, RayEdge;
+    }
+    private KitPaints? _kit;
+    private KitPaints KitFor(double r)
+    {
+        if (!ReferenceEquals(_toneOf, Dress)) { _toneOf = Dress; _tone = FloorTone(Dress); }
+        var floor = _tone;
+        if (_kit is { } k && k.R == r && k.Home == HomeKit && k.HomeT == HomeTrim && k.Away == AwayKit && k.AwayT == AwayTrim && k.Floor == floor) return k;
+        static IBrush B(Color c) => new SolidColorBrush(c).ToImmutable();
+        static IPen Pn(Color c, double w, PenLineCap cap = PenLineCap.Flat) => new Pen(B(c), w, lineCap: cap).ToImmutable();
+        double edge = Math.Max(2, r * 0.22);
+        // Run 541: the point and the arms lie on the floor, so they take the side's colour that shows on it (the Celtics' tan didn't).
+        Color homeArrow = OnFloor(floor, HomeTrim, HomeKit, Colors.White), awayArrow = OnFloor(floor, Lift(AwayTrim), AwayTrim, Colors.White);
+        return _kit = new KitPaints(HomeKit, HomeTrim, AwayKit, AwayTrim, floor, r)
+        {
+            HomeFill = B(HomeKit), AwayFill = B(AwayKit), HomeArrow = B(homeArrow), AwayArrow = B(awayArrow),
+            HomeEdge = Pn(HomeTrim, edge), AwayEdge = Pn(AwayTrim, edge),
+            HomeArms = Pn(homeArrow, 0.3, PenLineCap.Round), AwayArms = Pn(awayArrow, 0.3, PenLineCap.Round),   // drawn in disc radii
+            HolderRing = Pn(Colors.White, Math.Max(1.5, r * 0.16)),
+            RimTrack = Pn(Color.Parse("#15181E"), edge * 1.25),
+            HomeRim = Pn(HomeTrim, edge * 1.25 / r), AwayRim = Pn(AwayTrim, edge * 1.25 / r),
+            RimTired = Pn(Color.Parse("#FF9430"), edge * 1.25 / r), RimWorn = Pn(Color.Parse("#FF4B3E"), edge * 1.25 / r),
+            HomeShot = Pn(homeArrow, r * 0.34), AwayShot = Pn(awayArrow, r * 0.34),
+            Burst = Pn(Colors.White, r * 0.36), Rays = Pn(Colors.White, r * 0.3, PenLineCap.Round),
+            BurstEdge = Pn(FlashEdge, r * 0.36 + 3), RayEdge = Pn(FlashEdge, r * 0.3 + 3, PenLineCap.Round),   // so white shows on white paint
+            HomeTrail = Streaks(OnFloor(floor, HomeKit, HomeTrim, Colors.White)), AwayTrail = Streaks(OnFloor(floor, AwayTrim, AwayKit)),
+        };
+    }
+
+    private static readonly Color FlashEdge = Color.FromArgb(110, 10, 12, 16);
+    /// <summary>The maple's middle tone, to choose a colour that shows on it.</summary>
+    private static readonly Color MapleTone = Color.Parse("#D3A66E");
+    private ArenaDress? _toneOf; private Color _tone = MapleTone;
+    /// <summary>What the open floor looks like tonight: the maple under the same tint <see cref="Tone"/>, <see cref="ProFloor"/>
+    /// or a cup's paint lays over it.</summary>
+    public static Color FloorTone(ArenaDress? d)
+    {
+        if (d == null) return MapleTone;
+        if (d.Broadcast is { DressesFloor: true, Wood.Length: > 0 } show) return Mix(MapleTone, Color.Parse(show.Wood), 225 / 255.0);
+        if (d.Court is { } cs)
+            return cs.Wood switch
+            {
+                WoodTone.Light => Mix(MapleTone, Color.FromRgb(255, 246, 225), 60 / 255.0),
+                WoodTone.Dark => Mix(MapleTone, Color.FromRgb(52, 30, 14), 150 / 255.0),
+                WoodTone.Stained when cs.Stain.Length == 7 => Mix(MapleTone, Color.Parse(cs.Stain), 0.5),
+                WoodTone.TwoTone => Mix(MapleTone, Color.FromRgb(92, 52, 20), 105 / 255.0),
+                _ => MapleTone,
+            };
+        return d.Look?.Wood switch
+        {
+            WoodTone.Light => Mix(MapleTone, Color.FromRgb(255, 246, 225), 60 / 255.0),
+            WoodTone.Dark => Mix(MapleTone, Color.FromRgb(52, 30, 14), 120 / 255.0),
+            _ => MapleTone,
+        };
+    }
+    /// <summary>The first of a side's colours that stands out from the floor, or the one that does so most.</summary>
+    public static Color OnFloor(Color floor, params Color[] choices)
+    {
+        foreach (var c in choices) if (ThemeService.Contrast(c, floor) >= 1.5) return c;
+        return choices.OrderByDescending(c => ThemeService.Contrast(c, floor)).First();
+    }
+
+    private const int TrailLevels = 8;
+    /// <summary>A trail's fade from the man (full) to nothing, at eight strengths.</summary>
+    private static IBrush[] Streaks(Color c) => Enumerable.Range(1, TrailLevels).Select(n =>
+    {
+        double k = n / (double)TrailLevels;
+        Color A(double a) => Color.FromArgb((byte)(255 * a * k), c.R, c.G, c.B);
+        return (IBrush)new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(1, 0, RelativeUnit.Relative), EndPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+            GradientStops = { new GradientStop(A(0.8), 0), new GradientStop(A(0.45), 0.6), new GradientStop(A(0), 1) },
+        }.ToImmutable();
+    }).ToArray();
+
+    private static Point Polar(double a, double d) => new(Math.Cos(a) * d, Math.Sin(a) * d);
+    /// <summary>In a class of their own: a geometry needs the platform running, and a call such as <see cref="Fit"/> doesn't.</summary>
+    private static class Shapes
+    {
+        private static Geometry Shape(Action<StreamGeometryContext> draw)
+        {
+            var geo = new StreamGeometry();
+            using (var g = geo.Open()) draw(g);
+            return geo;
+        }
+        // The shapes that turn or grow with a disc, drawn once at a radius of 1 and moved into place by a transform.
+        public static readonly Geometry FacingPoint = Shape(g =>
+        {
+            g.BeginFigure(Polar(-1.05, 1.1), true);
+            g.LineTo(new Point(1.5 + 0.24 * Math.Cos(-0.9), 0.24 * Math.Sin(-0.9)));
+            g.ArcTo(new Point(1.5 + 0.24 * Math.Cos(0.9), 0.24 * Math.Sin(0.9)), new Size(0.24, 0.24), 0, false, SweepDirection.Clockwise);
+            g.LineTo(Polar(1.05, 1.1));
+            g.EndFigure(true);
+        });
+        public static readonly Geometry Arms = Shape(g =>
+        {
+            foreach (var (from, to) in new[] { (-1.45, -0.75), (0.75, 1.45) })
+            {
+                g.BeginFigure(Polar(from, 1.5), false);
+                g.ArcTo(Polar(to, 1.5), new Size(1.5, 1.5), 0, false, SweepDirection.Clockwise);
+                g.EndFigure(false);
+            }
+        });
+        /// <summary>The rim at each per cent of energy, from the top, clockwise.</summary>
+        public static readonly Geometry[] Rims = Enumerable.Range(0, 100).Select(n => Shape(g =>
+        {
+            double to = -Math.PI / 2 + 2 * Math.PI * Math.Max(1, n) / 100;
+            g.BeginFigure(new Point(0, -1), false);
+            g.ArcTo(Polar(to, 1), new Size(1, 1), 0, n > 50, SweepDirection.Clockwise);
+            g.EndFigure(false);
+        })).ToArray();
+        /// <summary>A streak one unit long, from a man at (0, 0) back to a point at (−1, 0).</summary>
+        public static readonly Geometry Streak = Shape(g =>
+        {
+            g.BeginFigure(new Point(0, -1), true); g.LineTo(new Point(-1, 0)); g.LineTo(new Point(0, 1)); g.EndFigure(true);
+        });
+    }
+    private static readonly IBrush HolderGlow = new RadialGradientBrush
+    {
+        GradientStops = { new GradientStop(Color.FromArgb(191, 255, 214, 90), 0), new GradientStop(Color.FromArgb(191, 255, 214, 90), 0.435), new GradientStop(Color.FromArgb(0, 255, 214, 90), 1) },
+    }.ToImmutable();
+
+    /// <summary>A short streak behind a man at a full run, along the way he came.</summary>
+    private void DrawTrails(DrawingContext ctx, ChoreoFrame f, KitPaints k, double r, Func<double, double, Point> P)
+    {
+        TrailsDrawn = 0;
+        if (f.Speeds.Length < 10) return;
+        for (int i = 0; i < 10; i++)
+        {
+            int level = TrailLevel(f.Speeds[i]);
+            if (level == 0) continue;
+            var back = f.Before(i, TrailTime);
+            var c = P(f.Players[i].X, f.Players[i].Y); var b = P(back.X, back.Y);
+            double dx = c.X - b.X, dy = c.Y - b.Y, len = Math.Sqrt(dx * dx + dy * dy);
+            if (len < r) continue;   // hidden under the disc
+            using (ctx.PushTransform(Matrix.CreateScale(len, r * 0.85) * Matrix.CreateRotation(Math.Atan2(dy, dx)) * Matrix.CreateTranslation(c.X, c.Y)))
+                ctx.DrawGeometry((i < 5 ? k.HomeTrail : k.AwayTrail)[level - 1], null, Shapes.Streak);
+            TrailsDrawn++;
+        }
+    }
+    /// <summary>How strong a trail is at a speed: 0 (none) to 8.</summary>
+    public static int TrailLevel(double speed) => speed <= TrailFrom ? 0 : (int)Math.Ceiling(Math.Min(1, (speed - TrailFrom) / (TrailFull - TrailFrom)) * TrailLevels);
+
+    private Spot? _wordAt; private bool _wordHome; private double _wordScale; private Point _wordSpot;
+    /// <summary>A ring in his side's colour as a shot leaves a man's hands; a white burst and one word on a block or a
+    /// steal. All of it lies under the players and their names, so it never covers one.</summary>
+    private void DrawFlashes(DrawingContext ctx, ChoreoFrame f, KitPaints k, double s, double r, Func<double, double, Point> P)
+    {
+        LastWord = "";
+        if (f.Shot is { } shot)
+        {
+            double u = Math.Clamp(f.ShotAge / Choreography.ShotFlash, 0, 1);
+            using (ctx.PushOpacity(1 - u * u))
+                ctx.DrawEllipse(null, shot.Home ? k.HomeShot : k.AwayShot, P(f.ShotAt.X, f.ShotAt.Y), r * (1.2 + u * 1.9), r * (1.2 + u * 1.9));
+        }
+        if (f.Stop is not { } stop) { _wordAt = null; return; }
+        var c = P(f.StopAt.X, f.StopAt.Y);
+        double v = f.StopAge / Choreography.ShotFlash;
+        if (v < 1)
+            using (ctx.PushOpacity(1 - v * v))
+            {
+                double q = r * 1.2;
+                for (int pass = 0; pass < 2; pass++)   // a dark edge, then the white
+                {
+                    ctx.DrawEllipse(null, pass == 0 ? k.BurstEdge : k.Burst, c, q * (1.3 + v * 1.7), q * (1.3 + v * 1.7));
+                    for (int i = 0; i < 10; i++)
+                    {
+                        double a = i * Math.PI / 5 + 0.2, p = q * (1.7 + v * 1.5), l = q * 0.75 * (1 - v * 0.4);
+                        ctx.DrawLine(pass == 0 ? k.RayEdge : k.Rays, c + (Vector)Polar(a, p), c + (Vector)Polar(a, p + l));
+                    }
+                }
+            }
+        string word = stop.Kind == FlashKind.Block ? "BLOCK" : "STEAL";
+        var side = stop.Home ? HomeKit : AwayTrim;
+        var ink = ThemeService.Contrast(side, Colors.White) >= 4.5 ? side : Color.Parse("#14171C");
+        var t = Text(word, Math.Clamp(s * 1.7, 12, 26), ink, true, heavy: true);
+        double w = t.Width + t.Height * 0.7, h = t.Height * 1.1;
+        if (_wordAt != f.StopAt || _wordHome != stop.Home || _wordScale != s) { _wordAt = f.StopAt; _wordScale = s; _wordHome = stop.Home; _wordSpot = WordSpot(f, w, h, r, s, P); }
+        var at = P(_wordSpot.X, _wordSpot.Y);
+        LastWord = word; LastWordBox = new Rect(at.X - w / 2, at.Y - h / 2, w, h);
+        using (ctx.PushOpacity(Math.Clamp((Choreography.StopFlash - f.StopAge) * 3, 0, 1)))
+        {
+            ctx.DrawRectangle(WhiteFill, null, LastWordBox, h * 0.14, h * 0.14);
+            ctx.DrawText(t, new Point(at.X - t.Width / 2, at.Y - t.Height / 2));
+        }
+    }
+
+    /// <summary>Where the word goes, in feet, picked once as it appears: the first place around the play clear of all ten
+    /// men and the names as last drawn (or the clearest), on the floor.</summary>
+    private Point WordSpot(ChoreoFrame f, double w, double h, double r, double s, Func<double, double, Point> P)
+    {
+        var best = new Point(f.StopAt.X, f.StopAt.Y); int fewest = int.MaxValue;
+        double hw = w / s / 2 + 0.5, hh = h / s / 2 + 0.5;
+        foreach (var (dx, dy) in WordPlaces)
+        {
+            double x = Math.Clamp(f.StopAt.X + dx, hw, 94 - hw), y = Math.Clamp(f.StopAt.Y + dy, hh, 50 - hh);
+            var at = P(x, y); var box = new Rect(at.X - w / 2, at.Y - h / 2, w, h);
+            int over = 0;
+            foreach (var m in f.Players) { var c = P(m.X, m.Y); if (box.Intersects(new Rect(c.X - r * 1.2, c.Y - r * 1.2, r * 2.4, r * 2.4))) over++; }
+            foreach (var (_, name) in _names) if (box.Intersects(name)) over++;
+            if (over < fewest) { fewest = over; best = new Point(x, y); }
+            if (over == 0) break;
+        }
+        return best;
+    }
+    private static readonly (double X, double Y)[] WordPlaces = { (0, 6), (0, -6), (0, 9), (0, -9), (7, 5), (-7, 5), (7, -5), (-7, -5), (11, 0), (-11, 0), (0, 12), (0, -12) };
 
     // Run 355 (the mock-up's surname under every marker; H293): where each player's label sits, remembered so it doesn't
     // hop about as the play moves.
@@ -585,12 +831,13 @@ public sealed class MatchCourt : Control
             var t = Text(Hardwood.Core.Engine.Lineups.Label(who, f.Who), font, holder ? Color.Parse("#F3D892") : Color.Parse("#E8EBF0"), true);
             double w = t.Width + 8, h = t.Height + 1;
             var c = men[i];
+            double off = r * (holder ? HolderRingAt + 0.12 : 1.3);   // run 541: the ball handler's name sits clear of his ring
             Rect At(int slot) => slot switch
             {
-                0 => new Rect(c.X - w / 2, c.Y + r * 1.3, w, h),
-                1 => new Rect(c.X - w / 2, c.Y - r * 1.3 - h, w, h),
-                2 => new Rect(c.X + r * 1.35, c.Y - h / 2, w, h),
-                _ => new Rect(c.X - r * 1.35 - w, c.Y - h / 2, w, h),
+                0 => new Rect(c.X - w / 2, c.Y + off, w, h),
+                1 => new Rect(c.X - w / 2, c.Y - off - h, w, h),
+                2 => new Rect(c.X + off + r * 0.05, c.Y - h / 2, w, h),
+                _ => new Rect(c.X - off - r * 0.05 - w, c.Y - h / 2, w, h),
             };
             bool Free(Rect box)
             {
