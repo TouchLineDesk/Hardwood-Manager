@@ -191,12 +191,12 @@ public sealed partial class LiveGameViewModel
     private void UpdateStar()
     {
         var bench = BenchConfig;
-        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic, null, bench));
+        var star = FiveShown(UsHome).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic, null, bench));
         if (star == null) return;
         // Run 542: from the shots on screen so far (it is read as a possession starts too, when a sub has changed who he is).
         var shots = _live.Result.Plays.Take(_playsShown).Where(e => e.Kind == PlayKind.Shot && e.Actor == star).ToList();
         _starLine = $"More shots for {Nm(star)}: {(shots.Count == 0 ? "no shots yet" : $"{shots.Count(e => e.Made)} of {shots.Count} tonight")}";
-        if (Floor().Star is { } theirs) _theirStar = $"{Nm(theirs)} shoots less, and worse";
+        if (TheirStar(FiveShown(!UsHome)) is { } theirs) _theirStar = $"{Nm(theirs)} shoots less, and worse";
         FillShouts();
         if (_lastShout == Shout.FeedStar) NotifyShoutLines();
     }
@@ -213,8 +213,8 @@ public sealed partial class LiveGameViewModel
 
     private LiveFloorRow FloorRowOf(TeamBox box, Player p)
     {
-        var l = box.LineFor(p);
-        double e = _live.EnergyOf(p);
+        var l = LineShown(box, p);   // run 542: as the picture has it
+        double e = l.Energy;
         return new LiveFloorRow(p, Nm(p), (int)Math.Round(100 * e), e >= Hardwood.Desktop.Controls.MatchCourt.TiredBelow ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
             $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, Hardwood.Core.Presentation.GameCalls.Pts(l.Points))
         {
@@ -268,7 +268,7 @@ public sealed partial class LiveGameViewModel
     {
         var r = _live.Result;
         var (ours, theirs) = UsHome ? (r.Home, r.Away) : (r.Away, r.Home);
-        var (floor, their) = UsHome ? (_live.HomeOnCourt, _live.AwayOnCourt) : (_live.AwayOnCourt, _live.HomeOnCourt);
+        var (floor, their) = (FiveShown(UsHome), FiveShown(!UsHome));
         var five = floor.OrderBy(p => p.PrimaryPosition).Select(p => FloorRowOf(ours, p)).ToList();
         if (!five.SequenceEqual(OurFive)) OurFive = five;
         var them = their.OrderBy(p => p.PrimaryPosition).Select(p => FloorRowOf(theirs, p)).ToList();
@@ -277,9 +277,9 @@ public sealed partial class LiveGameViewModel
         var tired = MostTired();
         var rows = OurPlayers.Select(x => x.Player).Where(p => !floor.Contains(p)).Select(p =>
         {
-            var l = ours.LineFor(p);
+            var l = LineShown(ours, p);
             bool waiting = next.Contains(p);
-            string line = l.Seconds <= 0 ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * _live.EnergyOf(p):0}%";
+            string line = !l.Played ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * l.Energy:0}%";
             if (Session.ShowsTired(p, Session.Today)) line += " · tired legs";   // S3 part 2 (run 505): he came in tired (his energy tops out lower)
             string action = l.FouledOut ? "Fouled out" : waiting ? "Going in" : "Sub in";
             bool on = !Complete && !l.FouledOut && !waiting && tired != null;

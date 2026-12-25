@@ -71,11 +71,11 @@ public sealed partial class LiveGameViewModel
         switch (which)
         {
             case "shouts":
-                if (RailShown) Layout = Layout with { Shouts = false };
+                if (RailShown) Layout = Layout with { Shouts = false, Panel = Layout.Panel && !Cramped };   // cramped, the one behind it doesn't take its place
                 else { _railLast = true; Layout = Layout with { Shouts = true }; RaiseLayout(); }
                 break;
             case "panel":
-                if (PanelShown) Layout = Layout with { Panel = false }; else ShowPanel();
+                if (PanelShown) Layout = Layout with { Panel = false, Shouts = Layout.Shouts && !Cramped }; else ShowPanel();
                 break;
             case "controls": Layout = Layout with { Controls = !Layout.Controls }; break;
         }
@@ -100,7 +100,7 @@ public sealed partial class LiveGameViewModel
     }
     /// <summary>V: the next view.</summary>
     [RelayCommand]
-    public void NextView() => SetView(IsFullCourt ? "coach" : IsCoach ? "tv" : IsBroadcast && HasMine ? "mine" : "court");
+    public void NextView() => SetView(IsFullCourt ? "coach" : IsCoach ? "tv" : IsBroadcast && AppSettings.Current.MyMatchLayout is { } my && my != FullCourtView && my != CoachView && my != BroadcastView ? "mine" : "court");
     [RelayCommand]
     public void SaveView()
     {
@@ -159,21 +159,32 @@ public sealed partial class LiveGameViewModel
     [ObservableProperty] private string _matchupNote = "";
     private static bool IsZone(DefensiveScheme s) => s is DefensiveScheme.Zone23 or DefensiveScheme.Zone131 or DefensiveScheme.MatchUpZone;
 
+    /// <summary>What a man's row on the panel shows, as the picture has it.</summary>
+    private sealed record ShownLine(int Points, int Fouls, double Energy, bool FouledOut, bool Played);
+    private Dictionary<Player, ShownLine> _shown = new();
+    private ShownLine LineNow(TeamBox box, Player p) { var l = box.LineFor(p); return new(l.Points, l.Fouls, _live.EnergyOf(p), l.FouledOut, l.Seconds > 0); }
+    /// <summary>Before the engine steps: everyone's line, for a tab opened while the possession is still being drawn.</summary>
+    private void KeepShown() => _shown = new[] { _live.Result.Home, _live.Result.Away }.SelectMany(b => b.Lines.Select(l => (l.Player, L: LineNow(b, l.Player)))).ToDictionary(x => x.Player, x => x.L);
+    private ShownLine LineShown(TeamBox box, Player p) => _script != null && _shown.TryGetValue(p, out var l) ? l : LineNow(box, p);
+    /// <summary>A side's five in the picture: the engine makes its subs as a possession ends, before that possession is drawn.</summary>
+    private IReadOnlyList<Player> FiveShown(bool home) => _script is { } c ? c.Players[home ? ..5 : 5..] : home ? _live.HomeOnCourt : _live.AwayOnCourt;
+    private Player? TheirStar(IReadOnlyList<Player> them) => them.MaxBy(p => GameSimulator.GoToWeight(p, Them.Tactic, null, BenchConfig));
+
     private void UpdateMatchups()
     {
-        var (us, them, star) = Floor();
+        var (us, them) = (FiveShown(UsHome).ToList(), FiveShown(!UsHome).ToList());
         if (us.Count != 5 || them.Count != 5) return;
         var scheme = Playing(Us, UsHome ? _clutchHome : _clutchAway).Scheme;
         bool zone = IsZone(scheme);
         MatchupNote = zone ? $"You're in {TacticSnapshot.SchemeWords(scheme)}: your men guard areas, so nobody has one man."
             : scheme == DefensiveScheme.SwitchEverything ? "Who starts on whom. You switch every screen, so they trade men often." : "Who starts on whom. Anyone can be caught on another man by a screen or helping.";
-        var map = FloorPairing(Us.Tactic, us, them, star);
+        var map = GuardsOf(Us, us, them);
         var shots = _live.Result.Plays.Take(_playsShown).Where(e => e.Kind == PlayKind.Shot && e.Actor != null).ToList();
         static string Of(IReadOnlyCollection<PlayEvent> x) => x.Count == 0 ? "no shots" : $"{x.Count(e => e.Made)} of {x.Count}";
         var rows = them.OrderBy(p => p.PrimaryPosition).ThenBy(p => p.Id).Select(t =>
         {
             var his = shots.Where(e => e.Actor == t).ToList();
-            var d = zone ? null : map[t.Id];
+            var d = zone ? null : map[t];
             return new LiveMatchupRow(t, Nm(t), $"{Of(his)} tonight", d, d == null ? "" : Nm(d), d == null ? "" : $"{Of(his.Where(e => e.Defender == d).ToList())} on him");
         }).ToList();
         if (!rows.SequenceEqual(MatchupRows)) MatchupRows = rows;
@@ -182,15 +193,11 @@ public sealed partial class LiveGameViewModel
     /// <summary>To the Tactics tab's own matchups, where a defender's rating against each man is shown.</summary>
     [RelayCommand] private void ChangeMatchups() { PlanStep = TacticsViewModel.MatchupsTab; Open("calls"); }
 
-    /// <summary>Who has whom for the court, one of theirs → his defender: the pairing the panel shows.</summary>
-    private Dictionary<Player, Player>? GuardsOf(Team defence)
+    /// <summary>Who has whom, one of theirs → his defender, for the court and the panel alike.</summary>
+    private Dictionary<Player, Player> GuardsOf(Team defence, IReadOnlyList<Player> five, IReadOnlyList<Player> offence)
     {
-        bool home = defence == HomeTeam;
-        var (ds, os) = home ? (_live.HomeOnCourt, _live.AwayOnCourt) : (_live.AwayOnCourt, _live.HomeOnCourt);
-        if (ds.Count != 5 || os.Count != 5) return null;
-        var offence = home ? AwayTeam : HomeTeam;
-        var star = os.MaxBy(p => GameSimulator.GoToWeight(p, offence.Tactic, null, BenchConfig));
-        var map = FloorPairing(defence.Tactic, ds, os, star);
-        return os.Where(p => map.ContainsKey(p.Id)).ToDictionary(p => p, p => map[p.Id]);
+        var star = offence.MaxBy(p => GameSimulator.GoToWeight(p, (defence == HomeTeam ? AwayTeam : HomeTeam).Tactic, null, BenchConfig));
+        var map = FloorPairing(defence.Tactic, five, offence, star);
+        return offence.Where(p => map.ContainsKey(p.Id)).ToDictionary(p => p, p => map[p.Id]);
     }
 }

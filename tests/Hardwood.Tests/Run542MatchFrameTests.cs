@@ -68,7 +68,7 @@ public class Run542MatchFrameTests
     {
         var rules = periods == 2 ? Rules.College : Rules.Nba;
         Assert.Equal(new ShotClockRules(full, reset), ShotClockRules.For(rules));
-        int trips = 0, seconds = 0, zero = 0, boards = 0, off = 0;
+        int trips = 0, seconds = 0, zero = 0, boards = 0, off = 0, dark = 0;
         for (int seed = 3; seed < 9; seed++)
             MovementProbe.Play(seed, c0 =>
             {
@@ -89,11 +89,21 @@ public class Run542MatchFrameTests
                 foreach (var (t, e) in c.Moments)
                 {
                     if (e.Kind == PlayKind.Shot && t > 0.01 && c.ClockAt(t) > full) Assert.True(c.ShotClockAt(t - 0.01) is >= 0, "a shot in time");
-                    if (e.Kind == PlayKind.OffensiveRebound && c.ShotClockAt(t) is { } b) { boards++; Assert.True(b <= reset + 1e-6 || b < full); }
+                    if (e.Kind == PlayKind.OffensiveRebound && c.ShotClockAt(t) is { } b)
+                    {
+                        boards++;
+                        // Off the rim: the reset. After a block or an airball it may run on from where it was.
+                        var shot = c.Moments.LastOrDefault(m => m.T <= t && m.E.Kind == PlayKind.Shot).E;
+                        bool ranOn = shot is { Blocked: true } || shot != null && c.Airballs.Contains(shot);
+                        if (!ranOn) Assert.Equal(reset, b, 6);
+                        else Assert.True(Math.Abs(b - reset) < 1e-6 || Math.Abs(b - (c.ShotClockAt(t - 0.05) ?? -9)) < 0.1, $"{b}");
+                    }
+                    // Dark because the period had less left: a foul doesn't light it again.
+                    if (e.Kind == PlayKind.Foul && t > 0.06 && c.ShotClockAt(t - 0.05) == null && !c.Moments.Any(m => m.T <= t && m.E.Kind == PlayKind.Shot)) { dark++; Assert.Null(c.ShotClockAt(t)); }
                     if (e.Kind is PlayKind.DefensiveRebound or PlayKind.Steal && c.ClockAt(t) > full) Assert.Equal(full, c.ShotClockAt(t));
                 }
             }, rules: rules);
-        _out.WriteLine($"{trips} trips, {seconds} readings, {off} off, {boards} second chances, {zero} readings at zero with the clock running");
+        _out.WriteLine($"{trips} trips, {seconds} readings, {off} off, {boards} second chances, {zero} readings at zero with the clock running, {dark} fouls with it off");
         Assert.True(boards > 40);
         Assert.True(zero <= seconds / 1000);
     }
@@ -109,7 +119,7 @@ public class Run542MatchFrameTests
             var (off, def) = c0.HomeOffense ? (c0.Players[..5], c0.Players[5..]) : (c0.Players[5..], c0.Players[..5]);
             // The two guards trade men.
             var pairs = Enumerable.Range(0, 5).ToDictionary(k => off[k], k => def[k switch { 0 => 1, 1 => 0, _ => k }]);
-            var c = PossessionChoreographer.Build(c0.HomeOffense ? i with { AwayGuards = pairs } : i with { HomeGuards = pairs });
+            var c = PossessionChoreographer.Build(c0.HomeOffense ? i with { AwayGuards = (_, _) => pairs } : i with { HomeGuards = (_, _) => pairs });
             Assert.Equal(new[] { 1, 0, 2, 3, 4 }, c.Guards[0].G);
             swapped++;
             for (double t = 0; t < c.Length; t += 0.25)
@@ -121,8 +131,8 @@ public class Run542MatchFrameTests
                     if (sum) { far += gap; frames++; } else { farBefore += gap; followed++; }
                     Assert.All(f.Speeds, v => Assert.True(v < 40));
                 }
-            // Half a set of matchups, or a zone, changes nothing.
-            Assert.Equal(new[] { 0, 1, 2, 3, 4 }, PossessionChoreographer.PairUp(pairs.Take(3).ToDictionary(), c0.Players, c0.HomeOffense ? 0 : 5, c0.HomeOffense ? 5 : 0, DefensiveScheme.Man));
+            // A man the matchups leave out takes who is left; the rest keep theirs. A zone changes nothing.
+            Assert.Equal(new[] { 1, 0, 2, 3, 4 }, PossessionChoreographer.PairUp(pairs.Take(3).ToDictionary(), c0.Players, c0.HomeOffense ? 0 : 5, c0.HomeOffense ? 5 : 0, DefensiveScheme.Man));
             Assert.Equal(new[] { 0, 1, 2, 3, 4 }, PossessionChoreographer.PairUp(pairs, c0.Players, c0.HomeOffense ? 0 : 5, c0.HomeOffense ? 5 : 0, DefensiveScheme.Zone23));
         });
         _out.WriteLine($"{swapped} trips; a defender is {far / frames:0.0} ft from his man, {farBefore / followed:0.0} by position");
@@ -226,8 +236,16 @@ public class Run542MatchFrameTests
                     // One side panel at a time: opening the shouts puts the panel away, not out of the layout.
                     page.Fold("shouts"); settle(); Assert.True(page.RailShown && page.PanelFolded && page.IsCoach); Clean($"rail-{width}-{scale * 100:0}");
                     page.Fold("panel"); settle(); Assert.True(page.PanelShown && page.RailFolded);
+                    page.Fold("panel"); settle(); Assert.True(page.PanelFolded && page.RailFolded, "folding one doesn't open the other");
+                    page.Fold("shouts"); page.Fold("shouts"); settle(); Assert.True(page.PanelFolded && page.RailFolded);
                 }
             }
+            // The longest row of buttons: a break card to go back to, a saved view and one to save.
+            page.SetView("coach"); page.Fold("controls"); page.ShowBreakCard(false); page.HideBreakCommand.Execute(null);
+            Assert.True(page.CanReopenBreak && page.HasMine && page.CanSaveView);
+            foreach (var (width, scale) in new[] { (1480.0, 1.0), (1280.0, 1.0), (1280.0, 1.3), (1200.0, 1.3), (1100.0, 1.2) }) { w.ApplyScale(scale); w.Width = width; settle(); settle(); Clean($"buttons-{width}-{scale * 100:0}"); }
+            // V goes round, even with a My view that is one of the others.
+            AppSettings.Current.MyMatchLayout = LiveGameViewModel.BroadcastView; page.SetView("tv"); page.NextView(); Assert.True(page.IsFullCourt);
             Assert.Null(MatchCourt.LastRenderError);
         });
     }
@@ -253,18 +271,24 @@ public class Run542MatchFrameTests
                 Assert.Equal(done.Take(page.CourtShots.Count).Select(e => (e.Made, e.Home)), page.CourtShots.Select(x => (x.Made, x.Home)));
                 seen = c; shots = page.CourtShots.Count;
                 // The man "Feed the star" names is on the floor with us.
-                var floor = game.Result.Home.Team == us ? game.HomeOnCourt : game.AwayOnCourt;
-                Assert.Contains(floor, p => page.ShoutRows.First(r => r.Info.Shout == Shout.FeedStar).Plus.Contains(p.LastName));
+                Assert.Contains(c.Players.Take(5), p => page.ShoutRows.First(r => r.Info.Shout == Shout.FeedStar).Plus.Contains(p.LastName));
+                // Theirs, opened now, has the points of the trips already drawn and the five in the picture.
+                page.Open("theirs");
+                int Points(Player p) => game.Result.Plays.Take(game.Result.Plays.Count - c.Input.Events.Count).Where(e => e.Actor == p && e.Made)
+                    .Sum(e => e.Kind == PlayKind.FreeThrow ? 1 : e.Kind != PlayKind.Shot ? 0 : e.Zone.ToString().Contains("Three") ? 3 : 2);
+                Assert.Equal(c.Players.Skip(5).OrderBy(p => p.Id), page.TheirFive.Select(r => r.Player).OrderBy(p => p.Id));
+                foreach (var r in page.TheirFive) Assert.Equal(GameCalls.Pts(Points(r.Player)), r.Line);
+                page.Open("matchups");
                 // The panel's pairs are the ones drawn, when we defend.
                 if (!c.HomeOffense && c.GuardsAt(0) is { } g)
                     for (int k = 0; k < 5; k++)
                     {
                         checks++;
-                        if (page.MatchupRows.FirstOrDefault(r => r.Them == c.Players[5 + g[k]]) is not { } row || row.Us == c.Players[k]) agree++;
+                        if (page.MatchupRows.Single(r => r.Them == c.Players[5 + g[k]]).Us == c.Players[k]) agree++;
                     }
             }
             _out.WriteLine($"{agree} of {checks} pairs as drawn");
-            Assert.True(agree >= checks * 0.95);   // the rest: a man the engine has just taken off is still in the picture
+            Assert.Equal(checks, agree);
             Assert.True(shots > 40 && checks > 50);
             for (int i = 0; i < 400 && lanes == 0; i++) { page.Play(0.05); Draw(); lanes = court.LanesDrawn; }
             Assert.Equal(4, lanes);

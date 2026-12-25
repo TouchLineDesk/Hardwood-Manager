@@ -33,6 +33,8 @@ public partial class LiveGameView : UserControl
     public static readonly Avalonia.Thickness SlimStands = new(40, 4, 40, 4);
     /// <summary>The status line keeps two lines' room, so the court never resizes as its words change.</summary>
     public const double StatusHeight = 32;
+    /// <summary>Under the score bug, the play buttons and the views share a row from this page width.</summary>
+    public const double ButtonsOneRowFrom = 960;
     /// <summary>Below this page width the controls leave out the box score, the shot charts and the game flow.</summary>
     public const double DockSheetsFrom = 1200;
     /// <summary>Below this strip width the momentum bars step aside for the commentary (the run stays).</summary>
@@ -177,7 +179,7 @@ public partial class LiveGameView : UserControl
         Show(ShoutRail, rail && !wide && !board);
         Show(ControlsDock, _vm?.ControlsShown != false && !wide && !board);
         Show(ViewRow, !wide && !board);
-        ScoreButtons.Orientation = stacked && !tight ? Avalonia.Layout.Orientation.Horizontal : Avalonia.Layout.Orientation.Vertical;
+        ScoreButtons.Orientation = stacked && w >= ButtonsOneRowFrom ? Avalonia.Layout.Orientation.Horizontal : Avalonia.Layout.Orientation.Vertical;
         // The controls keep to one row, so the court keeps its height: on a narrower page the sheets' buttons step aside (they are
         // on the Stats tab and on B, H and G); only a tight page has the status line over them.
         bool oneRow = !tight;

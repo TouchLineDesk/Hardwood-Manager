@@ -154,10 +154,10 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     public bool Neutral { get; init; }
     /// <summary>Run 542: the league's shot clock (<see cref="Choreography.ShotClockAt"/>).</summary>
     public ShotClockRules ShotClock { get; init; } = ShotClockRules.Nba;
-    /// <summary>Run 542: who guards whom when each side defends: the other side's man, then his defender. Null (or not a whole
-    /// five, or a zone): by position.</summary>
-    public IReadOnlyDictionary<Player, Player>? HomeGuards { get; init; }
-    public IReadOnlyDictionary<Player, Player>? AwayGuards { get; init; }
+    /// <summary>Run 542: who guards whom when each side defends: from the defence's five and the offence's five as drawn, each of
+    /// the offence's men and his defender. Null, or a zone: by position.</summary>
+    public Func<IReadOnlyList<Player>, IReadOnlyList<Player>, IReadOnlyDictionary<Player, Player>>? HomeGuards { get; init; }
+    public Func<IReadOnlyList<Player>, IReadOnlyList<Player>, IReadOnlyDictionary<Player, Player>>? AwayGuards { get; init; }
 }
 
 /// <summary>How the possession began: from the tip or a period's start, after a make (an inbound under the basket),
@@ -692,7 +692,7 @@ public static class PossessionChoreographer
         void Act(double at, string tag, int slot) => c.Actions.Add(new ChoreoAction(at, tag, slot));
         // Who guards whom: defender k (slot defBase + k) guards the offence's slot offBase + guard[k]. A switch swaps two.
         // Run 542: the coach's own matchups when he has set them, so the court shows them.
-        var guard = PairUp(homeOff ? input.AwayGuards : input.HomeGuards, players, offBase, defBase, scheme);
+        var guard = PairUp((homeOff ? input.AwayGuards : input.HomeGuards)?.Invoke(homeOff ? away : home, homeOff ? home : away), players, offBase, defBase, scheme);
         var guardLog = c.Guards;   // run 291: kept on the choreography, so the view turns each defender to his man
         guardLog.Add((0, (int[])guard.Clone()));
         int DefOf(int offSlot) => defBase + Array.IndexOf(guard, offSlot - offBase);
@@ -2506,7 +2506,8 @@ public static class PossessionChoreographer
     }
 
     /// <summary>Run 542: the matchups as the pictures use them (defender k has the offence's man G[k]); by position when none are
-    /// given, in a zone, or when they don't pair the ten on the floor one to one.</summary>
+    /// given or in a zone. A man they leave out takes whoever is left, his own position
+    /// first, so the rest keep theirs.</summary>
     public static int[] PairUp(IReadOnlyDictionary<Player, Player>? guards, IReadOnlyList<Player> players, int offBase, int defBase, DefensiveScheme scheme)
     {
         var byPosition = new[] { 0, 1, 2, 3, 4 };
@@ -2514,8 +2515,10 @@ public static class PossessionChoreographer
         var g = new[] { -1, -1, -1, -1, -1 };
         for (int o = 0; o < 5; o++)
             for (int k = 0; k < 5; k++)
-                if (guards.TryGetValue(players[offBase + o], out var d) && players[defBase + k] == d) g[k] = o;
-        return g.Order().SequenceEqual(byPosition) ? g : byPosition;
+                if (g[k] < 0 && guards.TryGetValue(players[offBase + o], out var d) && players[defBase + k] == d) g[k] = o;
+        for (int k = 0; k < 5; k++) if (g[k] < 0 && !g.Contains(k)) g[k] = k;
+        for (int k = 0; k < 5; k++) if (g[k] < 0) g[k] = byPosition.First(o => !g.Contains(o));
+        return g;
     }
 
     private static List<Player> Order(IReadOnlyList<Player> five)
