@@ -16,6 +16,10 @@ public sealed partial class ShoutRow : ObservableObject
     /// <summary>The page's toggle (the button binds to it with its <see cref="Key"/>).</summary>
     public required System.Windows.Input.ICommand Toggle { get; init; }
     [ObservableProperty] private bool _isOn;
+    /// <summary>Run 542: what it gives and what it costs, naming the men it is about.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Plus), nameof(Minus))] private IReadOnlyList<ProCon> _lines = Array.Empty<ProCon>();
+    public string Plus => Lines.FirstOrDefault(l => l.Plus)?.Text ?? "";
+    public string Minus => Lines.FirstOrDefault(l => !l.Plus)?.Text ?? "";
 }
 
 /// <summary>
@@ -79,6 +83,22 @@ public sealed partial class LiveGameViewModel
         NotifyRail();
         // The drawer's sliders read the same levers.
         foreach (var n in new[] { nameof(Pace), nameof(PaceOffset), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar) }) OnPropertyChanged(n);
+    }
+
+    /// <summary>Run 542: a lever set by hand on the Tactics tab takes the place of a shout that was holding it, so calling the
+    /// shout off later can't move it again.</summary>
+    private void DropShoutsOn(string lever)
+    {
+        bool Holds(Shout s) => lever switch
+        {
+            "pace" => s is Shout.PushPace or Shout.SlowDown, "threes" => s is Shout.AttackPaint or Shout.HuntThrees,
+            "glass" => s is Shout.CrashGlass or Shout.GetBack, "pressure" => s is Shout.Pressure or Shout.PackPaint,
+            "stars" => s is Shout.FeedStar, "double" => s is Shout.DoubleStar, _ => false,
+        };
+        if (_shouts.RemoveAll(a => Holds(a.Shout)) == 0) return;
+        _newShouts.RemoveWhere(Holds);
+        foreach (var row in ShoutRows) row.IsOn = _shouts.Any(a => a.Shout == row.Info.Shout);
+        OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
     }
 
     /// <summary>What a shout moved, in the Tactics rail's words (run 309, T5): "Pace Normal → Fast (99 → 105)".</summary>

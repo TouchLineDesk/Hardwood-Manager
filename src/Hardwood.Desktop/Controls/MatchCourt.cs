@@ -10,6 +10,13 @@ using Hardwood.Desktop.ViewModels;
 
 namespace Hardwood.Desktop.Controls;
 
+/// <summary>Run 542 (Danny's match screen): what the court draws over the play, each on or off in the Filters list.</summary>
+[Flags]
+public enum CourtMarks { None = 0, Names = 1, Ball = 2, Tired = 4, Flashes = 8, Trails = 16, Matchups = 32, Lanes = 64, Shots = 128, Usual = Names | Ball | Tired | Flashes | Trails }
+
+/// <summary>Run 542: a shot from the field, where it was taken on screen.</summary>
+public readonly record struct CourtShot(Spot At, bool Made, bool Home);
+
 /// <summary>
 /// The full-screen, top-down court of the 2D match view (M1, run 148; Danny's FM-style reference and the approved
 /// mock-up, `claude/match-engine-mockup.md`): the stands and boards round the edge, the home floor (or the event's),
@@ -34,6 +41,13 @@ public sealed class MatchCourt : Control
     public static readonly StyledProperty<Thickness> ReserveProperty = AvaloniaProperty.Register<MatchCourt, Thickness>(nameof(Reserve), new Thickness(44, 124, 44, 66));
 
 
+    public static readonly StyledProperty<CourtMarks> MarksProperty = AvaloniaProperty.Register<MatchCourt, CourtMarks>(nameof(Marks), CourtMarks.Usual);
+    public CourtMarks Marks { get => GetValue(MarksProperty); set => SetValue(MarksProperty, value); }
+    /// <summary>The shots <see cref="CourtMarks.Shots"/> shows.</summary>
+    public static readonly StyledProperty<IReadOnlyList<CourtShot>?> ShotsProperty = AvaloniaProperty.Register<MatchCourt, IReadOnlyList<CourtShot>?>(nameof(Shots));
+    public IReadOnlyList<CourtShot>? Shots { get => GetValue(ShotsProperty); set => SetValue(ShotsProperty, value); }
+    private bool Shows(CourtMarks m) => (Marks & m) != 0;
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -46,7 +60,7 @@ public sealed class MatchCourt : Control
 
     static MatchCourt()
     {
-        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, EnergyProperty, ReserveProperty);
+        AffectsRender<MatchCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, EnergyProperty, ReserveProperty, MarksProperty, ShotsProperty);
         ClipToBoundsProperty.OverrideDefaultValue<MatchCourt>(true);
     }
 
@@ -497,14 +511,18 @@ public sealed class MatchCourt : Control
         if (f == null) return;
         double r = Math.Max(7, s * 1.05);
         var k = KitFor(r);
-        DrawTrails(ctx, f, k, r, P);
+        ShotsDrawn = MatchupsDrawn = LanesDrawn = LanesShut = 0;
+        if (Shows(CourtMarks.Shots)) DrawShots(ctx, k, r, P);
+        if (Shows(CourtMarks.Matchups)) DrawMatchups(ctx, f, k, P);
+        if (Shows(CourtMarks.Lanes)) DrawLanes(ctx, f, k, P);
+        if (Shows(CourtMarks.Trails)) DrawTrails(ctx, f, k, r, P); else TrailsDrawn = 0;
         // A make's gold ring.
         if (f.Burst is { Made: true } b)
         {
             var col = Color.FromArgb((byte)(255 * (1 - f.BurstAge)), 242, 182, 50);
             ctx.DrawEllipse(null, new Pen(new SolidColorBrush(col), Math.Max(2, s * 0.3)), P(b.At.X, b.At.Y), (0.8 + f.BurstAge * 4) * s, (0.8 + f.BurstAge * 4) * s);
         }
-        DrawFlashes(ctx, f, k, s, r, P);
+        if (Shows(CourtMarks.Flashes)) DrawFlashes(ctx, f, k, s, r, P); else { LastWord = ""; _wordAt = null; }
         DrawCall(ctx, f, s, P);
         var shadow = Shadow;
         var ring = Dress?.Broadcast is { Wood.Length: > 0 } ? PaintedRing : null;
@@ -522,7 +540,7 @@ public sealed class MatchCourt : Control
             ctx.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
         }
         // Run 541: the man with the ball: a soft gold glow and a white ring, under everyone.
-        if (f.Holder is >= 0 and < 10)
+        if (Shows(CourtMarks.Ball) && f.Holder is >= 0 and < 10)
         {
             var c = P(f.Players[f.Holder].X, f.Players[f.Holder].Y);
             ctx.DrawEllipse(HolderGlow, null, c, r * 2.3, r * 2.3);
@@ -552,7 +570,7 @@ public sealed class MatchCourt : Control
             var who = f.Who[i];
             // Run 541: his rim is his energy: it empties as he tires, amber and red where the panel's bars are (a more
             // orange amber than the panel's, so it isn't taken for a gold trim).
-            if (Energy != null && Energy.TryGetValue(who, out double energy) && energy < FullRim)
+            if (Shows(CourtMarks.Tired) && Energy != null && Energy.TryGetValue(who, out double energy) && energy < FullRim)
             {
                 ctx.DrawEllipse(home ? k.HomeFill : k.AwayFill, k.RimTrack, c, r, r);
                 var pen = energy < WornBelow ? k.RimWorn : energy < TiredBelow ? k.RimTired : home ? k.HomeRim : k.AwayRim;
@@ -564,7 +582,7 @@ public sealed class MatchCourt : Control
             var t = Text(n.ToString(CultureInfo.InvariantCulture), r * 0.95, home ? homeNum : awayNum, true);
             ctx.DrawText(t, new Point(c.X - t.Width / 2, c.Y - t.Height / 2));
         }
-        DrawNames(ctx, f, s, r, P);
+        if (Shows(CourtMarks.Names)) DrawNames(ctx, f, s, r, P); else _names.Clear();
         // The ball, lifted by its height, over its shadow.
         var bp = P(f.Ball.X, f.Ball.Y);
         double br = Math.Max(4, s * 0.45) * (1 + f.BallZ * 0.08);
@@ -592,21 +610,21 @@ public sealed class MatchCourt : Control
     /// <summary>The pens and brushes that follow the kits and the disc's size: made once for each, not every frame.</summary>
     private sealed record KitPaints(Color Home, Color HomeT, Color Away, Color AwayT, Color Floor, double R)
     {
-        public required IBrush HomeFill, AwayFill, HomeArrow, AwayArrow;
+        public required IBrush HomeFill, AwayFill, HomeArrow, AwayArrow, HomeDot, AwayDot;
         public required IBrush[] HomeTrail, AwayTrail;
-        public required IPen HomeEdge, AwayEdge, HomeArms, AwayArms, HolderRing, RimTrack, HomeRim, AwayRim, RimTired, RimWorn, HomeShot, AwayShot, Burst, Rays, BurstEdge, RayEdge;
+        public required IPen HomeEdge, AwayEdge, HomeArms, AwayArms, HolderRing, RimTrack, HomeRim, AwayRim, RimTired, RimWorn, HomeShot, AwayShot, Burst, Rays, BurstEdge, RayEdge, Match, LaneEdge, LaneOpen, LaneShut, MissEdge, HomeMiss, AwayMiss, DotEdge;
     }
     private KitPaints? _kit;
     private KitPaints KitFor(double r)
     {
-        if (!ReferenceEquals(_toneOf, Dress)) { _toneOf = Dress; _tone = FloorTone(Dress); }
+        if (!ReferenceEquals(_toneOf, Dress)) { _toneOf = Dress; _tone = FloorTone(Dress); _inner = InnerTone(Dress); _kit = null; }
         var floor = _tone;
         if (_kit is { } k && k.R == r && k.Home == HomeKit && k.HomeT == HomeTrim && k.Away == AwayKit && k.AwayT == AwayTrim && k.Floor == floor) return k;
         static IBrush B(Color c) => new SolidColorBrush(c).ToImmutable();
         static IPen Pn(Color c, double w, PenLineCap cap = PenLineCap.Flat) => new Pen(B(c), w, lineCap: cap).ToImmutable();
         double edge = Math.Max(2, r * 0.22);
         // Run 541: the point and the arms lie on the floor, so they take the side's colour that shows on it (the Celtics' tan didn't).
-        Color homeArrow = OnFloor(floor, HomeTrim, HomeKit, Colors.White), awayArrow = OnFloor(floor, Lift(AwayTrim), AwayTrim, Colors.White);
+        Color homeArrow = OnFloor(floor, _inner, HomeTrim, HomeKit, Colors.White), awayArrow = OnFloor(floor, _inner, Lift(AwayTrim), AwayTrim, Colors.White);
         return _kit = new KitPaints(HomeKit, HomeTrim, AwayKit, AwayTrim, floor, r)
         {
             HomeFill = B(HomeKit), AwayFill = B(AwayKit), HomeArrow = B(homeArrow), AwayArrow = B(awayArrow),
@@ -619,14 +637,99 @@ public sealed class MatchCourt : Control
             HomeShot = Pn(homeArrow, r * 0.34), AwayShot = Pn(awayArrow, r * 0.34),
             Burst = Pn(Colors.White, r * 0.36), Rays = Pn(Colors.White, r * 0.3, PenLineCap.Round),
             BurstEdge = Pn(FlashEdge, r * 0.36 + 3), RayEdge = Pn(FlashEdge, r * 0.3 + 3, PenLineCap.Round),   // so white shows on white paint
-            HomeTrail = Streaks(OnFloor(floor, HomeKit, HomeTrim, Colors.White)), AwayTrail = Streaks(OnFloor(floor, AwayTrim, AwayKit)),
+            // Run 542: the lines and dots of the Filters list, dark-edged so they show on wood and on paint.
+            Match = Pn(Color.FromArgb(150, 11, 15, 20), Math.Max(2, r * 0.32), PenLineCap.Round),
+            LaneEdge = Pn(Color.FromArgb(120, 11, 15, 20), Math.Max(3, r * 0.42)), LaneOpen = Pn(Colors.White, Math.Max(1.5, r * 0.24)),
+            LaneShut = new Pen(B(Color.Parse("#FF7B72")), Math.Max(1.5, r * 0.24), new DashStyle(new[] { 2.5, 2.5 }, 0)).ToImmutable(),
+            MissEdge = Pn(Color.FromArgb(200, 255, 255, 255), r * 0.36, PenLineCap.Round), HomeMiss = Pn(ShotInk(HomeKit, HomeTrim), r * 0.18, PenLineCap.Round),
+            AwayMiss = Pn(ShotInk(AwayTrim, AwayKit), r * 0.18, PenLineCap.Round), DotEdge = Pn(Colors.White, Math.Max(1, r * 0.14)),
+            HomeDot = B(ShotInk(HomeKit, HomeTrim)), AwayDot = B(ShotInk(AwayTrim, AwayKit)),
+            HomeTrail = Streaks(OnFloor(floor, _inner, HomeKit, HomeTrim, Colors.White)), AwayTrail = Streaks(OnFloor(floor, _inner, AwayTrim, AwayKit)),
         };
+    }
+
+    /// <summary>A shot's mark lies in a white edge, so it takes the side's colour that shows on white.</summary>
+    private static Color ShotInk(params Color[] c) => OnFloor(Colors.White, c.Append(Color.Parse("#14171C")).ToArray());
+
+    // ---------------------------------------------------------------- run 542: the Filters list's lines and dots
+    /// <summary>What the last frame drew of them (tests read these).</summary>
+    public int ShotsDrawn { get; private set; }
+    public int MatchupsDrawn { get; private set; }
+    public int LanesDrawn { get; private set; }
+    public int LanesShut { get; private set; }
+
+    /// <summary>A dot where a shot went in, a cross where one missed, in the shooter's side's colour.</summary>
+    private void DrawShots(DrawingContext ctx, KitPaints k, double r, Func<double, double, Point> P)
+    {
+        if (Shots is not { } all) return;
+        double d = r * 0.42;
+        foreach (var x in all)
+        {
+            var c = P(x.At.X, x.At.Y);
+            if (x.Made) ctx.DrawEllipse(x.Home ? k.HomeDot : k.AwayDot, k.DotEdge, c, d, d);
+            else foreach (var pen in new[] { k.MissEdge, x.Home ? k.HomeMiss : k.AwayMiss })
+            {
+                ctx.DrawLine(pen, new Point(c.X - d, c.Y - d), new Point(c.X + d, c.Y + d));
+                ctx.DrawLine(pen, new Point(c.X + d, c.Y - d), new Point(c.X - d, c.Y + d));
+            }
+            ShotsDrawn++;
+        }
+    }
+
+    /// <summary>A line from each defender to the man he has (none in a zone: they guard areas).</summary>
+    private void DrawMatchups(DrawingContext ctx, ChoreoFrame f, KitPaints k, Func<double, double, Point> P)
+    {
+        if (f.Script?.GuardsAt(f.Time) is not { } g) return;
+        int off = f.HomeOffense ? 0 : 5, def = 5 - off;
+        for (int i = 0; i < 5; i++)
+        {
+            var (a, b) = (f.Players[def + i], f.Players[off + g[i]]);
+            ctx.DrawLine(k.Match, P(a.X, a.Y), P(b.X, b.Y));
+            MatchupsDrawn++;
+        }
+    }
+
+    /// <summary>How near the straight line of a pass a defender must be to shut it (feet), and how far from the passer: the
+    /// man on the ball doesn't shut every one.</summary>
+    public const double LaneReach = 1.7, LaneFrom = 2.5;
+    /// <summary>True when no defender stands in the straight line from one man to another.</summary>
+    public static bool LaneIsOpen(Spot from, Spot to, IEnumerable<Spot> defenders)
+    {
+        double dx = to.X - from.X, dy = to.Y - from.Y, len = Math.Max(1e-6, dx * dx + dy * dy);
+        foreach (var d in defenders)
+        {
+            if (d.DistanceTo(from) <= LaneFrom) continue;
+            double u = Math.Clamp(((d.X - from.X) * dx + (d.Y - from.Y) * dy) / len, 0, 1);
+            // A man standing by the receiver is guarding him, not in the lane.
+            if (u < 1 && d.DistanceTo(new Spot(from.X + dx * u, from.Y + dy * u)) < LaneReach) return false;
+        }
+        return true;
+    }
+
+    /// <summary>A line from the ball to each teammate: white when nobody stands in it, red and broken when a defender does.</summary>
+    private void DrawLanes(DrawingContext ctx, ChoreoFrame f, KitPaints k, Func<double, double, Point> P)
+    {
+        int off = f.HomeOffense ? 0 : 5;
+        if (f.Holder < off || f.Holder >= off + 5 || f.Script is { } c && f.Time >= c.DefenceUntil) return;
+        var from = f.Players[f.Holder];
+        for (int i = off; i < off + 5; i++)
+        {
+            if (i == f.Holder) continue;
+            bool open = LaneIsOpen(from, f.Players[i], f.Players.Skip(5 - off).Take(5));
+            var (a, b) = (P(from.X, from.Y), P(f.Players[i].X, f.Players[i].Y));
+            ctx.DrawLine(k.LaneEdge, a, b);
+            ctx.DrawLine(open ? k.LaneOpen : k.LaneShut, a, b);
+            LanesDrawn++; if (!open) LanesShut++;
+        }
     }
 
     private static readonly Color FlashEdge = Color.FromArgb(110, 10, 12, 16);
     /// <summary>The maple's middle tone, to choose a colour that shows on it.</summary>
     private static readonly Color MapleTone = Color.Parse("#D3A66E");
-    private ArenaDress? _toneOf; private Color _tone = MapleTone;
+    private ArenaDress? _toneOf; private Color _tone = MapleTone; private Color? _inner;
+    /// <summary>Run 542 (run 541's review): a two-tone campus floor's lighter wood, inside the arcs; null on the rest.</summary>
+    public static Color? InnerTone(ArenaDress? d) =>
+        d is { Court.Wood: WoodTone.TwoTone } && d.Broadcast is not { DressesFloor: true, Wood.Length: > 0 } ? MapleTone : null;
     /// <summary>What the open floor looks like tonight: the maple under the same tint <see cref="Tone"/>, <see cref="ProFloor"/>
     /// or a cup's paint lays over it.</summary>
     public static Color FloorTone(ArenaDress? d)
@@ -650,10 +753,13 @@ public sealed class MatchCourt : Control
         };
     }
     /// <summary>The first of a side's colours that stands out from the floor, or the one that does so most.</summary>
-    public static Color OnFloor(Color floor, params Color[] choices)
+    public static Color OnFloor(Color floor, params Color[] choices) => OnFloor(floor, null, choices);
+    /// <summary>The same on a floor of two woods: it must stand out from both.</summary>
+    public static Color OnFloor(Color floor, Color? inner, params Color[] choices)
     {
-        foreach (var c in choices) if (ThemeService.Contrast(c, floor) >= 1.5) return c;
-        return choices.OrderByDescending(c => ThemeService.Contrast(c, floor)).First();
+        double Shows(Color c) => Math.Min(ThemeService.Contrast(c, floor), inner is { } i ? ThemeService.Contrast(c, i) : double.MaxValue);
+        foreach (var c in choices) if (Shows(c) >= 1.5) return c;
+        return choices.OrderByDescending(Shows).First();
     }
 
     private const int TrailLevels = 8;

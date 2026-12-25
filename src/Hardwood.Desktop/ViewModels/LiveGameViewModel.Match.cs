@@ -328,6 +328,7 @@ public sealed partial class LiveGameViewModel
             Neutral = NeutralFloor,   // K61 C (run 440): no home crowd
             StartVelocity = _velocities,
             // Run 237: the most the home side trailed by before this possession (the crowd goes quiet once a game).
+            ShotClock = ShotClockRules.For(_live.Rules), HomeGuards = GuardsOf(HomeTeam), AwayGuards = GuardsOf(AwayTeam),   // run 542
             HomeDeepestDeficit = r.Plays.Take(Math.Max(0, r.Plays.Count - events.Count)).Select(e => e.AwayScore - e.HomeScore).DefaultIfEmpty(0).Max(),
         };
     }
@@ -337,9 +338,9 @@ public sealed partial class LiveGameViewModel
     {
         if (_live.Complete) { _script = null; return; }
         // K32 (run 186): the game is under way, so the tip-off hint goes (however play began).
-        if (Status?.StartsWith("Press Play to tip off", StringComparison.Ordinal) == true) Status = "";
+        if (Status?.StartsWith("Press Play to tip off", StringComparison.Ordinal) == true || Status?.StartsWith("Set your five", StringComparison.Ordinal) == true) Status = "";
         var r = _live.Result;
-        int before = r.Plays.Count;
+        int before = _playsShown = r.Plays.Count;
         double elapsed = r.Elapsed;
         int homeBefore = _live.HomeScore, awayBefore = _live.AwayScore;
         // M5 (run 152): the clutch plan, read as the engine reads it at the start of the possession (GameSimulator.SetTactics).
@@ -349,6 +350,8 @@ public sealed partial class LiveGameViewModel
         _live.Step();
         SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
         SettleMatchups(); BuildPlan();   // run 378: the five now on the floor
+        UpdateStar();
+        if (IsMatchups) UpdateMatchups();   // run 542: with the shots seen so far, not this possession's
         var events = r.Plays.Skip(before).ToList();
         double duration = Math.Max(0, r.Elapsed - elapsed);
         // D91 C (run 412): the engine runs the clock through a last shot's flight, so a possession ends where the clock is
@@ -451,6 +454,7 @@ public sealed partial class LiveGameViewModel
         _ballWith = _script.EndHolder; _afterSteal = _script.EndedOnSteal;
         _nextStart = _script.Next;
         _deadAt = _script.Length > 0 ? _script.Sample(_script.Length).Ball : null;   // run 414 (review): where the ball went dead
+        KeepShots(_script); _playsShown = _live.Result.Plays.Count;   // run 542
         bool periodEnded = _scriptEndsPeriod;
         if (periodEnded) _velocities = null;   // run 290 review: a new period starts everyone still
         _script = null;
@@ -478,6 +482,7 @@ public sealed partial class LiveGameViewModel
         if (f.AwayScore != BarAwayScore) BarAwayScore = f.AwayScore;
         string clock = GameFlow.ClockText(f.Clock);
         if (clock != BarClock) BarClock = clock;
+        ShowShotClock();
         if (f.Line.Length > 0 && f.Line != Commentary) { Commentary = f.Line; CommentaryBig = f.LineBig; }
         OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));
     }

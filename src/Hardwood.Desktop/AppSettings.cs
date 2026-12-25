@@ -46,6 +46,10 @@ public sealed class AppSettings
     /// tracker slice 3). Off: the court keeps its 300 px.</summary>
     public bool LiveBigCourt { get; set; } = true;
 
+    /// <summary>Run 542: the match screen as you last had it, and the layout you saved as "My view" (null: none yet).</summary>
+    public ViewModels.MatchLayout? MatchLayout { get; set; }
+    public ViewModels.MatchLayout? MyMatchLayout { get; set; }
+
     /// <summary>Run 353: how a live game starts, picked on the Pre-game page: the speed (0–3: 1×, 2×, 4×, 8×) and whether it
     /// stops at the breaks.</summary>
     public int LiveSpeed { get; set; }

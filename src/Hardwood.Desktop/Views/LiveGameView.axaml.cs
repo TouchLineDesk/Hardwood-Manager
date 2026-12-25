@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Hardwood.Desktop.Controls;
 
 namespace Hardwood.Desktop.Views;
 
@@ -19,11 +20,21 @@ public partial class LiveGameView : UserControl
     /// <summary>The stands kept round the floor: room for the student section behind the right basket.</summary>
     public static readonly Avalonia.Thickness Stands = new(40, 12, 40, 12);
     /// <summary>Below this page width the controls go under the score bug.</summary>
-    public const double OneRowFrom = 1260;
+    public const double OneRowFrom = 1435;
     /// <summary>Below this page width (130% text with the assistant opened by hand) the timeouts and fouls go under the score
     /// bug too, the network tag steps aside, the panel narrows and the strip keeps only the commentary, smaller.</summary>
     public const double TightBelow = 860;
     public const double PanelWidth = 320, TightPanelWidth = 286;
+    /// <summary>Run 542: the shouts' panel, and the least court both side panels may leave; with less, one shows at a time.</summary>
+    public const double RailWidth = 250, LeastCourt = 560;
+    /// <summary>Run 542: with this much room across a line of commentary fits on one line, so the strip is that high; and where
+    /// height is what limits the court, the stands above and below it are thinner.</summary>
+    public const double SlimStripFrom = 1200, SlimStripHeight = 40;
+    public static readonly Avalonia.Thickness SlimStands = new(40, 4, 40, 4);
+    /// <summary>The status line keeps two lines' room, so the court never resizes as its words change.</summary>
+    public const double StatusHeight = 32;
+    /// <summary>Below this page width the controls leave out the box score, the shot charts and the game flow.</summary>
+    public const double DockSheetsFrom = 1200;
     /// <summary>Below this strip width the momentum bars step aside for the commentary (the run stays).</summary>
     public const double BarsFrom = 820;
 
@@ -40,6 +51,7 @@ public partial class LiveGameView : UserControl
         // M6 (run 153): the crowd goes quiet when the page goes (the game's own Continue closes it too).
         DetachedFromVisualTree += (_, _) => { UnwatchWindow(); _vm?.ReleaseAudio(); };
         RootGrid.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
+        ControlsDock.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         ScoreBar.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
     }
 
@@ -57,7 +69,8 @@ public partial class LiveGameView : UserControl
 
     private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp) or nameof(ViewModels.LiveGameViewModel.BoardUp)) Fit();
+        if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp) or nameof(ViewModels.LiveGameViewModel.BoardUp)
+            or nameof(ViewModels.LiveGameViewModel.RailShown) or nameof(ViewModels.LiveGameViewModel.PanelShown) or nameof(ViewModels.LiveGameViewModel.ControlsShown)) Fit();
         // Run 514: a run or a milestone opens with the team-colour replay wipe across the court.
         if (e.PropertyName == nameof(ViewModels.LiveGameViewModel.WipeTick) && _vm != null) CourtWipe.Play(_vm.WipeA, _vm.WipeB);
     }
@@ -69,6 +82,7 @@ public partial class LiveGameView : UserControl
         Avalonia.Input.Key.D1 => "speed:1", Avalonia.Input.Key.D2 => "speed:2", Avalonia.Input.Key.D3 => "speed:4", Avalonia.Input.Key.D4 => "speed:8",
         Avalonia.Input.Key.K => "speed:key", Avalonia.Input.Key.M => "sound:",
         Avalonia.Input.Key.T => "open:calls", Avalonia.Input.Key.S => "open:subs", Avalonia.Input.Key.A => "open:stats", Avalonia.Input.Key.P => "open:plays",
+        Avalonia.Input.Key.D => "open:matchups", Avalonia.Input.Key.V => "view:",
         Avalonia.Input.Key.B => "open:box", Avalonia.Input.Key.H => "open:shots", Avalonia.Input.Key.G => "open:flow",
         _ => null,
     };
@@ -82,6 +96,7 @@ public partial class LiveGameView : UserControl
         if (_vm.BoardUp && act.StartsWith("open:")) return;   // run 513 review: no sheet opened unseen under a game-night board
         var (kind, arg) = (act[..act.IndexOf(':')], act[(act.IndexOf(':') + 1)..]);
         if (kind == "speed") _vm.SetSpeedCommand.Execute(arg);
+        else if (kind == "view") { if (!_vm.BoardUp && !_vm.DeskUp) _vm.NextViewCommand.Execute(null); }
         else if (kind == "sound") _vm.ToggleSoundCommand.Execute(null);
         else _vm.OpenCommand.Execute(arg);
         e.Handled = true;
@@ -136,26 +151,48 @@ public partial class LiveGameView : UserControl
         CommentaryText.FontSize = tight ? 12 : 15;
         // Run 357: on a small court his card is the question and the two buttons (the why is on Do it's tooltip).
         if (CallWhy.IsVisible == stacked) CallHead.IsVisible = CallWhy.IsVisible = !stacked;
-        double panel = tight ? TightPanelWidth : PanelWidth, court = w - panel;
-        if (Body.ColumnDefinitions[1].Width.Value != panel) Body.ColumnDefinitions[1].Width = new GridLength(panel);
+        double panel = tight ? TightPanelWidth : PanelWidth;
+        if (_vm != null) _vm.Cramped = w - RailWidth - panel < LeastCourt;
+        bool rail = _vm?.RailShown == true, side = _vm?.PanelShown != false;
+        double court = w - (rail ? RailWidth : 0) - (side ? panel : 0);
+        if (BenchPanel.Width != panel) BenchPanel.Width = panel;
+        bool slim = court >= SlimStripFrom;
+        double stripHeight = slim ? SlimStripHeight : StripHeight;
+        if (CommentaryBar.Height != stripHeight) CommentaryBar.Height = stripHeight;
+        double courtH = h - ScoreBar.Bounds.Height - (ControlsDock.IsVisible ? ControlsDock.Bounds.Height : 0) - stripHeight - 10;
+        var stands = MatchCourt.Fit(new Avalonia.Size(court, courtH), SlimStands).Scale > MatchCourt.Fit(new Avalonia.Size(court, courtH), Stands).Scale + 0.05 ? SlimStands : Stands;
+        if (Match.Reserve != stands) Match.Reserve = stands;
         bool bars = court - 28 >= BarsFrom;
         if (MomentumBlock.IsVisible != bars) MomentumBlock.IsVisible = bars;
         // Run 359: the studio desk takes the whole page below the score bug, as drawn (it carries Back to the game and Continue
         // itself): what's under it is hidden, not drawn behind it.
         bool deskUp = _vm?.DeskUp == true, wide = deskUp;
-        int span = wide ? 2 : 1;
+        int span = wide ? 3 : 1, first = wide ? 0 : 1;
         if (Grid.GetColumnSpan(BreakOverlay) != span) Grid.SetColumnSpan(BreakOverlay, span);
+        if (Grid.GetColumn(BreakOverlay) != first) Grid.SetColumn(BreakOverlay, first);
         // Run 513: a game-night board covers the court and the panel; they're hidden under it, not drawn behind it.
         bool board = _vm?.BoardUp == true;
-        if (BenchPanel.IsVisible == (wide || board)) BenchPanel.IsVisible = !(wide || board);
+        void Show(Control c, bool on) { if (c.IsVisible != on) c.IsVisible = on; }
+        Show(BenchPanel, side && !wide && !board);
+        Show(ShoutRail, rail && !wide && !board);
+        Show(ControlsDock, _vm?.ControlsShown != false && !wide && !board);
+        Show(ViewRow, !wide && !board);
+        ScoreButtons.Orientation = stacked && !tight ? Avalonia.Layout.Orientation.Horizontal : Avalonia.Layout.Orientation.Vertical;
+        // The controls keep to one row, so the court keeps its height: on a narrower page the sheets' buttons step aside (they are
+        // on the Stats tab and on B, H and G); only a tight page has the status line over them.
+        bool oneRow = !tight;
+        Show(DockSheets, w >= DockSheetsFrom);
+        Place(StatusBox, 0, oneRow ? 1 : 0, oneRow ? 1 : 3, new Avalonia.Thickness(oneRow ? 14 : 0, 0, oneRow ? 14 : 0, oneRow ? 0 : 5));
+        Place(DockCalls, oneRow ? 0 : 1, 0, 1, default);
+        Place(DockPlay, oneRow ? 0 : 1, 2, 1, default);
         if (CourtSide.IsVisible == board) CourtSide.IsVisible = !board;
         if (StripRow.IsVisible == deskUp) StripRow.IsVisible = !deskUp;
         bool buttons = !(wide && stacked);
         if (ScoreButtons.IsVisible != buttons) ScoreButtons.IsVisible = buttons;
-        double strip = deskUp ? 8 : StripHeight + 14;
+        double strip = deskUp ? 8 : stripHeight + 14;
         var margin = deskUp ? default : new Avalonia.Thickness(8, 8, 8, strip);
         if (BreakOverlay.Margin != margin) BreakOverlay.Margin = margin;
-        double bodyH = Math.Max(120, h - ScoreBar.Bounds.Height), bodyW = wide ? w : court;
+        double bodyH = Math.Max(120, h - ScoreBar.Bounds.Height - (ControlsDock.IsVisible ? ControlsDock.Bounds.Height : 0)), bodyW = wide ? w : court;
         double room = bodyH - 8 - strip - 12 - 40;   // the margins, the overlay's padding and the desk's title row
         double most = deskUp ? double.PositiveInfinity : BreakWidth;
         if (BreakOverlay.MaxWidth != most) BreakOverlay.MaxWidth = most;
