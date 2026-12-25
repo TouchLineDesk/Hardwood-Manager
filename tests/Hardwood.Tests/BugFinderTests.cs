@@ -20,7 +20,7 @@ namespace Hardwood.Tests;
 /// the game's invariants every day and a save and reload along the way. It writes a ranked report rather than
 /// failing on the first problem.
 /// <para>Off by default (it takes a while): set HW_BUGFINDER to a folder for the report and screenshots;
-/// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired, out-of-work, abroad, abroad-aba);
+/// HW_BUGFINDER_CAREERS picks careers (comma-separated: nba-contender, nba-rebuild, gleague, bottom, college, college-blue, college-low, college-mid, fired, out-of-work, nation, abroad, abroad-aba);
 /// HW_BUGFINDER_KEEP_NATION=1 never presses the International page's "Step down", so a national job reaches the summer;
 /// HW_BUGFINDER_SEASONS sets how many seasons each plays (default 1); HW_BUGFINDER_SEED plays them all on one seed;
 /// HW_BUGFINDER_TOUR saves a screenshot of every page and tab at some sweeps ("1": the first day and day 70;
@@ -29,7 +29,7 @@ namespace Hardwood.Tests;
 /// after Selection Sunday, each season; "deadline day" shoots a pro career's trade deadline; "after the Final Four" shoots a
 /// college career's first day from Apr 9; "during the Finals" shoots an NBA career with the Finals one to three games in;
 /// "All-Star week" shoots a pro career with the ten starters' reveal still fresh; "signing day" shoots a college career
-/// on the first day National Signing Day's board is up); HW_BUGFINDER_SCALE (1.3) plays at
+/// on the first day National Signing Day's board is up; the nation career adds "summer tournament" and "mid-tournament"); HW_BUGFINDER_SCALE (1.3) plays at
 /// 130% text on a 1280x800 window.</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
@@ -93,7 +93,7 @@ public class BugFinderTests
 
     private static void Play(string career, int seasons, MainViewModel vm, MainWindow window, BugFinder bf, Action<string> L)
     {
-        ulong seed = career switch { "nba-rebuild" => 77, "gleague" => 31, "bottom" => 9, "college" => 2026, "college-blue" => 31, "college-low" => 77, "college-mid" => 9, "fired" => 55, "out-of-work" => 31, "abroad" => 31, "abroad-aba" => 77, _ => 2026 };
+        ulong seed = career switch { "nba-rebuild" => 77, "gleague" => 31, "bottom" => 9, "college" => 2026, "college-blue" => 31, "college-low" => 77, "college-mid" => 9, "fired" => 55, "out-of-work" => 31, "nation" => 31, "abroad" => 31, "abroad-aba" => 77, _ => 2026 };
         // Bug hunt 21: HW_BUGFINDER_SEED plays every career on another seed, so a hunt can vary the program
         // (CriticBot's `college 3 77` is Providence, sacked in year 3) without a new career name.
         if (ulong.TryParse(Environment.GetEnvironmentVariable("HW_BUGFINDER_SEED"), out var seedOverride)) seed = seedOverride;
@@ -106,6 +106,8 @@ public class BugFinderTests
             // Hunt 107: a career begun out of work (run 460), which no finder career had started from; the league's middle club is
             // only the team he looked at, and he never coaches it.
             "out-of-work" => probe.Teams.OrderBy(t => QuickSim.Strength(t)).ElementAt(14).Id,
+            // Hunt 108: a club coach who also coaches the USA, for a summer held by his nation's tournament (its opener played live).
+            "nation" => probe.Teams.OrderBy(t => QuickSim.Strength(t)).ElementAt(14).Id,
             "gleague" => world[UsaPyramid.Tier2].Clubs.OrderBy(t => QuickSim.Strength(t)).ElementAt(15).Id,
             "bottom" => world[UsaPyramid.Tier5].Clubs.OrderBy(t => QuickSim.Strength(t)).First().Id,
             "college" => world.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(49).Id,
@@ -132,6 +134,7 @@ public class BugFinderTests
             bf.SaveAndReload("first day out of work");
             FindWork(vm, bf, L);
         }
+        if (career == "nation") TakeNation(vm, bf, L);
 
         int startYear = vm.Session!.League.Season;
         bool livePlayed = false, firedDone = career != "fired", wasEmployed = vm.Session!.Employed;
@@ -163,9 +166,10 @@ public class BugFinderTests
                 continue;
             }
             wasEmployed = s.Employed;
-            if (s.Phase == SessionPhase.Offseason) { Offseason(vm, bf, L); continue; }
+            if (s.Phase == SessionPhase.Offseason) { Offseason(vm, window, bf, L); continue; }
             // One live game a career, the way the player sees it: the studio show, the live game, the box score.
-            if (!livePlayed && s.Phase == SessionPhase.RegularSeason && s.HumanPlaysToday && s.Employed)
+            // (A national coach's live game is his nation's tournament opener, in the summer.)
+            if (!livePlayed && career != "nation" && s.Phase == SessionPhase.RegularSeason && s.HumanPlaysToday && s.Employed)
             {
                 livePlayed = true;
                 LiveGame(vm, window, bf, L);
@@ -424,13 +428,56 @@ public class BugFinderTests
         catch (Exception ex) { bf.Add("crash", "Live game", $"tracker / box score ({when}): {(ex.InnerException ?? ex).Message}", true); }
     }
 
-    private static void Offseason(MainViewModel vm, BugFinder bf, Action<string> L)
+    /// <summary>Hunt 108: the USA's job, offered as a federation's ordinary offer and accepted, so his nation is at every tournament.
+    /// (The federations only call coaches with a name, so a bot's own career never reached a coached tournament.)</summary>
+    private static void TakeNation(MainViewModel vm, BugFinder bf, Action<string> L)
     {
         var s = vm.Session!;
-        int guard = 0;
+        var usa = Hardwood.Core.International.NationalTeams.Ranked(s).First(t => t.Nation.Code == "USA");
+        s.NationalJobState.Offers.Add(new Hardwood.Core.International.NationalOffer("USA", usa.Name, usa.Rank, s.Today, s.Today.AddDays(14)));
+        if (!s.AcceptNationalOffer("USA")) bf.Add("state", "International", "accepting the USA's offer did nothing", true);
+        L($"nation: coach of {s.MyNation?.Name} (No. {s.MyNation?.Rank}) on {s.Today:MMM d yyyy}");
+        vm.AfterTick();
+        bf.SweepAll("first day with a nation");
+        bf.SaveAndReload("first day with a nation");
+    }
+
+    private static void Offseason(MainViewModel vm, MainWindow window, BugFinder bf, Action<string> L)
+    {
+        var s = vm.Session!;
+        int guard = 0, cup = 0;
         while (vm.Session!.Phase == SessionPhase.Offseason && guard++ < 12)
         {
             s = vm.Session!;
+            // Hunt 108: his nation's tournament holds the summer, one press a game day. Sweep it when it opens and three games in
+            // (with a reload each), coach the opener live, and don't count its presses against the summer's own steps.
+            if (s.InSummerTournament && cup < 14)
+            {
+                guard--;
+                if (cup is 0 or 3)
+                {
+                    string when = cup == 0 ? "summer tournament opens" : "mid-tournament";
+                    L($"{when}: {s.SummerTournamentTitle}, next game {s.SummerNextGameDay:MMM d yyyy}");
+                    vm.AfterTick();
+                    bf.SweepAll(when);
+                    bf.SaveAndReload(when);
+                }
+                if (cup++ == 0)
+                {
+                    LiveGame(vm, window, bf, L);
+                    vm.LiveGames = false;
+                    bf.SaveAndReload("after the live opener");
+                    continue;
+                }
+                var (today, posted) = (vm.Session!.Today, vm.Session.Inbox.Count);
+                AnswerQuestions(vm);
+                vm.ContinueCommand.Execute(null);
+                Pump(vm);
+                bf.Settle();
+                if (vm.Session!.InSummerTournament && vm.Session.Today == today && vm.Session.Inbox.Count == posted)
+                    bf.Add("dead end", "International", "Continue during the summer tournament does nothing", true);
+                continue;
+            }
             var phase = s.Offseason?.Phase;
             L($"offseason: {phase} on {s.Today:MMM d yyyy} (roster {s.HumanTeam.Roster.Count})");
             vm.AfterTick();
