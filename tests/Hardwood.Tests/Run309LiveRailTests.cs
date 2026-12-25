@@ -109,6 +109,7 @@ public class Run309LiveRailTests
                 double normal = s.PaceNormalOf(home); home.Tactic.Pace = normal + 1; home.Tactic.DefensiveAggression = 50; home.Tactic.DoubleStar = false;
                 page.ToggleShout(((int)Shout.PushPace).ToString());
                 Assert.Contains($"Pace Normal → Fast ({normal + 1} → {normal + 7})", page.Status);
+                page.ShoutWaitOverForTest();   // run 545
                 page.ToggleShout(((int)Shout.DoubleStar).ToString());
                 Settle();
                 Assert.Contains("Double Off → On", page.Status);

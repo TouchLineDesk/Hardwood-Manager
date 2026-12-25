@@ -200,12 +200,12 @@ public class Run542MatchFrameTests
             page.Open("matchups"); settle(); Assert.True(page.PanelShown && page.IsMatchups);
             Assert.Equal("open:matchups", LiveGameView.KeyAction(Avalonia.Input.Key.D));
 
-            // The Filters list opens with its eight lines, and a tick there is the court's.
+            // The Filters list opens with its lines, and a tick there is the court's.
             var filters = Get<Button>("FiltersButton");
             filters.Flyout!.ShowAt(filters); settle();
             var list = (Control)((Flyout)filters.Flyout!).Content!;
             var boxes = list.GetVisualDescendants().OfType<CheckBox>().ToList();
-            Assert.Equal(8, boxes.Count);
+            Assert.Equal(9, boxes.Count);   // run 545: the bench row
             Assert.All(page.Filters, f => Assert.Contains(list.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == f.What && t.Bounds.Height > 0));
             boxes[0].IsChecked = false; Assert.False(page.Marks.HasFlag(CourtMarks.Names)); boxes[0].IsChecked = true; Assert.True(page.Marks.HasFlag(CourtMarks.Names));
             shot("filters-list"); filters.Flyout.Hide(); settle();
@@ -312,6 +312,7 @@ public class Run542MatchFrameTests
             var paceRow = page.LiveRows.First(r => r.Ask.Contains("fast", StringComparison.OrdinalIgnoreCase) || r.Ask.Contains("pace", StringComparison.OrdinalIgnoreCase));
             paceRow.Choices.First(c => !c.On).Pick();
             Assert.False(push.IsOn); double set = us.Tactic.Pace;
+            page.ShoutWaitOverForTest();
             push.Toggle.Execute(push.Key); push.Toggle.Execute(push.Key);
             Assert.Equal(set, us.Tactic.Pace);
             page.ClearShouts();

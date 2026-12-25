@@ -48,7 +48,7 @@ public sealed partial class LiveGameViewModel
     public bool Explain
     {
         get => AppSettings.Current.MatchExplain;
-        set { if (AppSettings.Current.MatchExplain == value) return; AppSettings.Current.MatchExplain = value; AppSettings.Current.Save(); OnPropertyChanged(); QuickRows.Clear(); BuildQuick(); }
+        set { if (AppSettings.Current.MatchExplain == value) return; AppSettings.Current.MatchExplain = value; AppSettings.Current.Save(); OnPropertyChanged(); QuickRows.Clear(); BuildQuick(); UpdateBenchRow(); }
     }
 
     /// <summary>The trip on screen is the game's last: nothing asked for now can come. Says so.</summary>
@@ -67,6 +67,7 @@ public sealed partial class LiveGameViewModel
         if (LastTrip()) return;
         if (Quick == which) { CloseQuick(); return; }
         ShowBreak = false;   // the card is over the court; "Break card" brings it back
+        BenchMan = null;
         Sheet = -1; QuickMan = null; Quick = which;
         QuickRows.Clear(); BuildQuick();
     }
@@ -79,6 +80,8 @@ public sealed partial class LiveGameViewModel
         if (ShowBreak || BoardUp || SheetOpen || LastTrip()) return;
         bool ours = FiveShown(UsHome).Contains(p);
         if (!ours && !FiveShown(!UsHome).Contains(p)) return;
+        // Run 545: a man picked on the bench row goes in for the one clicked.
+        if (BenchMan is { } go) { if (ours) SubFor(p, go); else Status = $"{Nm(p)} is one of theirs. Click the man {Nm(go)} replaces."; return; }
         Quick = ours ? "sub" : "matchup"; QuickMan = p;
         QuickRows.Clear(); BuildQuick();
     }
@@ -100,9 +103,11 @@ public sealed partial class LiveGameViewModel
     {
         if (!SubWaiting) return;
         _live.CancelLineup(Us); _asked = null;
+        _subsAt = _subsWas;
         _since.RemoveAll(s => s.Kind == "sub" && s.Asked);
         SyncLineup((UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).OrderBy(p => p.PrimaryPosition).ToList());
         Status = "Sub called off.";
+        FindTip();
         UpdateSubChip(); UpdatePanel(); BuildQuick(); ShowSince(); RaiseWaiting();
     }
     [RelayCommand]
@@ -111,7 +116,7 @@ public sealed partial class LiveGameViewModel
         if (!TimeoutWaiting) return;
         _live.CancelTimeout(Us);
         Status = "Timeout called off.";
-        RaiseTimeoutProps(); RaiseWaiting();
+        RaiseTimeoutProps(); RaiseWaiting(); UpdateBenchRow();
     }
 
     // ---------------------------------------------------------------- the choices
@@ -151,18 +156,22 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>The reasons for a plan's tag, each worth at least this many points per 100 trips.</summary>
     private const double Worth = 1;
-    private static string PlanWhy(LiveAdvice.PlanGain g, string now, string theirs, bool attack = true)
+    private static string PlanWhy(LiveAdvice.PlanGain g, string now, string theirs, bool attack = true, int most = 5)
     {
         var (plus, minus) = (new List<string>(), new List<string>());
         // A Good or a Poor always gives its biggest reason, even when it is made of small ones.
         double least = Worth;
         if (LiveAdvice.Tag(g.Total) != AdviceTag.Ok) least = Math.Min(least, new[] { g.Suits, g.Against, g.Known, g.Shots, g.Ball }.Max(v => v * Math.Sign(g.Total)));
-        void Say(double v, string better, string worse) { if (v >= least) plus.Add(better); else if (v <= -least) minus.Add(worse); }
+        var said = new List<(double By, string Better, string Worse)>();
+        void Say(double v, string better, string worse) => said.Add((v, better, worse));
         Say(g.Suits, "suits the five out there better", "suits the five out there less");
         Say(g.Against, $"works better against {theirs}", $"works worse against {theirs}");
         Say(g.Known, "your team knows it better", "your team has run it less");
         Say(g.Shots, attack ? "gets you better shots" : "gives them tougher shots", attack ? "gets you worse shots" : "gives them easier shots");
         Say(g.Ball, attack ? "loses the ball less" : "wins the ball more", attack ? "loses the ball more" : "wins the ball less");
+        // The biggest are the ones said, in the order above.
+        var top = said.Where(x => x.By >= least).OrderByDescending(x => x.By).Take(most).Concat(said.Where(x => x.By <= -least).OrderBy(x => x.By).Take(most)).ToList();
+        foreach (var x in said.Where(top.Contains)) { if (x.By > 0) plus.Add(x.Better); else minus.Add(x.Worse); }
         return Because(g.Total, plus, minus, $"little between it and {now}");
     }
 
@@ -215,8 +224,8 @@ public sealed partial class LiveGameViewModel
     {
         var (t, cfg, college) = (Us.Tactic, _live.Config, _live.Rules.OneAndOne);
         var theirs = Playing(Them, UsHome ? _clutchAway : _clutchHome);
-        string TheyDefend() => $"their {Systems.Name(theirs.Scheme).ToLowerInvariant()}{(theirs.Scheme == DefensiveScheme.Man ? " defence" : "")}";
-        string TheyRun() => $"their {Systems.Name(theirs.System).ToLowerInvariant()} offence";
+        string TheyDefend() => TheirScheme(theirs.Scheme);
+        string TheyRun() => TheirSystem(theirs.System);
         QuickChoice Row(string name, string note, bool on, LiveAdvice.PlanGain g, string what, string why, Action pick)
         {
             var (tag, back) = on ? ("On now", TagNow) : TagOf(g.Total);
@@ -312,7 +321,8 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>What a sub brings and costs: the parts of the number behind its tag, the biggest first, so the words can't say
     /// one thing and the tag another.</summary>
-    public static string SubWhy(LiveAdvice.SubGain g)
+    /// <param name="most">How many of the parts are said on each side.</param>
+    public static string SubWhy(LiveAdvice.SubGain g, int most = 2)
     {
         var parts = new (double By, string Better, string Worse)[]
         {
@@ -322,7 +332,7 @@ public sealed partial class LiveGameViewModel
         // The biggest part on the tag's own side is always said, however the rest is made up.
         double lead = parts.Where(x => x.By * g.Total > 0).Select(x => Math.Abs(x.By)).DefaultIfEmpty(0).Max();
         bool Says(double by) => Math.Abs(by) >= Worth || LiveAdvice.Tag(g.Total) != AdviceTag.Ok && by * g.Total > 0 && Math.Abs(by) >= lead;
-        string s = Because(g.Total, parts.Where(x => x.By > 0 && Says(x.By)).Take(2).Select(x => x.Better), parts.Where(x => x.By < 0 && Says(x.By)).Take(2).Select(x => x.Worse), "much the same player");
+        string s = Because(g.Total, parts.Where(x => x.By > 0 && Says(x.By)).Take(most).Select(x => x.Better), parts.Where(x => x.By < 0 && Says(x.By)).Take(most).Select(x => x.Worse), "much the same player");
         return $"He is {char.ToLowerInvariant(s[0])}{s[1..]}";
     }
 
@@ -341,7 +351,8 @@ public sealed partial class LiveGameViewModel
             Track("sub", $"{Nm(p)} for {Nm(man)}");
             Status = $"{Nm(p)} in for {Nm(man)} at the next dead ball.";
         }
-        RaiseWaiting(); CloseQuick();
+        BenchMan = null;
+        RaiseWaiting(); CloseQuick(); UpdateBenchRow();
     }
 
     // ---- a matchup ----
@@ -394,7 +405,7 @@ public sealed partial class LiveGameViewModel
     private sealed class Since
     {
         public required string Kind, Name;
-        public bool Off => Kind is "offence" or "plan" or "sub";
+        public bool Off => Kind is "offence" or "plan" or "sub" or "shout";
         public bool Def => Kind != "offence";
         /// <summary>Asked for, and the engine hasn't played a trip with it yet: it can still be called off.</summary>
         public bool Asked = true;
@@ -425,7 +436,7 @@ public sealed partial class LiveGameViewModel
             "guard" => s.Kind == "guard" && s.Name.EndsWith(name[name.LastIndexOf(" on ", StringComparison.Ordinal)..], StringComparison.Ordinal), _ => false,
         });
         // The trip being drawn was already played when this was asked for.
-        _since.Insert(0, new Since { Kind = kind, Name = name, Wait = _script != null ? 2 : 1, Held = kind is "offence" or "defence" or "plan" && LateOn });
+        _since.Insert(0, new Since { Kind = kind, Name = name, Wait = _script != null ? 2 : 1, Held = kind is not ("sub" or "guard") && LateOn });
         while (_since.Count > SinceKept) _since.RemoveAt(_since.Count - 1);
         ShowSince();
     }

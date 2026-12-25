@@ -28,6 +28,14 @@
     <Style Selector="Button.shout"><Setter Property="Background" Value="#1D222C"/><Setter Property="Foreground" Value="#E8EBF0"/><Setter Property="BorderBrush" Value="#2C3340"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="9,5"/><Setter Property="Margin" Value="0,0,0,4"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
     <Style Selector="Button.shout.on"><Setter Property="Background" Value="#3A2F14"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
     <Style Selector="Button.shout.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#4A3C1A"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
+    <Style Selector="Button.shout:disabled"><Setter Property="Opacity" Value="0.5"/></Style>
+    <Style Selector="Border.slot"><Setter Property="Height" Value="6"/><Setter Property="CornerRadius" Value="3"/><Setter Property="Background" Value="#2C3340"/></Style>
+    <Style Selector="Border.slot.on"><Setter Property="Background" Value="#F2B632"/></Style>
+    <Style Selector="Button.chip"><Setter Property="Background" Value="#1D222C"/><Setter Property="BorderBrush" Value="#2C3340"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="4,1"/><Setter Property="Height" Value="34"/><Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style Selector="Button.chip:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2A303B"/></Style>
+    <Style Selector="Button.chip:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#171B23"/></Style>
+    <Style Selector="Button.chip.on"><Setter Property="Background" Value="#3A2F14"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
+    <Style Selector="Button.chip.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#4A3C1A"/></Style>
     <Style Selector="Button.quick:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2A303B"/></Style>
     <Style Selector="Button.quick:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#3A2F14"/><Setter Property="Opacity" Value="1"/></Style>
     <Style Selector="Button.dock"><Setter Property="Padding" Value="9,0"/></Style>
@@ -74,16 +82,17 @@
       </Grid>
     </DataTemplate>
     <DataTemplate x:Key="ShoutButton" x:DataType="vm:ShoutRow">
-      <Button Classes="shout" Classes.on="{Binding IsOn}" Command="{Binding Toggle}" CommandParameter="{Binding Key}" ToolTip.Tip="{Binding Tip}">
+      <Button Classes="shout" Classes.on="{Binding IsOn}" Command="{Binding Toggle}" CommandParameter="{Binding Key}" IsEnabled="{Binding Can}" ToolTip.Tip="{Binding TipNow}" ToolTip.ShowOnDisabled="True">
         <StackPanel Spacing="1">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="Bold" Foreground="#E8EBF0"/>
-            <TextBlock Grid.Column="1" Text="ON" IsVisible="{Binding IsOn}" Foreground="#F2B632" FontSize="11" FontWeight="Black" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding Left}" IsVisible="{Binding IsOn}" Foreground="#F2B632" FontSize="12" FontWeight="Black" VerticalAlignment="Center"/>
           </Grid>
           <Grid ColumnDefinitions="12,*" RowDefinitions="Auto,Auto">
             <TextBlock Text="+" Foreground="#7FDCA0" FontSize="11.5" FontWeight="ExtraBold"/><TextBlock Grid.Column="1" Text="{Binding Plus}" Foreground="#C8CDD6" FontSize="11.5" TextWrapping="Wrap"/>
             <TextBlock Grid.Row="1" Text="−" Foreground="#F3A0A0" FontSize="11.5" FontWeight="ExtraBold"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Minus}" Foreground="#C8CDD6" FontSize="11.5" TextWrapping="Wrap"/>
           </Grid>
+          <Border IsVisible="{Binding IsOn}" Height="4" CornerRadius="2" Width="{Binding Bar}" Background="#F2B632" HorizontalAlignment="Left" Margin="0,2,0,0"/>
         </StackPanel>
       </Button>
     </DataTemplate>
@@ -206,8 +215,8 @@
         </StackPanel>
         <!-- Run 542 (Danny's match screen): the views, and what the court draws. -->
         <StackPanel x:Name="ViewRow" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
-          <Button x:Name="CourtViewButton" Classes="lv view" Classes.gold="{Binding IsFullCourt}" Content="Full court" Command="{Binding SetViewCommand}" CommandParameter="court" ToolTip.Tip="The biggest court, with the controls under it. V goes to the next view"/>
-          <Button x:Name="CoachViewButton" Classes="lv view" Classes.gold="{Binding IsCoach}" Content="Coach" Command="{Binding SetViewCommand}" CommandParameter="coach" ToolTip.Tip="Everything open: shouts, the players' panel, the controls, and lines for matchups and passing lanes"/>
+          <Button x:Name="CourtViewButton" Classes="lv view" Classes.gold="{Binding IsFullCourt}" Content="Full court" Command="{Binding SetViewCommand}" CommandParameter="court" ToolTip.Tip="The biggest court, with the controls under it. Filters brings your bench back. V goes to the next view"/>
+          <Button x:Name="CoachViewButton" Classes="lv view" Classes.gold="{Binding IsCoach}" Content="Coach" Command="{Binding SetViewCommand}" CommandParameter="coach" ToolTip.Tip="Everything open: shouts, the players' panel, the controls and your bench, and lines for matchups and passing lanes"/>
           <Button x:Name="BroadcastViewButton" Classes="lv view" Classes.gold="{Binding IsBroadcast}" Content="Broadcast" Command="{Binding SetViewCommand}" CommandParameter="tv" ToolTip.Tip="Sit back and watch: only the court. Your assistant still makes the subs and calls timeouts"/>
           <Button x:Name="MyViewButton" Classes="lv view" Classes.gold="{Binding IsMine}" Content="My view" Command="{Binding SetViewCommand}" CommandParameter="mine" IsVisible="{Binding HasMine}" ToolTip.Tip="The layout you saved"/>
           <Button x:Name="SaveViewButton" Classes="lv view" Content="Save view" Command="{Binding SaveViewCommand}" IsVisible="{Binding CanSaveView}" ToolTip.Tip="Keep the panels and filters as they are now as My view"/>
@@ -235,7 +244,7 @@
     </Border>
 
     <Grid x:Name="Body" Grid.Row="1" ColumnDefinitions="Auto,*,Auto">
-      <!-- Run 542: the shouts. Each says what it gives and what it costs; none is rated until the rating is measured (slice 2). -->
+      <!-- Run 542: the shouts. Each says what it gives and what it costs; none is rated, because none was worth it (run 545). -->
       <Border x:Name="ShoutRail" Width="{x:Static v:LiveGameView.RailWidth}" Background="#12151C" BorderBrush="#222834" BorderThickness="0,0,1,0">
         <DockPanel>
           <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="12,6,6,2">
@@ -244,7 +253,13 @@
           </Grid>
           <ScrollViewer x:Name="ShoutsPage" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="12,0,14,10" Spacing="4" IsEnabled="{Binding !Complete}">
-              <TextBlock Text="From the next possession, this game only. Press again to call it off." Foreground="#9AA3B2" FontSize="11.5" TextWrapping="Wrap"/>
+              <!-- Run 545: the limits. Two places, and when the next can be called. -->
+              <Grid ColumnDefinitions="*,6,*">
+                <Border Classes="slot" Classes.on="{Binding SlotOne}"/><Border Grid.Column="2" Classes="slot" Classes.on="{Binding SlotTwo}"/>
+              </Grid>
+              <TextBlock x:Name="ShoutReadyText" Text="{Binding ShoutReady}" Foreground="{Binding ShoutReadyFg}" FontSize="12.5" FontWeight="Bold"/>
+              <TextBlock Text="Two at a time. Each lasts 3 minutes of play. Press again to call it off." Foreground="#9AA3B2" FontSize="11.5" TextWrapping="Wrap"/>
+              <TextBlock x:Name="ShoutWorth" Text="{x:Static vm:LiveGameViewModel.ShoutWorth}" IsVisible="{Binding Explain}" Foreground="#9AA3B2" FontSize="11.5" TextWrapping="Wrap"/>
               <TextBlock x:Name="RailClutch" Text="{Binding ClutchChip}" IsVisible="{Binding HasClutchChip}" Foreground="#E2D9FF" FontSize="11.5" TextWrapping="Wrap"/>
               <TextBlock Text="OFFENCE" Classes="cap" Margin="0,4,0,0"/>
               <ItemsControl x:Name="OffenceShouts" ItemsSource="{Binding OffenceShoutRows}" ItemTemplate="{StaticResource ShoutButton}"/>
@@ -725,7 +740,31 @@
       </Border>
     </Grid>
     <!-- Run 542: the controls. The quick controls (a sub, a plan, a play in two clicks) are slice 2's. -->
-    <Border x:Name="ControlsDock" Grid.Row="2" Background="#12151C" BorderBrush="#222834" BorderThickness="0,1,0,0" Padding="14,7">
+    <Border x:Name="ControlsDock" Grid.Row="2" Background="#12151C" BorderBrush="#222834" BorderThickness="0,1,0,0" Padding="14,6">
+      <StackPanel>
+      <!-- Run 545: your assistant's line and your bench. Its height is fixed, so the court never resizes as the words change. -->
+      <Grid x:Name="BenchRow" IsVisible="{Binding BenchShown}" ColumnDefinitions="*,Auto" Height="36" Margin="0,0,0,5">
+        <Grid x:Name="TipLine" ColumnDefinitions="*,Auto" Margin="0,0,14,0" VerticalAlignment="Center">
+          <TextBlock x:Name="TipText" TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" LineHeight="17" Foreground="#E8EBF0"><Run Text="{Binding BenchTip.Who}" FontWeight="ExtraBold" Foreground="#E2C172"/><Run Text="  "/><Run Text="{Binding BenchTip.Text}"/></TextBlock>
+          <Button x:Name="TipButton" Grid.Column="1" Classes="lv gold" Content="{Binding BenchTip.Button}" Command="{Binding BenchTip.Go}" IsVisible="{Binding BenchTip.HasButton}" Margin="10,0,0,0"/>
+        </Grid>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <ItemsControl x:Name="BenchChipRow" ItemsSource="{Binding BenchChips}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:BenchRowChip">
+                <Button Classes="chip" Classes.on="{Binding On}" Width="{x:Static v:LiveGameView.ChipWidth}" Command="{Binding Pick}" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="Bold" Foreground="#E8EBF0" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding Note}" FontSize="10.5" Foreground="{Binding NoteFg}" HorizontalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button x:Name="MoreBench" Classes="chip" Width="{x:Static v:LiveGameView.MoreWidth}" Content="{Binding MoreBenchText}" Foreground="#C8CDD6" FontSize="12" FontWeight="Bold" Command="{Binding AllBenchCommand}" IsVisible="{Binding HasMoreBench}" ToolTip.Tip="The whole bench, in the players' panel (S)"/>
+        </StackPanel>
+      </Grid>
       <Grid x:Name="DockGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
         <StackPanel x:Name="DockCalls" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <Button x:Name="DockTimeout" Classes="lv dock" Content="Timeout" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" IsVisible="{Binding TimeoutIdle}" ToolTip.Tip="{Binding TimeoutTip}" ToolTip.ShowOnDisabled="True"/>
@@ -758,6 +797,7 @@
           <Button x:Name="FoldControls" Classes="lv" Content="Hide" Command="{Binding FoldCommand}" CommandParameter="controls" ToolTip.Tip="Hide the controls; the Controls button by the commentary brings them back"/>
         </StackPanel>
       </Grid>
+      </StackPanel>
     </Border>
   </Grid>
 </UserControl>

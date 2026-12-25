@@ -40,6 +40,8 @@ public partial class LiveGameView : UserControl
     public const double DockSheetsFrom = 1400;
     /// <summary>Run 543: below this page width the crowd's volume slider steps aside for the quick controls.</summary>
     public const double SliderFrom = 1150;
+    /// <summary>Run 545: a man on the bench row, the button for the rest of them, and the least room the assistant's line needs beside them.</summary>
+    public const double ChipWidth = 118, MoreWidth = 40, LeastTip = 470;
     /// <summary>Below this strip width the momentum bars step aside for the commentary (the run stays).</summary>
     public const double BarsFrom = 820;
 
@@ -51,6 +53,7 @@ public partial class LiveGameView : UserControl
     {
         InitializeComponent();
         // Review (run 355): Sub in rebuilds the bench rows, the pressed button with them; the page keeps the keys.
+        foreach (var x in new Control[] { BenchChipRow, TipButton }) x.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         BenchList.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         AttachedToVisualTree += (_, _) => { Focus(); WatchWindow(); };
         // M6 (run 153): the crowd goes quiet when the page goes (the game's own Continue closes it too).
@@ -176,7 +179,7 @@ public partial class LiveGameView : UserControl
         // Run 357: on a small court his card is the question and the two buttons (the why is on Do it's tooltip).
         if (CallWhy.IsVisible == stacked) CallHead.IsVisible = CallWhy.IsVisible = !stacked;
         double panel = tight ? TightPanelWidth : PanelWidth;
-        if (_vm != null) _vm.Cramped = w - RailWidth - panel < LeastCourt;
+        if (_vm != null) { _vm.Cramped = w - RailWidth - panel < LeastCourt; _vm.Narrow = w < SliderFrom; }
         bool rail = _vm?.RailShown == true, side = _vm?.PanelShown != false;
         double court = w - (rail ? RailWidth : 0) - (side ? panel : 0);
         if (BenchPanel.Width != panel) BenchPanel.Width = panel;
@@ -218,6 +221,8 @@ public partial class LiveGameView : UserControl
         // On a narrow page a sub or a timeout waiting takes room: Cancel sub stands in for Sub (a click on a player still opens it).
         bool sub = _vm?.SubWaiting == true, waits = w < SliderFrom && (sub || _vm?.TimeoutWaiting == true);
         Show(DockSub, w >= SliderFrom || !sub); Show(BreaksHolder, !waits);
+        // Run 545: as many of the bench as leave the assistant's line its room.
+        if (_vm != null) _vm.BenchRoom = Math.Max(1, (int)((w - 28 - 14 - Math.Min(LeastTip, w * 0.47) - MoreWidth) / (ChipWidth + 4)));
         double quick = Math.Max(160, courtH - 20);
         if (Math.Abs(QuickCard.MaxHeight - quick) > 1) QuickCard.MaxHeight = quick;
         Place(StatusBox, 0, oneRow ? 1 : 0, oneRow ? 1 : 3, new Avalonia.Thickness(oneRow ? 14 : 0, 0, oneRow ? 14 : 0, oneRow ? 0 : 5));

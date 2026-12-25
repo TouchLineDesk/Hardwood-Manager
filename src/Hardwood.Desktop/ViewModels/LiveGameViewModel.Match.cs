@@ -171,6 +171,7 @@ public sealed partial class LiveGameViewModel
         MatchFrame = TipFrame();
         InitShouts();
         KeepPlan();   // run 378
+        TickShouts();   // run 545: a plan that already does what a shout would
         // Fight songs A (review): start the home band's song rendering now, so it's ready by the tip.
         if (BandFor() is { } band) System.Threading.Tasks.Task.Run(() => { try { Hardwood.Desktop.Audio.FightSongLibrary.For(band.School, band.Spec); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.BandWarm", e); } });
         // Run 296 (A3, review): Danny's private band opens with the page, so the walk-in tune is decoded by the tip.
@@ -348,6 +349,7 @@ public sealed partial class LiveGameViewModel
         int timeoutsBefore = r.Timeouts.Count, mediaBefore = r.MediaTimeouts.Count;
         ReadEnergy();
         KeepShown();   // run 542
+        WearOffShouts();   // run 545
         _live.Step();
         TripPlayed();   // run 543
         SyncRead();   // K65: the read goes on as the second half opens when no halftime card was shown
@@ -358,6 +360,7 @@ public sealed partial class LiveGameViewModel
         // (a period's end is its horn, 0).
         double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : _live.Clock;
         double start = end + duration;
+        _scriptEnd = end;
         _scriptEndsPeriod = events.Any(e => e.Kind == PlayKind.PeriodEnd);
         BarHomeScore = _startHome = homeBefore; BarAwayScore = _startAway = awayBefore;
         _scriptPeriod = 0;
@@ -428,6 +431,7 @@ public sealed partial class LiveGameViewModel
         UpdateStar();
         if (IsMatchups) UpdateMatchups();
         BuildPlan(); BuildQuick(); RaiseWaiting();   // run 543: for the five in the picture, not the next trip's
+        FindTip(); UpdateBenchRow();   // run 545
         PlanSound();   // M6 (run 153): the crowd's reactions to this possession's events, at their playback times
         ShowFrame();
     }
@@ -487,7 +491,7 @@ public sealed partial class LiveGameViewModel
         if (f.HomeScore != BarHomeScore) BarHomeScore = f.HomeScore;
         if (f.AwayScore != BarAwayScore) BarAwayScore = f.AwayScore;
         string clock = GameFlow.ClockText(f.Clock);
-        if (clock != BarClock) BarClock = clock;
+        if (clock != BarClock) { BarClock = clock; TickShouts(); }
         ShowShotClock();
         if (f.Line.Length > 0 && f.Line != Commentary) { Commentary = f.Line; CommentaryBig = f.LineBig; }
         OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));
