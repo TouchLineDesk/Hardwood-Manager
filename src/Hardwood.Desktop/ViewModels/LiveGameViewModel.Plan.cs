@@ -72,6 +72,7 @@ public sealed partial class LiveGameViewModel
     {
         if (Complete) return;
         _changed.Add(what);
+        if (what is "system" or "scheme") { _tip = null; _planAt = _possIndex; }   // run 545: his line lets it play
         DropShoutsOn(what);
         set(Us.Tactic);
         // Run 543: what has happened since, wherever the change was made.
@@ -79,7 +80,7 @@ public sealed partial class LiveGameViewModel
         bool late = (UsHome ? _clutchHome : _clutchAway) && what is not ("roles" or "levers");   // the late-game plan has its own
         Status = $"{said}. {(late ? "Counts when your main plan comes back" : "From the next possession")}, this game only.";
         foreach (var n in new[] { nameof(Pace), nameof(PaceOffset), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar), nameof(FullCourtPress), nameof(OffenseChoice), nameof(DefenseChoice) }) OnPropertyChanged(n);
-        NotifyRail();
+        NotifyRail(); UpdateBenchRow();
     }
 
     /// <summary>The matchups you want tonight, their men on the bench included. What the engine gets

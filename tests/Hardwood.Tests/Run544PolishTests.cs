@@ -282,6 +282,7 @@ public class Run544PolishTests
                 for (int k = 0; k < 40; k++) page.Play(0.1);
                 if (page.Script == null) continue;
                 var row = page.ShoutRows.First(r => r.Info.Shout == Shout.PushPace);
+                page.ShoutWaitOverForTest();   // run 545
                 row.Toggle.Execute(row.Key);
                 Assert.StartsWith($"Q{game.Period} {page.BarClock}  >> ", page.Log[0]);
                 if (page.BarClock != game.ClockText) ahead++;

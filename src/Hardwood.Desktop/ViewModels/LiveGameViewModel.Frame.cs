@@ -14,12 +14,16 @@ public sealed record MatchLayout
     public bool Shouts { get; init; }
     public bool Panel { get; init; } = true;
     public bool Controls { get; init; } = true;
+    /// <summary>Run 545: the bench and the assistant's line over the controls. It costs the court next to nothing beside the panel, where
+    /// width is what limits it, and 6% in Full court, which goes without.</summary>
+    public bool Bench { get; init; } = true;
     public int Marks { get; init; } = (int)CourtMarks.Usual;
 }
 
 /// <summary>Run 542: one line of the Filters list.</summary>
 public sealed partial class CourtFilterRow : ObservableObject
 {
+    /// <summary>What it draws on the court, or None for the row under it.</summary>
     public required CourtMarks Mark { get; init; }
     public required string Label { get; init; }
     public required string What { get; init; }
@@ -39,18 +43,18 @@ public sealed record LiveMatchupRow(Player Them, string Name, string Tonight, Pl
 public sealed partial class LiveGameViewModel
 {
     // ---------------------------------------------------------------- the panels
-    public static readonly MatchLayout FullCourtView = new() { Panel = false },
+    public static readonly MatchLayout FullCourtView = new() { Panel = false, Bench = false },
         CoachView = new() { Shouts = true, Marks = (int)(CourtMarks.Usual | CourtMarks.Matchups | CourtMarks.Lanes) },
         BroadcastView = new() { Panel = false, Controls = false, Marks = (int)(CourtMarks.Usual & ~CourtMarks.Tired) };
 
     [ObservableProperty] private MatchLayout _layout = AppSettings.Current.MatchLayout ?? new();
     partial void OnLayoutChanged(MatchLayout value)
     {
-        foreach (var f in Filters) f.On = Marks.HasFlag(f.Mark);
+        foreach (var f in Filters) f.On = Shows(f.Mark);
         if (AppSettings.Current.MatchLayout != value) { AppSettings.Current.MatchLayout = value; AppSettings.Current.Save(); }
         RaiseLayout();
     }
-    private static readonly string[] LayoutProps = { nameof(RailShown), nameof(PanelShown), nameof(ControlsShown), nameof(RailFolded), nameof(PanelFolded), nameof(ControlsFolded), nameof(Marks),
+    private static readonly string[] LayoutProps = { nameof(RailShown), nameof(PanelShown), nameof(ControlsShown), nameof(BenchShown), nameof(RailFolded), nameof(PanelFolded), nameof(ControlsFolded), nameof(Marks),
         nameof(IsFullCourt), nameof(IsCoach), nameof(IsBroadcast), nameof(IsMine), nameof(HasMine), nameof(CanSaveView) };
     private void RaiseLayout() { foreach (var n in LayoutProps) OnPropertyChanged(n); }
 
@@ -60,6 +64,7 @@ public sealed partial class LiveGameViewModel
     public bool RailShown => Layout.Shouts && (!Cramped || !Layout.Panel || _railLast);
     public bool PanelShown => Layout.Panel && (!Cramped || !Layout.Shouts || !_railLast);
     public bool ControlsShown => Layout.Controls;
+    public bool BenchShown => Layout.Controls && Layout.Bench;
     public bool RailFolded => !RailShown;
     public bool PanelFolded => !PanelShown;
     public bool ControlsFolded => !ControlsShown;
@@ -121,11 +126,14 @@ public sealed partial class LiveGameViewModel
         (CourtMarks.Matchups, "Matchups", "A line from each defender to his man. None in a zone."),
         (CourtMarks.Lanes, "Passing lanes", "From the ball: white is open, red has a defender in it."),
         (CourtMarks.Shots, "Shots on the floor", "Where each shot you watched was taken: a dot went in, a cross missed."),
-    }.Select(x => new CourtFilterRow { Mark = x.M, Label = x.L, What = x.W, Set = SetMark, On = Marks.HasFlag(x.M) }).ToList();
+        (CourtMarks.None, "Bench row", "Under the court: your bench, and your assistant's tip. Full court leaves it out for the biggest court."),
+    }.Select(x => new CourtFilterRow { Mark = x.M, Label = x.L, What = x.W, Set = SetMark, On = Shows(x.M) }).ToList();
 
+    private bool Shows(CourtMarks m) => m == CourtMarks.None ? Layout.Bench : Marks.HasFlag(m);
     private void SetMark(CourtMarks m, bool on)
     {
-        if (_filters == null || Marks.HasFlag(m) == on) return;   // the list being filled, or following a view
+        if (_filters == null || Shows(m) == on) return;   // the list being filled, or following a view
+        if (m == CourtMarks.None) { Layout = Layout with { Bench = on }; if (on) { FindTip(); UpdateBenchRow(); } return; }
         Layout = Layout with { Marks = (int)(on ? Marks | m : Marks & ~m) };
     }
 

@@ -18,7 +18,14 @@ public sealed record ShoutInfo(Shout Shout, string Label, string Tip, string Say
 /// A shout that is on: the lever it moved and by how much it actually moved (after the lever's limits), so cancelling
 /// puts back exactly that much, even if the slider was moved by hand in between.
 /// </summary>
-public sealed record ActiveShout(Shout Shout, double Moved, bool? WasDoubling, double PaceFrom = 0, double PaceNormal = Paces.Nba);
+public sealed record ActiveShout(Shout Shout, double Moved, bool? WasDoubling, double PaceFrom = 0, double PaceNormal = Paces.Nba)
+{
+    /// <summary>Run 545: the seconds played when it was called.</summary>
+    public double At { get; init; }
+}
+
+/// <summary>Run 545: why a shout can't be called now.</summary>
+public enum ShoutBlock { None, TooSoon, Full }
 
 /// <summary>The shouts' rules (pure: they move a <see cref="Tactic"/>'s levers and put them back).</summary>
 public static class Shouts
@@ -26,6 +33,26 @@ public static class Shouts
     /// <summary>How far each shout moves its lever.</summary>
     public const double PaceStep = 6;   // possessions per 48
     public const int ThreeStep = 20, GlassStep = 25, AggressionStep = 20, StarStep = 20;
+
+    /// <summary>Run 545 (Danny's `danny-match-screen-dec24`, slice 3): how many can be on at once, how long one lasts and how long the
+    /// team needs before the next, in seconds of game time.</summary>
+    public const int MostOn = 2;
+    public const double Lasts = 180, Wait = 45;
+
+    /// <summary>Can <paramref name="s"/> be called now? One that is on can always be called off, and one takes its opposite's place.</summary>
+    /// <param name="lastCalled">The seconds played at the last call (calling it off doesn't end the wait), or null.</param>
+    public static ShoutBlock Blocked(IReadOnlyList<ActiveShout> active, Shout s, double? lastCalled, double now) =>
+        active.Any(a => a.Shout == s) ? ShoutBlock.None
+        : lastCalled is { } last && now - last < Wait ? ShoutBlock.TooSoon
+        : active.Count(a => a.Shout != Info(s).Opposite) >= MostOn ? ShoutBlock.Full : ShoutBlock.None;
+
+    /// <summary>Take off the shouts that have worn off by <paramref name="now"/>, putting their levers back; the ones taken off.</summary>
+    public static IReadOnlyList<ActiveShout> WearOff(Tactic t, List<ActiveShout> active, double now)
+    {
+        var over = active.Where(a => now - a.At >= Lasts - 1e-6).ToList();
+        foreach (var a in over) { Cancel(t, a); active.Remove(a); }
+        return over;
+    }
 
     /// <summary>H437: a pace inside your league's range (<see cref="Paces.Reach"/> either side of its normal). A club that
     /// already plays outside it isn't pulled in: "Slow it down" used to speed an 86 club up to the NBA slider's 88.</summary>
@@ -110,12 +137,12 @@ public static class Shouts
     /// Toggle a shout in a set of active ones: on (cancelling its opposite first), or off if it was on. Returns true if
     /// it is now on.
     /// </summary>
-    public static bool Toggle(Tactic t, List<ActiveShout> active, Shout s, double paceNormal = Paces.Nba)
+    public static bool Toggle(Tactic t, List<ActiveShout> active, Shout s, double paceNormal = Paces.Nba, double now = 0)
     {
         var on = active.FirstOrDefault(a => a.Shout == s);
         if (on != null) { Cancel(t, on); active.Remove(on); return false; }
         if (Info(s).Opposite is { } opp && active.FirstOrDefault(a => a.Shout == opp) is { } o) { Cancel(t, o); active.Remove(o); }
-        active.Add(Apply(t, s, paceNormal));
+        active.Add(Apply(t, s, paceNormal) with { At = now });
         return true;
     }
 

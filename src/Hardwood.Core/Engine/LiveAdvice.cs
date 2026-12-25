@@ -90,16 +90,49 @@ public static class LiveAdvice
     }
 
     /// <summary>What <paramref name="p"/> in place of <paramref name="man"/> is worth, at both ends.</summary>
-    public static SubGain Sub(FloorSide us, Player man, Player p, FloorSide them, EngineConfig cfg, bool college)
+    public static SubGain Sub(FloorSide us, Player man, Player p, FloorSide them, EngineConfig cfg, bool college) =>
+        Sub(us, man, p, them, cfg, college, Scored(us, them, cfg), Scored(them, us, cfg));
+    private static SubGain Sub(FloorSide us, Player man, Player p, FloorSide them, EngineConfig cfg, bool college, (double Shots, double Ball, double Boards) o, (double Shots, double Ball, double Boards) d)
     {
         var next = us with { Five = us.Five.Select(x => x == man ? p : x).ToList() };
         // His own part is judged with the legs of the man he replaces, so what is left is his legs.
         var level = next with { Energy = x => us.Energy(x == p ? man : x) };
-        var (o, d) = (Scored(us, them, cfg), Scored(them, us, cfg));
         var (o1, d1) = (Scored(level, them, cfg), Scored(them, level, cfg));
         var (o2, d2) = (Scored(next, them, cfg), Scored(them, next, cfg));
         double suits = Suits(next, us.Tactic.System, cfg, college) - Suits(us, us.Tactic.System, cfg, college) + Suits(next, us.Tactic.Scheme, cfg, college) - Suits(us, us.Tactic.Scheme, cfg, college);
         return new(o1.Shots - o.Shots, d.Shots - d1.Shots, o1.Boards - o.Boards - (d1.Boards - d.Boards), o1.Ball - o.Ball - (d1.Ball - d.Ball), suits, o2.Shots - o1.Shots - (d2.Shots - d1.Shots));
+    }
+
+    /// <summary>Run 545: the one change the assistant would make now: a man for a man, an offence or a defence.</summary>
+    public sealed record Change(Player? Out, Player? In, OffensiveSystem? System, DefensiveScheme? Scheme, double Gain);
+
+    /// <summary>Trips the assistant keeps quiet about the plan, or about the men, after either has changed: the change gets its chance first.</summary>
+    public const int Rest = 12;
+
+    /// <summary>The change worth most now, if one is worth calling Good; else null. The assistant's one-line tip.
+    /// Checked by <c>hardwood liveadvice --kind tip</c>: +6.1 points per 100 trips over the next four minutes (standard error 0.7, 2,500
+    /// NBA games). Followed all game (<c>--follow</c>, 2,400 games a seed, two seeds): the subs +1.4 and +2.0 (0.6), the plans, from a
+    /// plan picked at random, +4.1 and +3.9 (0.6).</summary>
+    /// <param name="bench">Who can go in; empty to leave the men alone. Under college rules a Good sub isn't borne out, so none is offered.</param>
+    /// <param name="plans">Whether a new offence or defence may be offered.</param>
+    public static Change? Best(FloorSide us, FloorSide them, IReadOnlyList<Player> bench, bool plans, EngineConfig cfg, bool college)
+    {
+        Change? best = null;
+        void Try(Change c) { if (Tag(c.Gain) == AdviceTag.Good && (best == null || c.Gain > best.Gain)) best = c; }
+        if (!college && bench.Count > 0)
+        {
+            var (now, theirs) = (Scored(us, them, cfg), Scored(them, us, cfg));
+            foreach (var o in us.Five)
+            foreach (var p in bench) Try(new(o, p, null, null, Sub(us, o, p, them, cfg, college, now, theirs).Total));
+        }
+        if (plans)
+        {
+            foreach (var x in Enum.GetValues<OffensiveSystem>().Where(x => x != us.Tactic.System))
+                Try(new(null, null, x, null, Offence(us, them, them.Tactic.Scheme, us.Tactic.System, x, cfg, college).Total));
+            foreach (var x in Tactics.Schemes(college).Where(x => x != us.Tactic.Scheme))
+                Try(new(null, null, null, x, Defence(us, them, them.Tactic.System, us.Tactic.Scheme, x, cfg, college).Total));
+        }
+        return best;
     }
 
     /// <summary>What guarding by <paramref name="next"/> (one of theirs → his defender) is worth against the pairs now. Kept for
@@ -121,20 +154,27 @@ public static class LiveAdvice
         var use = o.Select(p => GameSimulator.ShotWeightOf(cfg, off.Tactic.RoleOf(p), p, false, star) * Tactics.SystemUsage(sys, p) * (0.75 + 0.25 * off.Energy(p))).ToArray();
         double all = use.Sum(), help = d.Average(p => (double)p.Attributes[Attr.HelpDefense]);
         double rim = Math.Min(1.5, d.Sum(p => Roles.Info(def.Tactic.RoleOf(p)).RimDefense)), points = 0;
+        // Each defender's part of the contest in each zone, the same whoever shoots.
+        var on = new double[5][]; var any = new double[5];
+        for (int z = 0; z < 5; z++)
+        {
+            var zone = (ShotZone)z;
+            on[z] = d.Select(x => GameSimulator.OnBall(x, zone) * 0.7 + (x.WingspanCm - 210) / 10.0 * 0.4 - (1 - def.Energy(x)) * 4
+                + (zone == ShotZone.Rim ? 0 : Roles.Info(def.Tactic.RoleOf(x)).PerimeterDefense)).ToArray();
+            any[z] = on[z].Average();
+        }
         for (int i = 0; i < o.Count; i++)
         {
             var p = o[i];
             var zones = ZoneShares(p, off.Tactic, sys, sch, cfg);
             double role = cfg.RoleFitLogit * (Roles.Stars(p, off.Tactic.RoleOf(p)) - 3) - cfg.FatigueBeta * (1 - off.Energy(p));
             // Who has him: his own man, else one of his position, else anybody.
-            var same = d.Where(x => x.PrimaryPosition == p.PrimaryPosition || x.SecondaryPosition == p.PrimaryPosition).ToList();
-            var man = guards != null && guards.TryGetValue(p.Id, out var g) ? new List<Player> { g } : same;
+            var man = guards != null && guards.TryGetValue(p.Id, out var g) ? new[] { d.ToList().IndexOf(g) }
+                : Enumerable.Range(0, d.Count).Where(k => d[k].PrimaryPosition == p.PrimaryPosition || d[k].SecondaryPosition == p.PrimaryPosition).ToArray();
             for (int z = 0; z < 5; z++)
             {
                 var zone = (ShotZone)z;
-                double On(Player x) => GameSimulator.OnBall(x, zone) * 0.7 + (x.WingspanCm - 210) / 10.0 * 0.4 - (1 - def.Energy(x)) * 4
-                    + (zone == ShotZone.Rim ? 0 : Roles.Info(def.Tactic.RoleOf(x)).PerimeterDefense);
-                double any = d.Average(On), contest = (man.Count == 0 ? any : share * man.Average(On) + (1 - share) * any)
+                double contest = (man.Length == 0 ? any[z] : share * man.Average(k => on[z][k]) + (1 - share) * any[z])
                     + help * 0.3 + (zone == ShotZone.Rim ? rim : 0) + Tactics.SchemeContest(sch, zone);
                 double logit = cfg.ZoneBaseLogit[z] + role - cfg.ContestBeta * (contest - 11)
                     + cfg.SkillBeta * (zone.IsThree() ? cfg.ThreeSkillShare : 1) * (GameSimulator.KneedSkill(GameSimulator.ShotSkill(p, zone), zone, cfg) - 11);

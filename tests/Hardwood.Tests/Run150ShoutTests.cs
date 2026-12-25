@@ -266,15 +266,16 @@ public class Run150ShoutTests
             vm.CurrentPage = page; Settle();
             Assert.Equal(10, page.ShoutRows.Count);
             // Click every shout's button on the page (the opposites take each other off), then put on a few to keep.
-            foreach (var r in page.ShoutRows.ToList()) page.ToggleShout(r.Key);   // run 378: the buttons are the Tactics page's now
+            foreach (var r in page.ShoutRows.ToList()) { page.ShoutWaitOverForTest(); page.ToggleShout(r.Key); }   // run 378: the buttons are the Tactics page's now
             Assert.Contains(page.ShoutRows, r => r.IsOn);
             foreach (var r in page.ShoutRows.Where(r => r.IsOn).ToList()) page.ToggleShout(r.Key);
             Assert.Equal(plan, TacticSnapshot.Of(home.Tactic));
+            page.ShoutWaitOverForTest();
             page.ToggleShout(((int)Shout.HuntThrees).ToString());
             Assert.Contains("3PT Balanced → Let it fly (50 → 70)", page.Status);   // run 309: the rail's words
-            page.ToggleShout(((int)Shout.Pressure).ToString());
+            page.ShoutWaitOverForTest();   // run 545: two at a time, 45 seconds apart
             page.ToggleShout(((int)Shout.DoubleStar).ToString());
-            Assert.Equal("3PT Let it fly · Pressure Gamble · Double On", page.ActiveShoutsLine);
+            Assert.Equal("3PT Let it fly · Double On", page.ActiveShoutsLine);
             // A sub waiting for the dead ball.
             var bench = page.Lineup[0].Options.First(p => !game.HomeOnCourt.Contains(p) && !game.AwayOnCourt.Contains(p));
             page.Lineup[4].Selected = bench;
@@ -306,7 +307,7 @@ public class Run150ShoutTests
             Assert.Contains(page.Log, l => l.Contains("Hunt threes"));
             Assert.Equal("", page.SubChip);   // the sub went in at a dead ball
             page.SimToEnd();
-            Assert.True(home.Tactic.DoubleStar);   // still on through the final whistle
+            Assert.False(home.Tactic.DoubleStar);   // run 545: a shout wears off, in the part of the game that is simmed too
             Assert.True(vm.SaveOnLeave());   // review (run 150): leaving mid-game saves without the shouts (Continue clears them too)
             Assert.Equal(plan, TacticSnapshot.Of(home.Tactic));   // shouts are for one game
         }

@@ -419,12 +419,13 @@ public class BugFinderTests
             }
             if (live.OurFive.Count != 5 || live.TheirFive.Count != 5) bf.Add("wrong number", page, $"{live.OurFive.Count} of ours and {live.TheirFive.Count} of theirs on the floor", true);
             // Every filter off and on again: the court must draw without an error.
-            foreach (var f in live.Filters.ToList()) { bool was = f.On; f.On = !was; bf.Settle(); Check(live.Marks.HasFlag(f.Mark) == !was, $"the {f.Label} filter didn't change the court"); f.On = was; }
+            foreach (var f in live.Filters.ToList()) { bool was = f.On; f.On = !was; bf.Settle(); Check((f.Mark == Hardwood.Desktop.Controls.CourtMarks.None ? live.BenchShown : live.Marks.HasFlag(f.Mark)) == !was, $"the {f.Label} filter didn't change the court"); f.On = was; }
             // Every shout on and off again: it says so, and the tactics are as they were.
             if (live.RailFolded) Press("OpenRail");
             foreach (var row in live.ShoutRows.ToList())
             {
                 var was = Hardwood.Core.Presentation.TacticSnapshot.Of(live.Us.Tactic);
+                live.ShoutWaitOverForTest();   // run 545: 45 seconds apart in play
                 live.ToggleShoutCommand.Execute(row.Key); bf.Settle();
                 Check(row.IsOn, $"the shout \"{row.Label}\" didn't go on");
                 Check(row.Plus.Length > 0 && row.Minus.Length > 0, $"the shout \"{row.Label}\" doesn't say what it gives and costs");
@@ -450,6 +451,24 @@ public class BugFinderTests
         try
         {
             int pressed = 0;
+            // Run 545: the bench row: a man picked, then the assistant's own choice of who comes off, then called off again.
+            for (int i = 0; i < 6 && live.CanStep; i++) live.StepOne();
+            bf.Settle();
+            if (live.BenchShown && !live.HalfUp && !live.ShowBreak && !live.Complete)
+            {
+                var chip = window.GetVisualDescendants().OfType<Avalonia.Controls.ItemsControl>().FirstOrDefault(x => x.Name == "BenchChipRow" && x.IsEffectivelyVisible)
+                    ?.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.IsEffectivelyEnabled);
+                if (chip == null) bf.Add("dead end", "Live game", "nobody on the bench row can be picked", true);
+                else
+                {
+                    Click(chip); bf.Settle(); pressed++;
+                    if (live.BenchMan == null) bf.Add("no feedback", "Live game", "a man on the bench row did nothing", true);
+                    bf.Scan("Live game bench row", "a man picked");
+                    if (Named(window, "TipButton") is { } go) { Click(go); bf.Settle(); pressed++; }
+                    if (!live.SubWaiting) bf.Add("no feedback", "Live game", "the bench row's sub isn't waiting", true);
+                    else if (Named(window, "TipButton") is { } off) { Click(off); bf.Settle(); pressed++; if (live.SubWaiting) bf.Add("no feedback", "Live game", "Cancel sub did nothing", true); }
+                }
+            }
             foreach (var name in new[] { "DockSub", "DockOffence", "DockDefence", "DockMatchups", "DockPlan", "DockTimeout", "DockSub", "DockDefence", "DockMatchups" })
             {
                 for (int i = 0; i < 6 && live.CanStep; i++) live.StepOne();

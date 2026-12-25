@@ -11,11 +11,19 @@ public sealed partial class ShoutRow : ObservableObject
 {
     public required ShoutInfo Info { get; init; }
     public string Label => Info.Label;
-    public string Tip => Info.Tip + " Tap again to cancel. For this game only.";
+    public string Tip => Info.Tip + " Lasts 3 minutes of play; press again to call it off.";
     public string Key => ((int)Info.Shout).ToString();
     /// <summary>The page's toggle (the button binds to it with its <see cref="Key"/>).</summary>
     public required System.Windows.Input.ICommand Toggle { get; init; }
     [ObservableProperty] private bool _isOn;
+    /// <summary>Run 545: it can be called (or called off) now; if not, why not is its tooltip.</summary>
+    [ObservableProperty] private bool _can = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TipNow))] private string _blocked = "";
+    public string TipNow => Blocked.Length > 0 ? Blocked : Tip;
+    /// <summary>"1:45 left", and how much of its bar is left.</summary>
+    [ObservableProperty] private string _left = "";
+    [ObservableProperty] private double _bar;
+    public const double BarWidth = 222;
     /// <summary>Run 542: what it gives and what it costs, naming the men it is about.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Plus), nameof(Minus))] private IReadOnlyList<ProCon> _lines = Array.Empty<ProCon>();
     public string Plus => Lines.FirstOrDefault(l => l.Plus)?.Text ?? "";
@@ -66,15 +74,20 @@ public sealed partial class LiveGameViewModel
         if (Complete || !int.TryParse(key, out int i) || i < 0 || i >= Shouts.All.Count) return;
         var s = (Shout)i;
         var info = Shouts.Info(s);
+        if (LastTrip()) return;
+        if (Block(s) is { Length: > 0 } why) { Status = why; return; }   // run 545
         var t = Us.Tactic;
         var before = TacticSnapshot.Of(t, PaceNormal);
-        bool on = Shouts.Toggle(t, _shouts, s, PaceNormal);
+        bool on = Shouts.Toggle(t, _shouts, s, PaceNormal, _live.Result.Elapsed);
+        if (on) _calledAt = PlayedShown;
         _lastShout = s; NotifyShoutLines();
         // Review (run 150): a shout that moved nothing (its lever already at the limit) isn't announced.
         bool moved = _shouts.FirstOrDefault(a => a.Shout == s) is { } act && (act.Moved != 0 || act.WasDoubling == false);
         if (on && moved) _newShouts.Add(s); else _newShouts.Remove(s);
         if (info.Opposite is { } opp) _newShouts.Remove(opp);
-        foreach (var row in ShoutRows) row.IsOn = _shouts.Any(a => a.Shout == row.Info.Shout);
+        if (on) Track("shout", info.Label); else _since.RemoveAll(x => x.Kind == "shout" && x.Name == info.Label);
+        if (info.Opposite is { } other) _since.RemoveAll(x => x.Kind == "shout" && x.Name == Shouts.Info(other).Label);
+        ShowSince(); TickShouts();
         Status = on ? $"Shout: {info.Label} · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}. It counts from the next possession."
                     : $"{info.Label} cancelled · {LeverWords(before, TacticSnapshot.Of(t, PaceNormal))}.";
         Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {(on ? info.Label : info.Label + " off")}");
@@ -97,9 +110,89 @@ public sealed partial class LiveGameViewModel
         };
         if (_shouts.RemoveAll(a => Holds(a.Shout)) == 0) return;
         _newShouts.RemoveWhere(Holds);
-        foreach (var row in ShoutRows) row.IsOn = _shouts.Any(a => a.Shout == row.Info.Shout);
+        EndShoutCounts(); TickShouts();
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
     }
+
+    // ---------------------------------------------------------------- run 545 (Danny's match screen, slice 3): the limits
+    /// <summary>The seconds played when the last shout was called, on the clock in the picture.</summary>
+    private double? _calledAt;
+    /// <summary>Tests: the wait after the last shout is over.</summary>
+    public void ShoutWaitOverForTest() { _calledAt = null; TickShouts(); }
+    private double _scriptEnd;
+    /// <summary>The seconds of the game played so far in the picture (the engine is a trip ahead of it).</summary>
+    private double PlayedShown => _live.Result.Elapsed - (_script != null && MatchFrame is { } f ? Math.Max(0, f.Clock - _scriptEnd) : 0);
+
+    /// <summary>Why a shout can't be called now, or "".</summary>
+    private string Block(Shout s) => Shouts.Blocked(_shouts, s, _calledAt, PlayedShown) switch
+    {
+        ShoutBlock.TooSoon => $"Let the last shout land first: the next one in {MinSec(Shouts.Wait - (PlayedShown - _calledAt!.Value))} of play.",
+        ShoutBlock.Full => $"{Shouts.MostOn} shouts are on. Call one off, or wait for one to wear off.",
+        _ => "",
+    };
+    private static string MinSec(double seconds) { int n = (int)Math.Ceiling(Math.Max(0, seconds) - 1e-6); return $"{n / 60}:{n % 60:00}"; }
+
+    /// <summary>Measured over 60,000 NBA games (<c>hardwood liveadvice --kind shout</c>, two seeds, points per 100 trips against leaving
+    /// things alone, standard error 0.5): every shout was within 1.0 of nothing, no more than chance explains. So none is
+    /// marked Good or Poor, and the rail says so.</summary>
+    public const string ShoutWorth = "A shout is a nudge: no more than a point or two in 100 trips. So none is marked Good or Poor.";
+
+    /// <summary>The line over the shouts: whether one can be called, and if not when.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShoutReadyFg))] private string _shoutReady = "Ready for a shout";
+    public Avalonia.Media.IBrush ShoutReadyFg => ShoutReady.StartsWith("Ready", StringComparison.Ordinal) ? LvGreenText : LvAmberText;
+    [ObservableProperty] private bool _slotOne;
+    [ObservableProperty] private bool _slotTwo;
+
+    /// <summary>The shouts' clocks, as the clock on screen moves.</summary>
+    private void TickShouts()
+    {
+        double now = PlayedShown;
+        foreach (var row in ShoutRows)
+        {
+            var a = _shouts.FirstOrDefault(x => x.Shout == row.Info.Shout);
+            double left = a == null ? 0 : Math.Clamp(Shouts.Lasts - (now - a.At), 0, Shouts.Lasts);
+            row.IsOn = a != null;
+            row.Left = a == null ? "" : MinSec(left);
+            row.Bar = ShoutRow.BarWidth * left / Shouts.Lasts;
+            row.Blocked = Complete ? "" : Block(row.Info.Shout);
+            row.Can = row.Blocked.Length == 0;
+        }
+        (SlotOne, SlotTwo) = (_shouts.Count > 0, _shouts.Count > 1);
+        ShoutReady = _calledAt is { } c && now - c < Shouts.Wait ? $"Next shout in {MinSec(Shouts.Wait - (now - c))} of play"
+            : _shouts.Count >= Shouts.MostOn ? "Two on. Call one off to change" : "Ready for a shout";
+    }
+
+    /// <summary>Before the engine plays a trip: the shouts that have had their time come off, and the levers go back.</summary>
+    private void WearOffShouts()
+    {
+        var over = Shouts.WearOff(Us.Tactic, _shouts, _live.Result.Elapsed);
+        if (over.Count == 0) return;
+        foreach (var a in over)
+        {
+            _newShouts.Remove(a.Shout);
+            string name = Shouts.Info(a.Shout).Label;
+            string line = _since.FirstOrDefault(s => s.Kind == "shout" && s.Name == name && s.Trips + s.Faced > 0)?.Line ?? "";
+            Status = $"{name} has worn off{(line.Length > 0 ? $": {line}" : "")}.";
+            Log.Insert(0, $"{ClockNow}  >> {Nick(Us)}: {name} wears off");
+        }
+        // The levers going back is the shout ending, not a new instruction: the commentary doesn't call it one.
+        if ((UsHome ? _homeSnap : _awaySnap) is { } snap)
+        {
+            var now = TacticSnapshot.Of(Us.Tactic);
+            foreach (var a in over)
+                snap = RailWords.LabelOf(a.Shout) switch
+                {
+                    "Pace" => snap with { Pace = now.Pace }, "3PT" => snap with { Threes = now.Threes }, "Glass" => snap with { Glass = now.Glass },
+                    "Pressure" => snap with { Aggression = now.Aggression }, "Stars" => snap with { Star = now.Star }, _ => snap with { Double = now.Double },
+                };
+            if (UsHome) _homeSnap = snap; else _awaySnap = snap;
+        }
+        EndShoutCounts(); TickShouts();
+        foreach (var n in new[] { nameof(ShoutsHeader), nameof(ActiveShoutsTip), nameof(HasActiveShouts), nameof(Pace), nameof(PaceOffset), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar) }) OnPropertyChanged(n);
+        NotifyRail();
+    }
+    /// <summary>A shout no longer on has no count running.</summary>
+    private void EndShoutCounts() { if (_since.RemoveAll(s => s.Kind == "shout" && !_shouts.Any(a => Shouts.Info(a.Shout).Label == s.Name)) > 0) ShowSince(); }
 
     /// <summary>What a shout moved, in the Tactics rail's words (run 309, T5): "Pace Normal → Fast (99 → 105)".</summary>
     public static string LeverWords(TacticSnapshot a, TacticSnapshot b)
@@ -157,7 +250,7 @@ public sealed partial class LiveGameViewModel
         RestorePlan();
         RestoreMatchups();   // run 357: his switches are for this game too
         _newShouts.Clear();
-        foreach (var row in ShoutRows) row.IsOn = false;
+        EndShoutCounts(); TickShouts();
         OnPropertyChanged(nameof(ShoutsHeader)); OnPropertyChanged(nameof(ActiveShoutsLine)); OnPropertyChanged(nameof(ActiveShoutsTip)); OnPropertyChanged(nameof(HasActiveShouts));
         NotifyRail();
     }

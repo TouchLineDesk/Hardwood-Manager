@@ -794,6 +794,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
         SkipSound();
         ClearPop();   // run 514
         _script = null;
+        // Run 545: the shouts wear off in the rest of the game as they would on screen.
+        while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(); if (!_live.Step()) break; }
         _live.Finish();
         ReadEnergy();   // run 541
         RestoreRead();
@@ -810,6 +812,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void Continue()
     {
         _timer.Stop();
+        while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(); if (!_live.Step()) break; }
         if (!_live.Complete) _live.Finish();
         RestoreRead();
         ClearShouts();   // M3: shouts are for this game only

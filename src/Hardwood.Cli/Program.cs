@@ -649,7 +649,7 @@ public static class Program
             // Run 543 (Danny's clarity rule for the match screen): is the bench's advice true? A trial inside the game: every four
             // minutes one kind of choice is looked at, a coin decides whether the coach takes it or leaves things alone, and the
             // points of the next four minutes are counted. "Good" must beat leaving it, "Poor" must do worse, and the gain promised
-            // should be about the gain seen. --games, --college, --window (seconds), --kind sub|offence|defence|matchup,
+            // should be about the gain seen. --games, --college, --window (seconds), --kind sub|offence|defence|matchup|shout|tip,
             // --set (matchups: from pairs dealt at random instead of the usual ones), --by (each change on its own).
             int games = int.Parse(ArgValue(args, "--games") ?? "2000");
             double window = double.Parse(ArgValue(args, "--window") ?? "240", System.Globalization.CultureInfo.InvariantCulture);
@@ -661,6 +661,40 @@ public static class Program
             // Per kind and tag, taken or left: windows, points for and against and their trips, and the sum of squares of the net.
             var cells = new SortedDictionary<string, (int N, double Net, double Sq, double Promised)>(StringComparer.Ordinal);
             var points = new List<(string Kind, string What, double Promised, bool Taken, double Net)>();
+            if (args.Contains("--follow"))
+            {
+                // Run 545: whole games. A coin decides whether the coach takes every tip the match screen's one line gives him, with its
+                // rests between them, or leaves the game to his assistant. --tips subs|plans takes only those.
+                string? which = ArgValue(args, "--tips");
+                var nets = new[] { new List<double>(), new List<double>() }; int took = 0;
+                for (int g = 0; g < games; g++)
+                {
+                    int i = rng.Next(teams.Count), j = (i + 1 + rng.Next(teams.Count - 1)) % teams.Count;
+                    if (TacticProjection.Take(teams[i], teams[i].Tactic, teams[j], null) is not { } snap) continue;
+                    var (us, them) = (snap.Us, snap.Them);
+                    if (args.Contains("--anyplan")) { us.Tactic.Auto = us.Tactic.AssistantPlans = us.Tactic.HalftimeAdjust = false; (us.Tactic.System, us.Tactic.Scheme) = (rng.Pick(Enum.GetValues<OffensiveSystem>()), rng.Pick(Tactics.Schemes(college))); }
+                    bool home = rng.Chance(0.5), follow = rng.Chance(0.5);
+                    var live = new GameSimulator().StartLive(home ? us : them, home ? them : us, rules, rng.NextULong());
+                    int trips = 0, planAt = -99, subsAt = -99;
+                    while (live.Step())
+                    {
+                        trips++;
+                        if (!follow || live.Complete) continue;
+                        var floor = (home ? live.HomeOnCourt : live.AwayOnCourt).ToList(); var their = (home ? live.AwayOnCourt : live.HomeOnCourt).ToList();
+                        if (floor.Count != 5 || their.Count != 5) continue;
+                        var box = home ? live.Result.Home : live.Result.Away;
+                        var bench = which != "plans" && trips - subsAt >= LiveAdvice.Rest && !live.LineupPending(us) ? us.Roster.Where(p => !floor.Contains(p) && !box.LineFor(p).FouledOut).ToList() : new List<Player>();
+                        if (LiveAdvice.Best(FloorSide.Of(us, floor, live.EnergyOf, college), FloorSide.Of(them, their, live.EnergyOf, college), bench, which != "subs" && trips - planAt >= LiveAdvice.Rest, live.Config, college) is not { } tip) continue;
+                        took++;
+                        if (tip.In != null) { live.RequestLineup(us, floor.Select(x => x == tip.Out ? tip.In : x)); subsAt = trips; }
+                        else { (us.Tactic.System, us.Tactic.Scheme) = (tip.System ?? us.Tactic.System, tip.Scheme ?? us.Tactic.Scheme); planAt = trips; }
+                    }
+                    nets[follow ? 1 : 0].Add(200.0 * (home ? live.HomeScore - live.AwayScore : live.AwayScore - live.HomeScore) / Math.Max(1, trips));
+                }
+                double Se(List<double> x) { double m = x.Average(); return Math.Sqrt(x.Sum(v => (v - m) * (v - m)) / x.Count / x.Count); }
+                Console.WriteLine($"liveadvice --follow {which ?? "all"} {(college ? "college" : "NBA")} seed {seed}: followed {nets[1].Average():+0.0;-0.0} ({nets[1].Count} games, {took / (double)Math.Max(1, nets[1].Count):0.0} tips a game) · left alone {nets[0].Average():+0.0;-0.0} ({nets[0].Count}) · gain {nets[1].Average() - nets[0].Average():+0.0;-0.0} (se {Math.Sqrt(Math.Pow(Se(nets[0]), 2) + Math.Pow(Se(nets[1]), 2)):0.0}) points per 100 trips");
+                return 0;
+            }
             string[] kinds = only != null ? new[] { only } : new[] { "sub", "offence", "defence", "matchup" };
             for (int g = 0; g < games; g++)
             {
@@ -685,7 +719,7 @@ public static class Program
                         if (t >= w.Until && trips - w.Trips >= 10)
                         {
                             // Only the end of the floor the choice is about (a sub: both), so the other end's luck isn't counted.
-                            double net = 200.0 * ((w.Kind is "sub" or "offence" ? For() - w.For : 0) - (w.Kind == "offence" ? 0 : Against() - w.Against)) / (trips - w.Trips);
+                            double net = 200.0 * ((w.Kind is "sub" or "offence" or "shout" or "tip" ? For() - w.For : 0) - (w.Kind == "offence" ? 0 : Against() - w.Against)) / (trips - w.Trips);
                             var key = $"{w.Kind,-8} {LiveAdvice.Tag(w.Promised, w.Kind == "matchup"),-5} {(w.Taken ? "taken" : "left")}";
                             var c = cells.GetValueOrDefault(key);
                             cells[key] = (c.N + 1, c.Net + net, c.Sq + net * net, c.Promised + w.Promised);
@@ -714,6 +748,27 @@ public static class Program
                             {
                                 var next = floor.Select(x => x == o ? p : x).ToList();
                                 choices.Add(($"{Math.Min(4, Math.Abs((int)p.PrimaryPosition - (int)o.PrimaryPosition))}", LiveAdvice.Sub(a, o, p, b, cfg, college).Total, () => { live.RequestLineup(us, next); return null; }));
+                            }
+                        }
+                        else if (kind == "tip")
+                        {
+                            // The assistant's one line: the best change there is, when it is a Good one.
+                            var box = home ? live.Result.Home : live.Result.Away;
+                            var bench = us.Roster.Where(p => !floor.Contains(p) && !box.LineFor(p).FouledOut).ToList();
+                            if (LiveAdvice.Best(a, b, bench, true, cfg, college) is { } tip)
+                                choices.Add((tip.In != null ? "sub" : tip.System != null ? "offence" : "defence", tip.Gain, () =>
+                                {
+                                    if (tip.In != null) { live.RequestLineup(us, floor.Select(x => x == tip.Out ? tip.In : x)); return null; }
+                                    var (o, d) = (tac.System, tac.Scheme);
+                                    (tac.System, tac.Scheme) = (tip.System ?? o, tip.Scheme ?? d);
+                                    return () => (tac.System, tac.Scheme) = (o, d);
+                                }));
+                        }
+                        else if (kind == "shout")
+                        {
+                            foreach (var info in Hardwood.Core.Presentation.Shouts.All)
+                            {
+                                choices.Add((info.Label, 0, () => { var was = Hardwood.Core.Presentation.Shouts.Apply(tac, info.Shout, rules.OneAndOne ? tac.Pace : Paces.Nba); return () => Hardwood.Core.Presentation.Shouts.Cancel(tac, was); }));
                             }
                         }
                         else if (!Tactics.IsZone(tac.Scheme))
@@ -767,11 +822,12 @@ public static class Program
                 }
                 var (s1, s0) = (Slope(true), Slope(false));
                 Console.WriteLine($"  {kind,-8} each point promised brings {s1.B - s0.B:0.00} (se {Math.Sqrt(s1.Se * s1.Se + s0.Se * s0.Se):0.00})");
+                static double Spread(List<(string Kind, string What, double Promised, bool Taken, double Net)> q) { double m = q.Average(p => p.Net); return q.Sum(p => (p.Net - m) * (p.Net - m)) / q.Count / q.Count; }
                 if (args.Contains("--by"))
                     foreach (var h in points.Where(p => p.Kind == kind).GroupBy(p => p.What).OrderBy(x => x.Key, StringComparer.Ordinal))
                     {
                         var (ty, tn) = (h.Where(p => p.Taken).ToList(), h.Where(p => !p.Taken).ToList());
-                        if (ty.Count > 20 && tn.Count > 20) Console.WriteLine($"      {h.Key,-32} gain {ty.Average(p => p.Net) - tn.Average(p => p.Net),6:+0.0;-0.0} · promised {h.Average(p => p.Promised),6:+0.0;-0.0} ({h.Count()})");
+                        if (ty.Count > 20 && tn.Count > 20) Console.WriteLine($"      {h.Key,-32} gain {ty.Average(p => p.Net) - tn.Average(p => p.Net),6:+0.0;-0.0} (se {Math.Sqrt(Spread(ty) + Spread(tn)):0.0}) · promised {h.Average(p => p.Promised),6:+0.0;-0.0} ({h.Min(p => p.Promised):+0.0;-0.0} to {h.Max(p => p.Promised):+0.0;-0.0}) ({h.Count()})");
                     }
             }
             return 0;

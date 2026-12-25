@@ -90,7 +90,7 @@ public sealed partial class LiveGameViewModel
             case "flow": Sheet = Sheet == FlowSheet ? -1 : FlowSheet; break;
         }
     }
-    [RelayCommand] private void CloseSheet() { if (QuickOpen) CloseQuick(); else Sheet = -1; }
+    [RelayCommand] private void CloseSheet() { if (BenchMan != null) BenchMan = null; else if (QuickOpen) CloseQuick(); else Sheet = -1; }
 
     // ---------------------------------------------------------------- the score bug
     /// <summary>Run 356: who shows tonight's game and why, and its look.</summary>
@@ -261,6 +261,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>Ask the engine for a five, and show it in the pickers as the one applied.</summary>
     private void AskFor(IReadOnlyList<Player> five)
     {
+        _tip = null; _subsAt = _possIndex;   // run 545: his line lets it play
         _asked = five.ToList();
         _live.RequestLineup(Us, five);
         SyncLineup(five.OrderBy(x => x.PrimaryPosition).ToList());
@@ -416,5 +417,6 @@ public sealed partial class LiveGameViewModel
         else if (IsPlays) UpdatePlays();
         else if (IsCalls) BuildPlan();
         BuildQuick(); RaiseWaiting();   // run 543
+        UpdateBenchRow();   // run 545
     }
 }
