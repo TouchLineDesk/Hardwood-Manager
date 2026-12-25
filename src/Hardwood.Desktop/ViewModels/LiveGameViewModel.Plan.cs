@@ -40,6 +40,7 @@ public sealed partial class LiveGameViewModel
     private void KeepPlan()
     {
         var t = Us.Tactic;
+        _tipPlan = TacticPreset.From(t, "Your plan before the tip");
         _before = new(OwnSetup.Of(t), t.ThreePointEmphasis, t.CrashGlass, t.StarUsage, t.FullCourtPress, new(t.Roles));
         _changed.Clear();
     }
@@ -67,12 +68,14 @@ public sealed partial class LiveGameViewModel
         _changed.Clear();
     }
 
-    private void Change(string what, string said, Action<Tactic> set)
+    private void Change(string what, string said, Action<Tactic> set, bool follow = true)
     {
         if (Complete) return;
         _changed.Add(what);
         DropShoutsOn(what);
         set(Us.Tactic);
+        // Run 543: what has happened since, wherever the change was made.
+        if (follow && what == "system") Track("offence", Systems.Name(Us.Tactic.System)); else if (follow && what == "scheme") Track("defence", Systems.Name(Us.Tactic.Scheme));
         bool late = (UsHome ? _clutchHome : _clutchAway) && what is not ("roles" or "levers");   // the late-game plan has its own
         Status = $"{said}. {(late ? "Counts when your main plan comes back" : "From the next possession")}, this game only.";
         foreach (var n in new[] { nameof(Pace), nameof(PaceOffset), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar), nameof(FullCourtPress), nameof(OffenseChoice), nameof(DefenseChoice) }) OnPropertyChanged(n);
@@ -99,11 +102,11 @@ public sealed partial class LiveGameViewModel
     }
 
     /// <summary>Puts <paramref name="d"/> on <paramref name="them"/> and gives his man to whoever had him.</summary>
-    private void GuardWith(Player them, Player d)
+    private bool GuardWith(Player them, Player d)
     {
-        if (Complete) return;
+        if (Complete) return false;
         var (us, theirs, star) = Floor();
-        if (!us.Contains(d) || !theirs.Contains(them)) { Status = "Too late: somebody has gone off."; BuildPlan(); return; }
+        if (!us.Contains(d) || !theirs.Contains(them)) { Status = "Too late: somebody has gone off."; BuildPlan(); return false; }
         var t = Us.Tactic;
         var map = FloorPairing(t, us, theirs, star);
         var had = map.First(kv => kv.Value.Id == d.Id).Key;
@@ -120,6 +123,7 @@ public sealed partial class LiveGameViewModel
         Log.Insert(0, $"{_live.PeriodText} {_live.ClockText}  >> {Nick(Us)}: {Nm(d)} switches onto {Nm(them)}");
         if (IsPlays) UpdatePlays();
         NotifyRail();
+        return true;
     }
 
     private readonly HashSet<int> _openRoles = new();
@@ -132,7 +136,9 @@ public sealed partial class LiveGameViewModel
         bool can = !Complete, college = CollegeGameNow;
         Choice B(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null) => new(label, on, pick, tip, stars, sub, color, can, "The game is over");
         var rows = new List<ChoiceRow>(); var fine = new List<ChoiceRow>();
-        var (us, them, star) = Floor();
+        // Run 543: the ten in the picture. The engine is a trip ahead, and its subs showed here before they came on.
+        var (us, them) = (FiveShown(UsHome).ToList(), FiveShown(!UsHome).ToList());
+        var star = them.Count > 0 ? TheirStar(them) : null;
         var theirs = Them.Tactic;
         if (PlanOffence)
         {

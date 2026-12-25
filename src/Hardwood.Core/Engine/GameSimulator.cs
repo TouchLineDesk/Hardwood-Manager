@@ -103,6 +103,32 @@ public sealed class GameSimulator
         return ShotWeightOf(cfg ?? DefaultConfig, tac.RoleOf(p), p, false, star);
     }
 
+    /// <summary>A shooter's skill from a zone. Shared with <see cref="LiveAdvice"/> since run 543, so the bench's advice can't drift from the play.</summary>
+    internal static double ShotSkill(Player shooter, ShotZone zone)
+    {
+        var a = shooter.Attributes;
+        return zone switch
+        {
+            ShotZone.Rim => a[Attr.Layup] * 0.4 + a[Attr.CloseShot] * 0.3 + a[Attr.Dunk] * 0.15 + a[Attr.Strength] * 0.15,
+            ShotZone.ShortMid => a[Attr.MidRange] * 0.6 + a[Attr.CloseShot] * 0.2 + a[Attr.ShotCreation] * 0.2,
+            ShotZone.LongMid => a[Attr.MidRange] * 0.7 + a[Attr.ShotCreation] * 0.3,
+            ShotZone.CornerThree => a[Attr.ThreePoint] * 0.6 + a[Attr.CatchAndShoot] * 0.4,
+            _ => a[Attr.ThreePoint] * 0.65 + a[Attr.CatchAndShoot] * 0.2 + a[Attr.ShotCreation] * 0.15,
+        };
+    }
+
+    /// <summary>Skill as it counts: the part above the knee counts for less (see <see cref="EngineConfig.ShotSkillKnee"/>).</summary>
+    internal static double KneedSkill(double skill, ShotZone zone, EngineConfig cfg) =>
+        skill <= cfg.ShotSkillKnee ? skill
+        : cfg.ShotSkillKnee + (skill - cfg.ShotSkillKnee) * (zone == ShotZone.Rim ? cfg.RimSkillAboveKnee : cfg.ShotSkillAboveKnee);
+
+    /// <summary>What a defender brings against a shot from a zone, on his own.</summary>
+    internal static double OnBall(Player defender, ShotZone zone)
+    {
+        var a = defender.Attributes;
+        return zone == ShotZone.Rim ? a[Attr.InteriorDefense] * 0.6 + a[Attr.Block] * 0.4 : a[Attr.PerimeterDefense] * 0.7 + a[Attr.Agility] * 0.3;
+    }
+
     private readonly EngineConfig _cfg;
 
     /// <summary>S3 (run 504): every man who played carries tonight's minutes into his next game (<see cref="Tiredness"/>).
@@ -227,6 +253,11 @@ public sealed class GameSimulator
         public bool RequestTimeout(Team team) => _game.RequestTimeout(team == Result.Home.Team);
         /// <summary>True while a requested timeout waits for the next dead ball. Reads state only.</summary>
         public bool TimeoutPending(Team team) => _game.TimeoutPending(team == Result.Home.Team);
+        /// <summary>Run 543: call off a timeout, or a five, still waiting for its dead ball.</summary>
+        public void CancelTimeout(Team team) => _game.CancelTimeout(team == Result.Home.Team);
+        public void CancelLineup(Team team) => _game.CancelLineup(team == Result.Home.Team);
+        /// <summary>The settings this game is played with (its league's rules applied). Read only.</summary>
+        public EngineConfig Config => _cfg;
         /// <summary>Timeouts a side has left right now. Reads state only.</summary>
         public int TimeoutsLeft(bool home) => _game.TimeoutsLeft(home);
 
@@ -689,6 +720,8 @@ public sealed class GameSimulator
         }
 
         public bool TimeoutPending(bool home) => (home ? _home : _away).TimeoutRequested;
+        public void CancelTimeout(bool home) => (home ? _home : _away).TimeoutRequested = false;
+        public void CancelLineup(bool home) { if (home) _homeRequest = null; else _awayRequest = null; }
         public int TimeoutsLeft(bool home) => (home ? _home : _away).TimeoutsLeft;
 
         /// <summary>
@@ -1266,10 +1299,7 @@ public sealed class GameSimulator
 
         private double Contest(Side def, Player defender, ShotZone zone, Player? shooter = null)
         {
-            var a = defender.Attributes;
-            double individual = zone == ShotZone.Rim
-                ? (a[Attr.InteriorDefense] * 0.6 + a[Attr.Block] * 0.4)
-                : (a[Attr.PerimeterDefense] * 0.7 + a[Attr.Agility] * 0.3);
+            double individual = OnBall(defender, zone);
             double help = def.OnCourt.Average(p => (double)p.Attributes[Attr.HelpDefense]);
             double length = (defender.WingspanCm - 210) / 10.0; // ±1 per 10 cm
             double c = individual * 0.7 + help * 0.3 + length * 0.4;
@@ -1286,25 +1316,12 @@ public sealed class GameSimulator
             return c;
         }
 
-        private double Skill(Player shooter, ShotZone zone)
-        {
-            var a = shooter.Attributes;
-            return zone switch
-            {
-                ShotZone.Rim => a[Attr.Layup] * 0.4 + a[Attr.CloseShot] * 0.3 + a[Attr.Dunk] * 0.15 + a[Attr.Strength] * 0.15,
-                ShotZone.ShortMid => a[Attr.MidRange] * 0.6 + a[Attr.CloseShot] * 0.2 + a[Attr.ShotCreation] * 0.2,
-                ShotZone.LongMid => a[Attr.MidRange] * 0.7 + a[Attr.ShotCreation] * 0.3,
-                ShotZone.CornerThree => a[Attr.ThreePoint] * 0.6 + a[Attr.CatchAndShoot] * 0.4,
-                _ => a[Attr.ThreePoint] * 0.65 + a[Attr.CatchAndShoot] * 0.2 + a[Attr.ShotCreation] * 0.15,
-            };
-        }
+        private double Skill(Player shooter, ShotZone zone) => ShotSkill(shooter, zone);
 
         /// <summary>H271 + H581 (run 443): shooting skill above <see cref="EngineConfig.ShotSkillKnee"/> counts at
         /// <see cref="EngineConfig.ShotSkillAboveKnee"/>.
         /// H615 (run 464): at the rim the part above the knee counts at <see cref="EngineConfig.RimSkillAboveKnee"/>.</summary>
-        private double KneedSkill(double skill, ShotZone zone) =>
-            skill <= _cfg.ShotSkillKnee ? skill
-            : _cfg.ShotSkillKnee + (skill - _cfg.ShotSkillKnee) * (zone == ShotZone.Rim ? _cfg.RimSkillAboveKnee : _cfg.ShotSkillAboveKnee);
+        private double KneedSkill(double skill, ShotZone zone) => GameSimulator.KneedSkill(skill, zone, _cfg);
 
         private static double Sigmoid(double x) => 1.0 / (1.0 + Math.Exp(-x));
 

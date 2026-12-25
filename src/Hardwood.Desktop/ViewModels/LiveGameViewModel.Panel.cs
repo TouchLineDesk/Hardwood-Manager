@@ -65,6 +65,7 @@ public sealed partial class LiveGameViewModel
     public string SheetTitle => SheetOpen ? SheetNames[Sheet] : "";
     partial void OnSheetChanged(int value)
     {
+        if (value >= 0) CloseQuick();   // run 543: one thing over the court at a time
         // A sheet and the break card share the court's place: opening one puts the other away ("Break card" brings it back).
         if (value >= 0 && ShowBreak) ShowBreak = false;
         if (value == BoxSheet) UpdateBox();
@@ -89,7 +90,7 @@ public sealed partial class LiveGameViewModel
             case "flow": Sheet = Sheet == FlowSheet ? -1 : FlowSheet; break;
         }
     }
-    [RelayCommand] private void CloseSheet() => Sheet = -1;
+    [RelayCommand] private void CloseSheet() { if (QuickOpen) CloseQuick(); else Sheet = -1; }
 
     // ---------------------------------------------------------------- the score bug
     /// <summary>Run 356: who shows tonight's game and why, and its look.</summary>
@@ -240,7 +241,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>Send a man in at the next dead ball for the most tired player on the floor.</summary>
     public void SubIn(Player p)
     {
-        if (Complete) return;
+        if (Complete || LastTrip()) return;
         // Review: a five part-picked by hand is kept, and this man goes into it.
         var box = UsHome ? _live.Result.Home : _live.Result.Away;
         var picked = Lineup.Select(s => s.Selected).OfType<Player>().Distinct().ToList();
@@ -411,5 +412,6 @@ public sealed partial class LiveGameViewModel
         else if (IsMatchups) UpdateMatchups();
         else if (IsPlays) UpdatePlays();
         else if (IsCalls) BuildPlan();
+        BuildQuick(); RaiseWaiting();   // run 543
     }
 }

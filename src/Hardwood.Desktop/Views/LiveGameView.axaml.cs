@@ -34,7 +34,9 @@ public partial class LiveGameView : UserControl
     /// <summary>The status line keeps two lines' room, so the court never resizes as its words change.</summary>
     public const double StatusHeight = 32;
     /// <summary>Below this page width the controls leave out the box score, the shot charts and the game flow.</summary>
-    public const double DockSheetsFrom = 1200;
+    public const double DockSheetsFrom = 1400;
+    /// <summary>Run 543: below this page width the crowd's volume slider steps aside for the quick controls.</summary>
+    public const double SliderFrom = 1150;
     /// <summary>Below this strip width the momentum bars step aside for the commentary (the run stays).</summary>
     public const double BarsFrom = 820;
 
@@ -50,6 +52,15 @@ public partial class LiveGameView : UserControl
         AttachedToVisualTree += (_, _) => { Focus(); WatchWindow(); };
         // M6 (run 153): the crowd goes quiet when the page goes (the game's own Continue closes it too).
         DetachedFromVisualTree += (_, _) => { UnwatchWindow(); _vm?.ReleaseAudio(); };
+        // Run 543: a click on a player opens the control about him; a click on the floor closes it.
+        Match.PointerPressed += (_, e) =>
+        {
+            if (_vm == null || !e.GetCurrentPoint(Match).Properties.IsLeftButtonPressed) return;
+            if (Match.PlayerAt(e.GetPosition(Match)) is { } p) _vm.PickOnCourt(p); else _vm.CloseQuickCommand.Execute(null);
+            e.Handled = true; Focus();
+        };
+        // The pressed choice goes away with the card: the page keeps the keys.
+        QuickList.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         RootGrid.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         ControlsDock.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         foreach (var row in new Control[] { PlayRow, ViewRow, ScoreBug }) row.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
@@ -71,7 +82,8 @@ public partial class LiveGameView : UserControl
     private void OnVmChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(ViewModels.LiveGameViewModel.ShowBreak) or nameof(ViewModels.LiveGameViewModel.DeskUp) or nameof(ViewModels.LiveGameViewModel.BoardUp)
-            or nameof(ViewModels.LiveGameViewModel.RailShown) or nameof(ViewModels.LiveGameViewModel.PanelShown) or nameof(ViewModels.LiveGameViewModel.ControlsShown)) Fit();
+            or nameof(ViewModels.LiveGameViewModel.RailShown) or nameof(ViewModels.LiveGameViewModel.PanelShown) or nameof(ViewModels.LiveGameViewModel.ControlsShown)
+            or nameof(ViewModels.LiveGameViewModel.SubWaiting) or nameof(ViewModels.LiveGameViewModel.TimeoutWaiting)) Fit();
         // Run 514: a run or a milestone opens with the team-colour replay wipe across the court.
         if (e.PropertyName == nameof(ViewModels.LiveGameViewModel.WipeTick) && _vm != null) CourtWipe.Play(_vm.WipeA, _vm.WipeB);
     }
@@ -193,6 +205,12 @@ public partial class LiveGameView : UserControl
         // on the Stats tab and on B, H and G); only a tight page has the status line over them.
         bool oneRow = !tight;
         Show(DockSheets, w >= DockSheetsFrom);
+        Show(SoundSlider, w >= SliderFrom);   // M and the button still mute it
+        // On a narrow page a sub or a timeout waiting takes room: Cancel sub stands in for Sub (a click on a player still opens it).
+        bool sub = _vm?.SubWaiting == true, waits = w < SliderFrom && (sub || _vm?.TimeoutWaiting == true);
+        Show(DockSub, w >= SliderFrom || !sub); Show(BreaksHolder, !waits);
+        double quick = Math.Max(160, courtH - 20);
+        if (Math.Abs(QuickCard.MaxHeight - quick) > 1) QuickCard.MaxHeight = quick;
         Place(StatusBox, 0, oneRow ? 1 : 0, oneRow ? 1 : 3, new Avalonia.Thickness(oneRow ? 14 : 0, 0, oneRow ? 14 : 0, oneRow ? 0 : 5));
         Place(DockCalls, oneRow ? 0 : 1, 0, 1, default);
         Place(DockPlay, oneRow ? 0 : 1, 2, 1, default);

@@ -28,6 +28,10 @@
     <Style Selector="Button.shout"><Setter Property="Background" Value="#1D222C"/><Setter Property="Foreground" Value="#E8EBF0"/><Setter Property="BorderBrush" Value="#2C3340"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="6"/><Setter Property="Padding" Value="9,5"/><Setter Property="Margin" Value="0,0,0,4"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
     <Style Selector="Button.shout.on"><Setter Property="Background" Value="#3A2F14"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
     <Style Selector="Button.shout.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#4A3C1A"/><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
+    <Style Selector="Button.quick:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2A303B"/></Style>
+    <Style Selector="Button.quick:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#3A2F14"/><Setter Property="Opacity" Value="1"/></Style>
+    <Style Selector="Button.dock"><Setter Property="Padding" Value="9,0"/></Style>
+    <Style Selector="Button.lv.wait"><Setter Property="Background" Value="#3A2A12"/><Setter Property="BorderBrush" Value="#F0A33A"/><Setter Property="Foreground" Value="#F6E3B0"/></Style>
     <Style Selector="Border.sclock"><Setter Property="Background" Value="#1E2430"/></Style>
     <Style Selector="Border.sclock.low"><Setter Property="Background" Value="#B3261E"/></Style>
     <Style Selector="Button.ptab.on"><Setter Property="BorderBrush" Value="#C9A24A"/><Setter Property="Foreground" Value="#E8EBF0"/></Style>
@@ -49,6 +53,25 @@
         <c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" FontWeight="Bold" FontSize="12.5"/>
         <TextBlock Text="{Binding Line}" Foreground="#C8CDD6" FontSize="12.5"/>
       </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="QuickButton" x:DataType="vm:QuickChoice">
+      <Button Classes="shout quick" Classes.on="{Binding On}" Command="{Binding Pick}" Margin="0,0,6,6" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
+        <StackPanel Spacing="3">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding Label}" FontSize="13.5" FontWeight="Bold" Foreground="#E8EBF0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" IsVisible="{Binding HasTag}" Background="{Binding TagBack}" CornerRadius="3" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Top"><TextBlock Text="{Binding Tag}" Foreground="White" FontSize="11.5" FontWeight="Bold"/></Border>
+          </Grid>
+          <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding What}" IsVisible="{Binding HasWhat}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding Why}" IsVisible="{Binding HasWhy}" Foreground="#E2C172" FontSize="12" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Button>
+    </DataTemplate>
+    <DataTemplate x:Key="SinceLine" x:DataType="vm:SinceRow">
+      <Grid ColumnDefinitions="*,Auto" Margin="0,1">
+        <TextBlock Text="{Binding Name}" Foreground="#E8EBF0" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Grid.Column="1" Text="{Binding Line}" Foreground="#C8CDD6" FontSize="12" Margin="10,0,0,0"/>
+      </Grid>
     </DataTemplate>
     <DataTemplate x:Key="ShoutButton" x:DataType="vm:ShoutRow">
       <Button Classes="shout" Classes.on="{Binding IsOn}" Command="{Binding Toggle}" CommandParameter="{Binding Key}" ToolTip.Tip="{Binding Tip}">
@@ -267,6 +290,27 @@
           </Grid>
         </Border>
         <v:ReplayWipe x:Name="CourtWipe"/>
+        <!-- Run 543: the quick controls' choices, over the court while one is open; the game plays on behind it. -->
+        <Border x:Name="QuickCard" IsVisible="{Binding QuickOpen}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="14,10" MaxWidth="780" Background="#F7141920" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="12,8,6,6">
+          <DockPanel>
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,6,6">
+              <Button x:Name="QuickBackButton" Classes="lv" Content="‹ Back" Command="{Binding QuickBackCommand}" IsVisible="{Binding CanQuickBack}" Margin="0,0,10,0"/>
+              <TextBlock x:Name="QuickTitleText" Grid.Column="1" Text="{Binding QuickTitle}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <CheckBox x:Name="ExplainBox" Grid.Column="2" Content="Explain" IsChecked="{Binding Explain}" FontSize="12" Margin="10,0" ToolTip.Tip="Say what each choice does and why. Good or Poor is against leaving things as they are, for the next few minutes"/>
+              <Button x:Name="QuickClose" Grid.Column="3" Classes="lv" Content="Close" Command="{Binding CloseQuickCommand}" ToolTip.Tip="Leave things as they are (Esc)"/>
+            </Grid>
+            <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasSince}" Margin="0,2,8,4">
+              <TextBlock Text="IS IT WORKING?" Classes="cap"/>
+              <ItemsControl x:Name="QuickSince" ItemsSource="{Binding SinceRows}" ItemTemplate="{StaticResource SinceLine}"/>
+            </StackPanel>
+            <TextBlock x:Name="QuickNoteText" DockPanel.Dock="Top" Text="{Binding QuickNote}" IsVisible="{Binding HasQuickNote}" Foreground="#F0C56A" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,8,6"/>
+            <ScrollViewer x:Name="QuickPage" HorizontalScrollBarVisibility="Disabled">
+              <ItemsControl x:Name="QuickList" ItemsSource="{Binding QuickRows}" ItemTemplate="{StaticResource QuickButton}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="215" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
         <!-- A sheet over the court: the full box score, the shot charts or the game flow (opened from Stats). -->
         <Border x:Name="SheetPanel" VerticalAlignment="Center" Background="#141920" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="10" Margin="14,10" Padding="10" MaxWidth="760" IsVisible="{Binding SheetOpen}">
           <DockPanel>
@@ -373,7 +417,7 @@
         </Border>
         <!-- The momentum strip: the network, your minute-by-minute swing, the run, and the latest call. -->
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-        <Button x:Name="OpenControls" Grid.Column="1" Classes="lv" Content="Controls" Command="{Binding FoldCommand}" CommandParameter="controls" IsVisible="{Binding ControlsFolded}" MinHeight="40" Margin="0,0,14,10" ToolTip.Tip="Show the controls: timeout, tactics, subs, box score, step and sound"/>
+        <Button x:Name="OpenControls" Grid.Column="1" Classes="lv" Content="Controls" Command="{Binding FoldCommand}" CommandParameter="controls" IsVisible="{Binding ControlsFolded}" MinHeight="40" Margin="0,0,14,10" ToolTip.Tip="Show the controls: timeout, subs, your plan, matchups, box score, step and sound"/>
         <Border x:Name="CommentaryBar" Height="{x:Static v:LiveGameView.StripHeight}" Background="{Binding Look.Tick}" BorderBrush="{Binding Look.Edge}" BorderThickness="2" CornerRadius="{Binding Look.Radius}" Margin="14,0,14,10" Padding="12,0">
           <Grid x:Name="StripRow" ColumnDefinitions="Auto,Auto,Auto,*">
             <StackPanel x:Name="MomentumBlock" Orientation="Horizontal" Spacing="12" Margin="0,0,12,0">
@@ -435,6 +479,10 @@
                   <Button Classes="choice" Classes.on="{Binding PlanMatchups}" Content="Matchups" Command="{Binding GoPlanCommand}" CommandParameter="Matchups" Padding="0" Margin="0,0,4,0" FontSize="12" FontWeight="SemiBold"/>
                   <Button Classes="choice" Classes.on="{Binding PlanRoles}" Content="Roles" Command="{Binding GoPlanCommand}" CommandParameter="Roles" Padding="0" Margin="0,0,4,0" FontSize="12" FontWeight="SemiBold"/>
                 </UniformGrid>
+                <StackPanel IsVisible="{Binding HasSince}">
+                  <TextBlock Text="IS IT WORKING?" Classes="cap"/>
+                  <ItemsControl x:Name="TabSince" ItemsSource="{Binding SinceRows}" ItemTemplate="{StaticResource SinceLine}"/>
+                </StackPanel>
                 <TextBlock Text="Changes are for this game only." Foreground="#9AA3B2" FontSize="11.5" TextWrapping="Wrap"/>
                 <ItemsControl x:Name="LivePlanRows" ItemsSource="{Binding LiveRows}" ItemTemplate="{StaticResource LiveChoiceRow}"/>
                 <StackPanel IsVisible="{Binding PlanOffence}" Spacing="8">
@@ -676,9 +724,14 @@
     <Border x:Name="ControlsDock" Grid.Row="2" Background="#12151C" BorderBrush="#222834" BorderThickness="0,1,0,0" Padding="14,7">
       <Grid x:Name="DockGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
         <StackPanel x:Name="DockCalls" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button x:Name="DockTimeout" Classes="lv" Content="Timeout" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" ToolTip.Tip="{Binding TimeoutTip}" ToolTip.ShowOnDisabled="True"/>
-          <Button x:Name="DockSubs" Classes="lv" Content="Subs" Command="{Binding OpenCommand}" CommandParameter="subs" ToolTip.Tip="Your five and the bench (S)"/>
-          <Button x:Name="DockTactics" Classes="lv" Content="Tactics" Command="{Binding OpenCommand}" CommandParameter="calls" ToolTip.Tip="Change your offence, defence, matchups or roles (T)"/>
+          <Button x:Name="DockTimeout" Classes="lv dock" Content="Timeout" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" IsVisible="{Binding TimeoutIdle}" ToolTip.Tip="{Binding TimeoutTip}" ToolTip.ShowOnDisabled="True"/>
+          <Button x:Name="DockCancelTimeout" Classes="lv dock wait" Content="Cancel timeout" Command="{Binding CancelTimeoutCommand}" IsVisible="{Binding TimeoutWaiting}" ToolTip.Tip="It comes at the next dead ball. Press to call it off"/>
+          <Button x:Name="DockSub" Classes="lv dock" Content="Sub" Command="{Binding OpenQuickCommand}" CommandParameter="sub" ToolTip.Tip="Who comes out, then who goes in. Or click one of your players on the court"/>
+          <Button x:Name="DockCancelSub" Classes="lv dock wait" Content="Cancel sub" Command="{Binding CancelSubCommand}" IsVisible="{Binding SubWaiting}" ToolTip.Tip="{Binding SubChip}"/>
+          <Button x:Name="DockPlan" Classes="lv dock" Content="Plan" Command="{Binding OpenQuickCommand}" CommandParameter="plan" ToolTip.Tip="Switch to a plan you saved, offence and defence together"/>
+          <Button x:Name="DockOffence" Classes="lv dock" Content="Offence" Command="{Binding OpenQuickCommand}" CommandParameter="offence" ToolTip.Tip="How you attack. The Tactics tab has the rest (T)"/>
+          <Button x:Name="DockDefence" Classes="lv dock" Content="Defence" Command="{Binding OpenQuickCommand}" CommandParameter="defence" ToolTip.Tip="How you defend. The Tactics tab has the rest (T)"/>
+          <Button x:Name="DockMatchups" Classes="lv dock" Content="Matchups" Command="{Binding OpenQuickCommand}" CommandParameter="matchup" ToolTip.Tip="Who guards whom. Or click one of theirs on the court"/>
           <StackPanel x:Name="DockSheets" Orientation="Horizontal" Spacing="4">
             <Border Width="1" Background="#2C3340" Margin="4,3"/>
             <Button x:Name="DockBox" Classes="lv" Content="Box score" Command="{Binding OpenCommand}" CommandParameter="box" ToolTip.Tip="Over the court (B)"/>
@@ -691,7 +744,7 @@
         </Border>
         <StackPanel x:Name="DockPlay" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button x:Name="StepButton" Classes="lv" Content="Step" Command="{Binding StepOneCommand}" IsEnabled="{Binding CanStep}" IsVisible="{Binding !Complete}" ToolTip.Tip="Paused: play one possession and stop"/>
-          <CheckBox x:Name="BreaksBox" Content="Stop at breaks" IsChecked="{Binding PauseAtBreaks}" IsVisible="{Binding !Complete}" FontSize="12" ToolTip.Tip="Pause at the end of each period for the break card"/>
+          <Panel x:Name="BreaksHolder"><CheckBox x:Name="BreaksBox" Content="Stop at breaks" IsChecked="{Binding PauseAtBreaks}" IsVisible="{Binding !Complete}" FontSize="12" ToolTip.Tip="Pause at the end of each period for the break card"/></Panel>
           <StackPanel x:Name="SoundRow" Orientation="Horizontal" Spacing="6">
             <Button x:Name="SoundButton" Classes="lv" Command="{Binding ToggleSoundCommand}" Padding="7,0" ToolTip.Tip="{Binding SoundTip}">
               <c:Icon Kind="{Binding SoundIcon}" Width="15" Height="15" Foreground="White"/>
