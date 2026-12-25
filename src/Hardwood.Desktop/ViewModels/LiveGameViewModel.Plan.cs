@@ -71,6 +71,7 @@ public sealed partial class LiveGameViewModel
     {
         if (Complete) return;
         _changed.Add(what);
+        DropShoutsOn(what);
         set(Us.Tactic);
         bool late = (UsHome ? _clutchHome : _clutchAway) && what is not ("roles" or "levers");   // the late-game plan has its own
         Status = $"{said}. {(late ? "Counts when your main plan comes back" : "From the next possession")}, this game only.";

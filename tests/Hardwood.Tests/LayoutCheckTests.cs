@@ -56,6 +56,12 @@ public class LayoutCheckTests
         if (live != null) yield return ("Live box", v => { v.CurrentPage = live; live.Sheet = LiveGameViewModel.BoxSheet; live.Refresh(); });
         if (live != null) yield return ("Live tactics", v => { v.CurrentPage = live; live.Sheet = -1; live.Open("calls"); live.Refresh(); });
         if (live != null) yield return ("Live flow", v => { v.CurrentPage = live; live.Sheet = LiveGameViewModel.FlowSheet; live.Refresh(); });
+        // Run 542: the match screen's views, with every panel open and with none, and its two new tabs.
+        if (live != null) yield return ("Live coach", v => { v.CurrentPage = live; live.Sheet = -1; live.SetView("coach"); live.Open("matchups"); live.Refresh(); });
+        if (live != null) yield return ("Live theirs", v => { v.CurrentPage = live; live.Open("theirs"); live.Refresh(); });
+        if (live != null) yield return ("Live shouts", v => { v.CurrentPage = live; live.Fold("panel"); live.Refresh(); });
+        if (live != null) yield return ("Live broadcast", v => { v.CurrentPage = live; live.SetView("tv"); live.Refresh(); });
+        if (live != null) yield return ("Live full court", v => { v.CurrentPage = live; live.SetView("court"); live.Refresh(); });
         foreach (var nav in vm.Nav.ToList())
             // The page keeps its view between visits (run 72): each size checks the tiles here and the table below.
             yield return (nav.Name, v =>

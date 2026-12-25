@@ -160,18 +160,27 @@ public class Run541MatchDiscTests
         var floors = league.Teams.Select(t => (t, ArenaDress.ForPro(t, t, "NBA")))
             .Concat(world.College!.Programs.Select(t => (t, ArenaDress.For(t, null, t, world.College))));
         var tones = new HashSet<Color>();
-        int n = 0;
+        int n = 0, twoTone = 0;
         foreach (var (t, dress) in floors)
         {
             var (kit, trim) = LiveGameViewModel.HomeKits(t.PrimaryColor, t.SecondaryColor);
             foreach (var floor in new[] { MatchCourt.FloorTone(dress), Color.Parse(BroadcastPackage.CupWood) })
             {
                 tones.Add(floor); n++;
+                // Run 542: a two-tone campus floor has the lighter wood inside the arcs too, and the visitors' marks lie on both.
+                var inner = floor == MatchCourt.FloorTone(dress) ? MatchCourt.InnerTone(dress) : null;
+                if (inner != null) twoTone++;
+                foreach (var wood in new[] { floor, inner ?? floor })
+                {
+                    Assert.True(ThemeService.Contrast(MatchCourt.OnFloor(floor, inner, trim, kit, Colors.White), wood) >= 1.5, $"{t.FullName} at home on {wood}");
+                    foreach (var v in league.Teams)
+                        Assert.True(ThemeService.Contrast(MatchCourt.OnFloor(floor, inner, Color.Parse(v.PrimaryColor), Color.Parse("#F2F4F8")), wood) >= 1.5, $"{v.FullName} at {t.FullName} on {wood}");
+                }
                 Assert.True(ThemeService.Contrast(MatchCourt.OnFloor(floor, trim, kit, Colors.White), floor) >= 1.5, $"{t.FullName} on {floor}");
             }
         }
         _out.WriteLine($"{n} floors, {tones.Count} tones");
-        Assert.True(tones.Count >= 4);
+        Assert.True(tones.Count >= 4 && twoTone > 0);
     }
 
     [Avalonia.Headless.XUnit.AvaloniaFact]

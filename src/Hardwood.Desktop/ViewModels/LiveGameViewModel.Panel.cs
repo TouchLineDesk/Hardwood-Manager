@@ -42,13 +42,15 @@ public sealed partial class LiveGameViewModel
         LvRed = Hex("#EF4444"), LvGreenText = Hex("#7FDCA0"), LvRedText = Hex("#F3A0A0"), LvAmberText = Hex("#F0C56A"), LvGrey = Hex("#6B7383");
 
     // ---------------------------------------------------------------- the tabs and the sheets
-    public const int CallsTab = 0, SubsTab = 1, StatsTab = 2, PlaysTab = 3;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCalls), nameof(IsSubs), nameof(IsStats), nameof(IsPlays))]
+    public const int CallsTab = 0, SubsTab = 1, StatsTab = 2, PlaysTab = 3, MatchupsTab = 4, TheirsTab = 5;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCalls), nameof(IsSubs), nameof(IsStats), nameof(IsPlays), nameof(IsMatchups), nameof(IsTheirs))]
     private int _panelTab;
     public bool IsCalls => PanelTab == CallsTab;
     public bool IsSubs => PanelTab == SubsTab;
     public bool IsStats => PanelTab == StatsTab;
     public bool IsPlays => PanelTab == PlaysTab;
+    public bool IsMatchups => PanelTab == MatchupsTab;
+    public bool IsTheirs => PanelTab == TheirsTab;
     partial void OnPanelTabChanged(int value) => UpdatePanel();
 
     public const int BoxSheet = 0, ShotsSheet = 1, FlowSheet = 2;
@@ -73,12 +75,15 @@ public sealed partial class LiveGameViewModel
     [RelayCommand]
     public void Open(string view)
     {
+        if (view is not ("box" or "shots" or "flow")) ShowPanel();   // run 542: a folded panel opens for its tab
         switch (view)
         {
             case "calls": PanelTab = CallsTab; break;
             case "subs": PanelTab = SubsTab; break;
             case "stats": PanelTab = StatsTab; break;
             case "plays": PanelTab = PlaysTab; break;
+            case "matchups": PanelTab = MatchupsTab; break;
+            case "theirs": PanelTab = TheirsTab; break;
             case "box": Sheet = Sheet == BoxSheet ? -1 : BoxSheet; break;
             case "shots": Sheet = Sheet == ShotsSheet ? -1 : ShotsSheet; break;
             case "flow": Sheet = Sheet == FlowSheet ? -1 : FlowSheet; break;
@@ -155,29 +160,29 @@ public sealed partial class LiveGameViewModel
     // ---------------------------------------------------------------- calls: what the last shout does
     private Shout _lastShout = Shout.PushPace;
     public string ShoutHead => Shouts.Info(_lastShout).Label;
-    /// <summary>What the last-picked shout gives and costs, as the engine plays it (#1350, run 405: the glass costs run-outs, the pressure costs fouls).</summary>
-    public IReadOnlyList<ProCon> ShoutLines
+    public IReadOnlyList<ProCon> ShoutLines => LinesOf(_lastShout);
+    /// <summary>What a shout gives and costs, as the engine plays it (#1350, run 405: the glass costs run-outs, the pressure costs fouls).</summary>
+    private IReadOnlyList<ProCon> LinesOf(Shout shout)
     {
-        get
+        switch (shout)
         {
-            switch (_lastShout)
-            {
-                case Shout.PushPace: return new ProCon[] { new(true, "More trips: good when you're the better side"), new(false, "They get the extra trips too") };
-                case Shout.SlowDown: return new ProCon[] { new(true, "Fewer trips: protects a lead"), new(false, "Fewer chances to catch up") };
-                case Shout.AttackPaint: return new ProCon[] { new(true, "More shots at the rim and in the mid-range"), new(false, "Fewer threes") };
-                case Shout.HuntThrees: return new ProCon[] { new(true, "More threes"), new(false, "Fewer shots at the rim") };
-                case Shout.CrashGlass: return new ProCon[] { new(true, "More second chances"), new(false, "They run out more, and get open looks") };
-                case Shout.GetBack: return new ProCon[] { new(false, "Fewer second chances"), new(true, "Fewer run-outs, and tougher first shots") };
-                case Shout.Pressure: return new ProCon[] { new(true, "More turnovers forced"), new(false, "More fouls: more free throws for them") };
-                case Shout.PackPaint: return new ProCon[] { new(false, "Fewer turnovers forced"), new(true, "Fewer fouls") };
-                case Shout.FeedStar:
-                    return new ProCon[] { new(true, _starLine), new(false, "Fewer touches for the rest") };
-                default:
-                    return new ProCon[] { new(true, "Their go-to man shoots less, and worse"), new(false, "His teammates get open looks") };
-            }
+            case Shout.PushPace: return new ProCon[] { new(true, "More trips: good when you're the better side"), new(false, "They get the extra trips too") };
+            case Shout.SlowDown: return new ProCon[] { new(true, "Fewer trips: protects a lead"), new(false, "Fewer chances to catch up") };
+            case Shout.AttackPaint: return new ProCon[] { new(true, "More shots at the rim and in the mid-range"), new(false, "Fewer threes") };
+            case Shout.HuntThrees: return new ProCon[] { new(true, "More threes"), new(false, "Fewer shots at the rim") };
+            case Shout.CrashGlass: return new ProCon[] { new(true, "More second chances"), new(false, "They run out more, and get open looks") };
+            case Shout.GetBack: return new ProCon[] { new(false, "Fewer second chances"), new(true, "Fewer run-outs, and tougher first shots") };
+            case Shout.Pressure: return new ProCon[] { new(true, "More turnovers forced"), new(false, "More fouls: more free throws for them") };
+            case Shout.PackPaint: return new ProCon[] { new(false, "Fewer turnovers forced"), new(true, "Fewer fouls") };
+            case Shout.FeedStar:
+                return new ProCon[] { new(true, _starLine), new(false, "Fewer touches for the rest") };
+            default:
+                return new ProCon[] { new(true, _theirStar), new(false, "His teammates get open looks") };
         }
     }
-    private string _starLine = "More shots for your best scorers";
+    private string _starLine = "More shots for your best scorers", _theirStar = "Their go-to man shoots less, and worse";
+    /// <summary>Run 542: the rail's buttons say what each shout gives and costs (read as a possession ends).</summary>
+    private void FillShouts() { foreach (var r in ShoutRows) r.Lines = LinesOf(r.Info.Shout); }
     /// <summary>The go-to man on the floor and his shooting, read as a possession ends (never ahead of the picture).</summary>
     private EngineConfig? _benchConfig;
     /// <summary>H537 review (run 406): the config "their star" is ranked by in this game's world, made once (it was built per player per read).</summary>
@@ -186,10 +191,13 @@ public sealed partial class LiveGameViewModel
     private void UpdateStar()
     {
         var bench = BenchConfig;
-        var star = (UsHome ? _live.HomeOnCourt : _live.AwayOnCourt).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic, null, bench));
+        var star = FiveShown(UsHome).MaxBy(p => GameSimulator.GoToWeight(p, Us.Tactic, null, bench));
         if (star == null) return;
-        var l = (UsHome ? _live.Result.Home : _live.Result.Away).LineFor(star);
-        _starLine = $"More shots for {Nm(star)}: {(l.FGA == 0 ? "no shots yet" : $"{l.FGM} of {l.FGA} tonight")}";
+        // Run 542: from the shots on screen so far (it is read as a possession starts too, when a sub has changed who he is).
+        var shots = _live.Result.Plays.Take(_playsShown).Where(e => e.Kind == PlayKind.Shot && e.Actor == star).ToList();
+        _starLine = $"More shots for {Nm(star)}: {(shots.Count == 0 ? "no shots yet" : $"{shots.Count(e => e.Made)} of {shots.Count} tonight")}";
+        if (TheirStar(FiveShown(!UsHome)) is { } theirs) _theirStar = $"{Nm(theirs)} shoots less, and worse";
+        FillShouts();
         if (_lastShout == Shout.FeedStar) NotifyShoutLines();
     }
     private void NotifyShoutLines() { OnPropertyChanged(nameof(ShoutHead)); OnPropertyChanged(nameof(ShoutLines)); }
@@ -205,8 +213,8 @@ public sealed partial class LiveGameViewModel
 
     private LiveFloorRow FloorRowOf(TeamBox box, Player p)
     {
-        var l = box.LineFor(p);
-        double e = _live.EnergyOf(p);
+        var l = LineShown(box, p);   // run 542: as the picture has it
+        double e = l.Energy;
         return new LiveFloorRow(p, Nm(p), (int)Math.Round(100 * e), e >= Hardwood.Desktop.Controls.MatchCourt.TiredBelow ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
             $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, Hardwood.Core.Presentation.GameCalls.Pts(l.Points))
         {
@@ -260,7 +268,7 @@ public sealed partial class LiveGameViewModel
     {
         var r = _live.Result;
         var (ours, theirs) = UsHome ? (r.Home, r.Away) : (r.Away, r.Home);
-        var (floor, their) = UsHome ? (_live.HomeOnCourt, _live.AwayOnCourt) : (_live.AwayOnCourt, _live.HomeOnCourt);
+        var (floor, their) = (FiveShown(UsHome), FiveShown(!UsHome));
         var five = floor.OrderBy(p => p.PrimaryPosition).Select(p => FloorRowOf(ours, p)).ToList();
         if (!five.SequenceEqual(OurFive)) OurFive = five;
         var them = their.OrderBy(p => p.PrimaryPosition).Select(p => FloorRowOf(theirs, p)).ToList();
@@ -269,14 +277,14 @@ public sealed partial class LiveGameViewModel
         var tired = MostTired();
         var rows = OurPlayers.Select(x => x.Player).Where(p => !floor.Contains(p)).Select(p =>
         {
-            var l = ours.LineFor(p);
+            var l = LineShown(ours, p);
             bool waiting = next.Contains(p);
-            string line = l.Seconds <= 0 ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * _live.EnergyOf(p):0}%";
+            string line = !l.Played ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * l.Energy:0}%";
             if (Session.ShowsTired(p, Session.Today)) line += " · tired legs";   // S3 part 2 (run 505): he came in tired (his energy tops out lower)
             string action = l.FouledOut ? "Fouled out" : waiting ? "Going in" : "Sub in";
             bool on = !Complete && !l.FouledOut && !waiting && tired != null;
             string tip = l.FouledOut ? $"{Nm(p)} has fouled out" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"
-                : tired == null ? "All five are already coming off" : $"In for {Nm(tired)} ({100 * _live.EnergyOf(tired):0}%), the most tired man on the floor";
+                : tired == null ? "All five are already coming off" : $"In for {Nm(tired)} ({100 * LineShown(ours, tired).Energy:0}%), the most tired of the five";
             return new LiveBenchRow(p, Nm(p), line, action, l.FouledOut ? LvRedText : waiting ? LvGreenText : LvGoldText, on, tip, new RelayCommand(() => SubIn(p)));
         }).ToList();
         // The command is new each time, so compare what's drawn.
@@ -399,7 +407,8 @@ public sealed partial class LiveGameViewModel
     private void UpdatePanel()
     {
         SettleMatchups();
-        if (IsSubs) UpdateSubs();
+        if (IsSubs || IsTheirs) UpdateSubs();
+        else if (IsMatchups) UpdateMatchups();
         else if (IsPlays) UpdatePlays();
         else if (IsCalls) BuildPlan();
     }

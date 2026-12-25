@@ -124,8 +124,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
     {
         if (!ShowBox) return;
         var r = _live.Result;
-        AwayBox = BoxRows(r.Away, _live.AwayOnCourt);
-        HomeBox = BoxRows(r.Home, _live.HomeOnCourt);
+        // Run 542 (review): opened while a possession is being drawn, it is as that possession found it.
+        (AwayBox, HomeBox) = _script != null && _boxShown is { } kept ? kept : (BoxRows(r.Away, _live.AwayOnCourt), BoxRows(r.Home, _live.HomeOnCourt));
     }
 
     public static IReadOnlyList<LiveBoxRow> BoxRows(TeamBox box, IReadOnlyList<Player> floor)
@@ -650,7 +650,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public override void Refresh()
     {
         AwayScore = _live.AwayScore; HomeScore = _live.HomeScore;
-        if (_script == null) { BarAwayScore = AwayScore; BarHomeScore = HomeScore; BarClock = BugClock; BarPeriod = BugPeriod; }
+        if (_script == null) { BarAwayScore = AwayScore; BarHomeScore = HomeScore; BarClock = BugClock; BarPeriod = BugPeriod; _playsShown = _live.Result.Plays.Count; ShowShotClock(); }
         // Run 144 (broadcast check): the top scoreboard read "H2 0:00" at halftime (the arena's bug was fixed in run 141).
         // Run 145: it read "H2 0:00" at the final too.
         string? breakText = _live.Complete ? (_live.Result.Overtimes == 0 ? "FINAL" : _live.Result.Overtimes == 1 ? "FINAL/OT" : $"FINAL/{_live.Result.Overtimes}OT")

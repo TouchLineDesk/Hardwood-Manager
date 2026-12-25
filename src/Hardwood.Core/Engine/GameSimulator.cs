@@ -205,6 +205,8 @@ public sealed class GameSimulator
         /// <summary>True under college rules (a one-and-one before the double bonus).</summary>
         public bool OneAndOne => _game.Rules.OneAndOne;
         public int MinutesPerPeriod => _game.Rules.MinutesPerPeriod;
+        /// <summary>The competition's rules. Read only (run 542: the shot clock on the score bug).</summary>
+        public Rules Rules => _game.Rules;
         /// <summary>B2b (run 141): a player's energy for the "On the floor" panels (0.3–1.0). Reads state only.</summary>
         public double EnergyOf(Player p) => _game.EnergyOf(p);
         /// <summary>Fouls that foul a player out, and the energy below which the engine looks to sub him. Read only.</summary>
