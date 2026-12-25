@@ -86,7 +86,16 @@ public class Run530YearReviewTests
             Assert.False(Open().HasYear);
             Assert.DoesNotContain(((ProfileViewModel)vm.CurrentPage!).Tabs, t => t.Label == MainViewModel.YearReviewPage);
             int guard = 0;
-            while (!s.ReviewedThisSeason && guard++ < 400) s.AdvanceDay();
+            // This case is about a champion's year. The season is played as it is (the page needs a defeat to show too); for the
+            // playoffs the club is made unbeatable, rather than counted on to win its seeded world.
+            bool lifted = who != "OKC";
+            while (!s.ReviewedThisSeason && guard++ < 400)
+            {
+                s.AdvanceDay();
+                if (lifted || s.Phase != SessionPhase.Postseason) continue;
+                lifted = true;
+                foreach (var man in s.HumanTeam.Roster) foreach (var a in AttrInfo.All) man.Attributes[a] = 20;
+            }
             var first = YearReview.Build(s)!;
             _out.WriteLine($"{who}: reviewed {s.Today} {s.Phase}\n{Text(first)}");
             s.SaveNow();
