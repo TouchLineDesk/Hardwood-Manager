@@ -230,6 +230,7 @@ public sealed partial class GameSession
             var w = League.TeamById(final.WinnerId!.Value); var ru = League.TeamById(final.LoserId!.Value);
             string score = $"{Math.Max(final.HomePoints!.Value, final.AwayPoints!.Value)}-{Math.Min(final.HomePoints!.Value, final.AwayPoints!.Value)}";
             League.Cup.Winners.Add(new CupWinner(cup.Season, w.Id, ru.Id, score, final.TopScorer));
+            KeepCup(NbaCup.Name, w.Id, ru.Id, score);   // K95 (run 546)
             int titles = League.Cup.Winners.Count(x => x.WinnerId == w.Id);
             PostCup($"{w.FullName} win the {NbaCup.Name}",
                 $"{w.FullName} beat {ru.FullName} {score} in the final in {NbaCup.Venue}" + (final.TopScorer != null ? $"; {final.TopScorer} led the winners" : "") + "." +

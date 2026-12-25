@@ -37,6 +37,8 @@ public sealed class Coach
     public int SeasonStartYear { get; set; }
     /// <summary>The attribute points you've gained, oldest first.</summary>
     public List<CoachGain> Gains { get; set; } = new();
+    /// <summary>K95 (run 546): the NBA Cups and National Cups won with him on the bench, oldest first (empty in older saves).</summary>
+    public List<CoachCup> CupsWon { get; set; } = new();
 
     public int this[CoachAttr a] => Attributes.TryGetValue(a, out var v) ? v : 10;
     public int Age(DateOnly on) => on.Year - BirthDate.Year - (on < BirthDate.AddYears(on.Year - BirthDate.Year) ? 1 : 0);
@@ -85,6 +87,9 @@ public sealed class Coach
 /// <paramref name="Roster"/> (run 493, L9): the player ids on your roster at the review, for "the climb" (null in older saves).</summary>
 public sealed record CoachLogSeason(int Season, int TeamId, string Team, bool College, string League, int Wins, int Losses, int Place, string Table,
     SeasonGoal Achieved, string Result, double Reputation, bool HadPlayoffs = true, List<int>? Roster = null);
+
+/// <summary>K95 (run 546): a cup won: its season's start year, its name, the club, the side beaten in the final and the score.</summary>
+public sealed record CoachCup(int Season, string Cup, int TeamId, string Team, string Beaten, string Score);
 
 /// <summary>Run 361: a point gained in an attribute in the summer of <paramref name="Year"/>.</summary>
 public sealed record CoachGain(CoachAttr Attr, int Year);

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
 using Hardwood.Core.Season;
 
 namespace Hardwood.Desktop.ViewModels;
@@ -145,7 +146,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             var (fill, ink, accent, card) = Colours(t);
             string place = h ? "HOME" : "AWAY";
             if (show?.Neutral == true) place = "NEUTRAL";
-            return new NightSide(t, Upper(t), Rec(h) is { Length: > 0 } rec ? $"{place} · {rec}" : place, Form(h), fill, ink, accent, card)
+            return new NightSide(t, Upper(t, h ? away : home), Rec(h) is { Length: > 0 } rec ? $"{place} · {rec}" : place, Form(h), fill, ink, accent, card)
             {
                 Coach = t == us ? "Coach: you" : t.CoachName.Length > 0 ? $"Coach: {t.CoachName}" : "",
                 Key = KeyFor(s, t, five),
@@ -174,7 +175,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         {
             var (fill, ink, accent, card) = Colours(t);
             bool won = h == homeWon;
-            return new NightSide(t, Upper(t), $"{Place(r, h)}{(won ? " · WIN" : "")}", "", fill, ink, accent, card);
+            return new NightSide(t, Upper(t, h ? away : home), $"{Place(r, h)}{(won ? " · WIN" : "")}", "", fill, ink, accent, card);
         }
         var notes = new List<NightNote>();
         if (Difference(r) is { } diff) notes.Add(diff);
@@ -183,7 +184,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         if (other.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.GameScore).ThenByDescending(l => l.Points).FirstOrDefault() is { } best)
             notes.Add(new($"BEST FOR {other.Team.Abbreviation}", best.Player.Name, StatWords(best)));
         if (s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
-            notes.Add(new("NEXT", $"{next.Versus(next.Opponent.Name)}", $"{next.Date:ddd, MMM d}"));
+            notes.Add(new("NEXT", $"{next.Versus(ClubNames.Call(next.Opponent, us))}", $"{next.Date:ddd, MMM d}"));
         Player? pp = null; Team? pt = null; string pn = "", psub = "", pnum = ""; IBrush pfill = Dark, pink = Plain, paccent = Gold;
         var pstats = new List<NightStat>();
         if (potg is var (box, line))
@@ -216,7 +217,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         {
             var (fill, ink, accent, card) = Colours(b.Team);
             var lead = b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(GameHighlights.GameScore).FirstOrDefault();
-            return new NightSide(b.Team, Upper(b.Team), Place(r, h), "", fill, ink, accent, card)
+            return new NightSide(b.Team, Upper(b.Team, h ? away : home), Place(r, h), "", fill, ink, accent, card)
             {
                 Key = lead == null ? "" : $"{lead.Player.Name}: {StatWords(lead)}",
                 KeyLabel = $"LEADING {b.Team.Abbreviation} AT THE HALF",
@@ -294,7 +295,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             if (m > bestMargin) { bestMargin = m; best = i; }
         }
         int margin = w.Points - l.Points;
-        string by = $"{w.Team.Name} won it by {margin}";
+        string by = $"{ClubNames.Call(w.Team, l.Team)} won it by {margin}";
         if (best < 0) return new("THE DIFFERENCE", "No single period decided it", by);
         return new("THE DIFFERENCE", $"A {w.PointsByPeriod[best]}-{l.PointsByPeriod[best]} {PeriodWords(r, best + 1)} for {w.Team.Abbreviation}", by);
     }
@@ -312,7 +313,7 @@ public sealed partial class GameNightViewModel : ObservableObject
     private static string StreakWords(string streak) =>
         streak.Length > 1 && int.TryParse(streak[1..], out var n) ? streak[0] switch { 'W' => $"won {n} straight", 'L' => $"lost {n} straight", _ => "" } : "";
 
-    private static string Upper(Team t) => (t.Name.Length > 0 ? t.Name : t.City).ToUpperInvariant();
+    private static string Upper(Team t, Team other) => ClubNames.Call(t, other).ToUpperInvariant();   // K97 (run 546)
 
     /// <summary>The side's flat colours: its primary as the fill, ink that reads on it, its secondary (or gold) as the
     /// accent, and the card a step lighter or darker than the fill.</summary>

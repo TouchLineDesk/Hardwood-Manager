@@ -299,10 +299,11 @@ public static class Assistant
         }
 
         // ---- money and the market
-        if (s.IncomingBids.Count > 0)
-            yield return new($"bids-{s.IncomingBids.Count}-{today}", 8, $"Answer {s.IncomingBids.Count} transfer bid{(s.IncomingBids.Count == 1 ? "" : "s")}",
-                $"Another club wants {Names(s.IncomingBids.Select(b => s.League.AllActivePlayers.Concat(team.Roster).FirstOrDefault(p => p.Id == b.PlayerId)).OfType<Player>().Distinct().Take(2))}. Accept, reject, or let it expire; "
-                + (s.IncomingBids.Any(b => s.StarsOnShow().Any(p => p.Id == b.PlayerId))
+        var bids = s.OpenBids.ToList();
+        if (bids.Count > 0)
+            yield return new($"bids-{bids.Count}-{today}", 8, $"Answer {bids.Count} transfer bid{(bids.Count == 1 ? "" : "s")}",
+                $"Another club wants {Names(bids.Select(b => s.League.AllActivePlayers.Concat(team.Roster).FirstOrDefault(p => p.Id == b.PlayerId)).OfType<Player>().Distinct().Take(2))}. Accept, reject, or let it expire; "
+                + (bids.Any(b => s.StarsOnShow().Any(p => p.Id == b.PlayerId))
                     ? "a bigger club's fee for one of your best players can fund two signings, or keep him for the push."
                     : "a fee can fund a replacement."), "Transactions");
         if (s.OverWageBudget)
@@ -417,13 +418,15 @@ public static class Assistant
                 $"Latest: {important[0].Title}. {(s.InCollege ? "AD, medical, squad and recruiting" : "Board, medical, squad and transfer")} news is worth reading; results and world news can wait.", "Inbox");
 
         // ---- game day
-        if (s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
+        // H797 (run 546): a club abroad opens weeks before the NBA: from its first game it is in season, whatever the NBA's phase.
+        bool underWay = s.Phase == SessionPhase.Preseason && !s.InNabl && s.MyGames().Any(g => g.Played);
+        if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
             yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
                 "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
         // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
         // doesn't repeat them.
         bool firstWeek = FirstWeek.Owns(s, progress);
-        if (s.Phase == SessionPhase.Preseason && !firstWeek)
+        if (s.Phase == SessionPhase.Preseason && !firstWeek && !underWay)
             yield return new($"preseason-{today.Year}", 20, "Get ready for opening night",
                 "Set the rotation (who starts, who plays how long) and the tactics. The automatic choices are sensible if you'd rather play first.", "Rotation");
 

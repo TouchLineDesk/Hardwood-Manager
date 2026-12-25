@@ -55,7 +55,7 @@ public sealed class BugPops
         {
             _runShown = step;
             var box = _runSide > 0 ? home : away;
-            pops.Add((new BugPop(BugPopKind.Run, _runSide > 0, $"{_runPoints}-0 RUN", (box.Team.Name.Length > 0 ? box.Team.Name : box.Team.City).ToUpperInvariant(), $"{_runPoints} unanswered · {Score(home, away, hs, aw)}"), null, Array.Empty<string>()));
+            pops.Add((new BugPop(BugPopKind.Run, _runSide > 0, $"{_runPoints}-0 RUN", ClubNames.Call(box.Team, (box == home ? away : home).Team).ToUpperInvariant(), $"{_runPoints} unanswered · {Score(home, away, hs, aw)}"), null, Array.Empty<string>()));
         }
 
         foreach (var (box, isHome) in new[] { (home, true), (away, false) })

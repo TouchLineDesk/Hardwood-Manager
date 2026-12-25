@@ -193,7 +193,11 @@ public static class Tournament
             rec.AllStarFive = all.Where(p => p.Games >= 4 && pool.Contains(p.Code)).OrderByDescending(p => p.Impact).ThenBy(p => p.PlayerId).Take(5).ToList();
             rec.Mvp = rec.AllStarFive.FirstOrDefault(p => p.Code == rec.Gold) ?? all.Where(p => p.Code == rec.Gold).OrderByDescending(p => p.Impact).ThenBy(p => p.PlayerId).FirstOrDefault();
             // Run 434: the MVP on the five, for the senior events only (youth awards feed the recruiting services' buzz; left as they were).
-            if (kind is not (U23Cup.Kind or YouthCups.U19Kind or YouthCups.U18Kind)) rec.AllStarFive = WorldCup.FiveWith(rec.AllStarFive, rec.Mvp);
+            if (kind is not (U23Cup.Kind or YouthCups.U19Kind or YouthCups.U18Kind))
+            {
+                rec.Mvp = WorldCup.MvpOf(all, rec.Gold) ?? rec.Mvp;   // H794 (run 546)
+                rec.AllStarFive = WorldCup.FiveWith(rec.AllStarFive, rec.Mvp);
+            }
             rec.Injuries = Callups.RollInjuries(rec, apps); // I5 (run 213): after the games, from its own seed
         }
         return rec;

@@ -95,6 +95,10 @@ public static class Almanac
         if (s.League.Cup?.Winners.FirstOrDefault(w => w.Season == h.Season) is { } cup && s.FindTeam(cup.WinnerId) is { } cw1)
             stories.Add($"{cw1.TheFullNameCap} won the {NbaCup.Name}" + (s.FindTeam(cup.RunnerUpId) is { } cr ? $", beating {cr.TheFullName} {cup.Score} in {NbaCup.Venue}" : "")
                 + "." + (cup.Mvp is { Length: > 0 } cm ? $" Cup MVP: {cm}." : ""));
+        // K95 (run 546): the National Cup's winner too.
+        if (s.League.NationalCup?.Winners.FirstOrDefault(w => w.Season == h.Season) is { } nc && s.FindTeam(nc.WinnerId) is { } nw)
+            stories.Add($"{nw.TheFullNameCap}{(nc.WinnerTier > 1 ? $", from {NationalCup.TierWord(nc.WinnerTier)}," : "")} won the {NationalCup.Name}"
+                + (s.FindTeam(nc.RunnerUpId) is { } nr ? $", beating {nr.TheFullName} {nc.Score} in the final." : "."));
         if (h.Awards?.ThirdPlaceWinnerId is { } third && s.FindTeam(third) is { } tt)
             stories.Add($"{tt.TheFullNameCap} won the third-place tournament.");
         if (stories.Count > 0) sections.Add(new(Stories, stories));
@@ -115,7 +119,10 @@ public static class Almanac
         if (honours.Count > 0) sections.Add(new(Honours, honours));
 
         // Your season (the team you coached that season: the one the columnists picked, or today's if you were there).
-        if (ProSeasonLines(s, h) is { Count: > 0 } mineLines) sections.Add(new(Yours, mineLines));
+        var mineLines = ProSeasonLines(s, h);
+        foreach (var c in s.CoachCups().Where(c => c.Season == h.Season))
+            mineLines.Add($"You won the {c.Cup} with {c.Team}{(c.Beaten == "" ? "" : $", beating {c.Beaten} {c.Score} in the final")}.");   // K95
+        if (mineLines.Count > 0) sections.Add(new(Yours, mineLines));
 
         if (s.NationalAlmanacLines(h.Season) is { Count: > 0 } nat) sections.Add(new(National, nat)); // N6b (run 433)
         if (CallLines(s, h.Season, college: false) is { Count: > 0 } calls) sections.Add(new(Calls, calls));

@@ -105,7 +105,7 @@ public sealed partial class GameSession
             Post($"Bid for {p.Name}",
                 $"{buyer.FullName} ({ContextOf(buyer).Name}) want {p.Name} for their run-in and have bid {Budgets.Money(fee)}. "
                 + $"He's {p.Age(Today)} and his deal ends this summer, so this is the last window anyone will pay a fee for him. "
-                + $"Selling saves {Budgets.Money(saved)} of his wages this season; your front office values him at about {Budgets.Money(value)}.\n\n"
+                + $"{(saved > 0 ? $"Selling saves {Budgets.Money(saved)} of his wages this season; your" : "Your")} front office values him at about {Budgets.Money(value)}.\n\n"
                 + VeteranBids.Framing(rec.Wins, rec.Losses) + $" Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
             made++;
         }

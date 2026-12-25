@@ -77,6 +77,7 @@ public sealed partial class GameSession
                 if (a.CoachProgramId is { } p && Me(a.CoachName, p, a.Year))
                     list.Add((a.Year, 2, $"College Coach of the Year with {Name(p)}"));
         }
+        foreach (var c in CoachCups()) list.Add((c.Season, 0, $"{c.Cup} winners with {c.Team}"));   // K95 (run 546)
         list.AddRange(NationalMedals());
         return list.Distinct().OrderByDescending(x => x.Season).ThenBy(x => x.Order)
             .Select(x => new CoachHonour(x.Season, $"{Jobs.JobRecords.Season(x.Season)} · {x.Text}")).ToList();

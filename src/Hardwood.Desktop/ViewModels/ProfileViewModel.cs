@@ -103,8 +103,8 @@ public sealed partial class ProfileViewModel : PageViewModel
         Honours.Clear();
         foreach (var h in s.CoachHonours()) Honours.Add(h.Text);
         HasHonours = Honours.Count > 0;
-        HonoursNote = HasHonours ? "Titles, finals and Coach of the Year awards with the clubs and programs you coached, and medals with your national teams."
-            : "None yet. League titles and college national titles, finals reached and Coach of the Year awards with your clubs and programs, and medals with a national team, are listed here.";
+        HonoursNote = HasHonours ? "Titles, cups, finals and Coach of the Year awards with the clubs and programs you coached, and medals with your national teams."
+            : "None yet. League titles, cups and college national titles, finals reached and Coach of the Year awards with your clubs and programs, and medals with a national team, are listed here.";
 
         int seasons = s.SeasonsCoached();
         int jobs = coach.History.Select(h => h.TeamId).Append(s.Employed ? s.HumanTeam.Id : -1).Where(id => id >= 0).Distinct().Count();

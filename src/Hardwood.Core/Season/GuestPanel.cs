@@ -106,6 +106,7 @@ public static class GuestPanel
     {
         var host = show.Host;
         var dog = fav == show.Home ? show.Away : show.Home;
+        string Named(Team t) => Presentation.ClubNames.Call(t, t == show.Home ? show.Away : show.Home);   // K97 (run 546)
         var lines = new List<StudioLine>();
         string who = guest.Key.StartsWith("guest-p") ? guest.Bio.Split(". Brings")[0] : guest.Role.Replace("Guest · ", "");
         lines.Add(new(host, $"In the guest chair this month: {guest.Name}. {Cap(who)}."));
@@ -113,26 +114,26 @@ public static class GuestPanel
         switch (guest.Voice)
         {
             case OldSchool:
-                lines.Add(new(guest, $"Forget the threes. {pick.Name} are tougher inside tonight, and the team that owns the glass owns the night."));
+                lines.Add(new(guest, $"Forget the threes. {Named(pick)} are tougher inside tonight, and the team that owns the glass owns the night."));
                 lines.Add(new(StudioShow.Guard, $"That's the 1995 answer. {(star != null ? $"{star} doesn't care who's bigger." : "This league is spacing now.")}"));
                 break;
             case NumbersVoice:
                 lines.Add(new(guest, pct >= 60
-                    ? $"{fav.Name} at {pct}% is fair. Watch the second unit: that's where the gap is."
-                    : $"{pct}% for {fav.Name} is close to a coin flip. Shot quality decides this, not the names."));
+                    ? $"{Named(fav)} at {pct}% is fair. Watch the second unit: that's where the gap is."
+                    : $"{pct}% for {Named(fav)} is close to a coin flip. Shot quality decides this, not the names."));
                 lines.Add(new(StudioShow.BigMan, "Numbers don't box out. Somebody still has to want it more."));
                 break;
             case Hype:
                 lines.Add(new(guest, star != null
                     ? $"{star} is the best player on the floor and he knows it. Big night coming. Book it."
-                    : hot is { } h ? $"{h.team.Name} have won {h.streak} straight. Ride the hot team." : $"{GameSession.Possessive(pick.Name)} stars are better. That's the whole show."));
+                    : hot is { } h ? $"{Named(h.team)} have won {h.streak} straight. Ride the hot team." : $"{GameSession.Possessive(Named(pick))} stars are better. That's the whole show."));
                 lines.Add(new(StudioShow.Numbers, "One player doesn't beat a whole rotation over a full game. The depth says otherwise."));
                 break;
             default:
                 lines.Add(new(guest, pick == fav
-                    ? $"Everybody likes {fav.Name}, and so do I. But it's closer than {pct}% says. {dog.Name} keep it within six."
-                    : $"Everybody's on {fav.Name}. I'm not. {dog.Name} steal this one late."));
-                lines.Add(new(StudioShow.Numbers, $"The model has {fav.Name} at {pct}%. Picking against that is a habit, not a take."));
+                    ? $"Everybody likes {Named(fav)}, and so do I. But it's closer than {pct}% says. {Named(dog)} keep it within six."
+                    : $"Everybody's on {Named(fav)}. I'm not. {Named(dog)} steal this one late."));
+                lines.Add(new(StudioShow.Numbers, $"The model has {Named(fav)} at {pct}%. Picking against that is a habit, not a take."));
                 break;
         }
         return new StudioSegment("THE GUEST CHAIR", $"{guest.Name} joins the desk", lines);

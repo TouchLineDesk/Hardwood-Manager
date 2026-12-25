@@ -374,7 +374,7 @@ public static class PostgameDesk
         int lateLead = r.Flow.Count > 0 ? LateLead(r, winHomeSide) : 0;
         if (!comebackWin && lateLead >= 15 && gap <= 6)
             story += (r.Overtimes == 1 ? " in overtime" : r.Overtimes > 1 ? $" in {r.Overtimes} overtimes" : "")
-                + $". They led by {lateLead} after halftime and had to hold off a late {lose.Team.Name} rally.";
+                + $". They led by {lateLead} after halftime and had to hold off a late {Presentation.ClubNames.Call(lose.Team, win.Team)} rally.";
         else if (r.Overtimes > 0) story += r.Overtimes == 1 ? " in overtime." : $" in {r.Overtimes} overtimes.";
         else if (r.Flow.Count > 0 && loserLead >= 10) story += $", and they were down {loserLead} at one point.";
         else if (r.Flow.Count > 0 && loserLead == 0) story += ": they led from the first basket to the last.";
@@ -385,7 +385,7 @@ public static class PostgameDesk
         bool winHome = win == h;
         int? loserRank = winHome ? ctx.AwayRank : ctx.HomeRank;
         if (ctx.Rivalry != null) story += $" That's {ctx.Rivalry}, and it goes to {win.Team.TheFullName}.";
-        else if (loserRank is { } lr) story += winHome || ctx.Neutral ? $" A win over No. {lr} {lose.Team.Name}." : $" A road win at No. {lr} {lose.Team.Name}.";
+        else if (loserRank is { } lr) story += winHome || ctx.Neutral ? $" A win over No. {lr} {Presentation.ClubNames.Call(lose.Team, win.Team)}." : $" A road win at No. {lr} {Presentation.ClubNames.Call(lose.Team, win.Team)}.";
         // K29: the screen shows the game's shape (each period), the leading scorers and the biggest leads.
         var finalRows = new List<DeskRow> { score };
         if (r.Flow.Count > 0)

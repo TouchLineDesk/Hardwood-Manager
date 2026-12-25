@@ -15,7 +15,7 @@
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="150" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
         <DataTemplate x:DataType="vm:SquadTile">
-          <Button Classes="squadTile" Command="{Binding Go}" Margin="0,0,10,10" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}">
+          <Button Classes="squadTile" Command="{Binding Go}" Margin="0,0,10,10" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}">
             <Border BorderBrush="{Binding Edge}" BorderThickness="0,3,0,0" CornerRadius="8" Padding="12,9">
               <StackPanel Spacing="3">
                 <TextBlock Text="{Binding Key}" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
