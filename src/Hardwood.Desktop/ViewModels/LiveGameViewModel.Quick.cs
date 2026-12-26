@@ -213,7 +213,7 @@ public sealed partial class LiveGameViewModel
             case "play": PlayChoices(rows, sides.Us, sides.Them); break;
             default:
                 PlanChoices(rows, sides.Us, sides.Them);
-                if (Quick is "offence" or "defence") { if (Explain) QuickNote = NothingBeatsIt(rows); }
+                if (Quick is "offence" or "defence") { if (Explain && !late) QuickNote = NothingBeatsIt(rows); }   // the late-game note has the line then, and the tags stay
                 if (late) QuickNote = $"Your late-game plan, {Us.Tactic.LateGamePreset}, is on. A change here counts when your main plan comes back.";
                 break;
         }

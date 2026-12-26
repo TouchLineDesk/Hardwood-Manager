@@ -131,7 +131,7 @@
           </Decorator>
         </StackPanel>
         <!-- The HSN light sweep that crosses the board as the data snaps in. -->
-        <Border x:Name="Sweep" Canvas.Top="0" Width="120" Height="720" IsVisible="False" IsHitTestVisible="False">
+        <Border x:Name="Sweep" Canvas.Top="0" Width="120" Height="{Binding #Board.Height}" IsVisible="False" IsHitTestVisible="False">
           <Border.Background>
             <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
               <GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.5"/><GradientStop Color="#00FFFFFF" Offset="1"/>

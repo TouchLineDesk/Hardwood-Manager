@@ -165,8 +165,8 @@ public static class Assistant
             return g.Opponent is { } o && s.UsTier(o.Id) is var t and > 0 && t > s.UsTier(s.HumanTeam.Id)
                 ? $"Out of the {NationalCup.Name} {margin}, to a club from a lower tier: a giant-killing, and we were the giant."
                 : $"Out of the {NationalCup.Name} {margin}. One game, no second chance.";
-        if (g.Stage != "Regular season" && s.MySeasonDone)
-            return $"That's the season over, {margin}. It hurts tonight; the summer starts now.";
+        if (g.Stage != "Regular season" && s.MyGamesDone)
+            return $"That's the season over, {margin}. It hurts tonight; {(s.InCollege ? "next year's team starts tomorrow" : "the summer starts now")}.";
         return null;
     }
 

@@ -748,17 +748,17 @@ public static class Board
     /// whole season's number, and "show progress" asks for at most <see cref="LateProgressShare"/>.
     /// Run 548: what the club has shown counts too. Juventus Utena, 4-17 and tenth of ten, still asked for the playoffs because 9
     /// of the last 15 was a rate a good team can manage. The goal also gives way when the games left ask for much more than the
-    /// season so far promises (<see cref="LateLeap"/>), or when the club sits at the foot of the table behind its own pace.
+    /// season so far promises (<see cref="LateLeap"/>), or when the club sits at the foot of the table a win or more behind its own pace.
     /// </summary>
     /// <param name="foot">The club is among the last in its league (<see cref="AtTheFoot"/>).</param>
     public static void FitToTable(Expectations e, LeagueContext ctx, int wins, int losses, bool foot = false)
     {
         double full = Math.Max(1, ctx.SeasonGames), played = wins + losses, left = Math.Max(0, full - played), pace = e.TargetWins / full;
-        if (played == 0 || e.Survive) return;
+        if (played == 0 || left == 0 || e.Survive || wins >= e.TargetWins) return;
         // The rate the season so far promises: a few games say little, so it starts at the owner's own pace.
-        double shown = (wins + pace * ShownGames) / (played + ShownGames), need = left == 0 ? 1 : (e.TargetWins - wins) / left;
+        double shown = (wins + pace * ShownGames) / (played + ShownGames), need = (e.TargetWins - wins) / left;
         bool outOfReach = e.TargetWins - wins > Math.Max(LateRunShare, pace + 0.1) * left;
-        if (!outOfReach && need - shown <= LateLeap && !(foot && played >= FootGames && wins < pace * played)) return;
+        if (!outOfReach && need - shown <= LateLeap && !(foot && played >= FootGames && wins <= pace * played - 1)) return;
         double reach = (wins + Math.Min(outOfReach ? pace : (pace + shown) / 2, LateRunShare) * left) / full;
         var most = reach >= RoundShare ? SeasonGoal.SecondRound : reach >= PlayoffShare ? SeasonGoal.Playoffs : SeasonGoal.Develop;
         if (e.Goal <= most) return;
@@ -780,7 +780,9 @@ public static class Board
         double Pct((int TeamId, int Wins, int Losses) r) => r.Wins + r.Losses == 0 ? 0.5 : r.Wins / (double)(r.Wins + r.Losses);
         if (rows.All(r => r.TeamId != teamId)) return false;
         double mine = Pct(rows.First(r => r.TeamId == teamId));
-        return rows.Count(r => r.TeamId != teamId && Pct(r) < mine) < Math.Max(2, rows.Count / 6) && rows.Any(r => Pct(r) > mine);
+        int last = Math.Max(2, rows.Count / 6);
+        // A big group level on record isn't the foot: with one club at 0-8, five at 4-4 aren't all "among the last".
+        return rows.Count(r => Pct(r) < mine) < last && rows.Count(r => r.TeamId != teamId && Pct(r) <= mine) <= last && rows.Any(r => Pct(r) > mine);
     }
 
     /// <summary>H784 (run 540): a target that needs this share of the games left or less always stands, and the win rate a coach

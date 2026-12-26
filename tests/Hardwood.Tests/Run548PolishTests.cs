@@ -80,6 +80,9 @@ public class Run548PolishTests
         Assert.Equal(SeasonGoal.Playoffs, After(82, 43, 20, 22, false));
         Assert.Equal(SeasonGoal.Playoffs, After(36, 10, 6, 10, true));
         Assert.Equal(SeasonGoal.Playoffs, After(82, 43, 1, 4, true));
+        Assert.Equal(SeasonGoal.Playoffs, After(36, 19, 4, 4, true));    // a fifth of a win behind
+        Assert.Equal(SeasonGoal.Playoffs, After(54, 26, 27, 27, true));  // the table is played out, or the target already reached
+        Assert.Equal(SeasonGoal.Playoffs, After(54, 26, 26, 20, false));
         Assert.Equal(SeasonGoal.Title, After(82, 60, 30, 11, false, SeasonGoal.Title));
     }
 
@@ -91,6 +94,10 @@ public class Run548PolishTests
         var big = Enumerable.Range(1, 32).Select(i => (i, 40 - i, 8 + i)).ToList();
         Assert.Equal(5, big.Count(r => Board.AtTheFoot(big, r.i)));
         Assert.False(Board.AtTheFoot(ten, 99));
+        var tied = Enumerable.Range(1, 10).Select(i => i <= 4 ? (i, 5, 3) : i <= 9 ? (i, 4, 4) : (i, 0, 8)).ToList();
+        Assert.Equal(new[] { 10 }, tied.Where(r => Board.AtTheFoot(tied, r.i)).Select(r => r.i));
+        var joint = Enumerable.Range(1, 10).Select(i => i <= 7 ? (i, 8, 5) : (i, 3, 10)).ToList();
+        Assert.Equal(new[] { 8, 9, 10 }, joint.Where(r => Board.AtTheFoot(joint, r.i)).Select(r => r.i));
         Assert.DoesNotContain(Enumerable.Range(1, 8), i => Board.AtTheFoot(Enumerable.Range(1, 8).Select(x => (x, 5, 5)), i));   // all level: nobody
     }
 
@@ -136,6 +143,14 @@ public class Run548PolishTests
         Assert.Equal(15, a.AllLeague.SelectMany(t => t).Distinct().Count());
         Assert.DoesNotContain(centre.Id, a.AllLeague.SelectMany(t => t));
         Assert.Equal(a.MvpVoting[0].PlayerId, a.AllLeague[0][0]);
+        // The most valuable player is on the first team even when the All-League score alone would leave him off it.
+        Line(centre, great, 14, 19, 3, 3, 14, 10);
+        foreach (var (p, t) in scorers.Take(6)) Line(p, t, 33, 4, 6, 0.2, 6, 24);
+        a = new AwardsEngine(league, table, stats, new Hardwood.Core.Rng(5)).EndOfSeason(2026, null);
+        _out.WriteLine(string.Join(", ", a.MvpVoting.Take(3).Select(v => $"{v.Name} {v.StatLine}")));
+        Assert.Equal(centre.Id, a.MvpVoting[0].PlayerId);
+        Assert.Equal(centre.Id, a.AllLeague[0][0]);
+        foreach (var (p, t) in scorers) Line(p, t, 25, 5, 6, 0.2, 6, 20);
         // With a star's production too, the big man is on the first team.
         Line(centre, great, 24, 12.2, 2.8, 1.7, 9, 16);
         Assert.Contains(centre.Id, new AwardsEngine(league, table, stats, new Hardwood.Core.Rng(5)).EndOfSeason(2026, null).AllLeague[0]);

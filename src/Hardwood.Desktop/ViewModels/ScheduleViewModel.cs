@@ -305,7 +305,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         foreach (var b in boxes) Form.Add(b);
         HasForm = Form.Count > 0;
         // Run 474 (H661): the summer's date, and the one button that gets there; a lower-tier or overseas club past its last game too.
-        SeasonOver = between ? $"You're between jobs. These are the results of {us.TheFullName}, your last club; the open jobs are on the Board page."
+        SeasonOver = between ? $"You're between jobs. {(_all.Count > 0 ? $"These are the results of {us.TheFullName}, your last club; the" : "The")} open jobs are on the Board page."
             : s.NeverCoached ? "You don't have a team yet, so there are no games of yours to show. The open jobs are on the Board page."
             : MainViewModel.SeasonOverText(s) is { } over ? $"{char.ToUpper(over[0])}{over[1..]}: the rest of the playoffs go on without you. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there."
             : MainViewModel.WaitingForSummer(s) && !s.InCollege ? $"Your season is over. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there." : "";
