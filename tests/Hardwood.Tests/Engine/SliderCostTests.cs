@@ -48,9 +48,9 @@ public sealed class SliderCostTests
 
     private sealed record Ends(double Low, double Mid, double High, double LowFouls, double HighFouls, double LowAllowed, double HighAllowed);
 
-    /// <summary>Twelve pairings from a fresh world, each club playing its own tactic with one slider at 0, 50 and 100 (paired
+    /// <summary>Twenty-four pairings from a fresh world, each club playing its own tactic with one slider at 0, 50 and 100 (paired
     /// seeds, copies: no injuries carry).</summary>
-    private static Ends Measure(bool glass, EngineConfig cfg, int games = 60)
+    private static Ends Measure(bool glass, EngineConfig cfg, int games = 40)
     {
         var s = GameSession.NewGame(2026, 11, null);
         var teams = s.League.Teams;
@@ -59,9 +59,11 @@ public sealed class SliderCostTests
         int n = 0;
         // D91 C (run 412): twelve pairings of 60 (was six of 120): one club's own way of crashing swung the six-pairing
         // mean by about a point (the CLI's 128 pairings: glass 100 v 50 +0.35 before the live-ball clock, +0.25 after).
-        for (int i = 0; i < 12; i++)
+        // Run 551: twenty-four of 40. Twelve still left a standard error of about 0.6 on each end, and the bounds below sit about one
+        // from the true values (the CLI's 128 pairings: aggression 0 v 50 -0.59, 100 v 50 -0.47, standard error 0.2).
+        for (int i = 0; i < 24; i++)
         {
-            var us = teams[(i * 5) % teams.Count + i / 6]; var opp = teams[(i * 5 + 7 + i / 6) % teams.Count];
+            var us = teams[(i * 5 + i / 6) % teams.Count]; var opp = teams[(i * 5 + 7 + i / 6) % teams.Count];
             var lines = values.Select(v =>
             {
                 var t = TacticProjection.Clone(us.Tactic);
@@ -73,7 +75,7 @@ public sealed class SliderCostTests
             for (int k = 0; k < 3; k++) { net[k] += lines[k]!.Net; fouls[k] += lines[k]!.Fouls; allowed[k] += lines[k]!.AllowedPer100; }
             n++;
         }
-        Assert.True(n >= 10, $"only {n} pairings played");
+        Assert.True(n >= 20, $"only {n} pairings played");
         return new Ends(net[0] / n, net[1] / n, net[2] / n, fouls[0] / n, fouls[2] / n, allowed[0] / n, allowed[2] / n);
     }
 
