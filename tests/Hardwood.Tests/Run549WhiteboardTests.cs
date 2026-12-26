@@ -141,9 +141,8 @@ public class Run549WhiteboardTests
             Assert.Equal(PlayCalling.All, page.WhitePlays.Select(p => p.Play));
             Assert.All(page.WhitePlays, p => Assert.True(p.C.HasTag && p.C.HasWhat && p.C.HasWhy && p.Number.Length > 0));
             Assert.Contains(LiveGameViewModel.PlayPays, page.WhiteNote);
-            // Picked for him only when it is Good.
-            if (page.WhitePick != null) Assert.Equal("Good", page.WhitePlays.Single(p => p.C.On).C.Tag);
-            else Assert.DoesNotContain(page.WhitePlays, p => p.C.Tag == "Good");
+            // Nothing is picked for him.
+            Assert.True(page.WhitePick == null && page.WhiteMen.Count == 0 && page.WhiteGo == "Back to the game");
             shot("board");
 
             var card = page.WhitePlays.First(p => !p.C.On); card.C.Pick.Execute(null);
@@ -206,33 +205,70 @@ public class Run549WhiteboardTests
             page.OpenQuick("play");
             Assert.True(page.WhiteboardUp && !page.QuickOpen);
             page.WhitePlays.First(p => !p.C.On).C.Pick.Execute(null);
+            // The best man for it may be the one who goes off: pick one who stays.
+            page.WhiteMen.Last(m => !m.On).Pick.Execute(null);
             var on = page.WhiteMen.Select(m => m.Label).ToList();
             page.WhiteboardGo(); page.PlayPause(); page.Play(0.1);
             var now = page.Script!.Players.Take(5).ToList();
             Assert.Single(now.Except(five)); Assert.All(now, p => Assert.Contains(on, l => l.Contains(p.LastName)));
             Assert.False(page.SubWaiting);
+            Assert.Equal(1, game.Result.CalledPlays.Count + (page.PlayWaiting ? 1 : 0));
         });
     }
 
     [AvaloniaFact]
-    public void Put_away_the_board_calls_nothing_and_a_play_already_called_is_on_it()
+    public void What_he_picked_stays_picked_while_he_sees_the_court()
     {
         WithGame((w, page, game, settle, shot) =>
         {
             for (int i = 0; i < 30; i++) page.StepOne();
-            ToTimeout(page);
-            page.WhitePlays.First(p => !p.C.On).C.Pick.Execute(null);
+            ToTimeout(page); settle();
+            var ten = game.HomeOnCourt.Concat(game.AwayOnCourt).ToHashSet();
+            Assert.True(ten.SetEquals(page.MatchFrame!.Who));
+            page.WhitePlays[1].C.Pick.Execute(null);
+            var pick = page.WhitePick!;
             page.CloseSheetCommand.Execute(null);   // Esc
-            Assert.False(page.WhiteboardUp);
+            Assert.False(page.WhiteboardUp); Assert.Contains("Press Play to run it: Post up for", page.Status);
+            page.Open("box"); settle();
+            page.OpenQuick("play");
+            Assert.True(page.WhiteboardUp && !page.SheetOpen); Assert.Equal(pick, page.WhitePick);
+            page.SeeCourt();
             page.PlayPause(); page.PlayPause();
-            Assert.False(page.PlayWaiting || page.InTimeout);
-            // Called from the bar, then a timeout before it was run.
-            game.RequestPlay(page.Us, CalledPlay.PostUp, game.HomeOnCourt[4]);
-            page.CallTimeoutCommand.Execute(null);
-            for (int i = 0; i < 12 && !page.WhiteboardUp; i++) { if (!page.PlayWaiting) game.RequestPlay(page.Us, CalledPlay.PostUp, game.HomeOnCourt[4]); page.StepOne(); }
-            if (page.PlayWaiting && page.WhitePick is { } p) Assert.Equal(CalledPlay.PostUp, p.Play);
-            page.WhiteboardNone();
-            Assert.False(page.PlayWaiting);
+            Assert.False(page.InTimeout); Assert.True(page.PlayWaiting); Assert.Equal(pick, game.PlayPending(page.Us));
+            for (int i = 0; i < 12 && page.PlayWaiting; i++) page.StepOne();
+
+            // One called from the bar, then a timeout before it was run: it is on the board, and No play calls it off.
+            for (int tries = 0; ; tries++)
+            {
+                Assert.True(tries < 40);
+                // As they get the ball, so it still waits when the timeout comes.
+                while (game.Result.HomeBall != false || game.BreakNext) page.StepOne();
+                var call = new PlayRequest(CalledPlay.PostUp, game.HomeOnCourt[4]);
+                game.RequestPlay(page.Us, call.Play, call.Man); page.CallTimeoutCommand.Execute(null);
+                page.StepOne();
+                if (!page.WhiteboardUp) { page.CancelTimeoutCommand.Execute(null); game.CancelPlay(page.Us); continue; }
+                Assert.Equal(call, page.WhitePick); Assert.False(page.PlayWaiting);
+                page.SeeCourt(); settle();
+                Assert.True(Part<Button>(w, "DockCallPlay").IsEffectivelyVisible);
+                page.OpenQuick("play"); page.WhiteboardNone();
+                Assert.True(page.Running && !page.PlayWaiting);
+                break;
+            }
+            page.PlayPause();
+
+            // Sent off in the timeout: said, not run.
+            ToTimeout(page);
+            page.WhitePlays[0].C.Pick.Execute(null);
+            var out_ = page.WhitePick!.Man; int calls = game.Result.CalledPlays.Count;
+            page.SeeCourt(); page.PickOnCourt(out_); page.QuickRows[0].Pick.Execute(null);
+            Assert.True(page.SubWaiting, page.Status);
+            page.PlayPause();
+            Assert.EndsWith("has come off.", page.Status); Assert.False(page.PlayWaiting);
+            // The controls hidden: no way back from the court, so the board stays.
+            page.PlayPause(); page.SetView("tv");
+            ToTimeout(page);
+            page.CloseSheetCommand.Execute(null); Assert.True(page.WhiteboardUp);
+            page.SimToEnd(); Assert.True(page.Complete && !page.WhiteboardUp && !page.InTimeout);
         });
     }
 

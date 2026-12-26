@@ -752,7 +752,7 @@
             </WrapPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
               <CheckBox x:Name="WhiteExplain" Content="Explain" IsChecked="{Binding Explain}" FontSize="12" Margin="0,0,4,0" ToolTip.Tip="Say what each play does and why it is Good or Poor now"/>
-              <Button x:Name="WhiteCourtButton" Classes="lv" Content="See the court" Command="{Binding SeeCourtCommand}" ToolTip.Tip="Still in the timeout: make a sub or change your plan. Call a play brings the board back (Esc)"/>
+              <Button x:Name="WhiteCourtButton" Classes="lv" Content="See the court" Command="{Binding SeeCourtCommand}" IsVisible="{Binding CanSeeCourt}" ToolTip.Tip="Still in the timeout: make a sub or change your plan. Call a play brings the board back (Esc)"/>
               <Button x:Name="WhiteNoneButton" Classes="lv" Content="No play" Command="{Binding WhiteboardNoneCommand}" IsVisible="{Binding WhiteHasPlay}" ToolTip.Tip="Go back and run your usual offence"/>
               <Button x:Name="WhiteGoButton" Classes="lv gold" Content="{Binding WhiteGo}" Command="{Binding WhiteboardGoCommand}" MinWidth="92" MinHeight="34" ToolTip.Tip="Back to the game (Space)"/>
             </StackPanel>

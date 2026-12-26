@@ -795,7 +795,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void SimToEnd()
     {
         _timer.Stop(); Running = false;
-        EndTimeout(); _open = null;   // run 549
+        LeaveTimeout(); _open = null;   // run 549
         SkipSound();
         ClearPop();   // run 514
         _script = null;

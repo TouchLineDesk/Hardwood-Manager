@@ -21,6 +21,8 @@ public sealed partial class LiveGameViewModel
     /// <summary>What the trip about to be played began with, kept while the timeout holds the game.</summary>
     private (int Plays, double Elapsed, int Timeouts, int Media, List<string> Clutch)? _open;
     private bool _stepping;
+    /// <summary>The court can be seen from the board while the controls are there to come back with.</summary>
+    public bool CanSeeCourt => ControlsShown;
 
     /// <summary>The game is stopped in your timeout, whether the board is up or the court is showing.</summary>
     [ObservableProperty] private bool _inTimeout;
@@ -54,25 +56,32 @@ public sealed partial class LiveGameViewModel
         var t = _live.Result.Timeouts[^1];
         WhiteTitle = $"Timeout, {Short(Us)}";
         WhiteLeft = t.Reason == TimeoutReason.Coach ? $"{t.LeftText} after this one" : $"Your assistant called it {t.Why}. {char.ToUpperInvariant(t.LeftText[0])}{t.LeftText[1..]}.";
-        RaiseTimeoutProps();
+        // A play already waiting goes on the board: what is picked there is what is called when the game goes on.
+        WhitePick = _live.PlayPending(Us);
+        _live.CancelPlay(Us);
+        RaiseTimeoutProps(); RaiseWaiting();
+        SyncRead();
+        // The ten who come out of it, rested, on the court and in the assistant's line too.
+        ReadEnergy();
+        MatchFrame = PossessionChoreographer.Build(Input(Array.Empty<PlayEvent>(), _live.Clock, _live.Clock, _live.OpenBall == true)).Sample(0);
+        FindTip();
         Refresh();
+        OnPropertyChanged(nameof(CanSeeCourt));
         ShowWhiteboard();
     }
 
-    /// <summary>Put the board up, with the play already waiting on it, or the best one there is when it is Good.</summary>
+    /// <summary>Put the board up, with his pick still on it. Nothing is picked for him.</summary>
     private void ShowWhiteboard()
     {
-        CloseQuick();
-        WhitePick = _live.PlayPending(Us);
-        if (!BuildWhiteboard(first: true)) { SeeCourt(); return; }
+        CloseQuick(); BenchMan = null; Sheet = -1; ShowBreak = false;
+        if (!BuildWhiteboard()) { SeeCourt(); return; }
         WhiteboardUp = true;
         Status = "Timeout. Pick a play, or go back without one.";
         RaiseWaiting();
     }
 
     /// <summary>The board's words and choices, for the five who come out of the timeout.</summary>
-    /// <param name="first">As it goes up: a Good play is picked for him when none is.</param>
-    private bool BuildWhiteboard(bool first = false)
+    private bool BuildWhiteboard()
     {
         if (Sides(playing: true) is not { } sides) return false;
         var (us, them) = sides;
@@ -86,7 +95,6 @@ public sealed partial class LiveGameViewModel
         if (WhitePick is { } was && (!us.Five.Contains(was.Man) || !Runs(was.Play))) WhitePick = null;
         var best = men.Where(x => Runs(x.Key)).OrderByDescending(x => x.Value[0].G.Total).ThenBy(x => x.Key).First();
         bool good = LiveAdvice.Tag(best.Value[0].G.Total) == AdviceTag.Good;
-        if (first && WhitePick == null && good) WhitePick = new(best.Key, best.Value[0].Man);
 
         string Why(LiveAdvice.PlayGain g) => PlayWhy(g, g.Guard is { } d ? Nm(d) : null, TheirScheme(them.Tactic.Scheme), read);
         string Number(Player p) => Numbers.TryGetValue(p, out int n) ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
@@ -116,12 +124,15 @@ public sealed partial class LiveGameViewModel
     }
     private void PickPlay(PlayRequest pick) { WhitePick = pick; BuildWhiteboard(); }
 
-    /// <summary>Put the board away and see the court, still in the timeout: a sub, another plan. "Call a play" brings the board back.</summary>
+    /// <summary>Put the board away and see the court, still in the timeout: a sub, another plan. "Call a play" brings the board back, and
+    /// what was picked on it stays picked.</summary>
     [RelayCommand]
     public void SeeCourt()
     {
+        if (!CanSeeCourt) return;
         WhiteboardUp = false;
-        Status = "Timeout. Make your changes, then press Play. Call a play brings the board back.";
+        Status = WhitePick is { } p ? $"Timeout. Press Play to run it: {PlayName(p.Play)} for {Nm(p.Man)}. Call a play brings the board back."
+            : "Timeout. Make your changes, then press Play. Call a play brings the board back.";
         UpdateBenchRow();
     }
 
@@ -130,27 +141,21 @@ public sealed partial class LiveGameViewModel
     [RelayCommand]
     public void WhiteboardNone()
     {
-        if (!WhiteboardUp || Running) return;
+        if (!InTimeout || Running) return;
         WhitePick = null;
         PlayPause();
     }
 
-    /// <summary>The game goes on (Play, Step or a button on the board): the play on the board is called. One he has put away isn't.</summary>
+    /// <summary>The game goes on (Play, Step, Sim to end or a button on the board): the play he picked is called, unless its man goes off now.</summary>
     /// <returns>What the status line says.</returns>
     private string LeaveTimeout()
     {
         if (!InTimeout) return "";
         string said = "";
-        // What is on the board is what counts: one called before the timeout and not on it any more is off.
-        if (WhiteboardUp && WhitePick == null) _live.CancelPlay(Us);
-        if (WhiteboardUp && WhitePick is { } p && _live.RequestPlay(Us, p.Play, p.Man)) said = $"{PlayChip}.";
-        EndTimeout();
-        return said;
-    }
-    private void EndTimeout()
-    {
-        if (!InTimeout) return;
+        if (WhitePick is { } p)
+            said = !NextFive().Contains(p.Man) ? $"No play: {Nm(p.Man)} has come off." : _live.RequestPlay(Us, p.Play, p.Man) ? $"{PlayChip}." : "";
         InTimeout = false; WhiteboardUp = false; WhitePick = null;
         RaiseWaiting(); UpdateBenchRow();
+        return said;
     }
 }

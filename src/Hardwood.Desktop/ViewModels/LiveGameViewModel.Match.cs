@@ -357,7 +357,7 @@ public sealed partial class LiveGameViewModel
         }
         var (before, elapsed, timeoutsBefore, mediaBefore, clutchNotes) = _open!.Value;
         _open = null;
-        if (held) { EndTimeout(); ReadEnergy(); KeepShown(); }   // rested, and with any five he sent in
+        if (held) { LeaveTimeout(); ReadEnergy(); KeepShown(); }   // rested
         var (askedPlay, playsBefore) = (_live.PlayPending(Us), _live.Result.CalledPlays.Count);
         _live.Step();
         TripPlayed();   // run 543
