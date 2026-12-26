@@ -166,7 +166,7 @@ public static class Assistant
                 ? $"Out of the {NationalCup.Name} {margin}, to a club from a lower tier: a giant-killing, and we were the giant."
                 : $"Out of the {NationalCup.Name} {margin}. One game, no second chance.";
         if (g.Stage != "Regular season" && s.MyGamesDone)
-            return $"That's the season over, {margin}. It hurts tonight; {(s.InCollege ? "next year's team starts tomorrow" : "the summer starts now")}.";
+            return $"That's the season over, {margin}. {(s.InCollege ? "Next year's team is the job now" : "It hurts tonight; the summer starts now")}.";
         return null;
     }
 
