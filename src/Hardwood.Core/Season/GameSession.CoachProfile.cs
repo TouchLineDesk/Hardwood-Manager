@@ -80,7 +80,7 @@ public sealed partial class GameSession
         foreach (var c in CoachCups()) list.Add((c.Season, 0, $"{c.Cup} winners with {c.Team}"));   // K95 (run 546)
         // K98 (run 554): a promotion is an honour, from the night it is won. An older save's log says "go up" without the league's name.
         foreach (var l in Coach.SeasonLog)
-            if (l.UpTo != null || !l.College && l.Result.Contains("division and go up", StringComparison.Ordinal))
+            if (l.UpTo is { Length: > 0 } || l.UpTo == null && !l.College && l.Result.Contains("division and go up", StringComparison.Ordinal))
                 list.Add((l.Season, 0, $"Promoted {(l.UpTo != null ? $"to {l.UpTo}" : $"from {l.League}")} with {l.Team}"));
         if (YourPromotion() is { } up && mine.Contains((HumanTeam.Id, League.Season)) && !Coach.SeasonLog.Any(l => l.Season == League.Season && l.TeamId == HumanTeam.Id))
             list.Add((League.Season, 0, $"Promoted to {up} with {HumanTeam.FullName}"));
@@ -140,6 +140,6 @@ public sealed partial class GameSession
             Math.Max(0, rec.Wins - (mid ? Job.HiredWins ?? 0 : 0)), Math.Max(0, rec.Losses - (mid ? Job.HiredLosses ?? 0 : 0)),
             MyRank, InCollege ? MyConference!.Short : MyTableName, achieved, result, 0, InCollege || ctx.IsNabl || ctx.PlayoffTeams > 1,
             InCollege ? null : HumanTeam.Roster.Select(p => p.Id).OrderBy(x => x).ToList(),   // run 493 (L9): the climb's "came up with you"
-            YourPromotion());
+            PromotedTo() is null ? null : YourPromotion() ?? "");   // "": the club went up, but not under you (null in an older save)
     }
 }

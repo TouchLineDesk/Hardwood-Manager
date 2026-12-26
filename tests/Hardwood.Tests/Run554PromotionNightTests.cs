@@ -268,6 +268,23 @@ public class Run554PromotionNightTests
         Assert.Contains(s.CoachHonours(), h => h.Text.EndsWith("Promoted from Premier Basketball League with Yonkers"));
     }
 
+    [Fact]
+    public void A_promotion_won_before_you_came_isnt_your_honour()
+    {
+        var p = GameSession.NewGame(31, 1, null);
+        var s = GameSession.NewGame(31, p.World[UsaPyramid.Tier4].Clubs.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).First().Id, null);
+        for (int i = 0; i < 260 && s.PromotedTo() == null; i++) s.AdvanceDay();
+        Assert.NotNull(s.PromotedTo());
+        Assert.Contains(s.CoachHonours(), h => h.Text.Contains("Promoted to"));   // the night the division is won
+        Assert.Contains(s.ProudMoments(), m => s.TitleWon(m) == $"we're going up to {s.PromotedTo()}");
+        s.Job.HiredOn = s.Today;   // as if hired that night
+        Assert.DoesNotContain(s.CoachHonours(), h => h.Text.Contains("Promoted"));
+        for (int i = 0; i < 120 && !s.ReviewedThisSeason; i++) s.AdvanceDay();
+        Assert.True(s.ReviewedThisSeason);
+        _out.WriteLine($"{s.Coach.SeasonLog.LastOrDefault()?.Result} | {s.Coach.SeasonLog.LastOrDefault()?.UpTo ?? "null"}");
+        Assert.DoesNotContain(s.CoachHonours(), h => h.Text.Contains("Promoted"));
+    }
+
     [Theory]
     [InlineData("Latest: A.J. Green injured: High ankle sprain. Board news is worth reading.", "Latest: A.J. Green injured: High ankle sprain.")]
     [InlineData("Kelly Oubre Jr. is hurt. He is back soon.", "Kelly Oubre Jr. is hurt.")]
