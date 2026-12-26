@@ -210,6 +210,10 @@ public sealed class Choreography
     /// <summary>Run 284 (V2): the offence ran the floor at the start of this trip (after a stop, or a fast side after a
     /// make); a slow side walks it up instead.</summary>
     public bool Pushed { get; set; }
+    /// <summary>Run 553 (MV1): the plan of a drive and kick-out, or null for any other trip; and how many random draws the trip took once it
+    /// was chosen (0 up to the shot and its rebound; a second chance still draws).</summary>
+    public DriveKick? Plan { get; set; }
+    public int Dice { get; set; }
     /// <summary>Run 284 (V2): the half-court action actually drawn (a tag from <see cref="PossessionChoreographer.ActionsOf"/>), or
     /// null when the trip had no time for a set.</summary>
     public string? SetAction { get; set; }
@@ -275,6 +279,9 @@ public sealed class Choreography
     /// transition and the get-back (17). The rest run at <see cref="TopSpeed"/> (12 in the half court) or, for a key the
     /// play needs, <see cref="Motion.HardRun"/>.</summary>
     public Dictionary<(int Slot, double T), double> KeyCaps { get; } = new();
+    /// <summary>Run 553 (MV1): how fast he picks up speed for a key (ft/s²), by its time, from his own abilities; without one,
+    /// <see cref="Motion.Accel"/>.</summary>
+    public Dictionary<(int Slot, double T), double> KeyQuick { get; } = new();
     /// <summary>Run 291 (B2): who guards whom over time (defender k, slot defence base + k, guards the offence's slot
     /// offence base + G[k]), so the view can turn each defender to his man and the ball.</summary>
     public List<(double T, int[] G)> Guards { get; } = new();
@@ -311,12 +318,18 @@ public sealed class Choreography
         BakePaths();
     }
 
+    /// <summary>Run 553: forget the baked paths (they were read while the trip was still being written).</summary>
+    public void Unbake() => Paths = null;
+
     private void BakePaths() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
         Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null,
         FollowKeys, ChopKeys,
         CarryKeys.Select(ck => (ck.Slot, Tracks[ck.Slot].FindIndex(k => Math.Abs(k.T - ck.T) < 1e-9))).Where(ck => ck.Item2 >= 0).ToHashSet(),
-        KeyCaps.Select(kc => (Key: (kc.Key.Slot, Tracks[kc.Key.Slot].FindIndex(k => Math.Abs(k.T - kc.Key.T) < 1e-9)), kc.Value))
-            .Where(kc => kc.Key.Item2 >= 0).GroupBy(kc => kc.Key).ToDictionary(g => g.Key, g => g.Min(x => x.Value)));
+        ByKey(KeyCaps), KeyQuick.Count == 0 ? null : ByKey(KeyQuick));
+
+    private Dictionary<(int Slot, int Key), double> ByKey(Dictionary<(int Slot, double T), double> at) =>
+        at.Select(kc => (Key: (kc.Key.Slot, Tracks[kc.Key.Slot].FindIndex(k => Math.Abs(k.T - kc.Key.T) < 1e-9)), kc.Value))
+            .Where(kc => kc.Key.Item2 >= 0).GroupBy(kc => kc.Key).ToDictionary(g => g.Key, g => g.Min(x => x.Value));
 
     /// <summary>Run 290 (B1; review): a trip carries the last one's speeds only when the ball changed hands in live play
     /// (after a stop or a make) with no stoppage said first (a timeout, a change): a new period, a dead ball or a timeout
@@ -630,7 +643,7 @@ public static class PossessionChoreographer
 
     public static Choreography Build(PossessionInput input)
     {
-        var rng = new Random(unchecked((int)(Mix(input.Seed) ^ (ulong)(input.Index * 0x9E3779B1L))));
+        var rng = new Dice(unchecked((int)(Mix(input.Seed) ^ (ulong)(input.Index * 0x9E3779B1L))));
         var ev = input.Events;
         var firstBall = ev.FirstOrDefault(e => e.Kind != PlayKind.PeriodEnd);
         bool homeOff = firstBall?.HomeOffense ?? input.HomeBallIfNoEvents;
@@ -652,6 +665,8 @@ public static class PossessionChoreographer
         var calls = CallNames.For(named);
         string N(Player? p) => calls.Of(p);
         var c = new Choreography { Input = input, Players = players, HomeOffense = homeOff };
+        DriveKick? dk = null; bool mayDrive = false;   // run 553 (MV1): the drive and kick-out, planned whole (see DriveKick); no dice in it
+        double Jig(double r) => mayDrive ? 0 : J(rng, r);
         int Slot(Player? p) => p == null ? -1 : Array.IndexOf(players, p);
         int offBase = homeOff ? 0 : 5, defBase = homeOff ? 5 : 0;
         double bx = homeOff ? RimRight : RimLeft;
@@ -742,6 +757,8 @@ public static class PossessionChoreographer
         var windows = new List<(double A, double B, bool Full)>();
         // Run 304 (note A): the transition's get-back, guarded (see `GetBack`).
         var backs = new List<(double A, double B, Spot[] Back)>();
+        double guardingAt = -1;   // run 553: the moment the guarding pass is drawing
+        double dkFrom = 0;   // run 553: when the drive and kick-out starts
         var locks = new List<(int Slot, double From, double To)>();
         void Shade(int slot, double t0, double t1, Spot to, double cap = 0)
         {
@@ -790,10 +807,10 @@ public static class PossessionChoreographer
         {
             Spot[] sp = set switch
             {
-                OffensiveSystem.PaceAndSpace => new[] { S(25, 25 + J(rng, 2)), S(18, 7 + J(rng, 1)), S(3, 47.2), S(18, 43 + J(rng, 1)), S(3, 34) },
-                OffensiveSystem.Motion => new[] { S(23, 25 + J(rng, 2)), S(20, 6 + J(rng, 2)), S(20, 44 + J(rng, 2)), S(14, 16 + J(rng, 1)), S(14, 34 + J(rng, 1)) },
-                OffensiveSystem.PostCentric => new[] { S(23, 25 + J(rng, 3)), S(19, 7 + J(rng, 2)), S(19, 43 + J(rng, 2)), S(15, 34 + J(rng, 2)), S(9, 20) },
-                _ => new[] { S(23, 25 + J(rng, 3)), S(19, 7 + J(rng, 2)), S(19, 43 + J(rng, 2)), S(13, 18 + J(rng, 2)), S(4, 32 + J(rng, 2)) },
+                OffensiveSystem.PaceAndSpace => new[] { S(25, 25 + Jig(2)), S(18, 7 + Jig(1)), S(3, 47.2), S(18, 43 + Jig(1)), S(3, 34) },
+                OffensiveSystem.Motion => new[] { S(23, 25 + Jig(2)), S(20, 6 + Jig(2)), S(20, 44 + Jig(2)), S(14, 16 + Jig(1)), S(14, 34 + Jig(1)) },
+                OffensiveSystem.PostCentric => new[] { S(23, 25 + Jig(3)), S(19, 7 + Jig(2)), S(19, 43 + Jig(2)), S(15, 34 + Jig(2)), S(9, 20) },
+                _ => new[] { S(23, 25 + Jig(3)), S(19, 7 + Jig(2)), S(19, 43 + Jig(2)), S(13, 18 + Jig(2)), S(4, 32 + Jig(2)) },
             };
             for (int k = 1; k < 5; k++)
             {
@@ -827,7 +844,8 @@ public static class PossessionChoreographer
         Spot DefSpotAt(int k, Spot ball, Func<int, Spot> at, int[] g, bool fullCourt)
         {
             // M3: the double comes from the defender nearest their best scorer (not his own man's).
-            if (doubling && k == helper && star >= 0 && !fullCourt)
+            // Run 553 (review): the double lets go as a drive and kick goes at the rim, and he gets back to his own man.
+            if (doubling && k == helper && star >= 0 && !fullCourt && !(dk != null && guardingAt >= dk.DriveAt - 0.3))
             {
                 var sp = at(star);
                 return Spot.Lerp(sp, rim, 0.12).Clamp() with { Y = Math.Clamp(sp.Y + (sp.Y < 25 ? 2.2 : -2.2), 0.8, 49.2) };
@@ -843,6 +861,8 @@ public static class PossessionChoreographer
                 // the rim (2.5 / 4.2 / 5.8 / 7.9 ft inside 15 / 15–23 / 23–30 / beyond 30) and shrinks with aggression
                 // (× 1.25 − 0.5 × aggression); a press picks him up tight.
                 double gap = fullCourt ? 2.5 : OnBallGap(man.DistanceTo(rim)) * (1.25 - 0.5 * agg);
+                // Run 553 (MV1): a shooter pulls his man up to him; a man who can't shoot is given room.
+                if (dk != null) gap *= 1 - 0.18 * DriveKick.Of(players[offBase + g[k]], Attr.ThreePoint, Attr.ShotCreation);
                 if (scheme == DefensiveScheme.SwitchEverything) gap *= 0.9;
                 s = Toward(man, rim, Math.Min(gap, man.DistanceTo(rim) * 0.5));
             }
@@ -862,7 +882,9 @@ public static class PossessionChoreographer
                     // One pass away. Run 379 (SportVU: 6.3 ft off, 4.9 inside; level with him or above about 10% of the
                     // time): a step inside him, a little towards the ball; denial only at aggression 70+, and then only
                     // on some trips (10% at 70, 40% at 100: the trip's own draw).
-                    bool deny = agg >= 0.7 && Mix(input.Seed ^ (ulong)(input.Index * 7919 + k * 104729 + 3)) % 100 < (ulong)Math.Round((agg - 0.6) * 100);
+                    // Run 553 (MV1): on a drive and kick he denies when he is good enough to stay in front of this man, not on a draw.
+                    bool deny = dk != null ? agg >= 0.7 && DriveKick.Of(players[defBase + k], Attr.PerimeterDefense) + (agg - 0.7) * 2 > DriveKick.Of(players[offBase + g[k]], Attr.OffBallMovement) + 0.3
+                        : agg >= 0.7 && Mix(input.Seed ^ (ulong)(input.Index * 7919 + k * 104729 + 3)) % 100 < (ulong)Math.Round((agg - 0.6) * 100);
                     s = deny ? Spot.Lerp(Spot.Lerp(man, ball, 0.22), rim, 0.1)
                         : Spot.Lerp(Toward(man, rim, Math.Min(5 * (1.15 - 0.3 * agg), man.DistanceTo(rim) * 0.45)), ball, 0.08);
                 }
@@ -1179,6 +1201,9 @@ public static class PossessionChoreographer
         walk = Math.Max(walk + lead, t);
         // Review (run 186): with notes said first (changes at a break), the period-start line still gets its own beat.
         if (input.How == PossessionStart.PeriodStart) walk = Math.Max(walk, lead + NoteTime * (said.Count + 1));
+        // Run 553 (MV1): this trip may run the drive and kick-out, so nothing in it is drawn at random from here on.
+        mayDrive = set == OffensiveSystem.PaceAndSpace && c.Variant % 3 == 0 && called == null && !hurried && !transition && !lastTrip;
+        if (mayDrive) rng.Count = 0;
         var spots = OffSpots();
         if (firstBall != null && D > 0.5 && !lastTrip)
         {
@@ -1248,6 +1273,7 @@ public static class PossessionChoreographer
         bool firstChance = true;
         bool inFreeThrows = false;
         int passesSaid = 0;   // K25: the first pass of a possession is called, the second folds, the rest go unsaid
+        Spot shotFrom = rim;   // run 553: where the last shot was taken
         Spot? landed = null;   // run 295: where an airball came down (its rebound starts there)
         double? releaseAt = null;   // D91 C (run 412): when the last shot from the field left his hand (the clock runs on from there)
         double? rimAt = null;       // D91 C: when a missed last free throw came off the rim (the clock starts there)
@@ -1257,7 +1283,7 @@ public static class PossessionChoreographer
         // or a sideline) is a presentation pick from the seed and the possession, never the engine's stream.
         void OutOfPlay(double at, Spot from)
         {
-            bool baseline = Mix(input.Seed ^ (ulong)(input.Index * 53 + 11)) % 3 == 0;
+            bool baseline = dk != null ? Math.Abs(shotFrom.Y - 25) < 12 : Mix(input.Seed ^ (ulong)(input.Index * 53 + 11)) % 3 == 0;   // run 553: a shot from straight on runs long
             var to = baseline ? new Spot(bx > 47 ? 93.8 : 0.2, Math.Clamp(from.Y + (from.Y < 25 ? -6 : 6), 3, 47))
                 : new Spot(from.X + o * 8, from.Y < 25 ? 0.2 : 49.8);
             c.Ball.Add(new BallSegment(at, at + OutTime, BallMode.Loose, -1, -1, from, to, 0.6));
@@ -1322,6 +1348,17 @@ public static class PossessionChoreographer
                     c.ClockPoints.Add((shootAt, evClock));
                     clockNow = evClock;
                     t = shootAt; releaseAt = shootAt;
+                    firstChance = false;
+                    handler = target;
+                    goto played;
+                }
+                if (firstChance && mayDrive && PlanDrive(e, target, assister, setStart, setEnd) is { } plan)
+                {
+                    dk = plan; c.Plan = plan;
+                    t = RunDrive(plan, e, target, assister, setStart);
+                    c.ClockPoints.Add((t, evClock));
+                    clockNow = evClock;
+                    releaseAt = e.Kind == PlayKind.Shot ? t : null;
                     firstChance = false;
                     handler = target;
                     goto played;
@@ -1502,11 +1539,12 @@ public static class PossessionChoreographer
                         bool three = e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree;
                         c.Lines.Add(new(t, c.Heave && i == firstAt ? $"{N(e.Actor)} throws one up from {HeavePlace(cur[target].DistanceTo(rim))}..." : three ? Vary(input.Index / 2, $"{N(e.Actor)} rises for three...", $"{N(e.Actor)} lets it go from deep...", $"{N(e.Actor)} for three...") : e.Zone == ShotZone.Rim ? $"{N(e.Actor)} goes up at the rim..." : $"{N(e.Actor)} pulls up from {(e.Zone == ShotZone.LongMid ? "the elbow" : "short range")}...", false));
                         c.Flashes.Add(new Flash(t, FlashKind.Shot, target, homeOff, e.Actor));
+                        shotFrom = cur[target];
                         if (e.Blocked)
                         {
                             int bl = Slot(e.Other);
                             if (bl >= 0) Go(bl, t - 0.8, t + 0.2, Spot.Lerp(cur[target], rim, 0.15));
-                            var deflect = Spot.Lerp(cur[target], rim, 0.3) with { Y = cur[target].Y + J(rng, 6) };
+                            var deflect = Spot.Lerp(cur[target], rim, 0.3) with { Y = cur[target].Y + (dk != null ? (cur[target].Y < 25 ? -4 : 4) : J(rng, 6)) };
                             c.Ball.Add(new BallSegment(t, t + 0.3, BallMode.Shot, target, -1, default, Spot.Lerp(cur[target], rim, 0.15), 1.5));
                             c.Ball.Add(new BallSegment(t + 0.3, t + 0.9, BallMode.Loose, -1, -1, Spot.Lerp(cur[target], rim, 0.15), deflect.Clamp(), 0.8));
                             c.Bursts.Add(new Burst(t + 0.3, Spot.Lerp(cur[target], rim, 0.15), false));
@@ -1549,7 +1587,7 @@ public static class PossessionChoreographer
                                 string who = N(e.Actor).ToUpperInvariant();
                                 c.Lines.Add(new(t, $"{who}{(hornCall ? " AT THE BUZZER" : "")}! {(heave ? $"It's good from {HeavePlace(cur[target].DistanceTo(rim))}" : three ? $"The {(e.Zone == ShotZone.CornerThree ? "corner " : "")}three is good" : e.Zone == ShotZone.Rim ? (Choreography.IsDunk(e) ? "He throws it down" : "He finishes at the rim") : "The jumper is good")}. {ScoreLine(input, e.HomeScore, e.AwayScore)}", true));
                                 c.Key = true;
-                                c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, rim, new Spot(bx + o * 2, 25 + J(rng, 3)), 0.3));
+                                c.Ball.Add(new BallSegment(t, t + 0.5, BallMode.Loose, -1, -1, rim, new Spot(bx + o * 2, 25 + (dk != null ? Math.Clamp((25 - cur[target].Y) * 0.1, -2.5, 2.5) : J(rng, 3))), 0.3));
                                 c.Next = PossessionStart.AfterMake;
                             }
                             else
@@ -1567,7 +1605,7 @@ public static class PossessionChoreographer
                     }
                     case PlayKind.Turnover:
                     {
-                        var outSpot = new Spot(cur[target].X + J(rng, 3), cur[target].Y < 25 ? 0.2 : 49.8);
+                        var outSpot = new Spot(cur[target].X + (dk != null ? 0 : J(rng, 3)), cur[target].Y < 25 ? 0.2 : 49.8);
                         c.Ball.Add(new BallSegment(t, t + 0.6, BallMode.Loose, target, -1, cur[target], outSpot, 0.5));
                         c.Lines.Add(CrunchCalls.Turnover(input, e, N(e.Actor)) is { } lost ? new(t, lost, true)
                             : new(t, $"{N(e.Actor)} turns it over. {(e.Home ? input.AwayName : input.HomeName)} ball", false));
@@ -1623,7 +1661,10 @@ public static class PossessionChoreographer
                     }
                     releaseAt = null;
                     int r = Slot(e.Actor);
-                    double dd = 3 + rng.NextDouble() * 4, jj = J(rng, 7);
+                    // Run 553 (MV1): on a drive and kick the bounce comes from the shot: the further out it was taken, the longer it
+                    // comes off, and to the far side of the rim from the shooter.
+                    double dd = dk != null ? Math.Clamp(2.5 + 0.17 * shotFrom.DistanceTo(rim), 3, 7) : 3 + rng.NextDouble() * 4;
+                    double jj = dk != null ? Math.Clamp((25 - shotFrom.Y) * 0.3, -6, 6) : J(rng, 7);
                     var at = new Spot(bx + o * dd, 25 + jj).Clamp();
                     // Run 285 (V3): the ball comes off towards the side the rebounder is on (it could land 15 ft from him
                     // with 0.9 s to get there), and he goes for it as the shot comes down.
@@ -1737,7 +1778,7 @@ public static class PossessionChoreographer
                         {
                             if (k == sh) continue;
                             if (li < 4 && (k / 5 != shooterSide || li >= 2)) Drift(k, t, t + LineUpTime, lane[li++]);
-                            else Drift(k, t, t + LineUpTime, S(28 + J(rng, 2), 25 + J(rng, 14)));
+                            else Drift(k, t, t + LineUpTime, dk != null ? S(28, 11 + 7 * (k % 5)) : S(28 + J(rng, 2), 25 + J(rng, 14)));
                         }
                         // Review: a college bonus trip may be a one-and-one, whose length would tell the result before the shot:
                         // only the first shot is counted on there.
@@ -1858,16 +1899,165 @@ public static class PossessionChoreographer
         if (input.LateAndClose) c.Key = true;
         // M5: a possession that opens with a call (a run, a lead change, a milestone) is watched at Key moments too.
         if (input.Calls.Count > 0) c.Key = true;
+        // Run 553 (MV1): on a drive and kick the defence reacts to where the men really are, so their runs are worked out first.
+        if (dk != null) c.Bake();
         // Run 285 (V3): the defence's keys through the bring-up and the sets, from where the play actually is.
         Guarding();
         // K25's leftover (run 237): the commentary hears the crowd, from the same moments and rules as its sounds.
         CrowdCalls.AddLines(c);
         // Run 283: the markers run the keys at believable speeds, keeping their spacing.
         c.Bake();
+        if (dk != null) c.Dice = rng.Count;
         // The commentary reads in time order (the set's lines are written before the passes', at earlier times).
         var sorted = c.Lines.OrderBy(l => l.T).ToList();
         c.Lines.Clear(); c.Lines.AddRange(sorted);
         return c;
+
+        // Run 553 (MV1): the drive and kick-out (see DriveKick). The plan is in the basket's own frame; here it becomes keys.
+        DriveKick? PlanDrive(PlayEvent e, int target, int assister, double setStart, double setEnd)
+        {
+            int from = c.Ball.Count > 0 && c.Ball[^1].Mode == BallMode.Held ? c.Ball[^1].Holder : handler;
+            if (from < 0 || from / 5 != offBase / 5) from = handler;
+            var men = Enumerable.Range(offBase, 5).ToList();
+            return DriveKick.Plan(new DriveKick.Ask(men.Select(m => players[m]).ToList(), men.Select(m => players[DefOf(m)]).ToList(),
+                men.Select(m => new Spot((cur[m].X - bx) * o, cur[m].Y)).ToList(), men.Select(RoleAt).ToList(),
+                from - offBase, target - offBase, assister < 0 ? -1 : assister - offBase, e, setStart, setEnd, threes));
+        }
+
+        // How far behind the play defender k is at a moment: his own reading of it, and the man on the driver further once he is beaten.
+        double Behind(int k, double at)
+        {
+            double late = DriveKick.Late(players[defBase + k]);
+            if (guard[k] != dk!.Driver) return late;
+            double beaten = 0.12 + 0.3 * Math.Max(0, dk.Beat);
+            return late + beaten * Math.Clamp((at - dk.DriveAt) / 0.5, 0, 1) * Math.Clamp((dk.DriveEnd + 0.9 - at) / 0.6, 0, 1);
+        }
+
+        double RunDrive(DriveKick d, PlayEvent e, int target, int assister, double w0)
+        {
+            Spot F(Spot p) => new Spot(bx + o * p.X, p.Y).Clamp();
+            int driver = offBase + d.Driver;
+            var ends = Enumerable.Range(0, 10).Select(s => cur[s]).ToArray();
+            dkFrom = w0;
+            c.SetAction = "drive-kick"; Act(w0, c.SetAction, driver); Act(w0, "four-out", -1);
+            c.Call = PlayCalls.Name(c.SetAction);
+            c.CallFrom = Math.Max(lead, w0 - CallLead); c.CallTo = d.DriveEnd + CallHold;
+            string who = N(players[driver]);
+            c.Lines.Add(new(w0 + 0.05, Vary(input.Index, $"{offName} spread the floor, four out", $"Four out for {offName}, {N(players[c.Ball[^1].Holder >= 0 ? c.Ball[^1].Holder : driver])} up top",
+                $"{offName} space it out for {who}", $"{offName} spaced around {who}", $"Shooters in the corners for {offName}", $"{who} with room to work, four out"), false));
+            foreach (var mv in d.Moves)
+            {
+                int s = offBase + mv.Man;
+                Go(s, mv.T0, mv.T1, F(mv.To), mv.Hard, mv.Cap);
+                c.KeyQuick[(s, c.Tracks[s][^1].T)] = DriveKick.FirstStep(players[s], mv.Burst);
+            }
+            // The ball: held between the passes.
+            int has = c.Ball[^1] is { Mode: BallMode.Held, Holder: >= 0 } hb ? hb.Holder : handler;
+            double lastPass = -1, flight = 0;
+            for (int x = 0; x < d.Passes.Count; x++)
+            {
+                var pass = d.Passes[x];
+                int to = offBase + pass.To;
+                bool last = x == d.Passes.Count - 1;
+                c.Ball.Add(new BallSegment(LastEnd(c), pass.T, BallMode.Held, has, -1, default, default, 0));
+                if (d.End == DriveKick.Finish.PickedOff && last)
+                {
+                    // The thief steps into the lane.
+                    int st = Slot(e.Actor);
+                    var mid = Spot.Lerp(F(d.Deep), cur[to], 0.55);
+                    if (st >= 0) { Go(st, pass.T - 0.6, d.PlayAt, mid); locks.Add((st, pass.T - 0.6, double.MaxValue)); }
+                    c.Ball.Add(new BallSegment(pass.T, d.PlayAt, BallMode.Pass, has, st, cur[has], mid, 0.1));
+                    break;
+                }
+                c.Ball.Add(new BallSegment(pass.T, pass.T + pass.Fly, BallMode.Pass, has, to, default, default, 0.25));
+                bool off = pass.T >= d.DriveEnd - 1e-6;
+                if (off && last && assister >= 0) c.Lines.Add(new(pass.T, $"{N(players[has])} finds {N(players[to])} {Where(e.Zone)}", false));
+                else if (off && d.End is DriveKick.Finish.Dump or DriveKick.Finish.Cut) c.Lines.Add(new(pass.T, Vary(input.Index / 2, $"{N(players[has])} drops it off to {N(players[to])}", $"{N(players[has])} slips it to {N(players[to])} inside"), false));
+                else if (off) c.Lines.Add(new(pass.T, Vary(input.Index / 2, $"{N(players[has])} kicks it out to {N(players[to])}", $"Out to {N(players[to])}"), false));
+                else if (PassCall(passesSaid++, input.Index, N(players[has]), N(players[to]), offName) is { } call) c.Lines.Add(new(pass.T, call, false));
+                has = to; lastPass = pass.T; flight = pass.Fly;
+                if (off) Act(pass.T, "kick", to);
+            }
+            Act(d.DriveAt, "drive", driver);
+            c.Lines.Add(new(d.DriveAt, d.End == DriveKick.Finish.Own
+                ? Vary(input.Index / 2, $"{who} drives to the basket", $"{who} puts it on the floor and goes", $"{who} gets downhill")
+                : Vary(input.Index / 2, $"{who} attacks the gap", $"{who} beats his man off the dribble", $"{who} looks to get to the rim"), false));
+            double playAt = d.PlayAt;
+            var shot = e.Kind == PlayKind.Shot ? F(d.Shot) : cur[target];
+            if (e.Kind == PlayKind.Shot)
+            {
+                // The shot waits for its shooter: when he is really there, by the run he is drawn with (the clock keeps time).
+                c.Bake();
+                double there = playAt;
+                // Review (run 553): on his spot and set, for a jumper (they went up at a run, some of them from inside the line).
+                bool Set(double at) => c.PositionOf(target, at).DistanceTo(shot) <= (e.Zone == ShotZone.Rim ? 1.2 : 0.6)
+                    && (e.Zone == ShotZone.Rim || c.VelocityOf(target, at) is var v && v.X * v.X + v.Y * v.Y < 16);
+                while (there < playAt + 2.5 && !Set(there)) there += Motion.Step;
+                playAt = there;
+                c.Unbake();
+            }
+            // His spot is a key up to the release (H453).
+            if (e.Kind == PlayKind.Shot && c.Tracks[target] is { } sk && sk[^1].T < playAt - 0.1)
+            {
+                sk.Add((playAt - 0.05, shot)); c.HardKeys.Add((target, sk.Count - 1));
+                c.KeyCaps[(target, sk[^1].T)] = DriveKick.Burst(players[target]);
+            }
+
+            // The defence. The man on the driver trails him; one man steps in; the engine's own defender gets to the shot, as close as the
+            // engine says he was.
+            var locked = new HashSet<int>();
+            bool zone = Engine.Tactics.IsZone(scheme) && scheme != DefensiveScheme.MatchUpZone;
+            double open = DriveKick.Openness(e), asked = -1;
+            int own = Array.IndexOf(guard, d.Driver) + defBase;
+            int by = Slot(e.Defender); if (by < defBase || by >= defBase + 5) by = -1;
+            if (e.Kind == PlayKind.Shot && target != driver)
+            {
+                bool close = e.Zone == ShotZone.Rim;
+                // Where each defender will be as the ball is kicked: in his part of the zone, or by his man.
+                Spot Then(int s) => zone ? ZoneSpot(s - defBase, F(d.Deep), scheme == DefensiveScheme.Zone23) : c.PositionOf(offBase + guard[s - defBase], d.DriveEnd);
+                int his = zone ? Enumerable.Range(defBase, 5).Where(s => s != own).OrderBy(s => Then(s).DistanceTo(shot)).ThenBy(s => s).First() : DefOf(target);
+                double room = close ? 1.9 + 2.6 * open : Math.Max(2.4, 3.1 + 5.8 * open + (CloseoutShort(aggression) - CloseoutShort(50)) * 0.8);
+                // The engine's own defender takes the shot if he is near enough to get there; else the man who is (review: he was sent from
+                // across the floor and the shooter was left alone).
+                int closer = by >= 0 && by != own && (by == his || Then(by).DistanceTo(shot) < room + 4) ? by : his;
+                // Who stops the ball: the shooter's man when the shot was open (that is why it was), else the lowest man free.
+                int helper = open > 0.35 ? his : Enumerable.Range(defBase, 5).Where(s => s != own && s != closer).OrderBy(s => cur[offBase + guard[s - defBase]].DistanceTo(rim)).ThenBy(s => s).First();
+                var deep = F(d.Deep);
+                var stop = Toward(deep, rim, Math.Min(3.4, deep.DistanceTo(rim) * 0.5));
+                if (!close) asked = room;
+                double see = DriveKick.Late(players[helper]), left = playAt - 0.05 - (d.DriveEnd + see);
+                // He goes only as far as he can still get back from in the time he has.
+                if (helper == closer) { double can = room + 3.5 * Math.Max(0.3, left); if (stop.DistanceTo(shot) > can) stop = Toward(shot, stop, can); }
+                double hFrom = d.DriveAt + see + 0.25;
+                locks.Add((helper, hFrom, d.DriveEnd + see));
+                // He steps in, gets set and holds it until the ball goes (still running, he would fly past the shooter on the way back).
+                double set = Math.Clamp(hFrom + cur[helper].DistanceTo(stop) / 13 + 0.45, hFrom + 0.3, Math.Max(d.DriveEnd - 0.05, hFrom + 0.3));
+                Go(helper, Math.Min(hFrom, c.Tracks[helper][^1].T), set, stop);
+                Go(helper, set, Math.Max(set + 0.05, d.DriveEnd + see), stop);
+                Act(hFrom, "help", helper);
+                double leave = lastPass + DriveKick.Late(players[closer]);
+                if (close)
+                {
+                    var beside = Toward(shot, rim, Math.Min(1.2, shot.DistanceTo(rim) * 0.5));
+                    Sprint(closer, leave, playAt - 0.02, beside with { Y = beside.Y + (cur[closer].Y < beside.Y ? -room : room) });
+                    c.Contests.Add((closer, playAt - 0.3, playAt + 0.4));
+                    Act(leave, "contest", closer);
+                    locked.Add(closer);
+                }
+                else Meet(e, target, shot, assister, leave, lastPass + flight - leave, -1, w0, playAt, locked, closer, room);
+                locked.Add(helper);
+            }
+            else if (e.Kind == PlayKind.Shot)
+                Meet(e, target, shot, assister, -1, 0, d.DriveAt, w0, playAt, locked, e.Zone == ShotZone.Rim ? own : by >= 0 ? by : own, e.Zone == ShotZone.Rim ? -1 : 2.6 + 4.2 * open);
+            else Meet(e, target, shot, assister, -1, 0, d.DriveAt, w0, playAt, locked);
+            foreach (int s in locked) c.KeyQuick[(s, c.Tracks[s][^1].T)] = Math.Max(14, DriveKick.FirstStep(players[s], true));
+            for (int k = 0; k < 5; k++) if (!locked.Contains(defBase + k)) cur[defBase + k] = DefSpot(k, cur[target]);
+            d.Room = asked;
+            windows.Add((w0, playAt - 0.05, false));
+            if (Engine.Tactics.IsZone(scheme)) Act(w0, "zone", -1);
+            if (LastEnd(c) < playAt) c.Ball.Add(new BallSegment(LastEnd(c), playAt, BallMode.Held, has, -1, default, default, 0));
+            return playAt;
+        }
 
         // The set's signature, by system, over [w0, w1]: who screens, cuts, posts up or clears out, and the defence's answer.
         void RunSet(double w0, double w1, int from, int target, bool ownShot)
@@ -2141,7 +2331,7 @@ public static class PossessionChoreographer
         }
 
         // Run 285 (V3, #1362): the shooter's (or fouler's) man meets the play; on a drive the help and the rotation.
-        void Meet(PlayEvent e, int target, Spot shotSpot, int assister, double lastPass, double passTime, double driveAt, double setStart, double playAt, HashSet<int> locked)
+        void Meet(PlayEvent e, int target, Spot shotSpot, int assister, double lastPass, double passTime, double driveAt, double setStart, double playAt, HashSet<int> locked, int closer = -1, double room = -1)
         {
             double agg = aggression / 100.0;
             bool zone = Engine.Tactics.IsZone(scheme) && scheme != DefensiveScheme.MatchUpZone;
@@ -2158,10 +2348,10 @@ public static class PossessionChoreographer
                 return;
             }
             if (e.Kind != PlayKind.Shot) return;
-            int man = zone ? Nearest(shotSpot) : DefOf(target);
+            int man = closer >= 0 ? closer : zone ? Nearest(shotSpot) : DefOf(target);
             // The gap he gives a shooter. Run 379 (#1677, SportVU: the nearest defender at a catch-and-shoot jumper is 6.0
             // ft, p25–p75 4.8–7.6): he pulls up 7.5 − 3.5 × aggression short (about 5.7 at 50; it was 3.6).
-            double gap = CloseoutShort(aggression);
+            double gap = room >= 0 ? room : CloseoutShort(aggression);
             // Review (run 285): any catch-and-shoot (a miss has no assister, but the ball still came to him).
             if (lastPass >= 0 && e.Zone != ShotZone.Rim)
             {
@@ -2261,10 +2451,13 @@ public static class PossessionChoreographer
                     var raw = new List<(double T, Spot P)>();
                     foreach (var at in times)
                     {
+                        // Run 553 (MV1): on a drive and kick he sees the play a beat late.
+                        guardingAt = at;
+                        double see = back == null && dk != null && at >= dkFrom ? Math.Max(a, at - Behind(k, at)) : at;
                         if (locks.Any(l => l.Slot == slot && at >= l.From - 0.05 && at <= l.To)) continue;
                         if (anchors.Any(x => at >= x - 0.9 && at <= x + 0.4)) continue;
                         raw.Add((at, back != null ? GetBack(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), back[k], (at - a) / Math.Max(0.1, b - a))
-                            : DefSpotAt(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), full)));
+                            : DefSpotAt(k, BallPos(see), s => c.PositionOf(s, see), GuardAt(at), full)));
                     }
                     for (int r = 0; r < raw.Count; r++)
                     {
@@ -2572,6 +2765,14 @@ public static class PossessionChoreographer
         double dx = to.X - from.X, dy = to.Y - from.Y, len = Math.Sqrt(dx * dx + dy * dy);
         if (len < 1e-6) return to;
         return new Spot(from.X + dx / len * dist, from.Y + dy / len * dist).Clamp();
+    }
+
+    /// <summary>Run 553 (MV1): the picture's own generator, which counts what is drawn from it, so a test can say a play has none.</summary>
+    private sealed class Dice(int seed) : Random(seed)
+    {
+        public int Count;
+        public override double NextDouble() { Count++; return base.NextDouble(); }
+        public override int Next(int max) { Count++; return base.Next(max); }
     }
 
     private static double J(Random rng, double r) => (rng.NextDouble() * 2 - 1) * r;

@@ -33,6 +33,10 @@ public sealed record PlayEvent(int Period, double Clock, PlayKind Kind, bool Hom
     /// <summary>Run 357: who guarded a shot from the field (recorded only: the engine had already picked him), or null.</summary>
     public Player? Defender { get; init; }
 
+    /// <summary>Run 553 (MV1): how hard a shot from the field was contested, on the 1–20 attribute scale (about 11 is average, less is
+    /// more open). Recorded only: the engine had already used it, so nothing is drawn and no result moves. Null: not a shot.</summary>
+    public double? Contest { get; init; }
+
     /// <summary>The side with the ball when the play happened: the actor's side for a shot, free throw, turnover or
     /// offensive rebound; the other side for a steal, defensive rebound or foul (the actor defended).</summary>
     public bool HomeOffense => Kind is PlayKind.Steal or PlayKind.DefensiveRebound or PlayKind.Foul ? !Home : Home;
