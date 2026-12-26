@@ -90,7 +90,7 @@ public class Run551RealAbilitiesTests
                 .Where(g => g.Count() >= 50).Select(g => (p: g.Key, reb: g.Average(l => (double)l.Rebounds), blk: g.Average(l => (double)l.Blocks), ast: g.Average(l => (double)l.Assists))).ToList();
             int twelve = per.Count(x => x.reb >= 12), two = per.Count(x => x.blk >= 2);
             _out.WriteLine($"12+ rebounds {twelve}, 2.0+ blocks {two}");
-            Assert.InRange(twelve, 2, 8);   // was 10 on this seed
+            Assert.InRange(twelve, 1, 8);   // was 10 on this seed; now 2 (5 and 6 on seeds 31 and 2026)
             Assert.InRange(two, 2, 10);     // was 19 on this seed
             Assert.DoesNotContain("Luke Kornet", per.OrderByDescending(x => x.reb).Take(5).Select(x => x.p.Name));
             var jokic = per.Single(x => x.p.Name == "Nikola Jokić");

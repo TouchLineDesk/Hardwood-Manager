@@ -384,7 +384,7 @@ public static class RealPlayers
     }
 
     /// <summary>Run 551: minutes of a typical man of his position mixed into his assist, rebound and block rates, and free
-    /// throws at his generated rating mixed into his percentage. Lighter than the 600 minutes the other ratings use: a season is enough.</summary>
+    /// throws at his generated rating (already nudged by his percentage) mixed into his percentage. Lighter than the 600 minutes the other ratings use: a season is enough.</summary>
     public const double RatePriorMinutes = 250, FreeThrowPrior = 50;
     /// <summary>Run 551: how fast that typical man's rates fall with ability below CA <see cref="DefenceReferenceCa"/>.</summary>
     public const double PriorLevelPower = 1.25;
