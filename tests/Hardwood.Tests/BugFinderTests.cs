@@ -347,7 +347,8 @@ public class BugFinderTests
             string? first = label switch { "Apply lineup" => "PickersToggle", _ => null };
             var opener = first == null ? null : window.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(x => x.Name == first && x.IsEffectivelyVisible);
             if (opener != null) { Click(opener); bf.Settle(); }
-            var b = Find(window, label);
+            // Hunt 112: a narrow page calls the tick box "Breaks" (run 547), so it is found by its name.
+            var b = label == "Stop at breaks" ? Named(window, "BreaksBox") : Find(window, label);
             if (b == null) { bf.Add("dead end", "Live game", $"no \"{label}\" button mid-game"); continue; }
             try { Click(b); bf.Settle(); } catch (Exception ex) { bf.Add("crash", "Live game", $"\"{label}\": {(ex.InnerException ?? ex).Message}", true); }
             if (opener != null) { Click(opener); bf.Settle(); }
@@ -482,6 +483,7 @@ public class BugFinderTests
                 if (name == "DockTimeout") { if (!live.TimeoutWaiting) bf.Add("no feedback", "Live game", "Timeout did nothing", true); continue; }
                 if (!live.QuickOpen) { bf.Add("no feedback", "Live game", $"{name} opened nothing", true); continue; }
                 bf.Scan("Live game quick control", name);
+                if (name is "DockCallPlay" or "DockOffence") bf.Tour($"Quick {name}", "live game quick control");   // hunt 112
                 // Two steps at most: the first choice that can be taken each time.
                 for (int step = 0; step < 2 && live.QuickOpen; step++)
                 {
