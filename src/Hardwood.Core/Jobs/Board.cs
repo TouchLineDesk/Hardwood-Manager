@@ -378,6 +378,10 @@ public static class Board
             _ => "missed March Madness",
         };
         // H70: a tier-2 division winner goes up only by winning the promotion playoff (run 102).
+        // K99 (run 554): a division win counts as a playoff round won for the judging (#319), but no round was: tier 2's winners don't even
+        // play their league's playoffs. The result says what happened.
+        if (wonDivision && !ctx.IsNabl && achieved <= SeasonGoal.SecondRound && ctx.PyramidLevel is >= 2 and <= 5)
+            return goingUp ?? true ? "won your division and go up" : "won your division but lost the promotion playoff";
         string won = !wonDivision ? "" : goingUp ?? true ? "won your division and go up; " : "won your division but lost the promotion playoff; ";
         // H226 (run 228): a pyramid champion who didn't win its division stays down; the review now says why.
         bool staysDown = !wonDivision && !ctx.IsNabl && ctx.PyramidLevel is >= 2 and <= 4 && ctx.DivisionFormat;
@@ -490,6 +494,15 @@ public static class Board
             string div = $"the {team.Division} division";
             e.SurviveNote = (promoted ? "newly promoted: " : "")
                 + (ctx.IsNabl && promotionPlayoff ? $"finish above last in {div}, or win the promotion playoff to keep your place" : $"finish above last in {div}");
+        }
+        // K99 (run 554): in tier 2 the division winners play the promotion playoff instead of the league's own, so "win the championship"
+        // and "reach the Finals" could only be met by not finishing first: Maine, 36-14 and first, read "disappointed". The best squads are
+        // asked to go up instead; the win target stays as it was.
+        if (tier2Playoff && ctx.PyramidLevel == 2 && ctx.DivisionFormat && e is { Survive: false, PromoteNote: null, Goal: >= SeasonGoal.Finals })
+        {
+            e.Goal = SeasonGoal.SecondRound;
+            e.PromoteNote = $"win the {team.Division} division, then the promotion playoff, and go up to the {Names.Brand.Top}";
+            e.Demands.Remove(Demand.MakePlayoffs);
         }
         return e;
     }
@@ -1820,6 +1833,9 @@ public static class Board
                 : e.Goal == SeasonGoal.Develop && !e.Survive && BetterThanFound() ? $"{owner} is content: {OwnPace()}, but it is better than the {job.HiredWins}-{job.HiredLosses} you took over."
                 : $"{owner} is content: the goal was met, though {OwnPace()}."
                 : winsVsTarget >= 0 || OnThePace() ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
+            // K99 (run 554): first in the division and beaten in the promotion playoff is a near miss, not a "playoff exit".
+            : wonDivision && !up && !relegated && diff < 0 && ctx.PyramidLevel == 2 && job.Confidence > FinalWarningLine
+                ? $"{owner} is proud of the division title and sore about the promotion playoff: the {Names.Brand.Top} was one series away. Go up next season. Board confidence: {job.Confidence:0}/100."
             // H549 (run 417): a season that went backwards says so, whatever the target did.
             : declined && diff < 0
                 ? $"{owner} {(e.Goal == SeasonGoal.Develop ? "wanted to see progress" : "expected more")}, and the program went backwards: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."

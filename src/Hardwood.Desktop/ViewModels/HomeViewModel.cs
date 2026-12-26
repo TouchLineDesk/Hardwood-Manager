@@ -292,6 +292,8 @@ public sealed partial class HomeViewModel : PageViewModel
             if (s.HumanSeries is { } cur && next.Opponent == (cur.Higher == team ? cur.Lower : cur.Higher) && SeriesTag(s, team) is { } st) GameTag = st + (GameTag.Length > 0 ? " · " + GameTag : "");
             // H845 (run 552): the same outside the NBA ("PO" was all a tier-4 club's first playoff game said).
             else if (s.MyLeagueSeries is { } on && next.Competition == s.HumanLeagueName && next.Stage == on.Round && LeagueSeriesTag(s, team) is { } lt) GameTag = lt + (GameTag.Length > 0 ? " · " + GameTag : "");
+            // H850 (run 554): and the promotion playoff says what it decides.
+            else if (s.MyPromotionTie is { } tie && tie.Opponent == next.Opponent) GameTag = "Promotion playoff · " + tie.Stakes.TrimEnd('.');
             // L2 (run 475, K81): a derby says so, with your record in it.
             if (!s.InCollege && s.DerbyOf(team, opp) is { } derby)
                 GameTag = (GameTag.Length > 0 ? GameTag + " · " : "") + derby.Title + (s.DerbyRecordLine(opp, derby) is { } dl ? $": {dl}" : "");

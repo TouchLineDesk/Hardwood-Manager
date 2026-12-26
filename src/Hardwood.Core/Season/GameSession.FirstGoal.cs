@@ -14,7 +14,8 @@ public sealed partial class GameSession
         var comp = top ? null : world.LeagueOf(team);
         var ctx = top ? LeagueContext.Nabl(league) : comp != null ? LeagueContext.Of(comp) : LeagueContext.College(world.College!, team);
         var e = Board.NextExpectations(ctx, team, league.Season, null, top ? "nabl" : comp?.Key ?? "college", top ? 1 : comp != null ? UsaPyramid.Level(comp.Key) : 0, 0,
-            top && UsaPyramid.PlaysPromotion(world, league), world.Competitions.Any(c => c.Key == UsaPyramid.Tier2));
+            top && UsaPyramid.PlaysPromotion(world, league), world.Competitions.Any(c => c.Key == UsaPyramid.Tier2),
+            tier2Playoff: UsaPyramid.PlaysPromotion(world, league));
         return (e, Board.GoalText(e, ctx));
     }
 }

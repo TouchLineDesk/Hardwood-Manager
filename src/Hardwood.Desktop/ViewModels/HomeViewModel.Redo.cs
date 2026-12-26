@@ -187,10 +187,12 @@ public sealed partial class HomeViewModel
         var e = s.Job.Current;
         // H446 (run 371): a finished season has no pace.
         string pace = e != null && !s.InCollege && s.HiredForNextSeason ? $" · next season's target {e.TargetWins}"   // H834 (run 550)
+            : s.PromotionStillOn != null ? " · the promotion playoff decides it"   // H850 (run 554)
             : s.PlayoffsMeetGoal ? $" · {char.ToLowerInvariant(s.PlayoffsPlace[0])}{s.PlayoffsPlace[1..]}: goal met"   // H845 (run 552)
             : e != null && rec.Games > 0 && !s.InCollege && rec.Games >= s.ContextOf(team).SeasonGames ? $" · {rec.Wins} wins (target {e.TargetWins})"
             : e != null && s.MyJudgedRecord is { Own: true } my && !s.InCollege ? $" · {my.Wins}-{my.Losses} under you (target {e.TargetWins})"   // H265 (run 375)
-            : e != null && rec.Games > 0 && !s.InCollege ? $" · on pace for {(double)rec.Wins / rec.Games * s.ContextOf(team).SeasonGames:0} (target {e.TargetWins})"
+            // H859 (run 554): "on pace for 82" after one win.
+            : e != null && rec.Games >= 5 && !s.InCollege ? $" · on pace for {(double)rec.Wins / rec.Games * s.ContextOf(team).SeasonGames:0} (target {e.TargetWins})"
             : e != null && !s.InCollege ? $" · target {e.TargetWins} wins" : "";
         Tiles.Add(new HomeTile(s.InCollege ? "AD APPROVAL RATING" : "BOARD APPROVAL RATING", $"{conf:0}", B(colour), mood + pace, B(colour),
             s.InCollege ? "Your athletic director's confidence in you, out of 100. The Program page has the goal." : "The owner's confidence in you, out of 100. The Board page has the goal and the verdicts.", PanelLine));
@@ -325,16 +327,19 @@ public sealed partial class HomeViewModel
             Border = border, TitleFg = Ink, Blocks = blocks, Tip = tip, Command = cmd };
     }
 
-    private static string FirstSentence(string text)
+    public static string FirstSentence(string text)
     {
+        // H856 (run 554): "A.J. Green" and "Kelly Oubre Jr. is hurt" don't end a sentence.
         int i = text.IndexOf(". ", StringComparison.Ordinal);
+        while (i > 0 && (char.IsUpper(text[i - 1]) && (i == 1 || !char.IsLetter(text[i - 2])) || text[..i].EndsWith(" Jr", StringComparison.Ordinal) || text[..i].EndsWith(" Sr", StringComparison.Ordinal)))
+            i = text.IndexOf(". ", i + 1, StringComparison.Ordinal);
         return i > 0 && i < 140 ? text[..(i + 1)] : text.Length > 140 ? text[..137] + "…" : text;
     }
 
     /// <summary>The button's verb from the page it opens (the mock-up's "Fix rotation", "Review plan", "Talk to him").</summary>
     public static string ButtonFor(string? page, string key) => page switch
     {
-        "Rotation" => key.StartsWith("hurt") || key.StartsWith("inelig") ? "Fix rotation" : "Rotation",
+        "Rotation" => key.StartsWith("hurt") || key.StartsWith("back-") || key.StartsWith("inelig") ? "Fix rotation" : "Rotation",
         "Tactics" => "Review plan",
         "Squad" => "Talk to him",
         "Inbox" => "Read",

@@ -330,6 +330,7 @@ public sealed partial class GameSession
             list.Add(InCollege ? "National champions" : moved ? "Champions" : $"{(InNabl ? Hardwood.Core.Names.Brand.TopShort : HumanLeagueName)} champions");
         if (!InCollege && ContinentalTitleWon(HumanTeam.Id) is { } c) list.Add($"{c} champions");
         list.AddRange(CupsThisSeason().Select(x => $"{x.Cup} winners"));   // K95 (run 546)
+        if (PromotedTo() is { } up) list.Add($"Promoted to {up}");   // K98 (run 554)
         return list;
     }
 

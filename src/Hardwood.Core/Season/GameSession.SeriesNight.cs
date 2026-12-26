@@ -13,7 +13,7 @@ public sealed partial class GameSession
 {
     /// <summary>K82: a series as it stood before tonight's game, from the home side's view. <see cref="Need"/> is the wins
     /// that take it; <see cref="Title"/> is the competition's last round.</summary>
-    public sealed record SeriesAtTip(string Round, int HomeWins, int AwayWins, int Need, bool Title)
+    public sealed record SeriesAtTip(string Round, int HomeWins, int AwayWins, int Need, bool Title, PromotionPrize? Promotion = null)
     {
         public int Game => HomeWins + AwayWins + 1;
     }
@@ -35,7 +35,8 @@ public sealed partial class GameSession
             int last = w.comp.Season.Series.Count == 0 ? 0 : w.comp.Season.Series.Max(s => s.RoundIndex);
             return new SeriesAtTip(ss.Round, highHome ? ss.HighWins : ss.LowWins, highHome ? ss.LowWins : ss.HighWins, ss.WinsNeeded,
                 ss.RoundIndex >= last && ss.Round.Contains("Final", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Semi", StringComparison.OrdinalIgnoreCase)
-                    && !ss.Round.Contains("Quarter", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Conference", StringComparison.OrdinalIgnoreCase));
+                    && !ss.Round.Contains("Quarter", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Conference", StringComparison.OrdinalIgnoreCase),
+                UsaPyramid.IsPromotion(ss.Round) ? new PromotionPrize($"the {Hardwood.Core.Names.Brand.Top}", Tier2Name, highHome) : null);   // K98 (run 554)
         }
         return null;
     }
@@ -45,15 +46,22 @@ public sealed partial class GameSession
         : hw == aw ? $"the series tied {hw}-{aw}"
         : hw > aw ? $"{home} lead the series {hw}-{aw}" : $"{away} lead the series {aw}-{hw}";
 
-    /// <summary>"the title", or "the series".</summary>
-    private static string Prize(SeriesAtTip s) => s.Title ? "the title" : "the series";
+    /// <summary>"the title", "a place in the NBA" (a promotion playoff), or "the series".</summary>
+    private static string Prize(SeriesAtTip s) => s.Promotion is { } p ? $"a place in {p.Up}" : s.Title ? "the title" : "the series";
+
+    /// <summary>K98 (run 554): what winning a promotion playoff does for a side: "go up to the NBA", or "stay in the NBA".</summary>
+    private static string Fate(PromotionPrize p, bool home) => home == p.HomeFromBelow ? $"go up to {p.Up}" : $"stay in {p.Up}";
 
     /// <summary>K82: the tip's line: the round, the game, the series score and what tonight does.</summary>
     public static string SeriesTipLine(SeriesAtTip s, string home, string away)
     {
         int hw = s.HomeWins, aw = s.AwayWins, close = s.Need - 1;
         string head = $"{s.Round}, Game {s.Game}: {SeriesStatus(s, home, away, hw, aw)}.";
-        string stakes = hw == close && aw == close ? $"Game {s.Game} decides it: win or go home, and the winner takes {Prize(s)}."
+        string stakes = s.Promotion is { } p && hw + aw == 0 ? $"First to {s.Need} plays in {p.Up} next season; the loser plays in {p.Down}."
+            : s.Promotion is { } q && hw == close && aw == close ? $"Game {s.Game} decides it: the winner plays in {q.Up} next season, the loser in {q.Down}."
+            : s.Promotion is { } r && hw == close ? $"Win tonight and {home} {Fate(r, true)}; {away} have to win to stay alive."
+            : s.Promotion is { } t && aw == close ? $"Win tonight and {away} {Fate(t, false)}; {home} have to win to stay alive."
+            : hw == close && aw == close ? $"Game {s.Game} decides it: win or go home, and the winner takes {Prize(s)}."
             : hw == close ? $"Win tonight and {home} take {Prize(s)}; {away} have to win to stay alive."
             : aw == close ? $"Win tonight and {away} take {Prize(s)}; {home} have to win to stay alive."
             : hw == aw ? (hw == 0 ? $"First to {s.Need} takes {Prize(s)}." : $"Tonight's winner goes {hw + 1}-{aw} up, {s.Need - hw - 1} {(s.Need - hw - 1 == 1 ? "win" : "wins")} from {Prize(s)}.")
@@ -66,7 +74,7 @@ public sealed partial class GameSession
     public static string SeriesSecondHalfLine(SeriesAtTip s, string home, string away, int homePts, int awayPts)
     {
         string now = homePts == awayPts ? $"it's level at {homePts}" : homePts > awayPts ? $"{home} lead {homePts}-{awayPts}" : $"{away} lead {awayPts}-{homePts}";
-        return $"Second half of Game {s.Game}, {SeriesStatus(s, home, away, s.HomeWins, s.AwayWins)}, and {now}.";
+        return $"Second half of Game {s.Game}, {SeriesStatus(s, home, away, s.HomeWins, s.AwayWins)}, and {now}.{(s.Promotion is { } p ? $" A place in {p.Up} is on the line." : "")}";
     }
 
     /// <summary>K82: five minutes from the end of a close game: what the side ahead is about to take. Null in a blowout
@@ -77,10 +85,10 @@ public sealed partial class GameSession
         bool homeAhead = homePts > awayPts;
         string lead = homeAhead ? home : away, trail = homeAhead ? away : home;
         int lw = (homeAhead ? s.HomeWins : s.AwayWins) + 1, tw = homeAhead ? s.AwayWins : s.HomeWins;
-        string what = lw >= s.Need ? (s.Title ? "the title" : $"winning the series {lw}-{tw}")
+        string what = lw >= s.Need ? (s.Promotion != null ? Prize(s) : s.Title ? "the title" : $"winning the series {lw}-{tw}")
             : lw == tw ? $"levelling the series {lw}-{tw}"
             : lw > tw ? $"a {lw}-{tw} series lead" : $"cutting it to {tw}-{lw}";
-        string tail = tw == s.Need - 1 && lw < s.Need ? $" {trail} are five minutes from {(s.Title ? "the title" : "the next round")} the other way." : "";
+        string tail = tw == s.Need - 1 && lw < s.Need ? $" {trail} are five minutes from {(s.Promotion != null ? Prize(s) : s.Title ? "the title" : "the next round")} the other way." : "";
         return $"Five minutes to play in Game {s.Game}, and {lead} are five minutes from {what}." + (lw >= s.Need ? $" {trail} need a run." : tail);
     }
 
@@ -90,6 +98,11 @@ public sealed partial class GameSession
         int hw = s.HomeWins + (homeWon ? 1 : 0), aw = s.AwayWins + (homeWon ? 0 : 1);
         string w = homeWon ? home : away, l = homeWon ? away : home;
         int ww = Math.Max(hw, aw), lw = Math.Min(hw, aw);
+        // K98 (run 554): the last words of a promotion playoff are about the leagues, and the call is "MAINE ARE GOING UP!".
+        if (ww >= s.Need && s.Promotion is { } p)
+            return homeWon == p.HomeFromBelow
+                ? ($"{w} win the promotion playoff {ww}-{lw} and go up to {p.Up}; {l} go down to {p.Down}", "are going up")
+                : ($"{w} win the promotion playoff {ww}-{lw} and stay in {p.Up}; {l} stay in {p.Down}", "stay up");
         if (ww >= s.Need)
             return s.Title ? ($"{w} win the {s.Round} {ww}-{lw}; {Possessive(l)} season is over", "are champions")
                 : ($"{w} win the series {ww}-{lw}; {Possessive(l)} season is over", null);

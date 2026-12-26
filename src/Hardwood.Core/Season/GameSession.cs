@@ -183,7 +183,8 @@ public sealed partial class GameSession
         RefreshInternationalMoods(); // I5 (run 213): derived from the saved tournaments, never saved
         if (Abroad) EnsureStaff(HumanTeam);
         Job.HiredOn = Today; Job.HiredSeason = league.Season;
-        Job.Current ??= Jobs.Board.NextExpectations(ContextOf(HumanTeam), HumanTeam, league.Season, null, MyLeagueKey, MyLevel, 0, PromotionPlayoffFor(HumanTeam), TopLeagueDrops());
+        Job.Current ??= Jobs.Board.NextExpectations(ContextOf(HumanTeam), HumanTeam, league.Season, null, MyLeagueKey, MyLevel, 0, PromotionPlayoffFor(HumanTeam), TopLeagueDrops(),
+            tier2Playoff: UsaPyramid.PlaysPromotion(World, League));   // K99 (run 554)
         var savedCup = league.Cup.Current;
         BuildSeason();
         // Run 223: a loaded career keeps the cup it saved (an older save has none this season), not the one drawn for the

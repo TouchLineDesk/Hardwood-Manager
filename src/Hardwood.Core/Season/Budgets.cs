@@ -371,11 +371,12 @@ public static class Budgets
 
     /// <summary>The wage line. <paramref name="payroll"/> defaults to every contract on the roster; the summer passes the
     /// committed wages instead (H45, run 81: <see cref="GameSession.MyBudgetLine"/>).</summary>
-    public static string Describe(Team t, long? payroll = null, string label = "wages")
+    public static string Describe(Team t, long? payroll = null, string label = "wages", long? budget = null)
     {
         static string M(long v) => Money(v);
         long pay = payroll ?? ContractMarket.Payroll(t);
-        return $"{label} {M(pay)} of a {M(t.Money.WageBudget)} budget" + (pay > t.Money.WageBudget ? $" ({M(pay - t.Money.WageBudget)} over)" : $" · {M(t.Money.WageBudget - pay)} to spend")
+        long of = budget ?? t.Money.WageBudget;
+        return $"{label} {M(pay)} of a {M(of)} budget" + (pay > of ? $" ({M(pay - of)} over)" : $" · {M(of - pay)} to spend")
             + (t.Money.Parachute > 0 ? $" · parachute {M(t.Money.Parachute)}" : "") + (t.Money.Embargo ? " · TRANSFER EMBARGO (debt)" : "");
     }
 
