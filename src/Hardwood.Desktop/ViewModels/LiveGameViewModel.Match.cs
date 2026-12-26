@@ -341,15 +341,23 @@ public sealed partial class LiveGameViewModel
         // K32 (run 186): the game is under way, so the tip-off hint goes (however play began).
         if (Status?.StartsWith("Press Play to tip off", StringComparison.Ordinal) == true || Status?.StartsWith("Set your five", StringComparison.Ordinal) == true) Status = "";
         var r = _live.Result;
-        int before = _playsShown = r.Plays.Count;
-        double elapsed = r.Elapsed;
         int homeBefore = _live.HomeScore, awayBefore = _live.AwayScore;
-        // M5 (run 152): the clutch plan, read as the engine reads it at the start of the possession (GameSimulator.SetTactics).
-        var clutchNotes = ClutchNotes();
-        int timeoutsBefore = r.Timeouts.Count, mediaBefore = r.MediaTimeouts.Count;
-        ReadEnergy();
-        KeepShown();   // run 542
-        WearOffShouts();   // run 545
+        // Run 549: the dead ball first, then the trip: your timeout holds the game between the two.
+        bool held = _open != null;
+        if (_open == null)
+        {
+            // M5 (run 152): the clutch plan, read as the engine reads it at the start of the possession (GameSimulator.SetTactics).
+            _open = (r.Plays.Count, r.Elapsed, r.Timeouts.Count, r.MediaTimeouts.Count, ClutchNotes());
+            _playsShown = r.Plays.Count;
+            ReadEnergy();
+            KeepShown();   // run 542
+            WearOffShouts();   // run 545
+            _live.OpenTrip();
+            if (StopsForBoard(_open.Value.Timeouts)) { OpenWhiteboard(); return; }
+        }
+        var (before, elapsed, timeoutsBefore, mediaBefore, clutchNotes) = _open!.Value;
+        _open = null;
+        if (held) { LeaveTimeout(); ReadEnergy(); KeepShown(); }   // rested
         var (askedPlay, playsBefore) = (_live.PlayPending(Us), _live.Result.CalledPlays.Count);
         _live.Step();
         TripPlayed();   // run 543

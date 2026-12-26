@@ -45,7 +45,7 @@ public sealed partial class LiveGameViewModel
         string Why(LiveAdvice.PlayGain g) => PlayWhy(g, g.Guard is { } d ? Nm(d) : null, TheirScheme(them.Tactic.Scheme), read);
         if (Explain)
             QuickNote = read >= 0.5 ? "They remember your last calls, so another one so soon is worth less. Let a few trips go by."
-                : $"It is run on your next trip that isn't a fast break. He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10, and they give him extra attention.";
+                : $"It is run on your next trip that isn't a fast break. He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10, and they give him extra attention. {PlayPays}";
         // On what the picture shows: a late trip that needs a three runs only the play for one.
         int behind = UsHome ? BarAwayScore - BarHomeScore : BarHomeScore - BarAwayScore;
         if (_scriptPeriod >= _live.Result.Periods && behind is >= 3 and <= 10 && MatchFrame is { Clock: <= 60 })
@@ -114,6 +114,7 @@ public sealed partial class LiveGameViewModel
     {
         var all = _live.Result.CalledPlays;
         _ranPlay = all.Count > before ? all[^1] : null;
+        if (_ranPlay is { } now) Status = $"{PlayName(now.Play)} for {Nm(now.Man)}: now.";   // H840 (run 549)
         if (asked != null && _ranPlay == null && _live.PlayPending(Us) == null)
             Status = _live.PlayLost(Us) == PlayLoss.NeedThree ? "No play: you need a three. Off a screen is the one for that." : $"No play: {Nm(asked.Man)} has come off.";
     }

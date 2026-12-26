@@ -211,7 +211,9 @@ public static class LiveAdvice
     /// <para>Checked by <c>hardwood liveadvice --kind play</c>, a coin deciding trip by trip whether the play is called (12,000 NBA games a seed,
     /// three seeds; points per 100 such trips against leaving it, standard error 0.8, 0.6 and 1.2): Good +3.2, +4.2 and +3.0; OK −0.4, −0.2 and
     /// +0.6; Poor −6.3, −6.3 and −6.8. College (6,000 games): Good +7.8 (1.4), OK −0.1, Poor −4.6. The best play on every trip
-    /// (<c>--every</c>) loses 3.6, 3.4 and 2.3 (0.6): they learn to wait for it. Run it again after an engine change.</para></summary>
+    /// (<c>--every</c>) loses 3.6, 3.4 and 2.3 (0.6): they learn to wait for it. Run it again after an engine change.</para>
+    /// <para>On the trip out of your own timeout (<c>--timeout</c>, run 549, the same games and seeds): Good +7.0, +2.9 and +3.5 (1.5); OK +0.8, +2.0
+    /// and −0.3; Poor −9.4, −2.2 and −7.1 (2.5). College (6,000 games): Good +9.9 (2.8), Poor −5.0 (4.4).</para></summary>
     public sealed class PlayBench
     {
         private readonly FloorSide _us, _them;

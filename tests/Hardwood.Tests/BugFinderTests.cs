@@ -475,9 +475,27 @@ public class BugFinderTests
             }
             foreach (var name in new[] { "DockSub", "DockOffence", "DockDefence", "DockMatchups", "DockCallPlay", "DockPlan", "DockTimeout", "DockSub", "DockDefence", "DockMatchups", "DockCallPlay" })
             {
-                for (int i = 0; i < 6 && live.CanStep; i++) live.StepOne();
+                for (int i = 0; i < 6 && live.CanStep && !live.WhiteboardUp; i++) live.StepOne();
                 if (live.HalfUp || live.ShowBreak || live.Complete) break;
                 bf.Settle();
+                // Run 549: his timeout has come: the whiteboard, a play and its man on it, then back with it.
+                if (live.WhiteboardUp)
+                {
+                    bf.Scan("Live game whiteboard", "a timeout"); bf.Tour("Timeout whiteboard", "live game quick control");
+                    foreach (var which in new[] { "WhitePlayList", "WhiteMenList" })
+                    {
+                        var on = window.GetVisualDescendants().OfType<Avalonia.Controls.ItemsControl>().FirstOrDefault(x => x.Name == which && x.IsEffectivelyVisible)
+                            ?.GetVisualDescendants().OfType<Avalonia.Controls.Button>().FirstOrDefault(b => b.IsEffectivelyEnabled);
+                        if (on == null) { bf.Add("dead end", "Live game whiteboard", $"nothing to press on {which}", true); break; }
+                        var was = live.WhitePick;
+                        Click(on); bf.Settle(); pressed++;
+                        if (live.WhitePick == was) bf.Add("no feedback", "Live game whiteboard", $"a press on {which} changed nothing", true);
+                    }
+                    if (Named(window, "WhiteGoButton") is { } run) { Click(run); bf.Settle(); pressed++; }
+                    if (live.WhiteboardUp || !live.Running) bf.Add("dead end", "Live game whiteboard", "Run it did not go back to the game", true);
+                    if (live.Running) live.PlayPause();
+                    bf.Settle();
+                }
                 // Run 547: a play still waiting (his side has been on the break) is called off first.
                 if (name == "DockCallPlay" && live.PlayWaiting && Named(window, "DockCancelPlay") is { } stop) { Click(stop); bf.Settle(); pressed++; if (live.PlayWaiting) bf.Add("no feedback", "Live game", "Cancel play did nothing", true); }
                 if (Named(window, name) is not { } open) { bf.Add("dead end", "Live game", $"no {name} under the court", true); continue; }

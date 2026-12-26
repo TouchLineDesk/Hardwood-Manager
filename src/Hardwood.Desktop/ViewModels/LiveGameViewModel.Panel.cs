@@ -90,7 +90,7 @@ public sealed partial class LiveGameViewModel
             case "flow": Sheet = Sheet == FlowSheet ? -1 : FlowSheet; break;
         }
     }
-    [RelayCommand] private void CloseSheet() { if (BenchMan != null) BenchMan = null; else if (QuickOpen) CloseQuick(); else Sheet = -1; }
+    [RelayCommand] private void CloseSheet() { if (WhiteboardUp) SeeCourt(); else if (BenchMan != null) BenchMan = null; else if (QuickOpen) CloseQuick(); else Sheet = -1; }
 
     // ---------------------------------------------------------------- the score bug
     /// <summary>Run 356: who shows tonight's game and why, and its look.</summary>

@@ -247,6 +247,14 @@ public sealed class GameSimulator
             return more;
         }
 
+        /// <summary>Run 549: play the dead ball before the next trip on its own: the period opens, the subs asked for go in and a timeout is
+        /// taken. <see cref="Step"/> then plays the trip. Split or not, the game is the same.</summary>
+        public void OpenTrip() => _game.OpenTrip();
+        /// <summary>Whose ball the opened trip is (true: the home side's; null: none is open). Reads state only.</summary>
+        public bool? OpenBall => _game.OpenBall;
+        /// <summary>The opened trip needs a three, so only <see cref="CalledPlay.OffScreen"/> is run on it. Reads state only.</summary>
+        public bool OpenNeedsThree => _game.OpenNeedsThree;
+
         public void Finish() { while (Step()) { } EndReads(); }
 
         /// <summary>#1064 (run 168): call a timeout at the next dead ball. False when none are left or the game is over.</summary>
@@ -537,11 +545,10 @@ public sealed class GameSimulator
         public bool Step()
         {
             if (Complete) return false;
-            if (!_periodOpen) OpenPeriod();
-
-            ApplyLineupRequest(_home, ref _homeRequest);
-            ApplyLineupRequest(_away, ref _awayRequest);
-            Timeouts();
+            // A five asked for in the timeout goes in now.
+            if (_tripOpen) { ApplyLineupRequest(_home, ref _homeRequest); ApplyLineupRequest(_away, ref _awayRequest); }
+            else OpenTrip();
+            _tripOpen = false;
 
             RunPossession();
             (_offense, _defense) = (_defense, _offense);
@@ -550,6 +557,25 @@ public sealed class GameSimulator
             if (_clock <= 0) ClosePeriod();
             return !Complete;
         }
+
+        /// <summary>Run 549: the dead ball before the next trip has been played (the period opened, the subs asked for, a timeout), the trip not yet.</summary>
+        private bool _tripOpen;
+        /// <summary>The first half of <see cref="Step"/>: the dead ball. Step does it itself unless it has been done.</summary>
+        public void OpenTrip()
+        {
+            if (Complete || _tripOpen) return;
+            if (!_periodOpen) OpenPeriod();
+            ApplyLineupRequest(_home, ref _homeRequest);
+            ApplyLineupRequest(_away, ref _awayRequest);
+            Timeouts();
+            _tripOpen = true;
+        }
+        /// <summary>Whose ball the trip is that has been opened (null: none has).</summary>
+        public bool? OpenBall => _tripOpen ? _offense == _home : null;
+        /// <summary>The opened trip has to look for a three, so of the called plays only the one for a three is run on it: the same rule as
+        /// <see cref="RunPossession"/>'s.</summary>
+        public bool OpenNeedsThree => _tripOpen && !_transition && _period >= _rules.Periods && Score(_offense) - Score(_defense) is var diff
+            && (_clock <= _rules.ShotClockSeconds + 2 && diff == -3 || LateGame.Hurry(_rules.OneAndOne, true, _clock, diff, 0).NeedThree);
 
         private Player? _lastScorer;
         private void RecordFlow()

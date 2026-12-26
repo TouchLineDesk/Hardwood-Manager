@@ -700,7 +700,8 @@ public static class Program
                 // Run 547: called plays. A coin decides, trip by trip, whether one play of a tag picked at random is called; the points of
                 // that one trip are counted. --every: a coach who calls the best play on every trip against one who never does, whole
                 // games. --pick N: calls only what is Good, at most once in N trips.
-                bool every = args.Contains("--every"); int gap = int.Parse(ArgValue(args, "--pick") ?? "0");
+                // --timeout (run 549): only the trips that follow a timeout of our own, the last two minutes' too.
+                bool every = args.Contains("--every"), afterOurs = args.Contains("--timeout"); int gap = int.Parse(ArgValue(args, "--pick") ?? "0");
                 var cell = new SortedDictionary<string, (int N, double Sum, double Sq, double Promised)>(StringComparer.Ordinal);
                 void Add(string key, double net, double promised) { var c = cell.GetValueOrDefault(key); cell[key] = (c.N + 1, c.Sum + net, c.Sq + net * net, c.Promised + promised); }
                 var bests = new List<double>(); int goodLooks = 0, looks = 0, calls = 0, callers = 0; double most = 0; var strengths = new List<(double S, bool Good)>();
@@ -718,11 +719,17 @@ public static class Program
                     {
                         // Our trip is next? Then look.
                         ours = trips > 0 && live.Result.HomeBall == home && !live.BreakNext;
+                        if (afterOurs)
+                        {
+                            if (ours && rng.Chance(0.12)) live.RequestTimeout(us);
+                            int had = live.Result.Timeouts.Count; live.OpenTrip();
+                            ours = live.Result.Timeouts.Count > had && live.Result.Timeouts[^1].Home == home && live.OpenBall == home && !live.OpenNeedsThree;
+                        }
                         on = null;
                         if (ours)
                         {
                             var floor = (home ? live.HomeOnCourt : live.AwayOnCourt).ToList(); var their = (home ? live.AwayOnCourt : live.HomeOnCourt).ToList();
-                            if (floor.Count == 5 && their.Count == 5 && (every || gap > 0 ? follow : live.Result.Elapsed < full - 120 && live.PlayRead(us) < 0.25))
+                            if (floor.Count == 5 && their.Count == 5 && (every || gap > 0 ? follow : (afterOurs || live.Result.Elapsed < full - 120) && live.PlayRead(us) < 0.25))
                             {
                                 var a = FloorSide.Of(us, floor, live.EnergyOf, college); var b = FloorSide.Of(them, their, live.EnergyOf, college);
                                 var read = new LiveAdvice.PlayBench(a, b, live.Config, college);
@@ -762,7 +769,7 @@ public static class Program
                     }
                 }
                 double SeOf((int N, double Sum, double Sq, double Promised) c) => Math.Sqrt((c.Sq / c.N - Math.Pow(c.Sum / c.N, 2)) / c.N);
-                Console.WriteLine($"liveadvice play {(every ? "every trip" : gap > 0 ? $"Good only, once in {gap}" : "one trip")} {(college ? "college" : "NBA")} seed {seed}: {games} games, {calls} calls");
+                Console.WriteLine($"liveadvice play {(every ? "every trip" : gap > 0 ? $"Good only, once in {gap}" : afterOurs ? "after our timeout" : "one trip")} {(college ? "college" : "NBA")} seed {seed}: {games} games, {calls} calls");
                 void Row(string name, string y, string n)
                 {
                     if (!cell.TryGetValue(y, out var a) || !cell.TryGetValue(n, out var b)) return;

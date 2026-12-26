@@ -91,6 +91,7 @@ public sealed partial class LiveGameViewModel
         if (BenchMan is { } man) return InFor(man);
         if (SubWaiting && SubChip.Length > 0) return new("WAITING", $"{SubChip}.", "Cancel sub", CancelSub);
         if (TimeoutWaiting) return new("WAITING", "Timeout at the next dead ball.", "Cancel timeout", CancelTimeout);
+        if (InTimeout && WhitePick is { } picked) return new("PICKED", $"{PlayName(picked.Play)} for {Nm(picked.Man)}, when you press Play.", "Drop it", () => { WhitePick = null; Status = "Play called off."; UpdateBenchRow(); });
         if (PlayWaiting) return new("WAITING", $"{PlayChip}.", "Cancel play", CancelPlay);
         if (Sides(playing: true) is not { } sides) return new(he, "", "", null);
         var (us, them) = sides;
