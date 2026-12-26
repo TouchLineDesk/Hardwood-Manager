@@ -97,8 +97,13 @@ public class Run55FixTests
             Avalonia.Controls.Button Button(string label) => window.GetVisualDescendantsOf<Avalonia.Controls.Button>()
                 .First(b => b.IsEffectivelyVisible && (b.Content as string) == label);
 
-            // Schedule: no game played yet, so Open box score is greyed out and says why.
+            // Schedule: no game played yet, so there is no box-score button (H812, run 550); after one, a game to come greys it and it says why.
             vm.Navigate("Schedule & Results"); Settle();
+            Assert.DoesNotContain(window.GetVisualDescendantsOf<Avalonia.Controls.Button>(), b => b.IsEffectivelyVisible && (b.Content as string) == "Open box score");
+            while (!s.MyGames().Any(g => g.Played)) s.AdvanceDay();
+            vm.Navigate("Home"); Settle(); vm.Navigate("Schedule & Results"); Settle();
+            var page = (ScheduleViewModel)vm.CurrentPage!;
+            page.Selected = page.Games.First(g => !g.Played); Settle();
             var open = Button("Open box score");
             Assert.False(open.IsEffectivelyEnabled);
             Assert.Contains("played", Avalonia.Controls.ToolTip.GetTip(open) as string);

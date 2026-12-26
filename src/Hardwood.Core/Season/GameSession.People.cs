@@ -60,6 +60,8 @@ public sealed partial class GameSession
             // fall, so a minutes complaint isn't posted (a graduating senior "still wants a word" a month after the last
             // game). Text only: the mood itself moves as before.
             if (InCollege && e.Kind == People.PeopleEventKind.WantsTalk && World.College?.Season.ChampionId != null) continue;
+            // H836 (run 550): nor the monthly word from a dressing room with no game left to play.
+            if (InCollege && e.Kind == People.PeopleEventKind.DressingRoom && MyGamesDone) continue;
             if (InCollege && e.Kind == People.PeopleEventKind.WantsTalk) (title, body) = OneComplaintThread(e.Player, title, body);
             Post(title, body, "Squad");
         }

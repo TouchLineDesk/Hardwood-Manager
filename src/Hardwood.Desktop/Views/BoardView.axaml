@@ -38,7 +38,7 @@
             <Border Classes="recruitCard" Padding="16">
               <StackPanel Spacing="10">
                 <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Text="Board confidence" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
+                  <TextBlock Text="Board approval rating" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
                   <TextBlock Grid.Column="1" Text="{Binding ConfidenceOf}" Classes="muted" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"/>
                 </Grid>
                 <c:SplitBar x:Name="ConfidenceBar" Height="34" Parts="{Binding ZoneParts}" Lines="{Binding ZoneLines}" Maximum="100"/>

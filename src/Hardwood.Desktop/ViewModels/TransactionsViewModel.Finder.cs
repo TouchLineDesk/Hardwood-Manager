@@ -46,7 +46,7 @@ public sealed partial class TransactionsViewModel
     /// <summary>Your ninth man's ability to the nearest 5: where the ability condition starts.</summary>
     public double UsualAbility => Math.Clamp(Math.Floor((Session.HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).Skip(TransferFit.RotationSize - 1).FirstOrDefault()?.CurrentAbility ?? 100) / 5.0) * 5, 40, 200);
 
-    private TransferFit Squad() => new(Session.HumanTeam, Session.MyRosterMax, Session.Today);
+    private TransferFit Squad() => TransferFit.Of(Session);
 
     private void BuildPool()
     {

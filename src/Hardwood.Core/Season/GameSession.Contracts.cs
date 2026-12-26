@@ -61,7 +61,7 @@ public sealed partial class GameSession
         if (ending.Count == 0)
             return $"No deals end this summer: all {kept} players with deals are under contract for next season ({Budgets.Money(staying)}).";
         string names = string.Join(", ", ending.Take(4).Select(p => p.Name)) + (ending.Count > 4 ? $" and {ending.Count - 4} more" : "");
-        return $"Deals ending this summer ({ending.Count}): {names}, {Budgets.Money(ending.Sum(p => p.Contract!.Salary))} between them. "
+        return $"Deals ending this summer ({ending.Count}): {names}, {Budgets.Money(ending.Sum(p => p.Contract!.Salary))}{(ending.Count > 1 ? " between them" : "")}. "
              + $"The other {kept} are under contract for next season ({Budgets.Money(staying)}).";
     }
 

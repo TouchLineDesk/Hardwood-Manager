@@ -67,7 +67,7 @@ public sealed record FinalsShow(int Year, FinalsShow.Side East, FinalsShow.Side 
 
     /// <summary>This season's messages about the Finals (they begin with your club in them; the champions), whose link opens the board.</summary>
     public static bool IsStory(GameSession s, InboxMessage m) =>
-        m.Category == "League" && (m.Title == "Finals begins" || m.Title.EndsWith(" are champions", StringComparison.Ordinal) && m.Body.Contains(" in the Finals."))
+        m.Category == "League" && (m.Title is "Finals begin" or "Finals begins" || m.Title.EndsWith(" are champions", StringComparison.Ordinal) && m.Body.Contains(" in the Finals."))
         && SeriesOf(s) is { } se && m.Date >= new DateOnly(YearOf(s, se), 1, 1);
 
     private static int YearOf(GameSession s, Series se) => se.Games.Select(g => g.Date).LastOrDefault(d => d != null)?.Year ?? se.NextOn?.Year ?? s.League.Season + 1;

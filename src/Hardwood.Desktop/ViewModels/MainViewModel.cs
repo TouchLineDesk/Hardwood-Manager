@@ -54,7 +54,7 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _jobShort = "";
     /// <summary>Run 318's review: the mood button's tooltip names whose confidence it is (the AD's in college), since at big
     /// text the button shows the mood word alone.</summary>
-    [ObservableProperty] private string _jobTip = "Board confidence: open the Board page";
+    [ObservableProperty] private string _jobTip = "Board approval rating: open the Board page";
     [ObservableProperty] private string _continueShort = "Continue";
     /// <summary>H396 (run 404): the board's mood in one word for the top bar at big text ("Under pressure" → "Pressure").</summary>
     public static string ShortMood(string mood) => mood == "Under pressure" ? "Pressure" : mood;
@@ -767,7 +767,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // H396 (run 404): at big text "Under pressure" with "Answer 1 first" pushed the bar's right half to 584 of 957 (Wake
         // Forest at 1280/130%) and dropped the date and buttons to a second row: the short form is one word; the tooltip keeps it whole.
         JobShort = ShortMood(jobLabel);
-        JobTip = !s.Employed ? "Looking for work: open the Board page for openings" : s.InCollege ? $"AD confidence: {jobLabel}. Open the Program page" : $"Board confidence: {jobLabel}. Open the Board page";
+        JobTip = !s.Employed ? "Looking for work: open the Board page for openings" : s.InCollege ? $"AD approval rating: {jobLabel}. Open the Program page" : $"Board approval rating: {jobLabel}. Open the Board page";
         JobBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(jobColour));
         var rec = s.MyRecord;
         RecordText = !s.Employed ? "" : rec.Games > 0 ? $"{rec.Wins}-{rec.Losses}" : "0-0";

@@ -20,7 +20,7 @@ public sealed class BoardDiagram : Canvas
         Box("Revenue", "fans × arena × record", 640, 24, Plain); Box("Arena & prices", "seats, facilities, tickets", 960, 24, Plain);
         Box("Squad", "who you can afford", 0, 184, Plain); Box("Wage budget", "set each summer", 640, 184, Gold); Box("Bank", "revenue − wages − costs", 960, 184, Plain);
         Box("Owner's ambition", "sets the share", 640, 344, Plain);
-        Box("Season goal", "wins pace vs target", 0, 472, Plain); Box("Board confidence", "0–100, moves weekly", 320, 472, Green);
+        Box("Season goal", "wins pace vs target", 0, 472, Plain); Box("Approval rating", "0–100, moves weekly", 320, 472, Green);
         Box("Season review", "result vs goal", 640, 472, Plain); Box("Your job", "kept · warned · sacked", 960, 472, Plain);
         Box("Owner", "patience · demands", 320, 632, Plain);
         Arrow(200, 60, 320, 60); Arrow(520, 60, 640, 60); Arrow(960, 60, 840, 60); Arrow(740, 96, 740, 184); Arrow(960, 220, 840, 220);

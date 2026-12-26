@@ -166,9 +166,10 @@ public sealed partial class GameSession
 
     /// <summary>H631 (run 462): hired this season, with fewer than five games of his own played and the season not yet
     /// reviewed: the board hasn't judged him (the Board page says it "starts judging after five games"), so the mood word
-    /// isn't "Secure" on his first morning. A late hire whose season was reviewed reads the review's mood (review Low).</summary>
+    /// isn't "Secure" on his first morning. A late hire whose season was reviewed reads the review's mood (review Low).
+    /// H834 (run 550): nor has it judged a man hired once the club's season was over: those games were before him.</summary>
     public bool NotYetJudged => Employed && Job.Current is { } e && Job.HiredSeason == e.Season && e.Season != 0
-        && e.Achieved == null && MyJudgedRecord is var r && r.Wins + r.Losses < 5;
+        && e.Achieved == null && (HiredAfterSeason() || MyJudgedRecord is var r && r.Wins + r.Losses < 5);
 
     /// <summary>H265 (run 375): the record the board judges you on: your own games in a season you joined mid-way.</summary>
     public (int Wins, int Losses, bool Own) MyJudgedRecord => Jobs.Board.JudgedRecord(Job, Job.Current?.Season ?? 0, MyBoardRecord.Wins, MyBoardRecord.Losses);
@@ -288,6 +289,10 @@ public sealed partial class GameSession
         if (MyClubInPyramid) { list.AddRange(MyNationalCupGames()); return list.OrderBy(g => g.Date).ToList(); }
         return list;
     }
+
+    /// <summary>H834 (run 550): hired for the coming season, the club's last one over. Not the same as <see cref="HiredAfterSeason"/>:
+    /// a man hired between the regular season and a playoff still has games to coach and this season's goal.</summary>
+    public bool HiredForNextSeason => Employed && Job.HiredSeason > League.Season;
 
     /// <summary>Hired this season after your club's regular season ended: its record isn't yours to be judged on.</summary>
     public bool HiredAfterSeason()

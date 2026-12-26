@@ -838,7 +838,7 @@ public sealed partial class GameSession
         if (maxGames < 3 || Phase == SessionPhase.Postseason) return;   // H486 (run 375): the votes are in before the playoffs
         var field = Stats.Values.Where(s => s.Games >= Math.Max(2, maxGames / 2) && players.ContainsKey(s.PlayerId)).ToList();
         bool rookies = rng.Chance(0.25) && field.Any(s => players[s.PlayerId].RookieSeason == League.Season);
-        var pool = rookies ? field.Where(s => players[s.PlayerId].RookieSeason == League.Season).ToList() : field;
+        var pool = rookies ? field.Where(s => players[s.PlayerId].RookieSeason == League.Season).ToList() : AwardsEngine.MvpField(field).ToList();   // H831 (run 550): the vote's own field
         Func<PlayerSeasonStats, double> score = rookies ? s => AwardsEngine.Production(s) : MvpScore;
         var ladder = pool.OrderByDescending(score).Take(5).ToList();
         if (ladder.Count == 0) return;

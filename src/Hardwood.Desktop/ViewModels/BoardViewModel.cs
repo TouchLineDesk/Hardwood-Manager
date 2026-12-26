@@ -138,7 +138,7 @@ public sealed partial class BoardViewModel : PageViewModel
     /// <summary>"The owner", or "Athletic director" at a college program (C2).</summary>
     [ObservableProperty] private string _ownerTitle = "The owner";
     [ObservableProperty] private string _financeTitle = "Club finances";
-    [ObservableProperty] private string _confidenceTitle = "Board confidence";
+    [ObservableProperty] private string _confidenceTitle = "Board approval rating";
     [ObservableProperty] private string _financeNote = "Revenue comes from the league, the arena, the fans and results. The owner sets the wage budget from it each summer: ambitious owners spend more, careful ones keep a margin.";
     [ObservableProperty] private string _ownerStyle = "";
     /// <summary>CS2 (run 126): the money icon for a club, a graduation cap for a college program (no money lines in college).</summary>
@@ -340,11 +340,13 @@ public sealed partial class BoardViewModel : PageViewModel
             Demands.Clear();
             if (e != null)
             {
-                bool missedPlayoffs = e.Achieved == null && MissedPlayoffs(s, t);
+                // H834 (run 550): next season's demands aren't judged on the season before you came.
+                bool before = s.HiredForNextSeason;
+                bool missedPlayoffs = !before && e.Achieved == null && MissedPlayoffs(s, t);
                 foreach (var d in e.Demands)
                 {
                     bool gone = missedPlayoffs && d == Demand.MakePlayoffs;
-                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Text = Board.Describe(d), Met = !gone && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved) });   // H287: the result once reviewed
+                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Text = Board.Describe(d), Met = !gone && !before && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved) });   // H287: the result once reviewed
                 }
             }
             Confidence = job.Confidence;
@@ -379,7 +381,7 @@ public sealed partial class BoardViewModel : PageViewModel
             OwnerTitle = s.InCollege ? "Athletic director" : "The owner";
             FinanceTitle = s.InCollege ? "The program" : "Club finances";
             FinanceIcon = s.InCollege ? "GraduationCap" : "DollarSign";
-            ConfidenceTitle = s.InCollege ? "AD confidence" : "Board confidence";
+            ConfidenceTitle = s.InCollege ? "AD approval rating" : "Board approval rating";
             ConfidenceNote = s.InCollege ? CollegeConfidenceNote : ProConfidenceNote;
             FinanceNote = s.InCollege
                 ? "College players are paid nothing (the classic era): the program's pull is its prestige, its conference and its winning. The athletic director judges the season by March Madness."
@@ -408,7 +410,7 @@ public sealed partial class BoardViewModel : PageViewModel
             HasTrend = job.History.Count >= 2;
             var (trend, caption) = TrendFor(job, s.Today);
             (ConfidenceMinY, ConfidenceMaxY) = AxisFor(trend);
-            ConfidenceTrend = HasTrend ? new[] { new LineSeries { Name = s.InCollege ? "AD confidence" : "Board confidence", Values = trend, Color = ThemeService.Accent, Emphasis = true } } : null;
+            ConfidenceTrend = HasTrend ? new[] { new LineSeries { Name = s.InCollege ? "AD approval rating" : "Board approval rating", Values = trend, Color = ThemeService.Accent, Emphasis = true } } : null;
             ConfidenceTrendCaption = HasTrend ? caption : "";
         }
 

@@ -819,14 +819,14 @@
         <StackPanel x:Name="DockCalls" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
           <Button x:Name="DockTimeout" Classes="lv dock" Content="Timeout" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" IsVisible="{Binding TimeoutIdle}" ToolTip.Tip="{Binding TimeoutTip}" ToolTip.ShowOnDisabled="True"/>
           <Button x:Name="DockCancelTimeout" Classes="lv dock wait" Content="Cancel timeout" Command="{Binding CancelTimeoutCommand}" IsVisible="{Binding TimeoutWaiting}" ToolTip.Tip="It comes at the next dead ball. Press to call it off"/>
-          <Button x:Name="DockSub" Classes="lv dock" Content="Sub" Command="{Binding OpenQuickCommand}" CommandParameter="sub" ToolTip.Tip="Who comes out, then who goes in. Or click one of your players on the court"/>
+          <Button x:Name="DockSub" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Sub" Command="{Binding OpenQuickCommand}" CommandParameter="sub" ToolTip.Tip="Who comes out, then who goes in. Or click one of your players on the court"/>
           <Button x:Name="DockCancelSub" Classes="lv dock wait" Content="Cancel sub" Command="{Binding CancelSubCommand}" IsVisible="{Binding SubWaiting}" ToolTip.Tip="{Binding SubChip}"/>
-          <Button x:Name="DockCallPlay" Classes="lv dock" Content="Call a play" Command="{Binding OpenQuickCommand}" CommandParameter="play" IsVisible="{Binding PlayIdle}" ToolTip.Tip="Which play, then who it is for. It is run on your next trip that isn't a fast break"/>
+          <Button x:Name="DockCallPlay" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Call a play" Command="{Binding OpenQuickCommand}" CommandParameter="play" IsVisible="{Binding PlayIdle}" ToolTip.Tip="Which play, then who it is for. It is run on your next trip that isn't a fast break"/>
           <Button x:Name="DockCancelPlay" Classes="lv dock wait" Content="Cancel play" Command="{Binding CancelPlayCommand}" IsVisible="{Binding PlayWaiting}" ToolTip.Tip="{Binding PlayChip}"/>
-          <Button x:Name="DockPlan" Classes="lv dock" Content="Plan" Command="{Binding OpenQuickCommand}" CommandParameter="plan" ToolTip.Tip="Switch to a plan you saved, offence and defence together"/>
-          <Button x:Name="DockOffence" Classes="lv dock" Content="Offence" Command="{Binding OpenQuickCommand}" CommandParameter="offence" ToolTip.Tip="How you attack. The Tactics tab has the rest (T)"/>
-          <Button x:Name="DockDefence" Classes="lv dock" Content="Defence" Command="{Binding OpenQuickCommand}" CommandParameter="defence" ToolTip.Tip="How you defend. The Tactics tab has the rest (T)"/>
-          <Button x:Name="DockMatchups" Classes="lv dock" Content="Matchups" Command="{Binding OpenQuickCommand}" CommandParameter="matchup" ToolTip.Tip="Who guards whom. Or click one of theirs on the court"/>
+          <Button x:Name="DockPlan" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Plan" Command="{Binding OpenQuickCommand}" CommandParameter="plan" ToolTip.Tip="Switch to a plan you saved, offence and defence together"/>
+          <Button x:Name="DockOffence" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Offence" Command="{Binding OpenQuickCommand}" CommandParameter="offence" ToolTip.Tip="How you attack. The Tactics tab has the rest (T)"/>
+          <Button x:Name="DockDefence" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Defence" Command="{Binding OpenQuickCommand}" CommandParameter="defence" ToolTip.Tip="How you defend. The Tactics tab has the rest (T)"/>
+          <Button x:Name="DockMatchups" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Matchups" Command="{Binding OpenQuickCommand}" CommandParameter="matchup" ToolTip.Tip="Who guards whom. Or click one of theirs on the court"/>
           <StackPanel x:Name="DockSheets" Orientation="Horizontal" Spacing="4">
             <Border Width="1" Background="#2C3340" Margin="4,3"/>
             <Button x:Name="DockBox" Classes="lv" Content="Box score" Command="{Binding OpenCommand}" CommandParameter="box" ToolTip.Tip="Over the court (B)"/>

@@ -146,7 +146,7 @@ public class Run548PolishTests
         Assert.DoesNotContain(centre.Id, a.AllLeague.SelectMany(t => t));
         Assert.Equal(a.MvpVoting[0].PlayerId, a.AllLeague[0][0]);
         // The most valuable player is on the first team even when the All-League score alone would leave him off it.
-        Line(centre, great, 14, 19, 3, 3, 14, 10);
+        Line(centre, great, 20.5, 16, 2, 3, 14, 14);   // run 550 (H831): only a 20-point man or a playmaker is on an MVP ballot
         foreach (var (p, t) in scorers.Take(6)) Line(p, t, 33, 4, 6, 0.2, 6, 24);
         a = new AwardsEngine(league, table, stats, new Hardwood.Core.Rng(5)).EndOfSeason(2026, null);
         _out.WriteLine(string.Join(", ", a.MvpVoting.Take(3).Select(v => $"{v.Name} {v.StatLine}")));

@@ -20,6 +20,8 @@ namespace Hardwood.Core.Season;
 public sealed partial class GameSession
 {
     public const int CareerHighFloor = 20, CareerHighAfterGames = 5, ThousandPoints = 1000;
+    /// <summary>H843 (run 550): a man first seen within this many days of your first in the job has played every game of his for you.</summary>
+    public const int FirstMonths = 120;
 
     /// <summary>The milestone stories' keys: kept on the player page, told in a results message, never a message of their own.</summary>
     public static readonly IReadOnlySet<string> MilestoneKeys = new HashSet<string> { "firststart", "careerhigh", "1000points" };
@@ -73,9 +75,11 @@ public sealed partial class GameSession
             {
                 book.Told.RemoveAll(s => s.PlayerId == p.Id && s.Key == "careerhigh"); // one career high on his page: the latest
                 string since = book.SeenSince[p.Id].ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
-                Milestone(c, p, "careerhigh", followed ? $"{p.Name}: a career-high {l.Points} points" : $"{p.Name}: {l.Points} points, his most since {since}",
+                // H843 (run 550): seen from your first months in the job, it is simply his best for you.
+                bool allYours = Job.HiredOn != default && book.SeenSince[p.Id].DayNumber - Job.HiredOn.DayNumber <= FirstMonths;
+                Milestone(c, p, "careerhigh", followed ? $"{p.Name}: a career-high {l.Points} points" : $"{p.Name}: {l.Points} points, his {(allYours ? "best for you" : $"most since {since}")}",
                     followed ? $"{p.Name} scored a career-high {l.Points} points against {vs} (his previous best was {high})."
-                             : $"{p.Name} scored {l.Points} points against {vs}, his most for you since {since} (his previous best was {high}).");
+                             : $"{p.Name} scored {l.Points} points against {vs}, his {(allYours ? "best for you" : $"most for you since {since}")} (his previous best was {high}).");
             }
         }
         // 1,000 points: only when the record book has counted every season he played here.

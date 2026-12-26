@@ -10,6 +10,8 @@ public partial class ScheduleView : UserControl
 {
     /// <summary>H812 (run 544): the least width the title and its record keep beside the tabs.</summary>
     public const double HeadNeed = 420;
+    /// <summary>The height the results keep above the side panel: the page's head and two rows of games.</summary>
+    public const double ResultsNeed = 430;
 
     public ScheduleView()
     {
@@ -61,19 +63,23 @@ public partial class ScheduleView : UserControl
             leftNeed: () => DataContext is ScheduleViewModel { ShowCards: true } ? 2 * (204 + 14) + 20 : Controls.Reflow.TableWidth(games));
         // Stacked: the side panel spans the page and its score list stays short so the results keep the room.
         void FitSide(bool stacked) =>
-            SideScroll.MaxHeight = stacked && Page.Bounds.Height > 0 ? Math.Max(120, Page.Bounds.Height - 440 - 8) : double.PositiveInfinity;
-        Page.SizeChanged += (_, _) => FitSide(reflow.Stacked);
+            SideScroll.MaxHeight = stacked && Page.Bounds.Height > 0 ? Math.Max(120, Page.Bounds.Height - ResultsNeed - 8) : double.PositiveInfinity;
+        // H812 (run 550): under the results the two halves of the head-to-head share the page's width, however narrow.
+        void FitRival(bool stacked) =>
+            RivalLeft.Width = RivalRight.Width = stacked && Page.Bounds.Width > 0 ? Math.Clamp(Math.Floor((Page.Bounds.Width - 48) / 2), 150, 274) : 274;
+        Page.SizeChanged += (_, _) => { FitSide(reflow.Stacked); FitRival(reflow.Stacked); };
         reflow.Stacking += stacked =>
         {
             Side.Width = stacked ? double.NaN : 300;
             Scores.MaxHeight = stacked ? 130 : 300;
-            // Run 72: in the playoffs the series list stays short too, and the results keep at least 440 px
+            // Run 72: in the playoffs the series list stays short too, and the results keep their height
             // (the series cards had squeezed the table to nothing).
             SeriesList.MaxHeight = stacked ? 170 : 440;
-            Page.RowDefinitions[0].MinHeight = stacked ? 440 : 0;
+            Page.RowDefinitions[0].MinHeight = stacked ? ResultsNeed : 0;
             // Run 387: stacked, the side panel keeps its own height but never runs past the page's bottom: it scrolls in
-            // what the results' 440 px leave (an unbounded Auto row cut the league's scores off at 120-130%).
+            // what the results leave (an unbounded Auto row cut the league's scores off at 120-130%).
             FitSide(stacked);
+            FitRival(stacked);
         };
     }
 

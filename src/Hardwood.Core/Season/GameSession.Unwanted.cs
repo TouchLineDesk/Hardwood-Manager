@@ -82,7 +82,7 @@ public sealed partial class GameSession
     public List<Player> UnwantedMarket()
     {
         if (!InUsaLowerLeague) return new List<Player>();
-        var fit = new TransferFit(HumanTeam, MyRosterMax, Today);
+        var fit = TransferFit.Of(this);
         return League.FreeAgents.Distinct()
             .Where(p => UnwantedKindOf(p) != UnwantedKind.None && !LetGoByYou(p) && WouldPlayAndCome(p, fit))
             .OrderByDescending(p => p.CurrentAbility + (IsLocal(p) ? 3 : 0)).ThenByDescending(p => p.PotentialAbility).ThenBy(p => p.Id)
@@ -110,7 +110,7 @@ public sealed partial class GameSession
         var fresh = League.FreeAgents.Where(p => !seen.Contains(p.Id) && UnwantedKindOf(p) == UnwantedKind.ReleasedVeteran && !LetGoByYou(p)).ToList();
         if (fresh.Count == 0) return;
         if (Inbox.Count(m => m.Title.StartsWith("Let go: ") && m.Date >= new DateOnly(League.Season, 8, 1)) >= ReleasedPerSeason) return;
-        var fit = new TransferFit(HumanTeam, MyRosterMax, Today);
+        var fit = TransferFit.Of(this);
         var best = fresh.Where(p => WouldPlayAndCome(p, fit)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).FirstOrDefault();
         if (best == null) return;
         Post($"Let go: {best.Name}", ReleasedBody(best, fit), "Roster");
@@ -131,7 +131,7 @@ public sealed partial class GameSession
     {
         var market = UnwantedMarket();
         if (market.Count == 0) return ("", "");
-        var fit = new TransferFit(HumanTeam, MyRosterMax, Today);
+        var fit = TransferFit.Of(this);
         int seniors = market.Count(p => UnwantedKindOf(p) == UnwantedKind.UndraftedSenior);
         int veterans = market.Count - seniors;
         var parts = new List<string>();
