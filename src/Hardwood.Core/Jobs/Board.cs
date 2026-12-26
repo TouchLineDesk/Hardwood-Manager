@@ -145,6 +145,9 @@ public sealed class JobState
     /// (<see cref="Board.CollegeGraced"/>). Null in older saves and on a new job.
     /// </summary>
     public double? LastSeasonPct { get; set; }
+    /// <summary>H844 (run 552): the league <see cref="LastSeasonPct"/> was won in (null in older saves): a club that went up isn't told
+    /// its record is "no better than last season", which it won a tier below.</summary>
+    public string? LastSeasonLeague { get; set; }
     /// <summary>
     /// H549 (run 417): a college AD's confidence when the last season review at this job ended, its conference place (1 =
     /// first) and how far March went (<see cref="College.CollegeWorld.MadnessReached"/>, -1 = not in the field). A season worse
@@ -1459,6 +1462,8 @@ public static class Board
         double impatience = (1.3 - team.Owner.Patience / 40.0) * (ctx.Grassroots ? 0.6 : 1);
         // H70 (run 268): last season's share here, read before this review overwrites it (a new job starts with none).
         double? lastPct = job.LastSeasonPct;
+        // H844 (run 552): Memphis, 36-14 and up, then 24-26, read "no better than last season". Words only: the judging is unchanged.
+        double? sameLeaguePct = job.LastSeasonLeague is { Length: > 0 } was ? was == e.League ? lastPct : null : e.Survive ? null : lastPct;
         bool midSeasonHire = job.HiredSeason == season && job.HiredWins is not null;
         var (mineW, mineL) = (Math.Max(0, wins - (job.HiredWins ?? 0)), Math.Max(0, losses - (job.HiredLosses ?? 0)));
         var j = Judge(e, ctx, achieved, wins, losses, relegated, up, seed, madnessRound, lastPct, midSeasonHire, midSeasonHire ? (mineW, mineL) : null);
@@ -1572,6 +1577,7 @@ public static class Board
         double seasonPct = wins / Math.Max(1.0, wins + losses);
         bool graced = CollegeGraced(job, ctx, season, seasonPct);
         job.LastSeasonPct = seasonPct;
+        job.LastSeasonLeague = e.League;
         // Success in a smaller league counts for less with clubs elsewhere.
         double weight = ctx.IsNabl ? 1 : Math.Clamp(1 + ctx.PrestigeOffset / 40, 0.4, 1);
         coach.Reputation = Math.Clamp(coach.Reputation + ((wins / Math.Max(1.0, wins + losses) - 0.5) * 10
@@ -1822,7 +1828,7 @@ public static class Board
                 ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(wins >= e.TargetWins ? ", but the program missed the tournament" : "")}. AD confidence: {job.Confidence:0}/100."
             // H70 (run 268): the pros' "show progress" season that showed none says so, not "expected more".
             : !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff < 0 && !relegated
-                ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(lastPct is { } lp && wins / Math.Max(1.0, wins + losses) <= lp + 0.005 ? ", no better than last season" : "")}. Board confidence: {job.Confidence:0}/100."
+                ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(sameLeaguePct is { } lp && wins / Math.Max(1.0, wins + losses) <= lp + 0.005 ? ", no better than last season" : "")}. Board confidence: {job.Confidence:0}/100."
             // H70 (run 117): the word follows the confidence. Cincinnati went 14-14 against a 21-win target and read "satisfied" at 32.
             // Run 188 (run 182's review, finding 3): at low confidence a goal met with a regular season past the target still
             // credits that season, so a 9-seed's Round of 32 never reads below the same team's Round of 64 exit ("pleased with
@@ -1837,7 +1843,7 @@ public static class Board
                 ? $"{owner} is pleased the goal was beaten, though the record fell short of the {e.TargetWins}-win target. Board confidence: {job.Confidence:0}/100."
             // H634 (run 456): a losing record that only met its win target isn't a delight (Charlotte, 34-48 twice, target 34).
             : diff >= 1 && !relegated && !ctx.IsCollege && wins < losses && ahead < PleasedPastTarget   // review: per 82, as the rest of the verdicts
-                ? $"{owner} is satisfied: the goal was met, but {wins}-{losses} is still a losing record{(lastPct is { } lp2 && wins / Math.Max(1.0, wins + losses) <= lp2 + 0.005 ? ", no better than last season" : "")}. Board confidence: {job.Confidence:0}/100."
+                ? $"{owner} is satisfied: the goal was met, but {wins}-{losses} is still a losing record{(sameLeaguePct is { } lp2 && wins / Math.Max(1.0, wins + losses) <= lp2 + 0.005 ? ", no better than last season" : "")}. Board confidence: {job.Confidence:0}/100."
             : diff >= 1 && !relegated ? $"{owner} is delighted."
             // H188 (run 182): half a college step past the goal (the Elite Eight against a Sweet 16 goal) is a goal beaten,
             // not "about what the seed promised" (Florida, a 2-seed, read "hoped for more").

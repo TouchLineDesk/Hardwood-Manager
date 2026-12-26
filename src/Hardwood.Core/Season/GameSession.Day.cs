@@ -241,6 +241,7 @@ public sealed partial class GameSession
     {
         GradeStudioPicks(played);
         PlayWorld(Today);
+        LeaguePlayoffEve(); // run 552 (H845): your league's playoffs begin, outside the NBA
         HomecomingDay(); // career ties step 2 (run 397): a player of yours plays where he grew up
         UnwantedDay(); // run 491 (L8): the unwanted market for a lower US club, and a veteran just released
         DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled

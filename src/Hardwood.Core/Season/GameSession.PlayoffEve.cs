@@ -1,4 +1,5 @@
 using Hardwood.Core.Model;
+using Hardwood.Core.World;
 
 namespace Hardwood.Core.Season;
 
@@ -14,6 +15,59 @@ public sealed partial class GameSession
         var opp = hs.Higher == HumanTeam ? hs.Lower : hs.Higher;
         Post(PlayoffEveTitle(hs, opp), PlayoffEveBody(hs, opp), "League");
     }
+
+    // ---- H845 (run 552): every other league's playoffs
+
+    /// <summary>Your own league's series now on, outside the NBA (its play-in and third-place tournament included, a promotion playoff
+    /// not: that has its own story); null in the NBA, in college, and when you have none.</summary>
+    public SeriesState? MyLeagueSeries => !Employed || InNabl || InCollege || HumanLeague is not { } c ? null
+        : c.Season.Series.LastOrDefault(x => !x.Complete && (x.HighId == HumanTeam.Id || x.LowId == HumanTeam.Id) && !UsaPyramid.IsPromotion(x.Round));
+
+    /// <summary>How far the club has got in its league's playoffs, once it is in them (the play-in and the third-place tournament aren't
+    /// the playoffs); null before that, when it missed them, in college, for a man hired after the season, and in a league without any.</summary>
+    public Jobs.SeasonGoal? PlayoffsReached
+    {
+        get
+        {
+            if (!Employed || InCollege || HiredAfterSeason()) return null;
+            if (InNabl)
+                return Postseason != null && HumanSeries != null && Jobs.Board.Achieved(HumanTeam, Postseason) is >= Jobs.SeasonGoal.Playoffs and var got ? got : null;
+            if (HumanLeague is not { } c || c.Profile.Playoffs.Length == 0
+                || !c.Season.Series.Any(x => (x.HighId == HumanTeam.Id || x.LowId == HumanTeam.Id) && x.RoundIndex >= 0
+                    && !UsaPyramid.IsPromotion(x.Round) && !Postseason.IsThirdPlace(x.Round))) return null;
+            return Jobs.Board.Achieved(HumanTeam.Id, c.Season, c.Profile) is >= Jobs.SeasonGoal.Playoffs and var far ? far : null;
+        }
+    }
+
+    /// <summary>The playoffs you are in already meet the season's goal, whatever the wins say (the owner's review will: <see cref="Jobs.Board.Judge"/>).
+    /// Not "stay up" or "go straight up", which the playoffs don't decide.</summary>
+    public bool PlayoffsMeetGoal => PlayoffsReached is { } got && Job.Current is { Survive: false, PromotionGoal: false } e && got >= e.Goal && RelegatedTo() is null;
+
+    /// <summary>The first morning of your league's playoffs outside the NBA: who, the format, home court and Game 1's date. Once a season.</summary>
+    private void LeaguePlayoffEve()
+    {
+        if (MyLeagueSeries is not { HighWins: 0, LowWins: 0 } x || HumanLeague is not { } c || Postseason.IsThirdPlace(x.Round)) return;
+        int us = HumanTeam.Id;
+        // Only your first series: the later rounds are told by the series you win.
+        if (c.Season.Series.Any(o => o.Id < x.Id && (o.HighId == us || o.LowId == us) && !UsaPyramid.IsPromotion(o.Round))) return;
+        if (c.Season.Fixtures.FirstOrDefault(f => f.SeriesId == x.Id) is not { Played: false } g || World.FixtureTeam(x.HighId == us ? x.LowId : x.HighId) is not { } opp) return;
+        string title = LeagueEveTitle(c.Profile.Name, x.Round, opp);
+        if (Inbox.Any(m => m.Title == title && m.Date >= Today.AddDays(-60))) return;   // a series can wait days for its first game
+        var table = c.Season.Table();
+        string Rec(int id) => table.FirstOrDefault(r => r.TeamId == id) is { } r ? $"{r.Wins}-{r.Losses}" : "0-0";
+        string format = x.BestOf == 1 ? "One game." : $"Best of {x.BestOf}: first to {x.WinsNeeded} wins.";
+        string court = x.BestOf == 1 ? (x.HighId == us ? "It's at your place." : "It's at their place.") : x.HighId == us ? "You have home court." : "They have home court.";
+        var met = c.Season.Fixtures.Where(f => f.Played && f.Stage == CompetitionSeason.RegularSeason && (f.HomeId == us && f.AwayId == opp.Id || f.HomeId == opp.Id && f.AwayId == us)).ToList();
+        int won = met.Count(f => f.WinnerId == us), lost = met.Count - won;
+        string meetings = met.Count == 0 ? "You didn't meet them in the regular season."
+            : won == lost ? $"The regular season's meetings were split {won}-{lost}."
+            : won > lost ? $"You won the regular season's meetings {won}-{lost}." : $"They won the regular season's meetings {lost}-{won}.";
+        Post(title, $"You finished {Rec(us)}; {opp.TheFullName} went {Rec(opp.Id)}. {format} {court} {(x.BestOf == 1 ? "Tip-off" : "Game 1")}: {g.Date:ddd, MMM d}.\n\n{meetings}"
+            + "\n\nThe bracket is on the Leagues page, under Playoffs & history.", "League");
+    }
+
+    internal static string LeagueEveTitle(string league, string round, Team opp) =>
+        IsPlayIn(round) ? $"{league} · {round}: you play {opp.TheFullName}" : $"The playoffs begin: {opp.TheFullName} in the {league}'s {round}";
 
     internal static string PlayoffEveTitle(Series hs, Team opp) =>
         Postseason.IsThirdPlace(hs.Round) || IsPlayIn(hs.Round) ? $"{hs.Round}: you play the {opp.FullName}" : $"The playoffs begin: the {opp.FullName} in the {hs.Round}";

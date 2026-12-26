@@ -760,7 +760,7 @@
           <TextBlock x:Name="WhiteTipText" DockPanel.Dock="Top" FontSize="14" TextWrapping="Wrap" Margin="0,0,8,3"><Run Text="YOUR ASSISTANT" FontWeight="ExtraBold" Foreground="#E2C172" FontSize="12"/><Run Text="  "/><Run Text="{Binding WhiteTip}"/></TextBlock>
           <TextBlock x:Name="WhiteNoteText" DockPanel.Dock="Top" Text="{Binding WhiteNote}" IsVisible="{Binding Explain}" Foreground="#C8CDD6" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,8,6"/>
           <ScrollViewer x:Name="WhitePage" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="0,0,2,0">
+            <StackPanel x:Name="WhiteBody" Margin="0,0,2,0">
               <ItemsControl x:Name="WhitePlayList" ItemsSource="{Binding WhitePlays}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="200" MaxColumns="4" Balance="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>

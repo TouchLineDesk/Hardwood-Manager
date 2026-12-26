@@ -361,7 +361,7 @@ public sealed partial class TransactionsViewModel
                 Facts = o.ForYourPlayer
                     ? new[] { new DrawnFact("THEY PAY", $"{Budgets.Money(o.BorrowerPays)} a year", Drawn.Green), new DrawnFact("HIS WAGE", Budgets.Money(wage), Drawn.Ink),
                               new DrawnFact("HE COMES BACK", "When the season ends", Drawn.Ink) }
-                    : new[] { new DrawnFact("YOU PAY", $"{Budgets.Money(o.BorrowerPays)} a year", Drawn.Amber), new DrawnFact("HIS WAGE", Budgets.Money(wage), Drawn.Ink),
+                    : new[] { new DrawnFact("YOU PAY", $"{Budgets.Money(o.BorrowerPays)} a year · {Budgets.Money(s.LoanPaidNow(o))} now", Drawn.Amber), new DrawnFact("HIS WAGE", Budgets.Money(wage), Drawn.Ink),
                               new DrawnFact("ABILITY", $"CA {p.CurrentAbility} · {p.Age(s.Today)}", Drawn.Ink) },
                 Advice = s.LoanBlocked(o) is { } blocked ? blocked
                     : o.ForYourPlayer ? starts ? "Think about it. He starts for you, and you'd be a man short for the run-in." : "Lend him. He doesn't start for you, and he'll play there."

@@ -53,7 +53,7 @@ public partial class LiveGameView : UserControl
     public static readonly Avalonia.StyledProperty<double> SketchHeightProperty = Avalonia.AvaloniaProperty.Register<LiveGameView, double>(nameof(SketchHeight), 200);
     public double SketchHeight { get => GetValue(SketchHeightProperty); set => SetValue(SketchHeightProperty, value); }
     /// <summary>What the whiteboard needs besides the drawings: its head, its two lines, the plays' words and a row of men.</summary>
-    public const double WhiteWords = 375, LeastSketch = 84, MostSketch = 200;
+    public const double WhiteWords = 375, LeastSketch = 48, MostSketch = 200;
 
     private ViewModels.LiveGameViewModel? _vm;
 
@@ -80,6 +80,7 @@ public partial class LiveGameView : UserControl
         ControlsDock.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         foreach (var row in new Control[] { PlayRow, ViewRow, ScoreBug }) row.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         ScoreBar.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
+        foreach (var part in new Control[] { WhitePage, WhiteBody }) part.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };   // H848 (run 552)
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -215,6 +216,12 @@ public partial class LiveGameView : UserControl
         // Run 513: a game-night board covers the court and the panel; they're hidden under it, not drawn behind it.
         bool board = _vm?.BoardUp == true;
         double sketch = Math.Clamp(h - ScoreBar.Bounds.Height - WhiteWords, LeastSketch, MostSketch);
+        // H848 (run 552): with the men on it too, and at large text, the words take more: the drawings give up what is missing.
+        if (_vm?.WhiteboardUp == true && WhiteBody.DesiredSize.Height > 0 && WhitePage.Bounds.Height > 0)
+        {
+            double drawn = Math.Min(SketchHeight, WhitePlayList.GetVisualDescendants().OfType<Controls.PlaySketch>().Select(x => x.Bounds.Height).DefaultIfEmpty(SketchHeight).Max());
+            if (drawn > 0) sketch = Math.Clamp(drawn + WhitePage.Bounds.Height - WhiteBody.DesiredSize.Height, LeastSketch, sketch);
+        }
         if (Math.Abs(SketchHeight - sketch) > 1) SketchHeight = sketch;
         void Show(Control c, bool on) { if (c.IsVisible != on) c.IsVisible = on; }
         Show(BenchPanel, side && !wide && !board);

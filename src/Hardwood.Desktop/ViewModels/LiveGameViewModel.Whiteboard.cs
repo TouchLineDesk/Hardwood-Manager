@@ -119,30 +119,31 @@ public sealed partial class LiveGameViewModel
         var best = men.Where(x => Runs(x.Key)).OrderByDescending(x => x.Value[0].G.Total).ThenBy(x => x.Key).First();
         bool good = LiveAdvice.Tag(best.Value[0].G.Total) == AdviceTag.Good;
 
-        string Why(LiveAdvice.PlayGain g) => PlayWhy(g, g.Guard is { } d ? Nm(d) : null, TheirScheme(them.Tactic.Scheme), read);
+        var guards = GuardsOf(Them, them.Five, us.Five);   // H846 (run 552)
+        string Why(Player man, LiveAdvice.PlayGain g) => PlayWhy(g, NamedGuard(man, g, guards), TheirScheme(them.Tactic.Scheme), read);
         string Number(Player p) => Numbers.TryGetValue(p, out int n) ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         const string needs = "You need a three here, so this one isn't run.";
         WhiteTip = three ? $"You need a three, and only Off a screen looks for one. Best for {Nm(best.Value[0].Man)}."
-            : good ? $"{PlayName(best.Key)} for {Nm(best.Value[0].Man)}." + (Explain ? $" {Why(best.Value[0].G)}" : "")
+            : good ? $"{PlayName(best.Key)} for {Nm(best.Value[0].Man)}." + (Explain ? $" {Why(best.Value[0].Man, best.Value[0].G)}" : "")
             : "No play is clearly better than what you run now. Going back without one is fine.";
         bool fouls = ours && _live.Period >= _live.Result.Periods && _live.Clock <= 120 && (UsHome ? _live.HomeScore - _live.AwayScore : _live.AwayScore - _live.HomeScore) > 0;
         WhiteNote = !Explain ? "" : (ours ? $"Your ball: a play is run as you come out{(fouls ? ", unless they foul to stop the clock" : "")}. " : "Their ball: a play is run on your next trip that isn't a fast break. ")
             + $"He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10. {PlayPays}";
 
-        QuickChoice Choice(string label, string note, LiveAdvice.PlayGain g, string what, bool on, bool can, Action pick)
+        QuickChoice Choice(Player man, string label, string note, LiveAdvice.PlayGain g, string what, bool on, bool can, Action pick)
         {
             var (tag, back) = can ? TagOf(g.Total) : ("Not now", TagOk);
-            return new(label, note, tag, back, Explain ? what : "", !Explain ? "" : can ? Why(g) : needs, on, can, pick);
+            return new(label, note, tag, back, Explain ? what : "", !Explain ? "" : can ? Why(man, g) : needs, on, can, pick);
         }
         WhitePlays = PlayCalling.All.Select(p =>
         {
             bool on = WhitePick?.Play == p;
             var (man, g) = on ? men[p].First(x => x.Man == WhitePick!.Man) : men[p][0];
-            return new BoardPlayRow(Choice(PlayName(p), on ? $"For {Nm(man)}" : $"Best for {Nm(man)}", g, WhatIt(p), on, Runs(p), () => PickPlay(new(p, men[p][0].Man))), p, Number(man));
+            return new BoardPlayRow(Choice(man, PlayName(p), on ? $"For {Nm(man)}" : $"Best for {Nm(man)}", g, WhatIt(p), on, Runs(p), () => PickPlay(new(p, men[p][0].Man))), p, Number(man));
         }).ToList();
         WhiteWho = WhitePick is { } pick ? $"{PlayName(pick.Play)}: who takes the shot?" : $"{lost}Pick a play to see who suits it.";
         WhiteMen = WhitePick is not { } now ? Array.Empty<QuickChoice>()
-            : men[now.Play].Select(x => Choice(Nm(x.Man), x.G.Guard is { } d ? $"{x.Man.PrimaryPosition} · {Nm(d)} guards him" : $"{x.Man.PrimaryPosition} · against their zone", x.G, "", x.Man == now.Man, true, () => PickPlay(now with { Man = x.Man }))).ToList();
+            : men[now.Play].Select(x => Choice(x.Man, Nm(x.Man), OnHim(x.Man, x.G, guards), x.G, "", x.Man == now.Man, true, () => PickPlay(now with { Man = x.Man }))).ToList();
         return true;
     }
     private void PickPlay(PlayRequest pick) { WhitePick = pick; BuildWhiteboard(); }
@@ -178,7 +179,7 @@ public sealed partial class LiveGameViewModel
         if (WhitePick is { } p)
             said = !NextFive().Contains(p.Man) ? $"No play: {Nm(p.Man)} has come off." : _live.RequestPlay(Us, p.Play, p.Man) ? $"{PlayChip}." : "";
         InTimeout = false; WhiteboardUp = false; WhitePick = null;
-        RaiseWaiting(); UpdateBenchRow();
+        RaiseTimeoutProps(); RaiseWaiting(); UpdateBenchRow();
         return said;
     }
 }

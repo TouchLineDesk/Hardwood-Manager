@@ -290,6 +290,8 @@ public sealed partial class HomeViewModel : PageViewModel
             GameTag = CollegeGameTag(s, team, next);
             // K54 (run 501): a playoff game says which series, which game, the score and who has home court.
             if (s.HumanSeries is { } cur && next.Opponent == (cur.Higher == team ? cur.Lower : cur.Higher) && SeriesTag(s, team) is { } st) GameTag = st + (GameTag.Length > 0 ? " · " + GameTag : "");
+            // H845 (run 552): the same outside the NBA ("PO" was all a tier-4 club's first playoff game said).
+            else if (LeagueSeriesTag(s, team, next.Opponent) is { } lt) GameTag = lt + (GameTag.Length > 0 ? " · " + GameTag : "");
             // L2 (run 475, K81): a derby says so, with your record in it.
             if (!s.InCollege && s.DerbyOf(team, opp) is { } derby)
                 GameTag = (GameTag.Length > 0 ? GameTag + " · " : "") + derby.Title + (s.DerbyRecordLine(opp, derby) is { } dl ? $": {dl}" : "");
@@ -588,8 +590,17 @@ public sealed partial class HomeViewModel : PageViewModel
         return $"{hs.Round} · {game}{court}";
     }
 
+    /// <summary>H845 (run 552): <see cref="SeriesTag"/> for your own league's series outside the NBA; null for a game that isn't in it.</summary>
+    public static string? LeagueSeriesTag(GameSession s, Team team, Team? next = null)
+    {
+        if (s.MyLeagueSeries is not { } x || s.World.FixtureTeam(x.HighId == team.Id ? x.LowId : x.HighId) is not { } opp || next != null && next != opp) return null;
+        bool high = x.HighId == team.Id;
+        if (x.BestOf == 1) return $"{x.Round} · one game";
+        return $"{x.Round} · Game {x.HighWins + x.LowWins + 1} of {x.BestOf} · series {(high ? x.HighWins : x.LowWins)}-{(high ? x.LowWins : x.HighWins)} · home court: {(high ? "yours" : opp.Abbreviation)}";
+    }
+
     /// <summary>K54: the playoff card's bracket link while your series is on.</summary>
-    public bool HasSeries => Session.Employed && SeriesTag(Session, Session.HumanTeam) != null;
+    public bool HasSeries => Session.Employed && (SeriesTag(Session, Session.HumanTeam) ?? LeagueSeriesTag(Session, Session.HumanTeam)) != null;
 
     /// <summary>K54: Leagues → Playoffs &amp; history, where the bracket is.</summary>
     [RelayCommand]
