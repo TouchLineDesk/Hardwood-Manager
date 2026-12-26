@@ -75,6 +75,8 @@ public class Run548PolishTests
         Assert.Equal(SeasonGoal.Develop, After(36, 13, 4, 17, false));   // its record alone says it
         Assert.Equal(SeasonGoal.Develop, After(36, 14, 3, 10, true));    // Siauliai, last of ten
         Assert.Equal(SeasonGoal.Develop, After(54, 26, 6, 10, true));    // Seoul, last
+        Assert.Equal(SeasonGoal.Develop, After(36, 13, 7, 14, true));    // Utena, last again on another seed, a little behind its pace
+        Assert.Equal(SeasonGoal.Develop, After(30, 16, 3, 7, false));    // Manisa: 13 of 20 from a club that has won 3 of 10
         // A club in the pack, near its pace, or at the foot and still on pace, keeps the owner's goal; so does the season's first week.
         Assert.Equal(SeasonGoal.Playoffs, After(54, 26, 6, 10, false));
         Assert.Equal(SeasonGoal.Playoffs, After(82, 43, 20, 22, false));

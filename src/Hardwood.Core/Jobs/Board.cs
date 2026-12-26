@@ -748,7 +748,7 @@ public static class Board
     /// whole season's number, and "show progress" asks for at most <see cref="LateProgressShare"/>.
     /// Run 548: what the club has shown counts too. Juventus Utena, 4-17 and tenth of ten, still asked for the playoffs because 9
     /// of the last 15 was a rate a good team can manage. The goal also gives way when the games left ask for much more than the
-    /// season so far promises (<see cref="LateLeap"/>), or when the club sits at the foot of the table a win or more behind its own pace.
+    /// season so far promises (<see cref="LateLeap"/>), or when the club sits at the foot of the table behind its own pace.
     /// </summary>
     /// <param name="foot">The club is among the last in its league (<see cref="AtTheFoot"/>).</param>
     public static void FitToTable(Expectations e, LeagueContext ctx, int wins, int losses, bool foot = false)
@@ -758,7 +758,7 @@ public static class Board
         // The rate the season so far promises: a few games say little, so it starts at the owner's own pace.
         double shown = (wins + pace * ShownGames) / (played + ShownGames), need = (e.TargetWins - wins) / left;
         bool outOfReach = e.TargetWins - wins > Math.Max(LateRunShare, pace + 0.1) * left;
-        if (!outOfReach && need - shown <= LateLeap && !(foot && played >= FootGames && wins <= pace * played - 1)) return;
+        if (!outOfReach && need - shown <= LateLeap && !(foot && played >= FootGames && wins <= pace * played - 0.5)) return;
         double reach = (wins + Math.Min(outOfReach ? pace : (pace + shown) / 2, LateRunShare) * left) / full;
         var most = reach >= RoundShare ? SeasonGoal.SecondRound : reach >= PlayoffShare ? SeasonGoal.Playoffs : SeasonGoal.Develop;
         if (e.Goal <= most) return;
@@ -770,7 +770,7 @@ public static class Board
 
     /// <summary>H784 (run 548): how far the win rate still needed may lie above the one the club has shown; the games that "shown" is
     /// weighed against; and the games played before a place at the foot of the table says anything.</summary>
-    public const double LateLeap = 0.25;
+    public const double LateLeap = 0.22;
     public const int ShownGames = 10, FootGames = 8;
 
     /// <summary>H784 (run 548): is the club among the last of its league, one in six and at least two?</summary>
