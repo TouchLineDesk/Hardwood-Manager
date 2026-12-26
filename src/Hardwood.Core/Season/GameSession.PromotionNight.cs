@@ -56,6 +56,20 @@ public sealed partial class GameSession
         : !Employed || InCollege || ShowsLastSeason ? null
         : AwaitingPromotionPlayoff ? Decides(true) : Phase == SessionPhase.Postseason && PromotionPlayoffAhead ? Decides(false) : null;
 
+    /// <summary>Where the owner's goal stands while the promotion playoff is still to be won, as the review will judge it: true when it is
+    /// met already (first in the division is worth a playoff round), null when the playoff decides it, false when it is missed whatever happens
+    /// (an NBA club that kept its place is no "make the playoffs" met; review of PR #649).</summary>
+    public bool? GoalBeforePromotion => Job.Current is not { } e ? null
+        : InNabl ? e.Survive ? null : false
+        : e.Survive || !e.PromotionGoal && e.Goal <= Jobs.SeasonGoal.SecondRound ? true : null;
+
+    /// <summary>The promotion is yours: a coach hired once his club's division was won (tiers 3 to 5) didn't win it.</summary>
+    private bool PromotionIsYours => HumanLeague is { } c && (Job.HiredSeason != League.Season || c.Key == UsaPyramid.Tier2 && TopLeagueDropsToTier2()
+        || UsaPyramid.DivisionFate(c, HumanTeam, Job.HiredOn) != UsaPyramid.Fate.Up);
+
+    /// <summary>K98: <see cref="PromotedTo"/> when it counts as your honour.</summary>
+    internal string? YourPromotion() => PromotedTo() is { } up && PromotionIsYours ? up : null;
+
     private static string Decides(bool below) => $"win the promotion playoff and you {(below ? "go up to" : "stay in")} the {Hardwood.Core.Names.Brand.Top}";
 
     /// <summary>The league your club has won promotion to this season ("the NBA"), from the night it is certain until the summer moves the

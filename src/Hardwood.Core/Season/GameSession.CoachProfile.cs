@@ -82,7 +82,7 @@ public sealed partial class GameSession
         foreach (var l in Coach.SeasonLog)
             if (l.UpTo != null || !l.College && l.Result.Contains("division and go up", StringComparison.Ordinal))
                 list.Add((l.Season, 0, $"Promoted {(l.UpTo != null ? $"to {l.UpTo}" : $"from {l.League}")} with {l.Team}"));
-        if (PromotedTo() is { } up && mine.Contains((HumanTeam.Id, League.Season)) && !Coach.SeasonLog.Any(l => l.Season == League.Season && l.TeamId == HumanTeam.Id))
+        if (YourPromotion() is { } up && mine.Contains((HumanTeam.Id, League.Season)) && !Coach.SeasonLog.Any(l => l.Season == League.Season && l.TeamId == HumanTeam.Id))
             list.Add((League.Season, 0, $"Promoted to {up} with {HumanTeam.FullName}"));
         list.AddRange(NationalMedals());
         return list.Distinct().OrderByDescending(x => x.Season).ThenBy(x => x.Order)
@@ -140,6 +140,6 @@ public sealed partial class GameSession
             Math.Max(0, rec.Wins - (mid ? Job.HiredWins ?? 0 : 0)), Math.Max(0, rec.Losses - (mid ? Job.HiredLosses ?? 0 : 0)),
             MyRank, InCollege ? MyConference!.Short : MyTableName, achieved, result, 0, InCollege || ctx.IsNabl || ctx.PlayoffTeams > 1,
             InCollege ? null : HumanTeam.Roster.Select(p => p.Id).OrderBy(x => x).ToList(),   // run 493 (L9): the climb's "came up with you"
-            PromotedTo());
+            YourPromotion());
     }
 }

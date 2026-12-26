@@ -128,13 +128,13 @@ public sealed partial class BoardViewModel
         bool judging = done && met == null && !hiredAfter && e != null && relegatedAlready == null;
         string? hangsOn = judging ? s.PromotionStillOn : null, wentUp = judging ? s.PromotedTo() : null;
         bool upMissed = judging && hangsOn == null && wentUp == null && e!.PromotionGoal;
-        string? promotionNow = hangsOn != null ? $"Still open: {hangsOn}" : wentUp != null ? $"Going up to {wentUp}: goal met" : upMissed ? $"Promotion missed{(s.StillInPlayoffs ? ", the playoffs are still on" : "")}" : null;
+        string? promotionNow = hangsOn != null ? $"{(s.GoalBeforePromotion switch { true => "Goal met", false => "Goal missed", _ => "Still open" })}: {hangsOn}" : wentUp != null ? $"Going up to {wentUp}: goal met" : upMissed ? $"Promotion missed{(s.StillInPlayoffs ? ", the playoffs are still on" : "")}" : null;
         string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? judged.Own ? $"{rec.Wins}-{rec.Losses} when you came: your own games count" : "The season hasn't started"
             : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · {(promoted ? "short of the goal, but going up" : ok ? "goal met" : "goal missed")}"
             : promotionNow != null ? $"{promotionNow} ({vsTarget})"
             : inPlayoffs ? $"{place}: {goalNow} ({vsTarget})"
             : done ? $"Finished with {rec.Wins} wins vs {target}" + (judged.Own ? $" ({judged.Wins}-{judged.Losses} yours)" : "") : judged.Own ? $"{judged.Wins}-{judged.Losses} under you · target pace {Board.TargetPace(target, games, ctx)}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
-        var paceTone = promotionNow != null ? wentUp != null ? good : upMissed ? bad : plain : inPlayoffs ? goalDone ? good : goalOn ? plain : bad : hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
+        var paceTone = promotionNow != null ? wentUp != null || hangsOn != null && s.GoalBeforePromotion == true ? good : upMissed || s.GoalBeforePromotion == false ? bad : plain : inPlayoffs ? goalDone ? good : goalOn ? plain : bad : hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
         // H653 (run 486): once the club is certain to go down, the result says so wherever the goal's result is told.
         // Review: not for a coach hired after the season (that relegation isn't his); the tile's edge is red, whatever the pace said.

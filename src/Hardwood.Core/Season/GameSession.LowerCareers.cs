@@ -120,8 +120,22 @@ public sealed partial class GameSession
         }
         // H680 (run 516): your own man's smaller steps are no longer posted to the digest either.
         // H852 (run 554): only a man you'd know, one a week: from the fifth season these were half the world's news (564 lines of 742).
-        else if (!mine && WorthTelling(m) && !LowerCareers.Milestones.Any(o => o != m && Today.DayNumber - o.Date.DayNumber < 7 && WorthTelling(o)))
+        else if (!mine && WorthTelling(m) && WeeksPick(m))
             PostWorld(title, $"{p.Name}{(club != null ? $" ({club.FullName})" : "")} passed {m.Threshold:N0} {m.Stat} {Season.LowerCareers.Where} on {Today:MMM d}.");
+    }
+
+    /// <summary>One a week: the book read in order, a mark told once seven days have passed since the last one told. A mark left out
+    /// doesn't hold back the next (review of PR #649).</summary>
+    internal bool WeeksPick(Milestone m)
+    {
+        int told = int.MinValue / 2;
+        foreach (var o in LowerCareers.Milestones)
+        {
+            if (!WorthTelling(o) || o.Date.DayNumber - told < 7) continue;
+            if (o == m) return true;
+            told = o.Date.DayNumber;
+        }
+        return false;
     }
 
     /// <summary>H852 (run 554): another club's long career that the digest tells you: a man of your own league, or one you coached.</summary>

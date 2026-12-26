@@ -174,6 +174,14 @@ public class Run554PromotionNightTests
         Assert.Equal("Game 1 of 3: win two and you stay in the NBA; lose two and you go down to the NBA G League.", tie.Stakes);
         CheckMorning(s, tie, "nba", $"Still open: win the promotion playoff and you stay in the NBA ({s.MyBoardRecord.Wins} wins against {s.Job.Current!.TargetWins})");
         Assert.Null(s.PromotedTo());
+        // Review of PR #649: staying up doesn't meet a goal of the playoffs, and the Board doesn't say it's still open.
+        (s.Job.Current!.Survive, s.Job.Current.Goal, s.Job.Current.TargetWins) = (false, SeasonGoal.Playoffs, 43);
+        Assert.False(s.GoalBeforePromotion);
+        WithWindow(s, (win, vm) =>
+        {
+            vm.Navigate("Board"); Settle(win);
+            Assert.StartsWith("Goal missed: win the promotion playoff and you stay in the NBA (", Assert.IsType<BoardViewModel>(vm.CurrentPage).BoardTiles[1].Sub);
+        });
     }
 
     // ---- words
@@ -308,6 +316,10 @@ public class Run554PromotionNightTests
         Assert.False(s.WorthTelling(Of(stranger, 5_000)));
         s.Coach.SeasonLog.Add(new CoachLogSeason(2025, 1, "Old Club", false, "L", 1, 1, 1, "T", SeasonGoal.Develop, "", 10, true, new List<int> { 77 }));
         Assert.True(s.WorthTelling(Of(stranger, 5_000, man: 77)));
+        // One a week, and a mark left out doesn't hold back the next.
+        var book = s.LowerCareers.Milestones; book.Clear();
+        for (int d = 0; d <= 20; d += 5) book.Add(new() { Date = s.Today.AddDays(d), PlayerId = 100 + d, PlayerName = "A Man", TeamId = rival, Stat = "points", Threshold = 5_000 });
+        Assert.Equal(new[] { true, false, true, false, true }, book.Select(s.WeeksPick));
         Assert.False(GameSession.NewGame(31, 1, null).WorthTelling(Of(rival, 5_000)));   // an NBA coach: none of his
     }
 }
