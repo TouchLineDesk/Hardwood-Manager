@@ -207,7 +207,11 @@ public static class LiveAdvice
     public static PlayGain Play(FloorSide us, FloorSide them, CalledPlay play, Player man, double read, EngineConfig cfg, bool college) =>
         new PlayBench(us, them, cfg, college).Gain(play, man, read);
 
-    /// <summary>The ten on the floor as a called play finds them: the shot you would have had is worked out once, then any play for any man.</summary>
+    /// <summary>The ten on the floor as a called play finds them: the shot you would have had is worked out once, then any play for any man.
+    /// <para>Checked by <c>hardwood liveadvice --kind play</c>, a coin deciding trip by trip whether the play is called (12,000 NBA games a seed,
+    /// three seeds; points per 100 such trips against leaving it, standard error 0.8, 0.6 and 1.2): Good +3.2, +4.2 and +3.0; OK −0.4, −0.2 and
+    /// +0.6; Poor −6.3, −6.3 and −6.8. College (6,000 games): Good +7.8 (1.4), OK −0.1, Poor −4.6. The best play on every trip
+    /// (<c>--every</c>) loses 3.6, 3.4 and 2.3 (0.6): they learn to wait for it. Run it again after an engine change.</para></summary>
     public sealed class PlayBench
     {
         private readonly FloorSide _us, _them;
