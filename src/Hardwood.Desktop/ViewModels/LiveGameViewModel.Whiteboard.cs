@@ -63,18 +63,35 @@ public sealed partial class LiveGameViewModel
         SyncRead();
         // The ten who come out of it, rested, on the court and in the assistant's line too.
         ReadEnergy();
-        MatchFrame = PossessionChoreographer.Build(Input(Array.Empty<PlayEvent>(), _live.Clock, _live.Clock, _live.OpenBall == true)).Sample(0);
+        MatchFrame = StillFrame();
+        foreach (var tag in new[] { nameof(OffenceTagHome), nameof(OffenceTagAway), nameof(OurTag), nameof(TheirTag) }) OnPropertyChanged(tag);
+        ShowShotClock();
         FindTip();
         Refresh();
         OnPropertyChanged(nameof(CanSeeCourt));
         ShowWhiteboard();
     }
 
+    /// <summary>The ten who come out of the timeout, where the last trip ended: a man just in stands in the place of one who went off (the trip
+    /// itself has him walk on). Drawn from a private generator, like every trip.</summary>
+    private ChoreoFrame StillFrame()
+    {
+        var start = _spots == null ? null : new Dictionary<Player, Spot>(_spots);
+        if (start != null)
+            foreach (var (five, team) in new[] { (_live.HomeOnCourt, HomeTeam), (_live.AwayOnCourt, AwayTeam) })
+            {
+                var gone = new Queue<Player>(start.Keys.Where(p => team.Roster.Contains(p) && !five.Contains(p)).OrderBy(p => p.Id).ToList());
+                foreach (var p in five.Where(p => !start.ContainsKey(p)).ToList())
+                    if (gone.TryDequeue(out var off)) { start[p] = start[off]; start.Remove(off); }
+            }
+        return PossessionChoreographer.Build(Input(Array.Empty<PlayEvent>(), _live.Clock, _live.Clock, _live.OpenBall == true) with { Start = start }).Sample(0);
+    }
+
     /// <summary>Put the board up, with his pick still on it. Nothing is picked for him.</summary>
     private void ShowWhiteboard()
     {
         CloseQuick(); BenchMan = null; Sheet = -1; ShowBreak = false;
-        if (!BuildWhiteboard()) { SeeCourt(); return; }
+        if (!BuildWhiteboard()) { WhiteboardUp = false; Status = "Timeout. Press Play to go on."; return; }
         WhiteboardUp = true;
         Status = "Timeout. Pick a play, or go back without one.";
         RaiseWaiting();
@@ -92,7 +109,13 @@ public sealed partial class LiveGameViewModel
         bool ours = _live.OpenBall == UsHome, three = ours && _live.OpenNeedsThree;
         bool Runs(CalledPlay p) => !three || p == CalledPlay.OffScreen;
         var men = PlayCalling.All.ToDictionary(p => p, p => us.Five.Select(m => (Man: m, G: bench.Gain(p, m, read))).OrderByDescending(x => x.G.Total).ThenBy(x => x.Man.Id).ToList());
-        if (WhitePick is { } was && (!us.Five.Contains(was.Man) || !Runs(was.Play))) WhitePick = null;
+        // His pick can't be run any more: said here, since the status line is under the board.
+        string lost = "";
+        if (WhitePick is { } was && (!us.Five.Contains(was.Man) || !Runs(was.Play)))
+        {
+            lost = us.Five.Contains(was.Man) ? $"{PlayName(was.Play)} is off: you need a three. " : $"{PlayName(was.Play)} is off: {Nm(was.Man)} isn't in the five. ";
+            WhitePick = null;
+        }
         var best = men.Where(x => Runs(x.Key)).OrderByDescending(x => x.Value[0].G.Total).ThenBy(x => x.Key).First();
         bool good = LiveAdvice.Tag(best.Value[0].G.Total) == AdviceTag.Good;
 
@@ -117,7 +140,7 @@ public sealed partial class LiveGameViewModel
             var (man, g) = on ? men[p].First(x => x.Man == WhitePick!.Man) : men[p][0];
             return new BoardPlayRow(Choice(PlayName(p), on ? $"For {Nm(man)}" : $"Best for {Nm(man)}", g, WhatIt(p), on, Runs(p), () => PickPlay(new(p, men[p][0].Man))), p, Number(man));
         }).ToList();
-        WhiteWho = WhitePick is { } pick ? $"{PlayName(pick.Play)}: who takes the shot?" : "Pick a play to see who suits it.";
+        WhiteWho = WhitePick is { } pick ? $"{PlayName(pick.Play)}: who takes the shot?" : $"{lost}Pick a play to see who suits it.";
         WhiteMen = WhitePick is not { } now ? Array.Empty<QuickChoice>()
             : men[now.Play].Select(x => Choice(Nm(x.Man), x.G.Guard is { } d ? $"{x.Man.PrimaryPosition} · {Nm(d)} guards him" : $"{x.Man.PrimaryPosition} · against their zone", x.G, "", x.Man == now.Man, true, () => PickPlay(now with { Man = x.Man }))).ToList();
         return true;

@@ -412,7 +412,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (Complete || Running) return;
         ClosePregame();
         EndBreakCard();
-        LeaveTimeout();   // run 549
+        string said = LeaveTimeout();   // run 549
         // M1: finish the possession on screen, or play the next one straight to its end.
         // Review (run 148): a possession paused mid-play jumps to its end too.
         if (_script == null) { _stepping = true; try { BeginPossession(); } finally { _stepping = false; } }
@@ -421,7 +421,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         SkipSound();   // M6: a step jumps; its reactions aren't played late
         ShowFrame();
         FinishPossession();
-        if (!Complete && !Running && !ShowBreak) Status = "Stepped one possession. Step again, or press Play.";
+        if (!Complete && !Running && !ShowBreak) Status = (said.StartsWith("No play", StringComparison.Ordinal) ? $"{said} " : "") + "Stepped one possession. Step again, or press Play.";
     }
     public bool CanStep => !Complete && !Running;
 

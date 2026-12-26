@@ -174,6 +174,7 @@ public sealed partial class LiveGameViewModel
     {
         if (_script != null) ShotClock = ShotClockWords(_script.ShotClockAt(_scriptT));
         else if (_live.Complete || BetweenPeriods) ShotClock = "";
+        else if (InTimeout) ShotClock = ShotClockWords(_live.Clock >= _live.Rules.ShotClockSeconds ? _live.Rules.ShotClockSeconds : null);   // run 549: off when the period has less left
         else if (_live.Period == 0) ShotClock = ShotClockWords(_live.Rules.ShotClockSeconds);
     }
 

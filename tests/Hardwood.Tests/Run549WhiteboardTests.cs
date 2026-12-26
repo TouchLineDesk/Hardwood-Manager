@@ -225,6 +225,8 @@ public class Run549WhiteboardTests
             ToTimeout(page); settle();
             var ten = game.HomeOnCourt.Concat(game.AwayOnCourt).ToHashSet();
             Assert.True(ten.SetEquals(page.MatchFrame!.Who));
+            Assert.Equal(10, page.MatchFrame.Players.Select(p => (Math.Round(p.X, 2), Math.Round(p.Y, 2))).Distinct().Count());   // nobody piled up at the scorer's table
+            Assert.Equal(game.OpenBall, page.MatchFrame.HomeOffense);
             page.WhitePlays[1].C.Pick.Execute(null);
             var pick = page.WhitePick!;
             page.CloseSheetCommand.Execute(null);   // Esc
@@ -259,13 +261,24 @@ public class Run549WhiteboardTests
             // Sent off in the timeout: said, not run.
             ToTimeout(page);
             page.WhitePlays[0].C.Pick.Execute(null);
-            var out_ = page.WhitePick!.Man; int calls = game.Result.CalledPlays.Count;
+            var out_ = page.WhitePick!.Man;
             page.SeeCourt(); page.PickOnCourt(out_); page.QuickRows[0].Pick.Execute(null);
             Assert.True(page.SubWaiting, page.Status);
-            page.PlayPause();
-            Assert.EndsWith("has come off.", page.Status); Assert.False(page.PlayWaiting);
+            page.OpenQuick("play"); Assert.Contains("isn't in the five", page.WhiteWho); page.SeeCourt();
+            page.PlayPause(); Assert.False(page.PlayWaiting); page.PlayPause();
+            // The same, straight on with Play, then with Step.
+            foreach (bool step in new[] { false, true })
+            {
+                ToTimeout(page);
+                page.WhitePlays[0].C.Pick.Execute(null); out_ = page.WhitePick!.Man;
+                page.SeeCourt(); Assert.Equal("PICKED", page.BenchTip.Who);
+                page.PickOnCourt(out_); page.QuickRows[0].Pick.Execute(null); Assert.True(page.SubWaiting, page.Status);
+                if (step) { page.StepOne(); Assert.Contains("has come off. Stepped", page.Status); }
+                else { page.PlayPause(); Assert.EndsWith("has come off.", page.Status); page.PlayPause(); }
+                Assert.False(page.PlayWaiting);
+            }
             // The controls hidden: no way back from the court, so the board stays.
-            page.PlayPause(); page.SetView("tv");
+            page.SetView("tv");
             ToTimeout(page);
             page.CloseSheetCommand.Execute(null); Assert.True(page.WhiteboardUp);
             page.SimToEnd(); Assert.True(page.Complete && !page.WhiteboardUp && !page.InTimeout);
