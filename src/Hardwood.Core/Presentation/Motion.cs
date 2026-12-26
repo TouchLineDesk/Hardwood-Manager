@@ -85,7 +85,8 @@ public static class Motion
 
     public static Spot[][] Run10(IReadOnlyList<List<(double T, Spot P)>> tracks, IReadOnlySet<(int Slot, int Key)> hard, IReadOnlyList<double> top, double end,
         IReadOnlyList<(double X, double Y)>? start = null, IReadOnlySet<(int Slot, int Key)>? follow = null, IReadOnlySet<(int Slot, int Key)>? chop = null,
-        IReadOnlySet<(int Slot, int Key)>? carry = null, IReadOnlyDictionary<(int Slot, int Key), double>? caps = null)
+        IReadOnlySet<(int Slot, int Key)>? carry = null, IReadOnlyDictionary<(int Slot, int Key), double>? caps = null,
+        IReadOnlyDictionary<(int Slot, int Key), double>? quick = null)
     {
         int n = tracks.Count;
         int samples = (int)Math.Ceiling(end / Step) + 1;
@@ -176,6 +177,8 @@ public static class Motion
                 }
                 double ax = wx - vx[i], ay = wy - vy[i];
                 double a = Math.Sqrt(ax * ax + ay * ay), lim = (isHard ? HardAccel : Accel) * Step;
+                // Run 553 (MV1): his own first step. He can always stop harder than he starts, enough to hold the braking curve above.
+                if (quick != null && quick.TryGetValue((i, k), out var qa)) lim = (ax * vx[i] + ay * vy[i] < 0 ? Math.Max(qa, Brake * 1.15) : qa) * Step;
                 if (a > lim) { ax *= lim / a; ay *= lim / a; }
                 vx[i] += ax; vy[i] += ay;
                 double mx = vx[i] * Step, my = vy[i] * Step;

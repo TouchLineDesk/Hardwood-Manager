@@ -1493,7 +1493,7 @@ public sealed class GameSimulator
                     var assister = RecordFieldGoal(off, shooter, zone, made: true, transition);
                     line.AndOnes++;
                     _pbp?.MadeBasket(_period, _clock, off.Team.Abbreviation, Score(off), Score(def), line, shooter, assister, zone, andOne: true);
-                    Play(PlayKind.Shot, off, shooter, assister, zone, made: true, defender);
+                    Play(PlayKind.Shot, off, shooter, assister, zone, made: true, defender, contest);
                     Play(PlayKind.Foul, def, defender, shooter, zone);
                     ShootFreeThrows(off, def, shooter, 1);
                 }
@@ -1506,7 +1506,7 @@ public sealed class GameSimulator
             }
 
             var assist = RecordFieldGoal(off, shooter, zone, made, transition);
-            Play(PlayKind.Shot, off, shooter, made ? assist : blocker, zone, made, defender);
+            Play(PlayKind.Shot, off, shooter, made ? assist : blocker, zone, made, defender, contest);
             // D91 C (run 412): the clock runs while the ball is in the air (the shot is logged at its release).
             LiveBallBurn(LiveBall.Flight(zone, blocker != null));
             if (made)
@@ -1785,9 +1785,9 @@ public sealed class GameSimulator
         private void Log(string s) => _pbp?.Line(_period, _clock, s);
 
         /// <summary>Record a play as data for the tracker (logged games only; reads no random numbers, run 80).</summary>
-        private void Play(PlayKind kind, Side side, Player? actor, Player? other = null, ShotZone zone = ShotZone.Rim, bool made = false, Player? defender = null)
+        private void Play(PlayKind kind, Side side, Player? actor, Player? other = null, ShotZone zone = ShotZone.Rim, bool made = false, Player? defender = null, double? contest = null)
         {
-            if (_log) _result.Plays.Add(new PlayEvent(_period, _clock, kind, side.IsHome, actor, other, zone, made, Score(_home), Score(_away)) { Defender = defender });
+            if (_log) _result.Plays.Add(new PlayEvent(_period, _clock, kind, side.IsHome, actor, other, zone, made, Score(_home), Score(_away)) { Defender = defender, Contest = contest });
         }
     }
 }
