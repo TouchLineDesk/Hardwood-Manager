@@ -56,14 +56,25 @@ public class Run551RealAbilitiesTests
         finally { Brand.Real = false; }
     }
 
-    [Fact]
-    public void A_rookie_who_has_not_played_keeps_his_generated_ratings()
+    [Theory]
+    [InlineData(31UL)]
+    [InlineData(77UL)]
+    public void A_man_who_has_hardly_played_is_rated_at_his_own_level(ulong seed)
     {
-        var rated = Rated();
-        var none = rated.Values.First(r => r.Rates["Min"] <= 0 && r.Line.Pos == "PG");
-        var p = RealPlayers.Build(none, 75, 1, new Rng(9), new DateOnly(2027, 2, 1));
-        // A bench-level man isn't handed a starting point guard's passing for having no assists on record.
-        Assert.True(p.Attributes[Attr.Passing] <= 15, $"{p.Name} passing {p.Attributes[Attr.Passing]}");
+        // Review of PR #646: with a typical starter's rates as the starting point, two-way guards with a few NBA minutes came
+        // out with 16 for passing, level with the league's starters.
+        try
+        {
+            var league = RealCheck.Build(seed);
+            var rated = Rated();
+            var guards = league.Teams.SelectMany(t => t.Roster).Where(p => p.PrimaryPosition == Position.PG && rated.ContainsKey(p.Name))
+                .Select(p => (p, min: rated[p.Name].Rates["Min"])).ToList();
+            var fringe = guards.Where(x => x.min <= 100 && x.p.CurrentAbility < 90).Select(x => (double)x.p.Attributes[Attr.Passing]).ToList();
+            var regulars = guards.Where(x => x.min >= 600).Select(x => (double)x.p.Attributes[Attr.Passing]).ToList();
+            Assert.True(fringe.Count >= 5, $"{fringe.Count} fringe guards");
+            Assert.True(fringe.Average() <= regulars.Average() - 3, $"fringe {fringe.Average():F1} v regulars {regulars.Average():F1}");
+        }
+        finally { Brand.Real = false; }
     }
 
     [Fact]
@@ -82,8 +93,8 @@ public class Run551RealAbilitiesTests
             Assert.InRange(twelve, 2, 8);   // was 10 on this seed
             Assert.InRange(two, 2, 10);     // was 19 on this seed
             Assert.DoesNotContain("Luke Kornet", per.OrderByDescending(x => x.reb).Take(5).Select(x => x.p.Name));
-            var jokic = per.FirstOrDefault(x => x.p.Name == "Nikola Jokić");
-            if (jokic.p != null) Assert.True(jokic.blk < 2 && jokic.ast > 5.5, $"Jokić {jokic.ast:F1} assists, {jokic.blk:F1} blocks");
+            var jokic = per.Single(x => x.p.Name == "Nikola Jokić");
+            Assert.True(jokic.blk < 2 && jokic.ast > 5.5, $"Jokić {jokic.ast:F1} assists, {jokic.blk:F1} blocks");
         }
         finally { Brand.Real = false; }
     }

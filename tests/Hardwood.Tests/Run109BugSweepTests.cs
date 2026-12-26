@@ -68,7 +68,7 @@ public class Run109BugSweepTests
         double perTeam = (double)teamBlocks / teamGames;
         _out.WriteLine($"{perTeam:F2} blocks a team a game");
         // Run 551 (H730): 4.0 → 3.2. The NBA has about 4.8. Centres' blocks are now their real ones (they made up the total by
-        // blocking half as many again); guards and wings get almost none from BlockWeight, whatever their rating. Raise this
+        // blocking half as many again); BlockWeight's position and height factors leave guards and wings almost none. Raise this
         // back to 4.0 when the engine shares blocks more widely. The audit's own row stays LOW until then.
         Assert.InRange(perTeam, 3.2, 6.5);
         Assert.All(top, kv => Assert.True(kv.Key.PrimaryPosition is Position.C or Position.PF, $"{kv.Key.Name} ({kv.Key.PrimaryPosition}) in the top 5"));
