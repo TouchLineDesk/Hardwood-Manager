@@ -102,6 +102,7 @@ public static class BalanceAudit
         var rimShare = new List<double>(); var astPer = new List<double>(); var andOnes = new List<double>();
         var tovPer = new List<double>(); var orebPer = new List<double>(); var at28 = new List<double>(); // H394 (run 389)
         var at12reb = new List<double>(); var rebLeader = new List<double>(); // H537 (run 406)
+        var blkPer = new List<double>(); var at2blk = new List<double>(); // H730 (run 551)
         var at2stl = new List<double>(); var stlGameMax = new List<double>(); // H609 + H599 (run 465)
         var at33 = new List<double>(); var bigTop = new List<double>(); var wins70 = new List<double>(); // H615 + H616 (run 464)
         var best = new List<double>(); var worst = new List<double>(); var spread = new List<double>(); var leader = new List<double>(); var threesLeader = new List<double>();
@@ -286,6 +287,10 @@ public static class BalanceAudit
                 .Where(g => g.Count() >= 50).Select(g => g.Average(l => (double)l.Rebounds)).ToList();
             at12reb.Add(rpg.Count(r => r >= 12));
             rebLeader.Add(rpg.DefaultIfEmpty(0).Max());
+            // H730 (run 551): blocks weren't checked (14-19 men at 2.0+ a game before run 551).
+            blkPer.Add(boxes.Average(b => (double)b.Lines.Sum(l => l.Blocks)));
+            at2blk.Add(boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
+                .Count(g => g.Count() >= 50 && g.Average(l => (double)l.Blocks) >= 2.0));
             // H609 + H599 (run 465): who steals, and the most steals one man takes in a game.
             var spgs = boxes.SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
                 .Where(g => g.Count() >= 50).Select(g => (p: g.Key, spg: g.Average(l => (double)l.Steals))).ToList();
@@ -343,6 +348,9 @@ public static class BalanceAudit
         // 3-6 players at 12+ (50+ games), the leader 13.5-15.6 (Drummond 15.6, Gobert 14.7, Sabonis 13.9).
         m.Add(new("NABL competitive balance", "Players at 12+ rebounds a game (50+ games)", "0", at12reb, 2, 8, "NBA 2018-25: about 3-6"));
         m.Add(new("NABL competitive balance", "Rebounding leader (per game)", "0.0", rebLeader, 12.5, 16.0, "NBA 2018-25: 13.5-15.6"));
+        // H730 (run 551): 2025-26 had 4.8 blocks a team a game (the game's own data pack) and one man at 2.0+ over 50 games; most seasons 3-8.
+        m.Add(new("NABL games", "Blocks per team per game", "0.0", blkPer, 4.4, 5.4, "NBA 2025-26: 4.8"));
+        m.Add(new("NABL competitive balance", "Players at 2.0+ blocks a game (50+ games)", "0", at2blk, 1, 9, "NBA: about 1-8"));
         // H609 + H599 (run 465): 9-17 men averaged 2.0+ steals (star scorers among them) and 11-12 steal games came every
         // few seasons. Real 2024-25: about 3 at 2.0+; 11 steals in a game twice in 50 years, 10 a handful of times.
         m.Add(new("NABL competitive balance", "Players at 2.0+ steals a game (50+ games)", "0", at2stl, 1, 6, "NBA 2018-25: about 1-4 (band 1-6: the 25-season mean)"));

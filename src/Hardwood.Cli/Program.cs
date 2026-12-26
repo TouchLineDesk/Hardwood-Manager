@@ -450,6 +450,9 @@ public static class Program
             return 0;
         }
 
+        // Run 551: the real players' assists, rebounds and blocks against their real rates.
+        if (cmd == "playerlines") return PlayerLines.Run(league, seed, ArgValue(args, "--dump"));
+
         if (cmd == "firstoption")
         {
             // H453: who takes the shots. A real-world NBA regular season under the engine, set against each player's real
