@@ -1218,7 +1218,7 @@ public static class PossessionChoreographer
             }
             for (int k = 0; k < 5; k++)
             {
-                var to = k == 0 ? S(26, 25) : spots[k];
+                var to = k == 0 ? called == CalledPlay.BallScreen && calledMan != offBase ? spots[0] : S(26, 25) : spots[k];
                 // Review (run 292): a quick inbound caught on the run carries on here too when there's no break.
                 if (k == 0 && pushOn.Contains(offBase) && c.Tracks[offBase][^1].T < t) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
                 if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, bring, to, cap: transition ? Motion.Push : Motion.WalkUp);
@@ -1352,7 +1352,7 @@ public static class PossessionChoreographer
                 // before the entry; a motion side (its system, whatever this trip's action) moves it most.
                 if (set == OffensiveSystem.Isolation) extra = span > 4 ? 1 : 0;
                 else if (set == OffensiveSystem.Motion || system == OffensiveSystem.Motion) extra = span > 11 ? 3 : span > 5.5 ? 2 : span > 3 ? 1 : 0;
-                int entry = set == OffensiveSystem.PostCentric && firstChance && !hurried ? PostMan(from) : -1;
+                int entry = set == OffensiveSystem.PostCentric && firstChance && !hurried && !noPlay ? PostMan(from) : -1;
                 if (entry >= 0 && entry != from && entry != target && entry != assister) { chain.Add(entry); extra = Math.Max(0, extra - 1); }
                 else if (entry >= 0 && entry == target) extra = 0;   // the man on the block gets it and goes to work
                 if (called != null) extra = 0;   // run 547: the play, then the look it is for
@@ -1402,8 +1402,8 @@ public static class PossessionChoreographer
                     RunSet(setStart, firstPass - 0.2, from, target, e.Kind == PlayKind.Shot && assister < 0);
                     setDone = firstPass - 0.2;
                     if (called != null && e.Kind == PlayKind.Shot && target != calledMan)
-                        // On the block he gets it first, then has to give it up.
-                        c.Lines.Add(new(setDone + (chain.Contains(calledMan) && called == CalledPlay.PostUp ? 0.2 + PassTime + 0.7 : 0), Vary(input.Index / 2, $"{N(players[calledMan])} is covered", $"Nothing there for {N(players[calledMan])}", $"{defName} are ready for {N(players[calledMan])}"), false));
+                        // Said long enough before the next pass's own line to be read; on the block he gets the ball first, then has to give it up.
+                        c.Lines.Add(new(chain.Contains(calledMan) && called == CalledPlay.PostUp ? firstPass + PassTime + 0.05 : Math.Max(setStart + 0.5, firstPass - 1.2), Vary(input.Index / 2, $"{N(players[calledMan])} is covered", $"Nothing there for {N(players[calledMan])}", $"{defName} are ready for {N(players[calledMan])}"), false));
                 }
                 else if (firstChance && !c.Pushed && !transition && firstBall != null && D > 0.5 && e.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal)
                 {

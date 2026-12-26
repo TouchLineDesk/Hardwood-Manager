@@ -700,11 +700,7 @@ public static class Program
                 // Run 547: called plays. A coin decides, trip by trip, whether one play of a tag picked at random is called; the points of
                 // that one trip are counted. --every: a coach who calls the best play on every trip against one who never does, whole
                 // games. --pick N: calls only what is Good, at most once in N trips.
-                // --null: a call that changes nothing (never his, no cost, no wait): called and left must come out the same.
-                bool every = args.Contains("--every"), nothing = args.Contains("--null");
-                var played = EngineConfig.Default;
-                if (nothing) (played.CallCarry, played.CallCarryFloor, played.CallBrokenLogit, played.CallMinSeconds) = (0, 0, 0, 0);
-                int gap = int.Parse(ArgValue(args, "--pick") ?? "0");
+                bool every = args.Contains("--every"); int gap = int.Parse(ArgValue(args, "--pick") ?? "0");
                 var cell = new SortedDictionary<string, (int N, double Sum, double Sq, double Promised)>(StringComparer.Ordinal);
                 void Add(string key, double net, double promised) { var c = cell.GetValueOrDefault(key); cell[key] = (c.N + 1, c.Sum + net, c.Sq + net * net, c.Promised + promised); }
                 var bests = new List<double>(); int goodLooks = 0, looks = 0, calls = 0, callers = 0; double most = 0; var strengths = new List<(double S, bool Good)>();
@@ -714,7 +710,7 @@ public static class Program
                     if (TacticProjection.Take(teams[i], teams[i].Tactic, teams[j], null) is not { } snap) continue;
                     var (us, them) = (snap.Us, snap.Them);
                     bool home = rng.Chance(0.5), follow = rng.Chance(0.5);
-                    var live = new GameSimulator(played).StartLive(home ? us : them, home ? them : us, rules, rng.NextULong());
+                    var live = new GameSimulator().StartLive(home ? us : them, home ? them : us, rules, rng.NextULong());
                     int trips = 0, last = -99, tripStart = 0; (string Key, double Promised, bool Call)? on = null; bool ours = false, best = false;
                     int Score() => home ? live.HomeScore : live.AwayScore;
                     double full = rules.GameMinutes * 60.0;

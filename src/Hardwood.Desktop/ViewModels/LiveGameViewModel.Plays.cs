@@ -46,6 +46,10 @@ public sealed partial class LiveGameViewModel
         if (Explain)
             QuickNote = read >= 0.5 ? "They remember your last calls, so another one so soon is worth less. Let a few trips go by."
                 : $"It is run on your next trip that isn't a fast break. He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10, and they give him extra attention.";
+        // On what the picture shows: a late trip that needs a three runs only the play for one.
+        int behind = UsHome ? BarAwayScore - BarHomeScore : BarHomeScore - BarAwayScore;
+        if (_scriptPeriod >= _live.Result.Periods && behind is >= 3 and <= 10 && MatchFrame is { Clock: <= 60 })
+            QuickNote = "Late and behind: on a trip where you need a three, only Off a screen is run.";
         if (QuickPlay is not { } play)
         {
             QuickTitle = "Which play?";
