@@ -45,6 +45,9 @@ public sealed class DriveKick
     /// <summary>How well the driver beats his man, −1 to 1: his handle, his moves and his first step against the defender's.</summary>
     public double Beat { get; private set; }
 
+    /// <summary>How far short of a jump shooter the closeout was asked to stop, from the engine's contest (ft); −1 when there was none.</summary>
+    public double Room { get; set; } = -1;
+
     private static readonly Spot Rim = new(0, 25);
     // Where the four off the ball may stand: the corners, the wings, the slots and the top (outside the arc), and the dunker's spots
     // and the elbows (for a man who plays inside).
@@ -135,7 +138,7 @@ public sealed class DriveKick
         double drive = (1 - 0.1 * quick) * End switch
         {
             Finish.Own => 1.9,
-            Finish.PullUp => three ? 1.2 : e.Zone == ShotZone.LongMid ? 1.4 : 1.65,
+            Finish.PullUp => e.Zone switch { ShotZone.CornerThree => 2.5, ShotZone.AboveBreakThree => 2.0, ShotZone.LongMid => 1.75, _ => 1.85 },   // with time to stop
             Finish.Lost or Finish.PickedOff or Finish.Whistle => 1.5,
             _ => 1.65,
         };
@@ -154,7 +157,7 @@ public sealed class DriveKick
         double before = DriveAt - _a.Start;
         int swings = from == Driver ? before >= 3.8 ? 2 : 0 : before >= 4.4 ? 2 : 1;
         if (before >= 8.5) swings = 3;
-        if (before < (swings == 0 ? 0.6 : 1.5)) return false;
+        if (before < (swings == 0 ? 0.4 : 1.1)) return false;
 
         // 3. The swings that get the ball to him: each to the nearest good passer in range.
         var route = new List<int> { from };
@@ -210,7 +213,7 @@ public sealed class DriveKick
         Deep = End is Finish.Own or Finish.PullUp ? Shot : End == Finish.Lost ? Polar(12.5, Side * 0.45) : Polar(9.5 - 3.5 * Beat, Side * 0.6);
         if (End == Finish.PullUp && three)
             // One hard dribble at the rim to put his man on his heels, then back behind the line.
-            Add(Driver, DriveAt, DriveAt + drive * 0.45, Toward(p, Rim, 4.5), burst, burst: true);
+            Add(Driver, DriveAt, DriveAt + drive * 0.45, Toward(p, Rim, 3.5), burst, burst: true);
         else
         {
             var hip = Spot.Lerp(p, Deep, 0.4);
@@ -242,7 +245,8 @@ public sealed class DriveKick
         }
         if (End is Finish.Kick or Finish.OneMore or Finish.Dump or Finish.Cut or Finish.PickedOff)
         {
-            int to = End == Finish.OneMore ? relay : End == Finish.PickedOff ? Best(m => m != Driver, m => -0.1 * Math.Abs(_at[m].DistanceTo(Deep) - 16) + 0.5 * Of(_a.Men[m], Attr.ThreePoint)) : t;
+            // (A stolen pass: to the thief's own man, whose lane he jumps.)
+            int to = End == Finish.OneMore ? relay : End == Finish.PickedOff ? Best(m => m != Driver, m => -0.1 * Math.Abs(_at[m].DistanceTo(Deep) - 16) + 0.5 * Of(_a.Men[m], Attr.ThreePoint) + (_a.Guards[m] == e.Actor ? 2 : 0)) : t;
             double f = End is Finish.Dump or Finish.Cut ? 0.4 : fly;
             Passes.Add(new Pass(DriveEnd, f, Driver, to));
             // 7. The ball is out: the driver gets out of the lane and the rest shift to where it went.
@@ -415,7 +419,7 @@ public sealed class DriveKick
     public Spot OpenSpot(ShotZone zone, Spot near, double slide)
     {
         double angle = Math.Atan2(near.Y - 25, near.X), range = Of(_a.Men[_a.Target], Attr.ThreePoint);
-        if (zone == ShotZone.CornerThree) return new Spot(0.3, near.Y < 25 ? 2.4 : 47.6);
+        if (zone == ShotZone.CornerThree) return new Spot(0.3, near.Y < 25 ? 1.9 : 48.1);
         var (r, lim) = zone switch
         {
             ShotZone.Rim => (2.6, 1.1),

@@ -1970,6 +1970,7 @@ public static class PossessionChoreographer
                 c.Ball.Add(new BallSegment(pass.T, pass.T + pass.Fly, BallMode.Pass, has, to, default, default, 0.25));
                 bool off = pass.T >= d.DriveEnd - 1e-6;
                 if (off && last && assister >= 0) c.Lines.Add(new(pass.T, $"{N(players[has])} finds {N(players[to])} {Where(e.Zone)}", false));
+                else if (off && d.End is DriveKick.Finish.Dump or DriveKick.Finish.Cut) c.Lines.Add(new(pass.T, Vary(input.Index / 2, $"{N(players[has])} drops it off to {N(players[to])}", $"{N(players[has])} slips it to {N(players[to])} inside"), false));
                 else if (off) c.Lines.Add(new(pass.T, Vary(input.Index / 2, $"{N(players[has])} kicks it out to {N(players[to])}", $"Out to {N(players[to])}"), false));
                 else if (PassCall(passesSaid++, input.Index, N(players[has]), N(players[to]), offName) is { } call) c.Lines.Add(new(pass.T, call, false));
                 has = to; lastPass = pass.T; flight = pass.Fly;
@@ -1986,7 +1987,10 @@ public static class PossessionChoreographer
                 // The shot waits for its shooter: when he is really there, by the run he is drawn with (the clock keeps time).
                 c.Bake();
                 double there = playAt;
-                while (there < playAt + 2.5 && c.PositionOf(target, there).DistanceTo(shot) > (e.Zone == ShotZone.Rim ? 1.2 : 1.8)) there += Motion.Step;
+                // Review (run 553): on his spot and set, for a jumper (they went up at a run, some of them from inside the line).
+                bool Set(double at) => c.PositionOf(target, at).DistanceTo(shot) <= (e.Zone == ShotZone.Rim ? 1.2 : 0.6)
+                    && (e.Zone == ShotZone.Rim || c.VelocityOf(target, at) is var v && v.X * v.X + v.Y * v.Y < 16);
+                while (there < playAt + 2.5 && !Set(there)) there += Motion.Step;
                 playAt = there;
                 c.Unbake();
             }
@@ -2001,22 +2005,27 @@ public static class PossessionChoreographer
             // engine says he was.
             var locked = new HashSet<int>();
             bool zone = Engine.Tactics.IsZone(scheme) && scheme != DefensiveScheme.MatchUpZone;
-            double open = DriveKick.Openness(e);
+            double open = DriveKick.Openness(e), asked = -1;
             int own = Array.IndexOf(guard, d.Driver) + defBase;
             int by = Slot(e.Defender); if (by < defBase || by >= defBase + 5) by = -1;
             if (e.Kind == PlayKind.Shot && target != driver)
             {
                 bool close = e.Zone == ShotZone.Rim;
-                int his = zone ? Enumerable.Range(defBase, 5).Where(s => s != own).OrderBy(s => cur[s].DistanceTo(shot)).ThenBy(s => s).First() : DefOf(target);
-                int closer = by >= 0 && by != own ? by : his;
+                // Where each defender will be as the ball is kicked: in his part of the zone, or by his man.
+                Spot Then(int s) => zone ? ZoneSpot(s - defBase, F(d.Deep), scheme == DefensiveScheme.Zone23) : c.PositionOf(offBase + guard[s - defBase], d.DriveEnd);
+                int his = zone ? Enumerable.Range(defBase, 5).Where(s => s != own).OrderBy(s => Then(s).DistanceTo(shot)).ThenBy(s => s).First() : DefOf(target);
                 double room = close ? 1.9 + 2.6 * open : Math.Max(2.4, 3.1 + 5.8 * open + (CloseoutShort(aggression) - CloseoutShort(50)) * 0.8);
+                // The engine's own defender takes the shot if he is near enough to get there; else the man who is (review: he was sent from
+                // across the floor and the shooter was left alone).
+                int closer = by >= 0 && by != own && (by == his || Then(by).DistanceTo(shot) < room + 4) ? by : his;
                 // Who stops the ball: the shooter's man when the shot was open (that is why it was), else the lowest man free.
                 int helper = open > 0.35 ? his : Enumerable.Range(defBase, 5).Where(s => s != own && s != closer).OrderBy(s => cur[offBase + guard[s - defBase]].DistanceTo(rim)).ThenBy(s => s).First();
                 var deep = F(d.Deep);
                 var stop = Toward(deep, rim, Math.Min(3.4, deep.DistanceTo(rim) * 0.5));
+                if (!close) asked = room;
                 double see = DriveKick.Late(players[helper]), left = playAt - 0.05 - (d.DriveEnd + see);
                 // He goes only as far as he can still get back from in the time he has.
-                if (helper == closer) { double can = room + 5 * Math.Max(0.3, left); if (stop.DistanceTo(shot) > can) stop = Toward(shot, stop, can); }
+                if (helper == closer) { double can = room + 3.5 * Math.Max(0.3, left); if (stop.DistanceTo(shot) > can) stop = Toward(shot, stop, can); }
                 double hFrom = d.DriveAt + see + 0.25;
                 locks.Add((helper, hFrom, d.DriveEnd + see));
                 // He steps in, gets set and holds it until the ball goes (still running, he would fly past the shooter on the way back).
@@ -2041,6 +2050,7 @@ public static class PossessionChoreographer
             else Meet(e, target, shot, assister, -1, 0, d.DriveAt, w0, playAt, locked);
             foreach (int s in locked) c.KeyQuick[(s, c.Tracks[s][^1].T)] = Math.Max(14, DriveKick.FirstStep(players[s], true));
             for (int k = 0; k < 5; k++) if (!locked.Contains(defBase + k)) cur[defBase + k] = DefSpot(k, cur[target]);
+            d.Room = asked;
             windows.Add((w0, playAt - 0.05, false));
             if (Engine.Tactics.IsZone(scheme)) Act(w0, "zone", -1);
             if (LastEnd(c) < playAt) c.Ball.Add(new BallSegment(LastEnd(c), playAt, BallMode.Held, has, -1, default, default, 0));
