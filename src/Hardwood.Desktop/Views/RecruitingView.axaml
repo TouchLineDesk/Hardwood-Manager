@@ -145,7 +145,10 @@
                           <Grid ColumnDefinitions="18,Auto,120,*,40">
                             <TextBlock Text="{Binding PlaceText}" Classes="muted" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
                             <c:TeamLogo Grid.Column="1" Team="{Binding Team}" ShowText="False" ShowRank="False" Width="22" Height="22" Margin="0,0,8,0"/>
-                            <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="{Binding Weight}" TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,0">
+                              <TextBlock Text="{Binding Name}" FontWeight="{Binding Weight}" TextWrapping="Wrap" MaxLines="2"/>
+                              <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" Foreground="#F0C56A" FontSize="11" FontWeight="Bold"/>
+                            </StackPanel>
                             <ProgressBar Grid.Column="3" Height="8" MinHeight="8" Minimum="0" Maximum="100" Value="{Binding Bar}" Foreground="{Binding BarBrush}"
                                          Background="#262C38" VerticalAlignment="Center" CornerRadius="4" MinWidth="40"/>
                             <TextBlock Grid.Column="4" Text="{Binding Pct}" FontWeight="ExtraBold" Foreground="{Binding PctBrush}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12"/>

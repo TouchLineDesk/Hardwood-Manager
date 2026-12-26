@@ -467,7 +467,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             var shown = FreeAgentCards.Select(r => r.Player.Id).ToHashSet();
             foreach (var p in s.League.FreeAgents.Where(p => s.TransferTargets.Contains(p.Id) && !shown.Contains(p.Id)).OrderByDescending(p => p.CurrentAbility).ToList())
                 FreeAgentCards.Add(FreeAgents.FirstOrDefault(r => r.Player == p) ?? SummerCards.FreeAgent(s, p, s.Today, p.RookieSeason == o.Season + 1, room));
-            var squad = new TransferFit(team, s.MyRosterMax, s.Today);
+            var squad = TransferFit.Of(s);
             var last = LastClubNames(s);
             foreach (var r in FreeAgentCards.Concat(FreeAgents).Distinct())
             {

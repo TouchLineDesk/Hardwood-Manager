@@ -49,10 +49,14 @@ public static class FirstWeek
         s.Job.Current is { } e && s.Job.HiredSeason != 0 && s.Job.HiredSeason < e.Season ? GamesShown
         : s.MyGames().Count(g => g.Played && g.Date > s.Job.HiredOn);
 
+    /// <summary>H834 (run 550): hired once the club's season was over, there is no game to get ready for until the next one: the
+    /// strip waits for preseason (hired on Feb 24, the next game was on Oct 6).</summary>
+    public static bool Waits(GameSession s) => s.Employed && s.Phase != SessionPhase.Preseason && s.HiredAfterSeason();
+
     /// <summary>Whether Home shows the strip: you coach a club, the job is young, something is left and you haven't hidden it.</summary>
     public static bool Shows(GameSession s, GuideProgress progress)
     {
-        if (!s.Employed) return false;
+        if (!s.Employed || Waits(s)) return false;
         var marks = Peek(s, progress);   // a read: don't add an entry for a job just by asking
         if (marks.Contains(Hidden)) return false;
         if (GamesCoached(s) >= GamesShown) return false;
@@ -64,6 +68,7 @@ public static class FirstWeek
     public static bool Owns(GameSession s, GuideProgress progress)
     {
         if (!s.Employed) return false;
+        if (Waits(s)) return true;   // H834: nor does the panel ask for a rotation while the strip waits
         var marks = Peek(s, progress);
         // Run 307 review: only during the first week; a job's later seasons get the panel's tasks back.
         return Shows(s, progress) || (!marks.Contains(Hidden) && GamesCoached(s) < GamesShown && Items(s, marks).All(i => i.Done));

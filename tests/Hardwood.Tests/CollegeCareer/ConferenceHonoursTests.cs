@@ -95,7 +95,7 @@ public class ConferenceHonoursTests
             Assert.Contains(s.Inbox, m => GameSession.IsResultsTitle(m.Title) && m.Body.Contains("Milestones:\n• "));
             Assert.All(stones.GroupBy(x => (x.PlayerId, x.Key)), g => Assert.Single(g)); // one of each a player (one career high: the latest)
             Assert.All(stones.Where(x => x.Key == "careerhigh"), x => Assert.Matches(
-                cw.Stories.Followed.Contains(x.PlayerId) ? @"career-high (2\d|[3-9]\d) points" : @"scored (2\d|[3-9]\d) points .*, his most for you since [A-Z][a-z]+ \d{4}", x.Text));
+                cw.Stories.Followed.Contains(x.PlayerId) ? @"career-high (2\d|[3-9]\d) points" : @"scored (2\d|[3-9]\d) points .*, his (best for you|most for you since [A-Z][a-z]+ \d{4})", x.Text));
 
             // Senior Night names each senior's years.
             var night = s.Inbox.FirstOrDefault(m => m.Title.StartsWith("Senior Night tomorrow"));

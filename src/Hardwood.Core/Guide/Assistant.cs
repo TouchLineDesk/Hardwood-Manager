@@ -321,13 +321,15 @@ public static class Assistant
             // H620 (run 474): once the club's season is over there's no next game to start, so no hurt-starter or ineligible card.
             if (chart != null && !s.MyGamesDone)
             {
-                var hurt = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>().Where(p => p.IsHurt(today)).ToList();
+                // H833 (run 550): who is out of the next game, as the Squad page's line asks, not who is hurt this morning.
+                var gameDay = s.NextClubGame?.Date ?? today;
+                var hurt = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>().Where(p => p.IsHurt(gameDay)).ToList();
                 if (hurt.Count > 0)
                 {
                     // H557 (run 432): the engine already starts a healthy man in a hurt starter's slot (Lineups.StartingFive), so
                     // this is a heads-up that names him, not a NEEDS YOU item every day of the injury.
                     // Review: only the hurt men's slots (an ineligible starter's stand-in is told on his own line below).
-                    var five = Engine.Lineups.StartingFive(team, today);
+                    var five = Engine.Lineups.StartingFive(team, gameDay);
                     var hurtSlots = hurt.Select(p => chart.Starters.IndexOf(p.Id)).ToHashSet();
                     var standIns = five.Count == 5 && chart.Starters.Count == 5
                         ? five.Where((p, i) => hurtSlots.Contains(i) && !chart.Starters.Contains(p.Id)).ToList() : new List<Player>();
@@ -339,7 +341,7 @@ public static class Assistant
                 foreach (var t in TiredStarters(s, team, chart.Starters, today)) yield return t;
                 // Run 176 (academics' polish): an ineligible starter gets his own line; he can't play until his date.
                 var benched = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
-                    .Where(p => !p.IsHurt(today) && p.IsIneligible(today)).ToList();
+                    .Where(p => !p.IsHurt(gameDay) && p.IsIneligible(gameDay)).ToList();
                 if (benched.Count > 0)
                     yield return new($"inelig-{string.Join('.', benched.Select(p => p.Id))}", 10, $"{Names(benched)} {(benched.Count == 1 ? "is" : "are")} academically ineligible but still starting",
                         $"{(benched.Count == 1 ? "He sits" : "They sit")} out until {benched.Min(p => p.IneligibleUntil!.Value):MMM d} for {(benched.Count == 1 ? "his" : "their")} grades. Pick another starter on the Rotation page, or reset to the automatic rotation.", "Rotation");
@@ -422,7 +424,8 @@ public static class Assistant
         bool underWay = s.Phase == SessionPhase.Preseason && !s.InNabl && s.MyGames().Any(g => g.Played);
         if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
             yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
-                "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
+                team.Tactic.Auto ? "Your assistant sets the plan for this opponent. Press Continue to play, or take the plan over on the Tactics page."   // H839 (run 550)
+                    : "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
         // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
         // doesn't repeat them.
         bool firstWeek = FirstWeek.Owns(s, progress);

@@ -34,9 +34,12 @@ public sealed record RecruitBoardRow(Player Player, string Initials, string Pos,
 
 /// <summary>Run 345: a school on his list, with the chance he'd pick it today.</summary>
 public sealed record RecruitSchoolLine(int Place, Team Team, string Name, string Pct, double Bar, IBrush BarBrush, IBrush PctBrush,
-    FontWeight Weight, IBrush Bg, bool CutAfter, string Tip)
+    FontWeight Weight, IBrush Bg, bool CutAfter, string Tip, string Note = "")
 {
-    public string PlaceText => Place.ToString();
+    /// <summary>H842 (run 550): a school that isn't on his list (no offer, or no place left) has no place number: yours read "1"
+    /// beside another "1".</summary>
+    public string PlaceText => Note.Length > 0 ? "–" : Place.ToString();
+    public bool HasNote => Note.Length > 0;
 }
 
 /// <summary>Run 345: you against the leader on one of his factors.</summary>
@@ -422,7 +425,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
                 lines.Add(SchoolLine(n, x.Program, you ? x.Program.FullName : x.Program.FullName, x.Chance, you, n == 1, n == CollegeWorld.TopSchools && o.Schools.Count > CollegeWorld.TopSchools));
             }
             if (!o.Schools.Any(x => x.Program == me))
-                lines.Add(SchoolLine(o.MyPlace, me, me.FullName + (open <= 0 ? " (no place left)" : " (no offer yet)"), o.Mine.Chance, true, false, false));
+                lines.Add(SchoolLine(o.MyPlace, me, me.FullName, o.Mine.Chance, true, false, false, open <= 0 ? "No place left" : "No offer yet"));   // H842 (run 550): the long names cut it
         }
         Schools = lines;
         SchoolsNote = done ? "" : "The line marks his top 5. He picks the school he likes most, with a little luck."
@@ -553,10 +556,10 @@ public sealed partial class RecruitingViewModel : PageViewModel
         Shell.RefreshHeader();
     }
 
-    private RecruitSchoolLine SchoolLine(int n, Team t, string name, double chance, bool you, bool leader, bool cut) =>
+    private RecruitSchoolLine SchoolLine(int n, Team t, string name, double chance, bool you, bool leader, bool cut, string note = "") =>
         new(n, t, name, RecruitingText.Pct(chance), Math.Min(1, chance * 1.6) * 100, you ? SquadHeaderModel.Gold : leader ? BarGrey : BarDim,
             you ? SquadHeaderModel.SoftAmber : Grey, you ? FontWeight.ExtraBold : FontWeight.SemiBold, you ? ChipAmberBg : Brushes.Transparent, cut,
-            $"{t.FullName}: he'd pick them {RecruitingText.Pct(chance)} of the time if he chose today");
+            $"{t.FullName}: he'd pick them {RecruitingText.Pct(chance)} of the time if he chose today", note);
 
     private static string FactorOf(RecruitPriority k) => k switch
     {

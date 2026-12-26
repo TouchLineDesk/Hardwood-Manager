@@ -124,7 +124,7 @@ public sealed partial class GameSession
                 : $"{m.Club} countered at {Budgets.Money(m.Counter)} for {m.Player}: bid again today, or he stays.");
         var unbid = ExpiringVeterans().Where(p => !IncomingBids.Any(b => b.PlayerId == p.Id)).Take(3).ToList();
         if (unbid.Count > 0)
-            lines.Add($"Expiring and 30 or over, with no bid on the table: {string.Join(", ", unbid.Select(p => $"{p.Name} ({p.Age(Today)}, CA {p.CurrentAbility})"))}. Keep them for the run-in, or list them on the Transactions page.");
+            lines.Add($"Expiring and 30 or over, with no bid on the table: {string.Join(", ", unbid.Select(p => $"{p.Name} ({p.Age(Today)}, CA {p.CurrentAbility})"))}. {(unbid.Count == 1 ? "He stays" : "They stay")} for the run-in, and can leave for nothing in the summer.");   // H832 (run 550): the page has no way to list a man
         var rec = MyRecord;
         string head = $"The January window closes tomorrow. After that nobody joins or leaves until the summer. You're {rec.Wins}-{rec.Losses}.";
         Post("The window closes tomorrow", head + (lines.Count == 0 ? "\n\nNothing is open: no bids for your players and none of yours waiting." : "\n\n" + string.Join("\n", lines)), "Transactions");

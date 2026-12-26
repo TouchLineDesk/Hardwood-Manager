@@ -352,7 +352,7 @@ public sealed partial class GameSession
                 // Review (run 501, K54): in the play-in format your first-round series is drawn only now; it gets its eve story too.
                 if (!third && !Postseason.DivisionFormat && InNabl && mineNow.Games.Count == 0 && !IsPlayIn(mineNow.Round) && Postseason.Stage.Contains("First Round"))
                     PostPlayoffEve();
-                Post(third ? $"{mineNow.Round} begin" : $"{Postseason.Stage} begins", string.Join("\n", round.Select(s => $"{s.Higher.FullName} vs {s.Lower.FullName}"))
+                Post(third ? $"{mineNow.Round} begin" : $"{Postseason.Stage} {(Postseason.Stage.EndsWith('s') ? "begin" : "begins")}", string.Join("\n", round.Select(s => $"{s.Higher.FullName} vs {s.Lower.FullName}"))
                     + (mineNow.NextOn is { } g1 ? $"\n\nYour {(mineNow.WinsNeeded > 1 ? "Game 1" : "game")}: {g1:ddd, MMM d}." : ""), "League");   // S1 (run 469)
             }
             if (Postseason.DivisionFormat && _stageBefore == "Conference Finals" && Postseason.Stage == "Finals" && Postseason.ThirdPlaceWinner is { } tw)

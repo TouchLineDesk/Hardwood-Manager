@@ -129,6 +129,20 @@ public sealed class AwardsEngine
     /// <summary>H823: a point's extra worth, a rebound's worth and a club win's worth in the All-League vote (the MVP vote: 0, 1.2, 0.45).</summary>
     public const double AllLeagueScoring = 0.6, AllLeagueRebound = 0.8, AllLeagueWins = 0.3;
 
+    /// <summary>H831 (run 550): the Sixth Man vote on the All-League weights, with the vote's own small share for the club's wins:
+    /// Paul Reed's 9.8 points and 9.6 rebounds beat Anthony Black's 16.5 points.</summary>
+    private double SixthManScore(PlayerSeasonStats s) =>
+        Production(s, AllLeagueRebound) + AllLeagueScoring * s.Points / Math.Max(1, s.Games) + (PaceWins(s.TeamId) - 41) * 0.15;
+
+    /// <summary>H831 (run 550): who gets onto an MVP ballot: a 20-point scorer, or a playmaker whose points and assists come to as
+    /// much. Walker Kessler (15.1 points, on rebounds and wins) was fifth, ahead of three men at 27 and more.</summary>
+    internal static bool MvpCase(PlayerSeasonStats s) => s.Ppg >= MvpPoints || s.Ppg + 1.5 * s.Apg >= MvpPlaymaking;
+    public const double MvpPoints = 20, MvpPlaymaking = 26;
+    /// <summary>A ballot's field. With fewer than ten such men (a season's first days) everyone is in it, as before.</summary>
+    internal static IEnumerable<PlayerSeasonStats> MvpField(IReadOnlyList<PlayerSeasonStats> qualified) =>
+        qualified.Count(MvpCase) >= BallotField ? qualified.Where(MvpCase) : qualified;
+    private const int BallotField = 10;
+
     private double DefenseScore(PlayerSeasonStats s)
     {
         var p = _players[s.PlayerId];
@@ -143,7 +157,7 @@ public sealed class AwardsEngine
 
     private List<VoteLine> Vote(IEnumerable<PlayerSeasonStats> field, Func<PlayerSeasonStats, double> score, int voters = 100, double noise = 0.08, bool defence = false)
     {
-        var cands = field.Select(s => (s, score: score(s))).Where(x => x.score > 0).OrderByDescending(x => x.score).Take(10).ToList();
+        var cands = field.Select(s => (s, score: score(s))).Where(x => x.score > 0).OrderByDescending(x => x.score).Take(BallotField).ToList();
         if (cands.Count == 0) return new List<VoteLine>();
         int[] ballot = { 10, 7, 5, 3, 1 };
         var points = cands.ToDictionary(x => x.s.PlayerId, _ => 0.0);
@@ -180,11 +194,11 @@ public sealed class AwardsEngine
     {
         var qualified = _stats.Values.Where(s => Games(s) >= VoteGames && _players.ContainsKey(s.PlayerId)).ToList();
 
-        var mvp = Vote(qualified, MvpScore);
+        var mvp = Vote(MvpField(qualified), MvpScore);
         var rookies = _stats.Values.Where(s => Games(s) >= RookieGames && _players.TryGetValue(s.PlayerId, out var p) && p.RookieSeason == season);
         var roy = Vote(rookies, s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.1);
         var dpoy = Vote(qualified, DefenseScore, defence: true);
-        var sixth = Vote(qualified.Where(s => s.Starts < s.Games / 2), s => Production(s) + (PaceWins(s.TeamId) - 41) * 0.15);
+        var sixth = Vote(qualified.Where(s => s.Starts < s.Games / 2), SixthManScore);
 
         var coy = CoachRanking()[0];
 
