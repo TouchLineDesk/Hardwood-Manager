@@ -33,7 +33,7 @@ public sealed partial class LiveGameViewModel
 {
     private static readonly IBrush TagGood = Hex("#1F7A4D"), TagOk = Hex("#4A5366"), TagPoor = Hex("#B3261E"), TagAmber = Hex("#A85A00"), TagNow = Hex("#6E5518");
 
-    /// <summary>The control that is open ("sub", "plan", "offence", "defence", "matchup"), or "".</summary>
+    /// <summary>The control that is open ("sub", "plan", "play", "offence", "defence", "matchup"), or "".</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(QuickOpen), nameof(HasCall), nameof(CanQuickBack))] private string _quick = "";
     /// <summary>The man the second step is about: who comes out (a sub), or whose defender changes (a matchup).</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanQuickBack))] private Player? _quickMan;
@@ -41,7 +41,7 @@ public sealed partial class LiveGameViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasQuickNote))] private string _quickNote = "";
     public bool HasQuickNote => QuickNote.Length > 0;
     public bool QuickOpen => Quick.Length > 0;
-    public bool CanQuickBack => QuickMan != null;
+    public bool CanQuickBack => QuickMan != null || QuickPlay != null;
     public ObservableCollection<QuickChoice> QuickRows { get; } = new();
 
     /// <summary>The reasons are shown; a player who no longer needs them turns them off (kept in the app's settings).</summary>
@@ -68,11 +68,11 @@ public sealed partial class LiveGameViewModel
         if (Quick == which) { CloseQuick(); return; }
         ShowBreak = false;   // the card is over the court; "Break card" brings it back
         BenchMan = null;
-        Sheet = -1; QuickMan = null; Quick = which;
+        Sheet = -1; QuickMan = null; QuickPlay = null; Quick = which;
         QuickRows.Clear(); BuildQuick();
     }
-    [RelayCommand] public void CloseQuick() { Quick = ""; QuickMan = null; QuickRows.Clear(); }
-    [RelayCommand] public void QuickBack() { QuickMan = null; QuickRows.Clear(); BuildQuick(); }
+    [RelayCommand] public void CloseQuick() { Quick = ""; QuickMan = null; QuickPlay = null; QuickRows.Clear(); }
+    [RelayCommand] public void QuickBack() { QuickMan = null; QuickPlay = null; QuickRows.Clear(); BuildQuick(); }
 
     /// <summary>A player clicked on the court: yours, who should come in for him; theirs, who should guard him.</summary>
     public void PickOnCourt(Player p)
@@ -82,7 +82,7 @@ public sealed partial class LiveGameViewModel
         if (!ours && !FiveShown(!UsHome).Contains(p)) return;
         // Run 545: a man picked on the bench row goes in for the one clicked.
         if (BenchMan is { } go) { if (ours) SubFor(p, go); else Status = $"{Nm(p)} is one of theirs. Click the man {Nm(go)} replaces."; return; }
-        Quick = ours ? "sub" : "matchup"; QuickMan = p;
+        Quick = ours ? "sub" : "matchup"; QuickMan = p; QuickPlay = null;
         QuickRows.Clear(); BuildQuick();
     }
 
@@ -90,11 +90,13 @@ public sealed partial class LiveGameViewModel
     public bool SubWaiting => !Complete && _live.LineupPending(Us);
     public bool TimeoutWaiting => !Complete && _live.TimeoutPending(Us);
     public bool TimeoutIdle => !TimeoutWaiting;
-    private (bool Sub, bool Timeout) _waits;
+    private (bool Sub, bool Timeout, PlayRequest? Play) _waits;
     private void RaiseWaiting()
     {
-        if (_waits == (SubWaiting, TimeoutWaiting)) return;
-        _waits = (SubWaiting, TimeoutWaiting);
+        var play = Complete ? null : _live.PlayPending(Us);
+        if (_waits == (SubWaiting, TimeoutWaiting, play)) return;
+        _waits = (SubWaiting, TimeoutWaiting, play);
+        OnPropertyChanged(nameof(PlayWaiting)); OnPropertyChanged(nameof(PlayIdle)); OnPropertyChanged(nameof(PlayChip));
         OnPropertyChanged(nameof(SubWaiting)); OnPropertyChanged(nameof(TimeoutWaiting)); OnPropertyChanged(nameof(TimeoutIdle));
     }
 
@@ -198,7 +200,7 @@ public sealed partial class LiveGameViewModel
     private void BuildQuick()
     {
         if (!QuickOpen || _live == null) return;
-        if (_live.Complete || Sides(playing: Quick is "sub" or "matchup") is not { } sides) { CloseQuick(); return; }
+        if (_live.Complete || Sides(playing: Quick is "sub" or "matchup" or "play") is not { } sides) { CloseQuick(); return; }
         // Whoever the second step is about has gone off: back to the first.
         if (QuickMan is { } gone && !(Quick == "sub" ? sides.Us : sides.Them).Five.Contains(gone)) QuickMan = null;
         var rows = new List<QuickChoice>();
@@ -208,6 +210,7 @@ public sealed partial class LiveGameViewModel
         {
             case "sub": SubChoices(rows, sides.Us, sides.Them); break;
             case "matchup": MatchupChoices(rows, sides.Us, sides.Them); break;
+            case "play": PlayChoices(rows, sides.Us, sides.Them); break;
             default:
                 PlanChoices(rows, sides.Us, sides.Them);
                 if (late) QuickNote = $"Your late-game plan, {Us.Tactic.LateGamePreset}, is on. A change here counts when your main plan comes back.";
@@ -462,6 +465,7 @@ public sealed partial class LiveGameViewModel
     private void ShowSince()
     {
         var rows = _since.Select(s => new SinceRow(s.Name, s.Line)).ToList();
+        if (PlaysSoFar is { } plays) rows.Add(plays);
         if (!rows.SequenceEqual(SinceRows)) SinceRows = rows;
     }
 }

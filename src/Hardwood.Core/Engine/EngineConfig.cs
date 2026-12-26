@@ -391,6 +391,23 @@ public sealed class EngineConfig
     /// <summary>S3: a quick result's strength loses this share of a tired man's ability per point of tiredness (a 0.1 costs 2%).</summary>
     public double QuickTiredScale { get; set; } = 0.20;
 
+    // --- A play the coach calls on the match screen (run 547, PlayCalling). No play called: none of these is read.
+    /// <summary>The chance the trip's first shot is his, what each call the defence remembers takes off it, and the least it can be.</summary>
+    public double CallCarry { get; set; } = 0.70;
+    public double CallReadCarry { get; set; } = 0.06;
+    public double CallCarryFloor { get; set; } = 0.35;
+    /// <summary>The shot logit the defence takes back by loading up on him, and what each call it remembers adds to that.</summary>
+    public double CallLoadLogit { get; set; } = 0.04;
+    public double CallReadLogit { get; set; } = 0.10;
+    /// <summary>How much of what it remembers is left a trip later.</summary>
+    public double CallReadKeep { get; set; } = 0.75;
+    /// <summary>The shot logit lost when it is taken away and somebody else has to make something late.</summary>
+    public double CallBrokenLogit { get; set; } = 0.05;
+    /// <summary>The shot logit for each point he is better at the play than the five's average.</summary>
+    public double CallSkillLogit { get; set; } = 0.02;
+    /// <summary>A called play takes at least this long to set up and run (seconds).</summary>
+    public double CallMinSeconds { get; set; } = 9;
+
     // --- Overtime
     public int OvertimeMinutes { get; set; } = 5;
 

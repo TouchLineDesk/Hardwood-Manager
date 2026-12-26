@@ -470,11 +470,13 @@ public class BugFinderTests
                     else if (Named(window, "TipButton") is { } off) { Click(off); bf.Settle(); pressed++; if (live.SubWaiting) bf.Add("no feedback", "Live game", "Cancel sub did nothing", true); }
                 }
             }
-            foreach (var name in new[] { "DockSub", "DockOffence", "DockDefence", "DockMatchups", "DockPlan", "DockTimeout", "DockSub", "DockDefence", "DockMatchups" })
+            foreach (var name in new[] { "DockSub", "DockOffence", "DockDefence", "DockMatchups", "DockCallPlay", "DockPlan", "DockTimeout", "DockSub", "DockDefence", "DockMatchups", "DockCallPlay" })
             {
                 for (int i = 0; i < 6 && live.CanStep; i++) live.StepOne();
                 if (live.HalfUp || live.ShowBreak || live.Complete) break;
                 bf.Settle();
+                // Run 547: a play still waiting (his side has been on the break) is called off first.
+                if (name == "DockCallPlay" && live.PlayWaiting && Named(window, "DockCancelPlay") is { } stop) { Click(stop); bf.Settle(); pressed++; if (live.PlayWaiting) bf.Add("no feedback", "Live game", "Cancel play did nothing", true); }
                 if (Named(window, name) is not { } open) { bf.Add("dead end", "Live game", $"no {name} under the court", true); continue; }
                 Click(open); bf.Settle(); pressed++;
                 if (name == "DockTimeout") { if (!live.TimeoutWaiting) bf.Add("no feedback", "Live game", "Timeout did nothing", true); continue; }

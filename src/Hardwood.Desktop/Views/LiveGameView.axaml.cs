@@ -38,6 +38,8 @@ public partial class LiveGameView : UserControl
     public const double StatusHeight = 32;
     /// <summary>Below this page width the controls leave out the box score, the shot charts and the game flow.</summary>
     public const double DockSheetsFrom = 1400;
+    /// <summary>Run 547: and below this one the game flow alone, so Call a play leaves the status line its room (G and the Stats tab open it).</summary>
+    public const double DockFlowFrom = 1560;
     /// <summary>Run 543: below this page width the crowd's volume slider steps aside for the quick controls.</summary>
     public const double SliderFrom = 1150;
     /// <summary>Run 545: a man on the bench row, the button for the rest of them, and the least room the assistant's line needs beside them.</summary>
@@ -217,10 +219,17 @@ public partial class LiveGameView : UserControl
         // on the Stats tab and on B, H and G); only a tight page has the status line over them.
         bool oneRow = !tight;
         Show(DockSheets, w >= DockSheetsFrom);
+        Show(DockFlow, w >= DockFlowFrom);
         Show(SoundSlider, w >= SliderFrom);   // M and the button still mute it
         // On a narrow page a sub or a timeout waiting takes room: Cancel sub stands in for Sub (a click on a player still opens it).
         bool sub = _vm?.SubWaiting == true, waits = w < SliderFrom && (sub || _vm?.TimeoutWaiting == true);
         Show(DockSub, w >= SliderFrom || !sub); Show(BreaksHolder, !waits);
+        // Run 547: Call a play took the room the status line's longest words need there; the tick box's tooltip has the rest of its name.
+        // The buttons also sit closer together, so they fit and the line keeps about the width it had.
+        bool close = w < SliderFrom;
+        if (DockCalls.Classes.Contains("close") != close) { DockCalls.Classes.Set("close", close); DockCalls.Spacing = close ? 2 : 4; }
+        string breaks = w < SliderFrom ? "Breaks" : "Stop at breaks";
+        if (!Equals(BreaksBox.Content, breaks)) BreaksBox.Content = breaks;
         // Run 545: as many of the bench as leave the assistant's line its room.
         if (_vm != null) _vm.BenchRoom = Math.Max(1, (int)((w - 28 - 14 - Math.Min(LeastTip, w * 0.47) - MoreWidth) / (ChipWidth + 4)));
         double quick = Math.Max(160, courtH - 20);

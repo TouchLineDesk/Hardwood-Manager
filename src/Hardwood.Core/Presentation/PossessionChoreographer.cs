@@ -98,6 +98,8 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// <summary>K85 (run 502): the home side's dressed players, so a man leaving the floor is put on the right bench in the
     /// substitution line. Null (tests, old callers): by club id.</summary>
     public IReadOnlyCollection<Player>? HomeDressed { get; init; }
+    /// <summary>Run 547: the play the coach called that the engine ran on this trip, so the court runs it for the same man. Null: none.</summary>
+    public CalledPlayResult? Called { get; init; }
     /// <summary>Target pace (possessions per 48): a faster side runs harder in transition.</summary>
     public double HomePace { get; init; } = 99;
     public double AwayPace { get; init; } = 99;
@@ -636,6 +638,8 @@ public static class PossessionChoreographer
         // The two fives, ordered PG..C so slot k plays spot k; an engine actor not in them is swapped in (presentation only).
         var home = Order(input.Home); var away = Order(input.Away);
         var actors = ev.SelectMany(e => new[] { e.Actor, e.Other }).OfType<Player>().ToHashSet();
+        // Run 547: so is the man a play was called for (the bench may take him off as the trip ends).
+        if (input.Called is { } forHim) { actors.Add(forHim.Man); Place(forHim.Man, forHim.Home ? home : away, actors); }
         foreach (var e in ev)
         {
             Place(e.Actor, e.Home ? home : away, actors);
@@ -670,15 +674,19 @@ public static class PossessionChoreographer
         if (system == OffensiveSystem.Balanced) rng.NextDouble();
         var set = TripSet(system, Enumerable.Range(offBase0, 5).Select(RoleAt).ToList(),
             Mix(input.Seed ^ 0x1678_0000UL ^ (ulong)(input.Index * 0x2545F491L + 17)) % 1_000_000 / 1_000_000.0);
+        // Run 547: a play the coach called is the one the court runs, for the man he called it for.
+        int calledMan = input.Called is { } cp && cp.Home == homeOff && Slot(cp.Man) is var cs0 && cs0 / 5 == offBase / 5 && cs0 >= 0 ? cs0 : -1;
+        CalledPlay? called = calledMan >= 0 ? input.Called!.Play : null;
+        if (called is { } run547) set = PlayCalling.Family(run547);
         var scheme = homeOff ? input.AwayScheme : input.HomeScheme;
         c.Set = set; c.Scheme = scheme;
         // Run 284 (V2): which of the system's actions this trip runs. Its own generator (the possession's number and the
         // game's seed), so the shared presentation stream above isn't moved, and consecutive trips differ.
-        c.Variant = VariantOf(input.Seed, input.Index, set);
+        c.Variant = called is CalledPlay.PostUp or CalledPlay.OffScreen ? 0 : VariantOf(input.Seed, input.Index, set);
         // K28 (run 203): the college side down 4 to 10 in the final minute shoots early (LateGame.Hurry), so the trip has no
         // set to run: it was drawn as a slow clear-out. It reads as a hurried trip instead.
         int offMargin = homeOff ? input.StartHomeScore - input.StartAwayScore : input.StartAwayScore - input.StartHomeScore;
-        bool hurried = input.Periods == 2 && (firstBall?.Period ?? 0) >= input.Periods && input.StartClock <= Engine.LateGame.HurryWindowSeconds
+        bool hurried = called == null && input.Periods == 2 && (firstBall?.Period ?? 0) >= input.Periods && input.StartClock <= Engine.LateGame.HurryWindowSeconds
             && offMargin is <= -Engine.LateGame.FoulMin and >= -Engine.LateGame.FoulMax;
         c.Hurried = hurried;
         double Tired(int slot) => Math.Clamp((0.9 - (input.EnergyOf?.Invoke(players[slot]) ?? 1.0)) / 0.6, 0, 1);
@@ -775,7 +783,7 @@ public static class PossessionChoreographer
         for (int i = 0; i < 10; i++) c.TopSpeed[i] = Motion.Run * (1 - Motion.TiredDrop * Tired(i));
 
         // Run 284 (V2): the man a post team plays through: its post scorer, else the centre, else the four.
-        int PostMan(int from) => Enumerable.Range(offBase, 5).Where(s => s != from)
+        int PostMan(int from) => called == CalledPlay.PostUp && calledMan != from ? calledMan : Enumerable.Range(offBase, 5).Where(s => s != from)
             .OrderBy(s => RoleAt(s) == Role.PostScorer ? 0 : s == offBase + 4 ? 1 : s == offBase + 3 ? 2 : 3).ThenBy(s => s).First();
         // The offence's half-court spots by slot (PG, SG, SF, PF, C), by system, then by role.
         Spot[] OffSpots()
@@ -808,6 +816,8 @@ public static class PossessionChoreographer
             // elbow, so the formation is on the floor before the ball screen comes.
             if (set == OffensiveSystem.PickAndRoll && PlayCalls.Name(ActionsOf(set)[c.Variant % 3]) == "HORNS")
             { sp[3] = S(17, 19); sp[4] = S(17, 31); }
+            // Run 547: a ball screen called for anyone but the point guard starts up top, whatever his usual place, with the guard beside him.
+            if (called == CalledPlay.BallScreen && calledMan != offBase) { sp[calledMan - offBase] = S(24, 19); sp[0] = S(24, 32); }
             return sp;
         }
         Spot DefSpot(int k, Spot ball) => DefSpotAt(k, ball, s => cur[s], guard, false);
@@ -1025,6 +1035,7 @@ public static class PossessionChoreographer
             var take = new Spot(from.X + dx / dl * 9, from.Y + dy / dl * 9).Clamp();
             // The man nearest the ball takes it out (not the ball-handler, who comes to it).
             if (input.How == PossessionStart.DeadBall && handler != offBase) handler = offBase;
+            if (called == CalledPlay.BallScreen) handler = calledMan;   // run 547
             double pace = StoppageWalk;
             int inbr = -1;
             if (lastSet)
@@ -1207,7 +1218,7 @@ public static class PossessionChoreographer
             }
             for (int k = 0; k < 5; k++)
             {
-                var to = k == 0 ? S(26, 25) : spots[k];
+                var to = k == 0 ? called == CalledPlay.BallScreen && calledMan != offBase ? spots[0] : S(26, 25) : spots[k];
                 // Review (run 292): a quick inbound caught on the run carries on here too when there's no break.
                 if (k == 0 && pushOn.Contains(offBase) && c.Tracks[offBase][^1].T < t) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
                 if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, bring, to, cap: transition ? Motion.Push : Motion.WalkUp);
@@ -1319,6 +1330,20 @@ public static class PossessionChoreographer
                 var chain = new List<int>();
                 int from = c.Ball.Count > 0 && c.Ball[^1].Mode == BallMode.Held ? c.Ball[^1].Holder : handler;
                 if (from < 0 || from / 5 != offBase / 5) from = handler;
+                // Run 547: a ball screen is for the man with the ball, a post-up and an off-ball screen for one without it: the ball
+                // changes hands first when it must.
+                bool noPlay = false;   // no time to change hands and run it: shown as a quick look, not as somebody else's play
+                if (firstChance && called is { } cl && (cl == CalledPlay.BallScreen) != (from == calledMan) && cl != CalledPlay.Isolation)
+                    noPlay = setEnd - setStart <= 4;
+                if (firstChance && called is { } cl2 && (cl2 == CalledPlay.BallScreen) != (from == calledMan) && cl2 != CalledPlay.Isolation && !noPlay)
+                {
+                    int to = cl2 == CalledPlay.BallScreen ? calledMan
+                        : Enumerable.Range(offBase, 5).Where(q => q != from).OrderBy(q => cur[q].DistanceTo(cur[from])).ThenBy(q => q).First();
+                    double at = setStart + 0.25;
+                    c.Ball.Add(new BallSegment(LastEnd(c), at, BallMode.Held, from, -1, default, default, 0));
+                    c.Ball.Add(new BallSegment(at, at + PassTime, BallMode.Pass, from, to, default, default, 0.25));
+                    from = to; setStart = at + PassTime;
+                }
                 double span = setEnd - setStart;
                 int extra = span > 9 ? 2 : span > 4 ? 1 : 0;
                 // Run 284 (V2): the system decides how much the ball moves. Isolation hardly passes; motion swings it
@@ -1327,9 +1352,10 @@ public static class PossessionChoreographer
                 // before the entry; a motion side (its system, whatever this trip's action) moves it most.
                 if (set == OffensiveSystem.Isolation) extra = span > 4 ? 1 : 0;
                 else if (set == OffensiveSystem.Motion || system == OffensiveSystem.Motion) extra = span > 11 ? 3 : span > 5.5 ? 2 : span > 3 ? 1 : 0;
-                int entry = set == OffensiveSystem.PostCentric && firstChance && !hurried ? PostMan(from) : -1;
+                int entry = set == OffensiveSystem.PostCentric && firstChance && !hurried && !noPlay ? PostMan(from) : -1;
                 if (entry >= 0 && entry != from && entry != target && entry != assister) { chain.Add(entry); extra = Math.Max(0, extra - 1); }
                 else if (entry >= 0 && entry == target) extra = 0;   // the man on the block gets it and goes to work
+                if (called != null) extra = 0;   // run 547: the play, then the look it is for
                 for (int x = 0; x < extra; x++)
                 {
                     int pick = offBase + rng.Next(5);
@@ -1354,7 +1380,7 @@ public static class PossessionChoreographer
                     // Review (run 379): only for a trip with no assist to keep (the engine's assister makes the last pass) and
                     // no post entry; a man who already has the ball gets it back, so he still takes the shot (or loses it).
                     bool bare = chain.Count == 0 && from == target || chain.Count == 1 && chain[0] == target && from != target;
-                    if (span >= 6 && bare && assister < 0 && entry < 0)
+                    if (span >= 6 && bare && assister < 0 && entry < 0 && called == null)
                     {
                         var free = Enumerable.Range(offBase, 5).Where(q => q != from && q != target).ToList();
                         if (free.Count > 0)
@@ -1371,10 +1397,13 @@ public static class PossessionChoreographer
                 double setDone = 0;
                 if (firstChance && hurried)
                     c.Lines.Add(new(setStart + 0.1, Vary(input.Index, $"{offName} push it up, no time to run a set", $"{offName} in a hurry, looking for a quick shot", $"No time to waste for {offName}: quick ball"), false));
-                else if (firstChance && firstPass - 0.2 - setStart >= 2.5)
+                else if (firstChance && !noPlay && firstPass - 0.2 - setStart >= 2.5)
                 {
                     RunSet(setStart, firstPass - 0.2, from, target, e.Kind == PlayKind.Shot && assister < 0);
                     setDone = firstPass - 0.2;
+                    if (called != null && e.Kind == PlayKind.Shot && target != calledMan)
+                        // Said long enough before the next pass's own line to be read; on the block he gets the ball first, then has to give it up.
+                        c.Lines.Add(new(chain.Contains(calledMan) && called == CalledPlay.PostUp ? firstPass + PassTime + 0.05 : Math.Max(setStart + 0.5, firstPass - 1.2), Vary(input.Index / 2, $"{N(players[calledMan])} is covered", $"Nothing there for {N(players[calledMan])}", $"{defName} are ready for {N(players[calledMan])}"), false));
                 }
                 else if (firstChance && !c.Pushed && !transition && firstBall != null && D > 0.5 && e.Kind is PlayKind.Shot or PlayKind.Turnover or PlayKind.Steal)
                 {
@@ -1938,8 +1967,9 @@ public static class PossessionChoreographer
                 }
                 case OffensiveSystem.Motion:
                 {
-                    int screener = Pick(offBase + 3, offBase + 4);
-                    int curler = Pick(offBase + 1, offBase + 2, offBase + 3);
+                    int screener = called == CalledPlay.OffScreen && calledMan >= offBase + 3 && calledMan != from
+                        ? Enumerable.Range(offBase, 5).Reverse().First(q => q != calledMan && q != from) : Pick(offBase + 3, offBase + 4);
+                    int curler = called == CalledPlay.OffScreen && calledMan != from ? calledMan : Pick(offBase + 1, offBase + 2, offBase + 3);
                     if (curler == screener) curler = Pick(offBase + 2, offBase + 1);
                     int cutter = Pick(offBase + 2, offBase + 1, offBase + 3);
                     if (cutter == curler || cutter == screener) cutter = Enumerable.Range(offBase, 5).First(s => s != from && s != curler && s != screener);
@@ -2083,7 +2113,7 @@ public static class PossessionChoreographer
                 }
                 case OffensiveSystem.Isolation:
                 {
-                    int iso = ownShot && target != from ? target : from;
+                    int iso = called == CalledPlay.Isolation ? calledMan : ownShot && target != from ? target : from;
                     bool strongLow = cur[iso].Y < 25;
                     double weak = strongLow ? 1 : -1;
                     // The scorer gets to his spot (the pass comes after the clear-out): the wing, the top or the elbow.

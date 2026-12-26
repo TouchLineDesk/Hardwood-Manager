@@ -188,6 +188,128 @@ public static class LiveAdvice
         return (points, 100 * PerTurnover * cfg.TurnoverSkillBeta * (security - pressure), Misses * PerBoard * cfg.ReboundSkillBeta * (crash - box) / 5.0);
     }
 
+    // ---------------------------------------------------------------- a play
+    /// <summary>What a point more from the first shot is worth in 100 half-court trips: 84 of them get to one (the rest are lost balls and
+    /// fouls before it), and a shot that goes in gives up the second chance a miss often brings (about an eighth of it).</summary>
+    private const double FirstShots = 73;
+
+    /// <summary>Run 547: a called play, in points per 100 trips it is called on, against running what you run: the shots he gets from it
+    /// beside your usual ones, how he does with the man on him, how good he is at the play, what it does to their defence,
+    /// his legs, and what the defence takes back because it sees it coming (never above 0).</summary>
+    /// <param name="Guard">The defender likeliest to have him, or null in a zone.</param>
+    public readonly record struct PlayGain(double Shots, double Matchup, double Skill, double Against, double Legs, double Seen, Player? Guard)
+    {
+        public double Total => Shots + Matchup + Skill + Against + Legs + Seen;
+    }
+
+    /// <summary>What calling <paramref name="play"/> for <paramref name="man"/> is worth on the next half-court trip.</summary>
+    /// <param name="read">How much of your calls they remember (<see cref="GameSimulator.LiveGame.PlayRead"/>).</param>
+    public static PlayGain Play(FloorSide us, FloorSide them, CalledPlay play, Player man, double read, EngineConfig cfg, bool college) =>
+        new PlayBench(us, them, cfg, college).Gain(play, man, read);
+
+    /// <summary>The ten on the floor as a called play finds them: the shot you would have had is worked out once, then any play for any man.
+    /// <para>Checked by <c>hardwood liveadvice --kind play</c>, a coin deciding trip by trip whether the play is called (12,000 NBA games a seed,
+    /// three seeds; points per 100 such trips against leaving it, standard error 0.8, 0.6 and 1.2): Good +3.2, +4.2 and +3.0; OK −0.4, −0.2 and
+    /// +0.6; Poor −6.3, −6.3 and −6.8. College (6,000 games): Good +7.8 (1.4), OK −0.1, Poor −4.6. The best play on every trip
+    /// (<c>--every</c>) loses 3.6, 3.4 and 2.3 (0.6): they learn to wait for it. Run it again after an engine change.</para></summary>
+    public sealed class PlayBench
+    {
+        private readonly FloorSide _us, _them;
+        private readonly EngineConfig _cfg;
+        private readonly bool _college;
+        private readonly Player _star;
+        private readonly double _help, _rim, _loose, _usual;
+        private readonly double[] _any, _share, _late;
+
+        public PlayBench(FloorSide us, FloorSide them, EngineConfig cfg, bool college)
+        {
+            (_us, _them, _cfg, _college) = (us, them, cfg, college);
+            var (o, d, sch, sys) = (us.Five, them.Five, them.Tactic.Scheme, us.Tactic.System);
+            double sharp = us.Tactic.StarUsage / 50.0 * Tactics.SharpnessFactor(sys);
+            _star = o.MaxBy(p => GameSimulator.ShotWeightOf(cfg, us.Tactic.RoleOf(p), p, false, sharp))!;
+            _help = d.Average(p => (double)p.Attributes[Attr.HelpDefense]);
+            _rim = Math.Min(1.5, d.Sum(p => Roles.Info(them.Tactic.RoleOf(p)).RimDefense));
+            _loose = 1 + d.Average(p => (21 - p.Attributes[Attr.Discipline]) / 20.0 * 0.5);
+            _any = Enumerable.Repeat(1.0 / d.Count, d.Count).ToArray();
+            // The shot you would have had: whoever gets it, from where he takes them.
+            var use = o.Select(p => GameSimulator.ShotWeightOf(cfg, us.Tactic.RoleOf(p), p, false, sharp) * (p == _star && them.Tactic.DoubleStar ? cfg.DoubleStarUsage : 1)).ToArray();
+            GameSimulator.SoftCapShare(use, o.Select(p => (cfg.MaxShotShare + cfg.StarShareBonus * GameSimulator.StarTermOf(cfg, p)) * (0.75 + 0.25 * sharp)).ToArray(), cfg.ShotShareOverCap);
+            for (int i = 0; i < use.Length; i++) use[i] *= Tactics.SystemUsage(sys, o[i]) * (0.75 + 0.25 * us.Energy(o[i]));
+            double all = use.Sum();
+            (_share, _late) = (use.Select(u => u / all).ToArray(), new double[o.Count]);
+            for (int i = 0; i < o.Count; i++)
+            {
+                var (zones, guards) = (ZoneShares(o[i], us.Tactic, sys, sch, cfg), GuardsOf(o[i], us, them, _star, cfg));
+                _usual += _share[i] * Of(o[i], zones, guards);
+                _late[i] = Of(o[i], zones, guards, -cfg.CallBrokenLogit);
+            }
+        }
+
+        /// <summary>What a man's shot is worth, from those zones over those defenders, fouls and free throws in.</summary>
+        /// <param name="fresh">As if he weren't tired.</param>
+        private double Of(Player p, double[] zones, double[] guards, double extra = 0, bool fresh = false)
+        {
+            var (d, cfg) = (_them.Five, _cfg);
+            double add = extra - (fresh ? 0 : cfg.FatigueBeta * (1 - _us.Energy(p))) + cfg.RoleFitLogit * (Roles.Stars(p, _us.Tactic.RoleOf(p)) - 3);
+            double ft = 1 / (1 + Math.Exp(-(cfg.FtBaseLogit + cfg.FtSkillBeta * (p.Attributes[Attr.FreeThrow] - 11)))), worth = 0;
+            for (int z = 0; z < 5; z++)
+            {
+                var zone = (ShotZone)z;
+                double contest = _help * 0.3 + (zone == ShotZone.Rim ? _rim : 0) + Tactics.SchemeContest(_them.Tactic.Scheme, zone);
+                for (int k = 0; k < d.Count; k++)
+                    if (guards[k] > 0)
+                        contest += guards[k] * (GameSimulator.OnBall(d[k], zone) * 0.7 + (d[k].WingspanCm - 210) / 10.0 * 0.4 - (1 - _them.Energy(d[k])) * 4
+                            + (zone == ShotZone.Rim ? 0 : Roles.Info(_them.Tactic.RoleOf(d[k])).PerimeterDefense));
+                if (_them.Tactic.DoubleStar) contest += p == _star ? cfg.DoubleStarContest : -cfg.DoubleStarOpenLook;
+                double logit = cfg.ZoneBaseLogit[z] - cfg.ContestBeta * (contest - 11) + add
+                    + cfg.SkillBeta * (zone.IsThree() ? cfg.ThreeSkillShare : 1) * (GameSimulator.KneedSkill(GameSimulator.ShotSkill(p, zone), zone, cfg) - 11);
+                double make = 1 / (1 + Math.Exp(-logit)), foul = Math.Min(0.9, cfg.ShootingFoulRateByZone[z] * _loose), pts = zone.IsThree() ? 3 : 2;
+                worth += zones[z] * ((1 - foul) * make * pts + foul * (make * cfg.AndOneRate * (pts + ft) + (1 - make * cfg.AndOneRate) * pts * ft));
+            }
+            return worth;
+        }
+
+        /// <summary>One reason at a time, so the parts add up to the whole.</summary>
+        public PlayGain Gain(CalledPlay play, Player man, double read)
+        {
+            var sch = _them.Tactic.Scheme;
+            var his = PlayCalling.Zones(man, play, sch, _cfg);
+            var mine = GuardsOf(man, _us, _them, _star, _cfg);
+            double now = PlayCalling.Carry(read, _cfg), k = FirstShots * PlayCalling.Carry(0, _cfg);
+            double skill = PlayCalling.Skill(man, play, _us.Five, _cfg), against = PlayCalling.Against(play, _us.Tactic.System, sch, _cfg, _college);
+            double shots = Of(man, his, _any, fresh: true), guarded = Of(man, his, mine, fresh: true), skilled = Of(man, his, mine, skill, true), fits = Of(man, his, mine, skill + against, true);
+            double tired = Of(man, his, mine, skill + against), seen = Of(man, his, mine, skill + against + PlayCalling.Seen(read, _cfg));
+            // Covered: one of the other four has to make something.
+            double others = 0, broken = 0;
+            for (int i = 0; i < _share.Length; i++) if (_us.Five[i] != man) { others += _share[i]; broken += _share[i] * _late[i]; }
+            broken /= others;
+            double total = FirstShots * (now * seen + (1 - now) * broken - _usual);
+            return new(k * (shots - _usual), k * (guarded - shots), k * (skilled - guarded), k * (fits - skilled), k * (tired - fits), total - k * (tired - _usual),
+                Tactics.IsZone(sch) ? null : _them.Five[Array.IndexOf(mine, mine.Max())]);
+        }
+    }
+
+    /// <summary>How often each of the defence's five has him, as the engine picks a shot's defender: the stopper on their go-to man, the
+    /// matchup set, one of his position, else anybody.</summary>
+    private static double[] GuardsOf(Player p, FloorSide off, FloorSide def, Player star, EngineConfig cfg)
+    {
+        var d = def.Five;
+        var w = new double[d.Count];
+        double left = 1;
+        void Take(Func<Player, bool> who, double share)
+        {
+            var men = Enumerable.Range(0, d.Count).Where(k => who(d[k])).ToList();
+            if (men.Count == 0) return;
+            foreach (int k in men) w[k] += left * share / men.Count;
+            left *= 1 - share;
+        }
+        if (p == star && def.Tactic.StarStopperId is { } stop) Take(x => x.Id == stop, 0.85);
+        if (def.Tactic.Matchups is { } m && m.TryGetValue(p.Id, out int id)) Take(x => x.Id == id, cfg.AssignedGuardShare);
+        Take(x => x.PrimaryPosition == p.PrimaryPosition || x.SecondaryPosition == p.PrimaryPosition, def.Tactic.Scheme == DefensiveScheme.SwitchEverything ? 0.6 : ByPosition);
+        Take(_ => true, 1);
+        return w;
+    }
+
     /// <summary>Where a man's shots come from in the half court, as the engine weighs them (the usual mix, before a hot night cools).</summary>
     private static double[] ZoneShares(Player p, Tactic off, OffensiveSystem system, DefensiveScheme def, EngineConfig cfg)
     {

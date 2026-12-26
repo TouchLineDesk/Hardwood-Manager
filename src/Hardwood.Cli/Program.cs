@@ -695,6 +695,90 @@ public static class Program
                 Console.WriteLine($"liveadvice --follow {which ?? "all"} {(college ? "college" : "NBA")} seed {seed}: followed {nets[1].Average():+0.0;-0.0} ({nets[1].Count} games, {took / (double)Math.Max(1, nets[1].Count):0.0} tips a game) · left alone {nets[0].Average():+0.0;-0.0} ({nets[0].Count}) · gain {nets[1].Average() - nets[0].Average():+0.0;-0.0} (se {Math.Sqrt(Math.Pow(Se(nets[0]), 2) + Math.Pow(Se(nets[1]), 2)):0.0}) points per 100 trips");
                 return 0;
             }
+            if (only == "play")
+            {
+                // Run 547: called plays. A coin decides, trip by trip, whether one play of a tag picked at random is called; the points of
+                // that one trip are counted. --every: a coach who calls the best play on every trip against one who never does, whole
+                // games. --pick N: calls only what is Good, at most once in N trips.
+                bool every = args.Contains("--every"); int gap = int.Parse(ArgValue(args, "--pick") ?? "0");
+                var cell = new SortedDictionary<string, (int N, double Sum, double Sq, double Promised)>(StringComparer.Ordinal);
+                void Add(string key, double net, double promised) { var c = cell.GetValueOrDefault(key); cell[key] = (c.N + 1, c.Sum + net, c.Sq + net * net, c.Promised + promised); }
+                var bests = new List<double>(); int goodLooks = 0, looks = 0, calls = 0, callers = 0; double most = 0; var strengths = new List<(double S, bool Good)>();
+                for (int g = 0; g < games; g++)
+                {
+                    int i = rng.Next(teams.Count), j = (i + 1 + rng.Next(teams.Count - 1)) % teams.Count;
+                    if (TacticProjection.Take(teams[i], teams[i].Tactic, teams[j], null) is not { } snap) continue;
+                    var (us, them) = (snap.Us, snap.Them);
+                    bool home = rng.Chance(0.5), follow = rng.Chance(0.5);
+                    var live = new GameSimulator().StartLive(home ? us : them, home ? them : us, rules, rng.NextULong());
+                    int trips = 0, last = -99, tripStart = 0; (string Key, double Promised, bool Call)? on = null; bool ours = false, best = false;
+                    int Score() => home ? live.HomeScore : live.AwayScore;
+                    double full = rules.GameMinutes * 60.0;
+                    while (!live.Complete)
+                    {
+                        // Our trip is next? Then look.
+                        ours = trips > 0 && live.Result.HomeBall == home && !live.BreakNext;
+                        on = null;
+                        if (ours)
+                        {
+                            var floor = (home ? live.HomeOnCourt : live.AwayOnCourt).ToList(); var their = (home ? live.AwayOnCourt : live.HomeOnCourt).ToList();
+                            if (floor.Count == 5 && their.Count == 5 && (every || gap > 0 ? follow : live.Result.Elapsed < full - 120 && live.PlayRead(us) < 0.25))
+                            {
+                                var a = FloorSide.Of(us, floor, live.EnergyOf, college); var b = FloorSide.Of(them, their, live.EnergyOf, college);
+                                var read = new LiveAdvice.PlayBench(a, b, live.Config, college);
+                                var all = PlayCalling.All.SelectMany(p => floor.Select(m => (P: p, M: m, G: read.Gain(p, m, live.PlayRead(us)).Total))).OrderByDescending(x => x.G).ToList();
+                                if (every || gap > 0)
+                                {
+                                    if (every || all[0].G >= LiveAdvice.Notable && trips - last >= gap * 2) { live.RequestPlay(us, all[0].P, all[0].M); calls++; last = trips; }
+                                }
+                                else
+                                {
+                                    bests.Add(all[0].G); looks++; bool good = all[0].G >= LiveAdvice.Notable; if (good) goodLooks++;
+                                    strengths.Add((us.Roster.OrderByDescending(p => p.CurrentAbility).Take(8).Average(p => p.CurrentAbility), good));
+                                    // Mostly the best play there is (the one a coach would call); else any play of a tag.
+                                    bool top = rng.Chance(0.65), call = rng.Chance(0.5);
+                                    var pick = top ? all[0] : rng.Pick(rng.Pick(all.GroupBy(x => LiveAdvice.Tag(x.G)).OrderBy(x => x.Key).ToList()).ToList());
+                                    if (call) { live.RequestPlay(us, pick.P, pick.M); calls++; }
+                                    on = ($"{LiveAdvice.Tag(pick.G),-5}", pick.G, call); best = top;
+                                }
+                            }
+                        }
+                        tripStart = Score(); int ran = live.Result.CalledPlays.Count;
+                        live.Step(); trips++;
+                        if (on is { } w)
+                        {
+                            // A break never runs the play: such a trip counts on neither side.
+                            bool didRun = live.Result.CalledPlays.Count > ran;
+                            live.CancelPlay(us);
+                            if (!w.Call || didRun) { Add($"{w.Key} {(w.Call ? "called" : "left")}", 100.0 * (Score() - tripStart), w.Promised); if (best) Add($"best  {(w.Call ? "called" : "left")}", 100.0 * (Score() - tripStart), w.Promised); }
+                            if (w.Call && didRun) { var r = live.Result.CalledPlays[^1]; Add($"~{r.Play,-10} {(r.GotIt ? "his" : r.Shot ? "taken away" : "no shot")}", 100.0 * r.Points, 0); }
+                        }
+                    }
+                    if (every || gap > 0)
+                    {
+                        Add(follow ? "followed" : "left", 200.0 * (home ? live.HomeScore - live.AwayScore : live.AwayScore - live.HomeScore) / Math.Max(1, trips), 0);
+                        if (follow) { callers++; most += (home ? live.Result.Home : live.Result.Away).Lines.Max(l => l.Points); }
+                        else Add("~top scorer when left", (home ? live.Result.Home : live.Result.Away).Lines.Max(l => l.Points), 0);
+                    }
+                }
+                double SeOf((int N, double Sum, double Sq, double Promised) c) => Math.Sqrt((c.Sq / c.N - Math.Pow(c.Sum / c.N, 2)) / c.N);
+                Console.WriteLine($"liveadvice play {(every ? "every trip" : gap > 0 ? $"Good only, once in {gap}" : "one trip")} {(college ? "college" : "NBA")} seed {seed}: {games} games, {calls} calls");
+                void Row(string name, string y, string n)
+                {
+                    if (!cell.TryGetValue(y, out var a) || !cell.TryGetValue(n, out var b)) return;
+                    Console.WriteLine($"  {name} called {a.Sum / a.N,6:0.0} ({a.N}) · left {b.Sum / b.N,6:0.0} ({b.N}) · gain {a.Sum / a.N - b.Sum / b.N,6:+0.0;-0.0} (se {Math.Sqrt(Math.Pow(SeOf(a), 2) + Math.Pow(SeOf(b), 2)):0.0}) · promised {(a.Promised + b.Promised) / (a.N + b.N),6:+0.0;-0.0}");
+                }
+                foreach (var tag in new[] { "best ", "Good ", "Ok   ", "Poor " }) Row(tag, $"{tag} called", $"{tag} left");
+                Row("game ", "followed", "left");
+                foreach (var (k, c) in cell.Where(x => x.Key[0] == '~')) Console.WriteLine($"  {k} {c.Sum / c.N:0.0} ({c.N})");
+                if (callers > 0) Console.WriteLine($"  top scorer when followed {most / callers:0.0}");
+                if (looks > 0)
+                {
+                    bests.Sort(); var mid = strengths.Select(x => x.S).OrderBy(x => x).ElementAt(looks / 2);
+                    Console.WriteLine($"  a Good play on {100.0 * goodLooks / looks:0}% of trips (weaker half {100.0 * strengths.Where(x => x.S < mid).Average(x => x.Good ? 1 : 0):0}%, stronger {100.0 * strengths.Where(x => x.S >= mid).Average(x => x.Good ? 1 : 0):0}%) · the best is worth {bests[looks / 10]:0.0} / {bests[looks / 2]:0.0} / {bests[looks * 9 / 10]:0.0} (tenth, middle, ninetieth)");
+                }
+                return 0;
+            }
             string[] kinds = only != null ? new[] { only } : new[] { "sub", "offence", "defence", "matchup" };
             for (int g = 0; g < games; g++)
             {

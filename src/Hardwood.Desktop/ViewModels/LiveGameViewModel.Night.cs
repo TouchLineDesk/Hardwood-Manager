@@ -136,7 +136,7 @@ public sealed partial class LiveGameViewModel
     private void SkipBoards()
     {
         ClosePregame();
-        Status = "Set your five and your tactics, then press Play to tip off.";
+        Status = "Set your five and your tactics, then press Play.";
     }
 
     /// <summary>From the final to the postgame desk (or the final's break card), which then speaks.</summary>

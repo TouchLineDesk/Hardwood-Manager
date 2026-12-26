@@ -105,6 +105,8 @@ public sealed class GameResult
     public List<MediaTimeoutCall> MediaTimeouts { get; } = new();
     /// <summary>K28 (run 177): every intentional foul, in order. Not saved.</summary>
     public List<LateFoulCall> LateFouls { get; } = new();
+    /// <summary>Run 547: every play a coach called that was run, in order. Not saved.</summary>
+    public List<CalledPlayResult> CalledPlays { get; } = new();
     /// <summary>K28: college possessions that started in the last minute of the final period (or overtime) with the side
     /// with the ball ahead by four to ten, outside a transition break: the trips where the trailing side should foul. Not saved.</summary>
     public int LateFoulChances { get; set; }
