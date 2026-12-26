@@ -224,6 +224,12 @@ public partial class LiveGameView : UserControl
         // On a narrow page a sub or a timeout waiting takes room: Cancel sub stands in for Sub (a click on a player still opens it).
         bool sub = _vm?.SubWaiting == true, waits = w < SliderFrom && (sub || _vm?.TimeoutWaiting == true);
         Show(DockSub, w >= SliderFrom || !sub); Show(BreaksHolder, !waits);
+        // Run 547: Call a play took the room the status line's longest words need there; the tick box's tooltip has the rest of its name.
+        // The buttons also sit closer together, so they fit and the line keeps about the width it had.
+        bool close = w < SliderFrom;
+        if (DockCalls.Classes.Contains("close") != close) { DockCalls.Classes.Set("close", close); DockCalls.Spacing = close ? 2 : 4; }
+        string breaks = w < SliderFrom ? "Breaks" : "Stop at breaks";
+        if (!Equals(BreaksBox.Content, breaks)) BreaksBox.Content = breaks;
         // Run 545: as many of the bench as leave the assistant's line its room.
         if (_vm != null) _vm.BenchRoom = Math.Max(1, (int)((w - 28 - 14 - Math.Min(LeastTip, w * 0.47) - MoreWidth) / (ChipWidth + 4)));
         double quick = Math.Max(160, courtH - 20);

@@ -307,7 +307,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
             string.IsNullOrEmpty(BarClock) ? _live.ClockText : BarClock, _live.Complete));
         InitMatch();
         Refresh();
-        Status = "Press Play to tip off. Pause at any time to change your five or your tactics.";
+        Status = "Press Play to tip off. Pause any time to make changes.";
         OpenPregame();   // run 513: the tale of the tape and the fives before the tip
     }
 
