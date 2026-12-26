@@ -213,6 +213,7 @@ public sealed partial class LiveGameViewModel
             case "play": PlayChoices(rows, sides.Us, sides.Them); break;
             default:
                 PlanChoices(rows, sides.Us, sides.Them);
+                if (Quick is "offence" or "defence") { if (Explain) QuickNote = NothingBeatsIt(rows); }
                 if (late) QuickNote = $"Your late-game plan, {Us.Tactic.LateGamePreset}, is on. A change here counts when your main plan comes back.";
                 break;
         }
@@ -221,6 +222,20 @@ public sealed partial class LiveGameViewModel
         for (int i = 0; i < rows.Count; i++)
             if (i >= QuickRows.Count) QuickRows.Add(rows[i]);
             else if (QuickRows[i].Key != rows[i].Key) QuickRows[i] = rows[i];
+    }
+
+    /// <summary>
+    /// K96's first half (run 548): when no other choice is Good, the card says so once, at the top, naming what you run now. When every
+    /// one of them is Poor their red tags go too (Brooklyn read "Poor" 224 times in one game); each still gives its reason.
+    /// </summary>
+    public static string NothingBeatsIt(List<QuickChoice> rows)
+    {
+        var others = rows.Where(r => !r.On).ToList();
+        if (rows.FirstOrDefault(r => r.On) is not { } now || others.Count == 0 || others.Any(r => r.Tag == "Good")) return "";
+        bool allPoor = others.All(r => r.Tag == "Poor");
+        if (!allPoor) return $"Nothing here is clearly better than {char.ToLowerInvariant(now.Label[0])}{now.Label[1..]} right now.";
+        for (int i = 0; i < rows.Count; i++) if (!rows[i].On) rows[i] = rows[i] with { Tag = "" };
+        return $"{now.Label} is your best choice with these five. Every other one would cost you points.";
     }
 
     private void PlanChoices(List<QuickChoice> rows, FloorSide us, FloorSide them)

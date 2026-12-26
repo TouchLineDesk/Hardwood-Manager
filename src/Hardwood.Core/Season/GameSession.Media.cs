@@ -125,14 +125,14 @@ public sealed partial class GameSession
         if (Today.DayNumber - Media.LastPress.DayNumber >= PressGapDays && NewPress() is { } press)
         {
             Media.LastPress = Today;
-            if (!MySeasonDone) Open(opened = press);
+            if (!MyGamesDone) Open(opened = press);
         }
         else if (Today.DayNumber - Media.LastLocker.DayNumber >= LockerGapDays && _rng.Chance(0.5) && NewLocker() is { } locker)
         {
             Media.LastLocker = Today;
             // Run 508 (CI on PR #589): nor a locker-room moment once your season is over ("late for practice again" two weeks after
             // a tier-5 club's last game held Continue); the week's draws are taken as before.
-            if (!MySeasonDone) Open(opened = locker);
+            if (!MyGamesDone) Open(opened = locker);
         }
         // Delegated to the assistant coach (staff part 2): he answers on the spot, his way, and the week's message says so.
         if (opened != null && Delegated.Media && HumanTeam.Staff.Any(x => x.Role == StaffRole.AssistantCoach))
@@ -152,7 +152,7 @@ public sealed partial class GameSession
     /// </summary>
     internal void LapseStalePress()
     {
-        if (!Employed || !MySeasonDone) return;
+        if (!Employed || !MyGamesDone) return;
         foreach (var d in OpenDecisions.Where(AboutGames).ToList())
         {
             d.Chosen = d.SafeOption; d.Auto = true;

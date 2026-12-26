@@ -36,7 +36,9 @@ public sealed record ReportLine(string Mark, IBrush Fg, string Text);
 /// </summary>
 public sealed partial class OffseasonViewModel
 {
-    [ObservableProperty] private IReadOnlyList<SummerTab> _tabs = Array.Empty<SummerTab>();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTabs))] private IReadOnlyList<SummerTab> _tabs = Array.Empty<SummerTab>();
+    /// <summary>H827 (run 548): before the summer there are no tabs, and an empty row drew its frame as a dark dot.</summary>
+    public bool HasTabs => Tabs.Count > 0;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPath))] private IReadOnlyList<SummerStep> _path = Array.Empty<SummerStep>();
     public bool HasPath => Path.Count > 0;
     [ObservableProperty] private IReadOnlyList<SummerTile> _tiles = Array.Empty<SummerTile>();

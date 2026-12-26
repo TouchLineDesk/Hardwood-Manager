@@ -419,6 +419,16 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>H724 (run 548): your team has no game left this season. <see cref="MySeasonDone"/>, or, in college, out of March while
+    /// others play on: the AD's review and the summer still wait for the national final, but nobody asks about late men, a streak or
+    /// who starts next.</summary>
+    public bool MyGamesDone => MySeasonDone
+        || Employed && InCollege && Phase is SessionPhase.RegularSeason or SessionPhase.Postseason && World.College is { } cw && cw.PlayedOut(HumanTeam.Id);
+
+    /// <summary>H784 (run 548): is this club at the foot of its league's table (<see cref="Jobs.Board.AtTheFoot"/>)?</summary>
+    private bool AtTheFoot(Team t) => !InCollege && Jobs.Board.AtTheFoot((League.Teams.Contains(t) ? Standings : World.LeagueOf(t) is { } c ? TableOf(c) : Standings)
+        .All().Select(r => (r.Team.Id, r.Wins, r.Losses)), t.Id);
+
     /// <summary>
     /// H80 (run 105): has this club played its last game of the season? A coach hired after that is hired for next season:
     /// his goal, his first season and the board's review all start with the coming one. Conservative in the top league's

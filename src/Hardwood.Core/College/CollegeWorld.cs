@@ -1696,6 +1696,17 @@ public sealed partial class CollegeWorld
         return $"{Madness}: {RoundName(mine.Round + 1)}";
     }
 
+    /// <summary>H724 (run 548): has this program played its last game of the season? True once the fields are picked and it is in
+    /// neither March Madness nor the NIT any more; a winner waiting for its next round to be paired is still in.</summary>
+    public bool PlayedOut(int teamId)
+    {
+        if (Season.ChampionId != null) return GamesOf(teamId).All(g => g.Played);
+        if (!Season.Selected || GamesOf(teamId).Any(g => !g.Played)) return false;
+        var last = GamesOf(teamId).LastOrDefault(g => g.Event is Madness or Nit);
+        if (last == null) return MadnessReached(teamId) != 1;   // 1: in the field, its first game waiting for the First Four
+        return last.WinnerId != teamId || last.Event == Nit && Season.EventWinners.ContainsKey(Nit);
+    }
+
     public static string RoundName(int round) => round switch
     {
         0 => "First Four", 1 => "Round of 64", 2 => "Round of 32", 3 => "Sweet 16", 4 => "Elite Eight", 5 => "Final Four", _ => "Championship",

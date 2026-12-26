@@ -746,18 +746,41 @@ public static class Board
     /// than it asked of the season, the goal goes no higher than the record the owner's own pace would still reach. He is judged
     /// on his own games at the target's rate (<see cref="JudgedRecord"/>), so <see cref="Expectations.TargetWins"/> stays a
     /// whole season's number, and "show progress" asks for at most <see cref="LateProgressShare"/>.
+    /// Run 548: what the club has shown counts too. Juventus Utena, 4-17 and tenth of ten, still asked for the playoffs because 9
+    /// of the last 15 was a rate a good team can manage. The goal also gives way when the games left ask for much more than the
+    /// season so far promises (<see cref="LateLeap"/>), or when the club sits at the foot of the table behind its own pace.
     /// </summary>
-    public static void FitToTable(Expectations e, LeagueContext ctx, int wins, int losses)
+    /// <param name="foot">The club is among the last in its league (<see cref="AtTheFoot"/>).</param>
+    public static void FitToTable(Expectations e, LeagueContext ctx, int wins, int losses, bool foot = false)
     {
-        double full = Math.Max(1, ctx.SeasonGames), left = Math.Max(0, ctx.SeasonGames - wins - losses), pace = e.TargetWins / full;
-        if (wins + losses == 0 || e.Survive || e.TargetWins - wins <= Math.Max(LateRunShare, pace + 0.1) * left) return;
-        double reach = (wins + Math.Min(pace, LateRunShare) * left) / full;
+        double full = Math.Max(1, ctx.SeasonGames), played = wins + losses, left = Math.Max(0, full - played), pace = e.TargetWins / full;
+        if (played == 0 || e.Survive) return;
+        // The rate the season so far promises: a few games say little, so it starts at the owner's own pace.
+        double shown = (wins + pace * ShownGames) / (played + ShownGames), need = left == 0 ? 1 : (e.TargetWins - wins) / left;
+        bool outOfReach = e.TargetWins - wins > Math.Max(LateRunShare, pace + 0.1) * left;
+        if (!outOfReach && need - shown <= LateLeap && !(foot && played >= FootGames && wins < pace * played)) return;
+        double reach = (wins + Math.Min(outOfReach ? pace : (pace + shown) / 2, LateRunShare) * left) / full;
         var most = reach >= RoundShare ? SeasonGoal.SecondRound : reach >= PlayoffShare ? SeasonGoal.Playoffs : SeasonGoal.Develop;
         if (e.Goal <= most) return;
         e.Goal = most; e.PromoteNote = null;
         if (most != SeasonGoal.Develop) return;
         e.Demands.Remove(Demand.MakePlayoffs);
         e.TargetWins = Math.Min(e.TargetWins, (int)Math.Round(LateProgressShare * full));
+    }
+
+    /// <summary>H784 (run 548): how far the win rate still needed may lie above the one the club has shown; the games that "shown" is
+    /// weighed against; and the games played before a place at the foot of the table says anything.</summary>
+    public const double LateLeap = 0.25;
+    public const int ShownGames = 10, FootGames = 8;
+
+    /// <summary>H784 (run 548): is the club among the last of its league, one in six and at least two?</summary>
+    public static bool AtTheFoot(IEnumerable<(int TeamId, int Wins, int Losses)> table, int teamId)
+    {
+        var rows = table.ToList();
+        double Pct((int TeamId, int Wins, int Losses) r) => r.Wins + r.Losses == 0 ? 0.5 : r.Wins / (double)(r.Wins + r.Losses);
+        if (rows.All(r => r.TeamId != teamId)) return false;
+        double mine = Pct(rows.First(r => r.TeamId == teamId));
+        return rows.Count(r => r.TeamId != teamId && Pct(r) < mine) < Math.Max(2, rows.Count / 6) && rows.Any(r => Pct(r) > mine);
     }
 
     /// <summary>H784 (run 540): a target that needs this share of the games left or less always stands, and the win rate a coach
@@ -1732,7 +1755,11 @@ public static class Board
         string Slipped() => conferencePlace > 0 && lastPlace is { } lp0
             ? $", {Presentation.GameCalls.Ordinal(conferencePlace)} in the conference after {Presentation.GameCalls.Ordinal(lp0)} last season"
             : lastPct is { } p0 ? $", after winning {p0 * 100:0}% of the regular season last year" : "";
-        string OwnPace() => $"your {mineW}-{mineL} {(winsVsTarget >= 0 ? "kept up with" : $"{mineW}-{mineL}" == TargetPace(e.TargetWins, mineW + mineL, ctx) ? "fell just short of" : "fell behind")} the target's pace ({TargetPace(e.TargetWins, mineW + mineL, ctx)})";
+        string OwnPace() => $"your {mineW}-{mineL} {(winsVsTarget >= 0 ? "kept up with" : OnThePace() ? "matched" : "fell behind")} the target's pace ({TargetPace(e.TargetWins, mineW + mineL, ctx)})";
+
+        // H803 (run 548): the printed pace is a whole number of wins, and your record is that number: "your 5-10 fell just short of
+        // the target's pace (5-10)" argued with itself.
+        bool OnThePace() => $"{mineW}-{mineL}" == TargetPace(e.TargetWins, mineW + mineL, ctx);
 
         // The games before you came (the hire's record) against your own.
         bool BetterThanFound() => job.HiredWins is { } bw && job.HiredLosses is { } bl && bw + bl > 0 && mineW + mineL > 0
@@ -1778,11 +1805,11 @@ public static class Board
             : champions ? $"{owner} is delighted: the team won the {(ctx.IsCollege ? "national championship" : ctx.IsNabl || ctx.PlayoffTeams > 1 ? "championship" : "league")}. Board confidence: {job.Confidence:0}/100."
             // H265 (run 375): a coach hired mid-season reads about his own games, never "the record was on target" at 29-53.
             : midSeasonHire && !relegated && lateHire && diff < 1 ? $"{owner} won't judge you on this season: you came too late ({mineW}-{mineL}). Board confidence: {job.Confidence:0}/100."
-            : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? winsVsTarget >= 0 ? $"{owner} is pleased: the goal was met, and {OwnPace()}."
+            : midSeasonHire && !relegated && diff < 1 ? (diff >= 0 ? winsVsTarget >= 0 || OnThePace() ? $"{owner} is pleased: the goal was met, and {OwnPace()}."
                 // H803 (run 544): "content: the goal was met, and your 9-14 fell behind the target's pace" said two things at once.
                 : e.Goal == SeasonGoal.Develop && !e.Survive && BetterThanFound() ? $"{owner} is content: {OwnPace()}, but it is better than the {job.HiredWins}-{job.HiredLosses} you took over."
                 : $"{owner} is content: the goal was met, though {OwnPace()}."
-                : winsVsTarget >= 0 ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
+                : winsVsTarget >= 0 || OnThePace() ? $"{owner} is encouraged: the goal was missed, but {OwnPace()}." : $"{owner} expected more: the goal was missed, and {OwnPace()}.") + $" Board confidence: {job.Confidence:0}/100."
             // H549 (run 417): a season that went backwards says so, whatever the target did.
             : declined && diff < 0
                 ? $"{owner} {(e.Goal == SeasonGoal.Develop ? "wanted to see progress" : "expected more")}, and the program went backwards: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."
