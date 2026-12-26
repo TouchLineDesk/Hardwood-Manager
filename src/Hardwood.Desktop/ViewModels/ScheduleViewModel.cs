@@ -218,6 +218,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
         ViewTabs = HasViewTabs ? ViewTab.Schedule(Shell, year: false) : Array.Empty<ViewTab>();
         Games.Clear();
         _all = s.NeverCoached ? new() : s.MyGames();   // H785 (run 540): the club he only looked at isn't his
+        bool between = !s.Employed && !s.NeverCoached;
+        if (between) _all = _all.Where(g => g.Played).ToList();   // H829 (run 548): his old club's games to come aren't his next games
         _h2h = s.HeadToHeads(_all);
         var names = ScheduleFilter.For(_all);
         if (_all.Any(g => g.Rivalry != null)) names.Insert(Math.Min(names.Count, 1 + names.Count(n => n is ScheduleFilter.Regular or ScheduleFilter.NonConference or ScheduleFilter.Conference)), RivalryFilter);
@@ -303,7 +305,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
         foreach (var b in boxes) Form.Add(b);
         HasForm = Form.Count > 0;
         // Run 474 (H661): the summer's date, and the one button that gets there; a lower-tier or overseas club past its last game too.
-        SeasonOver = s.NeverCoached ? "You don't have a team yet, so there are no games of yours to show. The open jobs are on the Board page."
+        SeasonOver = between ? $"You're between jobs. {(_all.Count > 0 ? $"These are the results of {us.TheFullName}, your last club; the" : "The")} open jobs are on the Board page."
+            : s.NeverCoached ? "You don't have a team yet, so there are no games of yours to show. The open jobs are on the Board page."
             : MainViewModel.SeasonOverText(s) is { } over ? $"{char.ToUpper(over[0])}{over[1..]}: the rest of the playoffs go on without you. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there."
             : MainViewModel.WaitingForSummer(s) && !s.InCollege ? $"Your season is over. The summer opens {MainViewModel.SummerOpensWords}: {MainViewModel.SkipToSummerText} takes you there." : "";
         ShowRival(Selected?.OpponentTeam);
@@ -370,6 +373,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
         }
         else
             foreach (var line in own.Concat(top)) LeagueScores.Add(line);
+        // H828 (run 548): a night nobody played says so, as the college panel does.
+        if (LeagueScores.Count == 0) LeagueScores.Add("No games yesterday.");
         }
 
         var rec = s.MyRecord;
@@ -436,13 +441,14 @@ public sealed partial class ScheduleViewModel
     /// "Last 10: 7-3 · won 3 in a row". Empty with no game played.</summary>
     public static (string text, List<FormBox> boxes) FormLine(IReadOnlyList<MyGame> played)
     {
-        var last = played.OrderBy(g => g.Date).TakeLast(10).ToList();
+        var all = played.OrderBy(g => g.Date).ToList();
+        var last = all.TakeLast(10).ToList();
         if (last.Count == 0) return ("", new());
         var boxes = last.Select(g => new FormBox { Letter = g.Won ? "W" : "L",
             Tip = $"{g.Date:MMM d} · {g.Versus(g.Opponent.FullName)} · {(g.Won ? "W" : "L")} {g.Us}-{g.Them}" }).ToList();
         int lw = last.Count(g => g.Won);
         bool won = last[^1].Won;
-        int run = last.AsEnumerable().Reverse().TakeWhile(g => g.Won == won).Count();
+        int run = all.AsEnumerable().Reverse().TakeWhile(g => g.Won == won).Count();   // H824 (run 548): the whole season's run, not the ten boxes'
         string streak = run >= 2 ? $"{(won ? "won" : "lost")} {run} in a row" : won ? "won the last one" : "lost the last one";
         return ($"Last {last.Count}: {lw}-{last.Count - lw} · {streak}", boxes);
     }

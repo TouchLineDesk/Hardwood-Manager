@@ -165,8 +165,8 @@ public static class Assistant
             return g.Opponent is { } o && s.UsTier(o.Id) is var t and > 0 && t > s.UsTier(s.HumanTeam.Id)
                 ? $"Out of the {NationalCup.Name} {margin}, to a club from a lower tier: a giant-killing, and we were the giant."
                 : $"Out of the {NationalCup.Name} {margin}. One game, no second chance.";
-        if (g.Stage != "Regular season" && s.MySeasonDone)
-            return $"That's the season over, {margin}. It hurts tonight; the summer starts now.";
+        if (g.Stage != "Regular season" && s.MyGamesDone)
+            return $"That's the season over, {margin}. {(s.InCollege ? "Next year's team is the job now" : "It hurts tonight; the summer starts now")}.";
         return null;
     }
 
@@ -319,7 +319,7 @@ public static class Assistant
                     $"A club needs at least {min}. Sign a free agent on the Transactions page.", "Transactions");
             var chart = team.DepthChart;
             // H620 (run 474): once the club's season is over there's no next game to start, so no hurt-starter or ineligible card.
-            if (chart != null && !s.MySeasonDone)
+            if (chart != null && !s.MyGamesDone)
             {
                 var hurt = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>().Where(p => p.IsHurt(today)).ToList();
                 if (hurt.Count > 0)
@@ -346,7 +346,7 @@ public static class Assistant
             }
             // H571 (run 508 review): with no chart at all the rotation is the assistant's, and he rests men; the heads-up reads
             // the five the engine will pick for the next game.
-            else if (chart == null && !s.MySeasonDone && s.NextClubGame is { } ng)
+            else if (chart == null && !s.MyGamesDone && s.NextClubGame is { } ng)
                 foreach (var t in TiredStarters(s, team, Engine.Lineups.StartingFive(team, ng.Date).Select(p => p.Id).ToList(), today)) yield return t;
             // Run 471 (S2): players away with their national teams for a FIBA window, from three days before they leave.
             var duty = s.MyPlayersOnDuty.Where(p => p.AwayFrom is { } f && f <= today.AddDays(3)).ToList();

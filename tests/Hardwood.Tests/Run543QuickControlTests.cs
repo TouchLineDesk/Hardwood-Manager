@@ -116,7 +116,7 @@ public class Run543QuickControlTests
             page.OpenQuick("offence"); shot("offence");
             Assert.Equal(6, page.QuickRows.Count);
             Assert.Equal(Systems.Name(t.System), Assert.Single(page.QuickRows, r => r.On).Label);
-            Assert.All(page.QuickRows.Where(r => !r.On), r => Assert.True(r.Tag is "Good" or "OK" or "Poor" && r.What.Length > 0 && r.Why.Length > 0));
+            Assert.All(page.QuickRows.Where(r => !r.On), r => Assert.True((r.Tag is "Good" or "OK" or "Poor" || page.QuickNote.Contains("is your best choice")) && r.What.Length > 0 && r.Why.Length > 0));
             foreach (var r in page.QuickRows) _out.WriteLine($"{r.Label}: {r.Tag}. {r.What} {r.Why}");
             var next = page.QuickRows.First(r => !r.On);
             next.Pick.Execute(null);

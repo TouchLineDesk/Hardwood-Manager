@@ -29,13 +29,15 @@
         <Button x:Name="PrTonight" Content="Today" Command="{Binding TonightCommand}" Margin="0,0,6,0"/>
       </WrapPanel>
     </StackPanel>
+    <!-- H716 (run 548): on a narrow page the side column goes under the table and the page scrolls, so large text stays large. -->
+    <ScrollViewer x:Name="BoardScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Disabled">
     <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
       <Canvas x:Name="Board" Width="1280" Height="720" Background="#0E121B" ClipToBounds="True">
-        <StackPanel Canvas.Left="48" Canvas.Top="26" Spacing="2">
+        <StackPanel x:Name="Head" Canvas.Left="48" Canvas.Top="26" Spacing="2">
           <TextBlock x:Name="PrKicker" Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
           <TextBlock x:Name="PrHeading" Text="{Binding Heading}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" Foreground="White"/>
         </StackPanel>
-        <Grid Canvas.Left="48" Canvas.Top="104" Width="800" ColumnDefinitions="40,*,80,60,64,64,156" Margin="0" IsVisible="{Binding HasBoard}">
+        <Grid x:Name="Columns" Canvas.Left="48" Canvas.Top="104" Width="800" ColumnDefinitions="36,*,62,46,50,50,156" Margin="0" IsVisible="{Binding HasBoard}">
           <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="2"/><Setter Property="Foreground" Value="#7D889C"/></Style></Grid.Styles>
           <TextBlock Text="#" Margin="18,0,0,0"/>
           <TextBlock Grid.Column="1" Text="TEAM"/>
@@ -52,7 +54,7 @@
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RaceBoardRow">
                 <StackPanel Margin="0,0,0,4">
                   <Border Height="30" CornerRadius="6" Background="{Binding Bg}" BorderBrush="{Binding Zone}" BorderThickness="4,0,0,0" Padding="10,0,14,0">
-                    <Grid ColumnDefinitions="40,*,80,60,64,64,156">
+                    <Grid ColumnDefinitions="36,*,62,46,50,50,156">
                       <TextBlock Text="{Binding RankText}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="17" Foreground="{Binding Zone}" VerticalAlignment="Center"/>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Border Width="12" Height="12" CornerRadius="3" Background="{Binding Chip}" BorderBrush="#55FFFFFF" BorderThickness="1"/>
@@ -78,7 +80,8 @@
             </ItemsControl>
           </StackPanel>
         </Border>
-        <StackPanel Canvas.Left="880" Canvas.Top="104" Width="352" Spacing="12">
+        <Decorator x:Name="TopSwitch"/>
+        <StackPanel x:Name="Side" Canvas.Left="880" Canvas.Top="104" Width="352" Spacing="12">
           <Border CornerRadius="14" Background="#151A26" Padding="18" IsVisible="{Binding HasBoard}">
             <StackPanel Spacing="10">
               <TextBlock x:Name="PrPanelTitle" Text="{Binding PanelTitle}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
@@ -108,7 +111,9 @@
               <TextBlock x:Name="PrSummary" Text="{Binding Summary}" FontSize="12" Foreground="#8A94A6" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
-          <Grid ColumnDefinitions="*,8,*">
+          <Decorator x:Name="SideSwitch">
+          <StackPanel x:Name="Switch" Spacing="12">
+          <Grid x:Name="Conferences" ColumnDefinitions="*,8,*">
             <Button x:Name="PrEast" Command="{Binding EastCommand}" Height="40" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="8"
                     Background="{Binding IsEast, Converter={x:Static vm:RaceBoardBrushes.OnOff}}">
               <TextBlock Text="EAST" FontWeight="ExtraBold" FontSize="14" Foreground="White"/>
@@ -122,9 +127,11 @@
                   CornerRadius="8" Background="#F2B632" ToolTip.Tip="The night's results arrive once its games are played" ToolTip.ShowOnDisabled="True">
             <TextBlock Text="{Binding FlipText}" FontWeight="ExtraBold" FontSize="15" Foreground="#141007"/>
           </Button>
+          </StackPanel>
+          </Decorator>
         </StackPanel>
         <!-- The HSN light sweep that crosses the board as the data snaps in. -->
-        <Border x:Name="Sweep" Canvas.Top="0" Width="120" Height="720" IsVisible="False" IsHitTestVisible="False">
+        <Border x:Name="Sweep" Canvas.Top="0" Width="120" Height="{Binding #Board.Height}" IsVisible="False" IsHitTestVisible="False">
           <Border.Background>
             <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,0%">
               <GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#22FFFFFF" Offset="0.5"/><GradientStop Color="#00FFFFFF" Offset="1"/>
@@ -133,5 +140,6 @@
         </Border>
       </Canvas>
     </Viewbox>
+    </ScrollViewer>
   </DockPanel>
 </UserControl>

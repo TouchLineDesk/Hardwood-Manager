@@ -45,7 +45,8 @@ public class Run540PolishTests
         s.Coach.History.Add(new JobRecord(1, "Phoenix Suns", 2026, 2026, 5, 9, "Sacked"));
         Assert.StartsWith("The board let us go.", Job());
         page.Refresh();
-        Assert.NotEmpty(page.Games);
+        Assert.Empty(page.Games);   // run 548 (H829): the club he left has played nothing yet, and its games to come aren't his
+        Assert.Equal("You're between jobs. The open jobs are on the Board page.", page.SeasonOver);
     }
 
     [Fact]

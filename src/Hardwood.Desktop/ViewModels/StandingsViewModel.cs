@@ -13,6 +13,8 @@ public sealed class StandingRow
     /// <summary>A shorter name (a college program goes by its school, C2).</summary>
     public string? Label { get; init; }
     public string Name => Label ?? Team.FullName;
+    /// <summary>Run 548: "Kansas City Basketball Club" ran out of its column on a division card; a long name is a size down, as on Standings.</summary>
+    public double NameSize => Name.Length > 22 ? 12 : 14;
     /// <summary>The team link puts a college program's Top 25 rank before the name (#528); off in the Top 25 table itself.</summary>
     public bool ShowRank { get; init; } = true;
     public string Division => Team.Division;
@@ -27,12 +29,16 @@ public sealed class StandingRow
     public string Last10 { get; init; } = "";
     public bool IsHuman { get; init; }
     public string Zone { get; init; } = "";
-    /// <summary>The rank chip's colour: green for a playoff place, amber for the play-in.</summary>
+    /// <summary>The league sends its winners up, so first place is the green one and the other playoff places are teal.</summary>
+    public bool LeagueGoesUp { get; init; }
+    /// <summary>The rank chip's colour, by the Standings page's key (H820, run 548: blue meant third there and first here): green for
+    /// the best place, teal for a playoff place under a promotion one, blue for third, amber for the play-in, red for the drop.</summary>
     public Avalonia.Media.IBrush ZoneBrush => Zone switch
     {
-        "Playoffs" or Hardwood.Core.Season.LeagueBook.QuarterZone => PlayoffBrush,
-        "Play-in" or "Third place" or Hardwood.Core.Season.LeagueBook.EighthZone => PlayInBrush,
-        "Promotion" => PromotionBrush,
+        "Playoffs" when LeagueGoesUp => RunnerUpBrush,
+        "Playoffs" or "Promotion" or Hardwood.Core.Season.LeagueBook.QuarterZone => PlayoffBrush,
+        "Third place" => ThirdBrush,
+        "Play-in" or Hardwood.Core.Season.LeagueBook.EighthZone => PlayInBrush,
         "Relegation" => RelegationBrush,
         _ => Avalonia.Media.Brushes.Transparent,
     };
@@ -56,6 +62,8 @@ public sealed class StandingRow
     public string Record => $"{W}-{L}";
     public static readonly Avalonia.Media.IBrush PromotionBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2F6FB3"));
     public static readonly Avalonia.Media.IBrush PlayoffBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2E8B57"));
+    public static readonly Avalonia.Media.IBrush RunnerUpBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#1F8F86"));
+    public static readonly Avalonia.Media.IBrush ThirdBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#2F6FB3"));
     public static readonly Avalonia.Media.IBrush PlayInBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B7832A"));
     public static readonly Avalonia.Media.IBrush RelegationBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#B23A3A"));
 

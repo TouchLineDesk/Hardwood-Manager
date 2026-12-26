@@ -21,7 +21,7 @@
         <TextBlock x:Name="SummerLine" Text="{Binding Line}" Foreground="{Binding LineFg}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
         <Border x:Name="HowItWorks" IsVisible="{Binding InOffseason}" Background="#1D222C" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="12" Padding="10,3" VerticalAlignment="Center" ToolTip.Tip="{Binding Instructions}"><TextBlock Text="? How it works" FontSize="12" Foreground="#C8CDD6"/></Border>
       </WrapPanel>
-      <ItemsControl x:Name="SummerTabs" ItemsSource="{Binding Tabs}" Classes="drawnTabs" HorizontalAlignment="Left">
+      <ItemsControl x:Name="SummerTabs" IsVisible="{Binding HasTabs}" ItemsSource="{Binding Tabs}" Classes="drawnTabs" HorizontalAlignment="Left">
         <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SummerTab">
           <Button Command="{Binding Go}" Height="30" Padding="12,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

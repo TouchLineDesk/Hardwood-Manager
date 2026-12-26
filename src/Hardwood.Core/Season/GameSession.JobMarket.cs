@@ -227,7 +227,7 @@ public sealed partial class GameSession
         Job.Current = Jobs.Board.NextExpectations(ContextOf(team), team, forSeason, null, MyLeagueKey, 0, 0, PromotionPlayoffFor(team), TopLeagueDrops(),
             // H427 (run 374): the club went down this summer, and you're hired before its season starts.
             tier2Playoff: UsaPyramid.PlaysPromotion(World, League), justDown: (Phase is SessionPhase.Preseason or SessionPhase.Offseason) && JustWentDown(team));
-        if (Job.HiredWins is { } hw && Job.HiredLosses is { } hl) Jobs.Board.FitToTable(Job.Current, ContextOf(team), hw, hl);   // H784
+        if (Job.HiredWins is { } hw && Job.HiredLosses is { } hl) Jobs.Board.FitToTable(Job.Current, ContextOf(team), hw, hl, AtTheFoot(team));   // H784
         if (Abroad) EnsureStaff(team);
         if (InCollege) Delegated.Recruiting = true; // your assistant recruits until you take it over, as in a new college career
         SyncManagedIds();

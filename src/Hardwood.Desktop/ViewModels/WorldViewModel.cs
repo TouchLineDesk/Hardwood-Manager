@@ -89,7 +89,6 @@ public sealed partial class WorldViewModel : PageViewModel
     public ObservableCollection<CompetitionChoice> Competitions { get; } = new();
     [ObservableProperty] private CompetitionChoice? _selected;
     [ObservableProperty] private string _heading = "";
-    [ObservableProperty] private string _note = "";
     [ObservableProperty] private string _series = "";
     [ObservableProperty] private string _champions = "";
     public ObservableCollection<WorldTableRow> Table { get; } = new();
@@ -182,8 +181,8 @@ public sealed partial class WorldViewModel : PageViewModel
         if (Selected == null) return;
         _book = LeagueBook.Get(Session, Selected.Key);
         if (_book is not { } b) return;
-        Heading = $"{b.Name} · {b.Season} · {b.Status}";
-        Note = $"{b.Teams.Count} teams";
+        // H826 (run 548): the league's name is in the box above; a line that ran off the edge at large text, now under the boxes.
+        Heading = $"{b.Season} · {b.Status} · {b.Teams.Count} teams";
 
         Table.Clear();
         var me = Session.HumanTeam;
@@ -239,6 +238,7 @@ public sealed partial class WorldViewModel : PageViewModel
         if (b.Key == LeagueBook.NablKey) groups = groups.OrderBy(g => g.Key.Split(" · ")[0]).ThenBy(g => StandingsViewModel.DivOrder(g.First().Team)).ThenBy(g => g.Key).ToList();
         string firstConf = split ? groups[0].Key.Split(" · ")[0] : "";
         int n = 0;
+        bool goesUp = b.Key != LeagueBook.NablKey && groups.Any(g => g.Any(r => r.Zone == "Promotion"));
         bool playoff = Hardwood.Core.World.UsaPyramid.PlaysPromotion(Session.World, Session.League);   // H85: the promotion playoff runs (#873)
         foreach (var g in groups)
         {
@@ -264,7 +264,7 @@ public sealed partial class WorldViewModel : PageViewModel
                     Rank = ++k, Team = r.Team, Label = college ? r.Team.City : null, W = r.W, L = r.L, Div = g.Key,
                     Pct = r.G == 0 ? ".000" : r.Pct.ToString(".000"), GB = gb <= 0 ? "-" : gb.ToString("0.#"),
                     Last10 = college ? r.Zone.Replace(" in conf", "") : r.G == 0 || (r.PointsFor == 0 && r.PointsAgainst == 0) ? "-" : r.Diff.ToString("+0.0;-0.0;0.0"),
-                    Zone = college ? "" : r.Zone, IsHuman = r.Team == me,
+                    Zone = college ? "" : r.Zone, LeagueGoesUp = goesUp, IsHuman = r.Team == me,
                     // Review (run 103): the chips' tooltips agree with the keys below (H85, #873).
                     ZoneNote = college || !playoff ? null
                         : b.Key == Hardwood.Core.World.UsaPyramid.Tier2 && r.Zone == "Promotion" ? StandingRow.PromotionPlayoffKey
@@ -288,12 +288,12 @@ public sealed partial class WorldViewModel : PageViewModel
         var zones = LeftCards.Concat(RightCards).SelectMany(c => c.Rows).Select(r => r.Zone).Where(z => z.Length > 0).Distinct().ToHashSet();
         // H85 (run 103): tier 2's winners and the NBA's last meet in the promotion playoff (#873); "level records" is said once.
         bool tier2 = b.Key == Hardwood.Core.World.UsaPyramid.Tier2, top = b.Key == LeagueBook.NablKey;
-        if (zones.Contains("Promotion")) Keys.Add(new ZoneKey(StandingRow.PromotionBrush, top ? "Division winner" : tier2 && playoff ? StandingRow.PromotionPlayoffKey : "Division winner: promoted"));
-        if (zones.Contains("Playoffs")) Keys.Add(new ZoneKey(StandingRow.PlayoffBrush, "Playoffs"));
+        if (zones.Contains("Promotion")) Keys.Add(new ZoneKey(StandingRow.PlayoffBrush, top ? "Division winner" : tier2 && playoff ? StandingRow.PromotionPlayoffKey : "Division winner: promoted"));
+        if (zones.Contains("Playoffs")) Keys.Add(new ZoneKey(zones.Contains("Promotion") ? StandingRow.RunnerUpBrush : StandingRow.PlayoffBrush, "Playoffs"));
         if (zones.Contains("Play-in")) Keys.Add(new ZoneKey(StandingRow.PlayInBrush, "Play-in"));
         if (zones.Contains(LeagueBook.QuarterZone)) Keys.Add(new ZoneKey(StandingRow.PlayoffBrush, "Quarter-finals"));
         if (zones.Contains(LeagueBook.EighthZone)) Keys.Add(new ZoneKey(StandingRow.PlayInBrush, "Eighth-finals"));
-        if (zones.Contains("Third place")) Keys.Add(new ZoneKey(StandingRow.PlayInBrush, "Third-place tournament"));
+        if (zones.Contains("Third place")) Keys.Add(new ZoneKey(StandingRow.ThirdBrush, "Third-place tournament"));
         if (zones.Contains("Relegation")) Keys.Add(new ZoneKey(StandingRow.RelegationBrush, top && playoff ? StandingRow.StayUpKey : "Relegated"));
         if (!college && (zones.Contains("Promotion") || zones.Contains("Relegation"))) Keys.Add(new ZoneKey(Avalonia.Media.Brushes.Transparent, StandingRow.LevelRecords));
         if (college) Keys.Add(new ZoneKey(Avalonia.Media.Brushes.Transparent, "One card per conference, ranked on the conference record (Conf); W-L is the overall record"));

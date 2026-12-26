@@ -97,10 +97,10 @@ public sealed class AwardsEngine
         s.FGA + 0.44 * s.FTA <= 0 ? 0 : s.Points / (2.0 * (s.FGA + 0.44 * s.FTA));
 
     /// <summary>Production per game adjusted for efficiency.</summary>
-    internal static double Production(PlayerSeasonStats s)
+    internal static double Production(PlayerSeasonStats s, double rebound = 1.2)
     {
         if (s.Games == 0) return 0;
-        double per = (s.Points + 1.2 * (s.OReb + s.DReb) + 1.5 * s.Assists + 1.8 * s.Steals + 1.8 * s.Blocks - 1.2 * s.Turnovers) / (double)s.Games;
+        double per = (s.Points + rebound * (s.OReb + s.DReb) + 1.5 * s.Assists + 1.8 * s.Steals + 1.8 * s.Blocks - 1.2 * s.Turnovers) / (double)s.Games;
         double eff = Math.Clamp((TrueShooting(s) - 0.56) * 2.0, -0.2, 0.2); // ±20% for efficiency
         return per * (1 + eff);
     }
@@ -112,6 +112,22 @@ public sealed class AwardsEngine
         double impact = s.PlusMinus / (double)Math.Max(1, s.Games) * 0.6;
         return (Production(s) * 1.0 + teamSuccess + impact) * availability;
     }
+
+    /// <summary>
+    /// H823 (run 548): the All-League vote. The MVP's score put Isaiah Hartenstein (10.5 points, 12.2 rebounds, 66 wins) on the second
+    /// team ahead of men at 25 a game: a rebound beat a point, and the club's wins came on top. Here a point counts more
+    /// (<see cref="AllLeagueScoring"/>), a rebound less and the club's record less. A big man still makes it with real production.
+    /// Measured over the 2026-27 season on seeds 31, 111, 2026 and 77: men under 17 points on the three teams 3, 2, 1, 0 → 1, 0, 0, 0
+    /// (the one: 16.8 points and 13.6 rebounds).
+    /// </summary>
+    private double AllLeagueScore(PlayerSeasonStats s)
+    {
+        double availability = Math.Min(1.0, Games(s) / 65.0), games = Math.Max(1, s.Games);
+        return (Production(s, AllLeagueRebound) + AllLeagueScoring * s.Points / games
+            + (PaceWins(s.TeamId) - 41) * AllLeagueWins + s.PlusMinus / games * 0.6) * availability;
+    }
+    /// <summary>H823: a point's extra worth, a rebound's worth and a club win's worth in the All-League vote (the MVP vote: 0, 1.2, 0.45).</summary>
+    public const double AllLeagueScoring = 0.6, AllLeagueRebound = 0.8, AllLeagueWins = 0.3;
 
     private double DefenseScore(PlayerSeasonStats s)
     {
@@ -172,9 +188,9 @@ public sealed class AwardsEngine
 
         var coy = CoachRanking()[0];
 
-        // All-League: the 15 best by MVP score, five a team. H510 (run 381): the real All-NBA teams have had no positions since
+        // All-League: the 15 best by the All-League score, the MVP always among the first five, five a team. H510 (run 381): the real All-NBA teams have had no positions since
         // 2023-24; a centre slot per five put Jokić, third in the MVP vote, on the third team.
-        var pool = qualified.OrderByDescending(MvpScore).Take(15).Select(s => s.PlayerId).ToList();
+        var pool = qualified.OrderByDescending(s => mvp.Count > 0 && s.PlayerId == mvp[0].PlayerId).ThenByDescending(AllLeagueScore).ThenBy(s => s.PlayerId).Take(15).Select(s => s.PlayerId).ToList();
         var allLeague = Enumerable.Range(0, 3).Select(t => pool.Skip(t * 5).Take(5).ToList()).Where(t => t.Count > 0).ToList();
 
         return new SeasonAwards

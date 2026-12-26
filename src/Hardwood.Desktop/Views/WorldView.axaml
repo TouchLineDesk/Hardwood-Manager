@@ -14,11 +14,8 @@
           <DataTemplate x:DataType="vm:CompetitionChoice"><TextBlock Text="{Binding Name}"/></DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <StackPanel VerticalAlignment="Center">
-        <TextBlock Text="{Binding Heading}" FontWeight="SemiBold"/>
-        <TextBlock Text="{Binding Note}" Classes="muted" FontSize="11.5"/>
-      </StackPanel>
     </StackPanel>
+    <TextBlock x:Name="LeagueLine" DockPanel.Dock="Top" Text="{Binding Heading}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
     <TabControl SelectedIndex="{Binding Tab}">
       <TabItem Header="Standings">
         <DockPanel>

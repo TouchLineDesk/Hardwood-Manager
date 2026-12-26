@@ -22,6 +22,8 @@ public partial class PlayoffRaceView : UserControl
         InitializeComponent();
         Body.RenderTransform = _slide;
         Sweep.RenderTransform = new TransformGroup { Children = { new SkewTransform(-20, 0), _sweepAt } };
+        BoardScroll.SizeChanged += (_, e) => Fit(e.NewSize.Width);
+        Side.SizeChanged += (_, e) => Board.Height = HeightFor(e.NewSize.Height);
         DataContextChanged += (_, _) =>
         {
             if (_vm != null) _vm.PropertyChanged -= OnVm;
@@ -33,6 +35,43 @@ public partial class PlayoffRaceView : UserControl
         DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
         AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } Due(); };
         LayoutUpdated += (_, _) => Due();
+    }
+
+    /// <summary>H716 (run 548): under this width the 1280 px board, side column and all, would shrink its 14 px rows under about 10.</summary>
+    public const double NarrowBelow = 900;
+    /// <summary>The narrow board: the table's width, its margins, how far the table moves down for the row of switches over it, and
+    /// where the side column starts under it (the body is 580 high from 124).</summary>
+    private const double Table = 720, Edge = 12, Down = 46, SideUnder = 720 + Down;
+    private bool _narrow;
+    /// <summary>The board's foot: under the side column, wherever that is. A night with four long previews cut "Final scores in" off
+    /// the 720 px board in the wide layout too.</summary>
+    private double HeightFor(double side) => Math.Max(720, (_narrow ? SideUnder : 104) + side + 16);
+
+    /// <summary>
+    /// H716 (run 548): the whole board was scaled to the page's width, so the larger the text setting, the smaller the table (about
+    /// 6 px at 1280 and 130% with the assistant open). A narrow page draws the table alone across it, the East and West switch
+    /// over it and the rest under the table, and scrolls.
+    /// </summary>
+    private void Fit(double width)
+    {
+        bool narrow = width < NarrowBelow;
+        if (narrow == _narrow || width <= 0) return;
+        _narrow = narrow;
+        SideSwitch.Child = null; TopSwitch.Child = null;
+        (narrow ? TopSwitch : SideSwitch).Child = Switch;
+        SideSwitch.IsVisible = !narrow;
+        Switch.Orientation = narrow ? Avalonia.Layout.Orientation.Horizontal : Avalonia.Layout.Orientation.Vertical;
+        Conferences.Width = PrFlip.Width = narrow ? (Table - Switch.Spacing) / 2 : double.NaN;
+        PrFlip.Height = narrow ? 40 : 48;
+        double left = narrow ? Edge : 48, down = narrow ? Down : 0;
+        void At(Control c, double x, double y) { Canvas.SetLeft(c, x); Canvas.SetTop(c, y); }
+        At(Head, left, narrow ? 12 : 26); At(TopSwitch, left, 96); At(Columns, left, 104 + down); At(Body, left, 124 + down);
+        At(Side, narrow ? left : 880, narrow ? SideUnder : 104);
+        Columns.Width = Body.Width = narrow ? Table : 800;
+        Side.Width = narrow ? Table : 352;
+        Board.Width = narrow ? Table + 2 * Edge : 1280;
+        Board.Height = HeightFor(Side.Bounds.Height);
+        BoardScroll.VerticalScrollBarVisibility = narrow ? Avalonia.Controls.Primitives.ScrollBarVisibility.Auto : Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
     }
 
     private void OnVm(object? sender, PropertyChangedEventArgs e)
