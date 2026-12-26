@@ -358,7 +358,9 @@ public class BugFinderTests
         LiveTracker(live, window, bf, 60, "mid-game");
         MatchFrame(live, window, bf);
         var sim = Find(window, "Sim to end");
-        if (sim == null) { bf.Add("dead end", "Live game", "no Sim to end button", true); live.SimToEnd(); }
+        // Hunt 112: the presses above can play a short college game out, and a finished game has no Sim to end.
+        if (live.Complete) { }
+        else if (sim == null) { bf.Add("dead end", "Live game", "no Sim to end button", true); live.SimToEnd(); }
         else Click(sim);
         bf.Settle();
         if (!live.Complete) bf.Add("dead end", "Live game", "Sim to end didn't finish the game", true);
