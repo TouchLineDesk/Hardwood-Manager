@@ -440,7 +440,7 @@
                             <TextBlock Text="{Binding Move}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
                           </Border>
                           <Border Background="{StaticResource HwPanelBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="League">
-                            <TextBlock Text="{Binding League}" FontSize="11"/>
+                            <TextBlock Text="{Binding League}" FontSize="11" TextWrapping="Wrap"/>
                           </Border>
                           <Border Background="{StaticResource HwPanelBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,5,2" ToolTip.Tip="Their record this season">
                             <TextBlock Text="{Binding Record}" FontSize="11" FontWeight="SemiBold"/>

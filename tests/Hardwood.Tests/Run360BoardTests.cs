@@ -96,6 +96,6 @@ public class Run360BoardTests
             AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
             try { File.Delete(path); } catch { }
         }
-        Assert.Empty(problems);
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
     }
 }

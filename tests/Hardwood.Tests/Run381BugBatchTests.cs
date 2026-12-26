@@ -157,9 +157,11 @@ public class Run381BugBatchTests
         var a = s.League.History.Last().Awards!;
         Assert.Equal(3, a.AllLeague.Count);
         Assert.All(a.AllLeague, t => Assert.Equal(5, t.Count));
-        // The MVP vote's top five are the first team (each of them, wherever he plays).
-        var top = a.MvpVoting.Take(5).Select(v => v.PlayerId).ToHashSet();
-        Assert.True(a.AllLeague[0].Count(top.Contains) >= 4, string.Join(",", a.AllLeague[0]));
+        // Run 551: this asked for four of the MVP vote's top five on the first team, from when both used one score. Run 548 gave the
+        // All-League teams their own (a scorer counts for more), so the MVP is on the first team and the rest of the top five make one of
+        // the three, wherever they play.
+        Assert.Contains(a.MvpVoting[0].PlayerId, a.AllLeague[0]);
+        Assert.All(a.MvpVoting.Take(5), v => Assert.Contains(v.PlayerId, a.AllLeague.SelectMany(t => t)));
     }
 
     /// <summary>H471: at a break inside regulation nobody is "in the bonus" (team fouls reset for the next period).</summary>

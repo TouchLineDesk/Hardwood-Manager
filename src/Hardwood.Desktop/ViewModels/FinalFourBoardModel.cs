@@ -130,7 +130,7 @@ public sealed partial class FinalFourBoardModel : ObservableObject
                     string tag = t.Mine ? "YOU" : t.Seed >= 10 ? "CINDERELLA" : "";
                     string tip = $"No. {t.Seed} {c.Program(t.Team)?.FullName}, {R[t.Region]} champions: {t.Wins}-{t.Losses} going into the Final Four."
                                  + (t.Semi.Length > 0 ? $" National semi-final: {t.Semi.ToLowerInvariant()}." : "");
-                    return new FourCard($"{R[t.Region].ToUpperInvariant()} · NO. {t.Seed} SEED", Upper(t.Team), $"{t.Wins}-{t.Losses}",
+                    return new FourCard($"{R[t.Region].ToUpperInvariant()} · NO. {t.Seed}", Upper(t.Team), $"{t.Wins}-{t.Losses}",
                         Drawn.B(t.Back), Drawn.B(t.Ink), road, t.Semi, tag, t.Out ? 0.5 : 1, t.Mine ? Gold : Clear, tip);
                 }).ToList();
                 break;

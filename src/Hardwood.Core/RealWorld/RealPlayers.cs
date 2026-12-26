@@ -349,14 +349,6 @@ public static class RealPlayers
             usage: usage,
             dpoys: RealCareers.Honours.TryGetValue(r.Line.Name, out var h) ? h.Dpoys : 0);
 
-        // Back to his CA's attribute mean, spread over every attribute but the three he was just rated on as a defender.
-        for (int pass = 0; pass < 3; pass++)
-        {
-            double shift = before - AttrInfo.All.Average(x => (double)a[x]);
-            if (Math.Abs(shift) < 0.15) break;
-            foreach (var x in AttrInfo.All.Except(RatedFromPlay)) a[x] = (int)Math.Round(Math.Clamp(a[x] + shift, 1, 20));
-        }
-
         var t = p.Tendencies;
         double fga = Math.Max(0.5, R["FGA"]);
         t.ThreePointRate = Math.Clamp((int)Math.Round(R["3PA"] / fga * 100), 0, 80);
@@ -367,14 +359,95 @@ public static class RealPlayers
         t.GambleSteals = Math.Clamp((int)Math.Round(15 + R["STL"] * 15), 5, 80);
         if (p.PrimaryPosition is Position.C or Position.PF)
             t.PostUpRate = Math.Clamp((int)Math.Round((1 - R["3PA"] / fga) * 30), 0, 60);
+
+        // Back to his CA's attribute mean, spread over every attribute that isn't rated from what he does.
+        void Restore(params Attr[] keep)
+        {
+            for (int pass = 0; pass < 3; pass++)
+            {
+                double shift = before - AttrInfo.All.Average(x => (double)a[x]);
+                if (Math.Abs(shift) < 0.15) break;
+                foreach (var x in AttrInfo.All.Except(RatedFromPlay).Except(keep)) a[x] = (int)Math.Round(Math.Clamp(a[x] + shift, 1, 20));
+            }
+        }
+        Restore();
+        // The less he has played, the more his rates are a typical man's of his position, at his own level (review: a two-way
+        // guard with four NBA minutes isn't handed a starter's passing).
+        double level = Math.Pow(Math.Min(1, before / PlayerGenerator.MeanAttributeFor(DefenceReferenceCa)), PriorLevelPower);
+        double Own(string rate, double typical) => Shrink(R[rate], typical * level, RatePriorMinutes);
+        double tried = R["FTA"] * min / 36;
+        double generated = FreeThrowChance(a[Attr.FreeThrow], a[Attr.Composure]);
+        ShapeFromRates(p, ast: Own("AST", ast), orb: Own("ORB", orb), drb: Own("DRB", drb), blk: Own("BLK", blk),
+            ft: (R["FT%"] * tried + generated * FreeThrowPrior) / (tried + FreeThrowPrior));
+        // His build and composure were part of the sum above, so the second restore leaves them alone.
+        Restore(Attr.Strength, Attr.Vertical, Attr.Composure);
+    }
+
+    /// <summary>Run 551: minutes of a typical man of his position mixed into his assist, rebound and block rates, and free
+    /// throws at his generated rating (already nudged by his percentage) mixed into his percentage. Lighter than the 600 minutes the other ratings use: a season is enough.</summary>
+    public const double RatePriorMinutes = 250, FreeThrowPrior = 50;
+    /// <summary>Run 551: how fast that typical man's rates fall with ability below CA <see cref="DefenceReferenceCa"/>.</summary>
+    public const double PriorLevelPower = 1.25;
+    /// <summary>Run 551: assists per 36 that earn a 20 for passing, and the curve below it. The engine shares assists by the
+    /// 2.2th power of the rating, times how pass-first he is and his role; 0.45 would undo the power alone. Fitted a little steeper on
+    /// seeds 31, 77 and 2026, because the leaders came out short (role and teammates take some of every passer's assists).</summary>
+    public const double AssistsForTwenty = 9.5, PassingCurve = 0.55;
+    /// <summary>Run 551: blocks per 36 that earn a 20, and the curve below it (the engine picks the blocker by the rating
+    /// squared, times position and height, which are left out: they already favour centres far more than real blocks do).</summary>
+    public const double BlocksForTwenty = 3.5, BlockCurve = 0.55;
+    /// <summary>Run 551: the scale of the two rebounding ratings, set so the leaders land near their real averages and the
+    /// team totals stay where they were (seeds 31, 77, 2026).</summary>
+    public const double OffensiveGlass = 10.9, DefensiveGlass = 4.75;
+
+    /// <summary>
+    /// Run 551 (H729, H730, H743, H755, H825; Danny, Dec 25: "it should be based on player abilities"): passing, court vision,
+    /// the two rebounding ratings, blocks and free throws, each set from his own real rates, on a curve
+    /// fitted to how the engine uses it. Before, they were the generator's (position times overall ability) nudged by up to five points, so every good
+    /// centre was a 19 or 20 on the glass and at the rim: Jokić blocked like Gobert, and backup centres led the league in
+    /// rebounds. His real averages are never copied: his minutes, his role and his teammates still decide his line.
+    /// </summary>
+    private static void ShapeFromRates(Player p, double ast, double orb, double drb, double blk, double ft)
+    {
+        var a = p.Attributes;
+        void Set(Attr x, double v) => a[x] = (int)Math.Round(Math.Clamp(v, 1, 20));
+
+        // The engine weighs passing 0.6 and vision 0.4: the generated lean between the two stays, their mix is his real rate's.
+        double playmaking = 20 * Math.Pow(ast / AssistsForTwenty, PassingCurve);
+        double lean = Math.Clamp((a[Attr.Passing] - a[Attr.CourtVision]) / 2.0, -1, 1);
+        Set(Attr.Passing, playmaking + 0.8 * lean);
+        Set(Attr.CourtVision, playmaking - 1.2 * lean);
+
+        // Rebounds go by the 1.5th power of the rating plus height and spring (or strength), and on the offensive glass by how
+        // often he crashes. Those are his already, so the rating is what is left to explain his rate. The defensive curve is a
+        // little steeper than the exact inverse (0.67), or the best rebounders came out a board short of their real averages.
+        Set(Attr.OffensiveRebounding, OffensiveGlass * Math.Pow(orb / (0.5 + p.Tendencies.CrashGlass / 100.0), 1 / 1.5)
+                                      - (p.HeightCm - 195) * 0.1 - a[Attr.Vertical] * 0.3);
+        Set(Attr.DefensiveRebounding, DefensiveGlass * Math.Pow(drb, 0.7) - (p.HeightCm - 195) * 0.12 - a[Attr.Strength] * 0.2);
+
+        Set(Attr.Block, 20 * Math.Pow(blk / BlocksForTwenty, BlockCurve));
+
+        // The engine's free throw, turned round.
+        ft = Math.Clamp(ft, 0.3, 0.97);
+        var cfg = Engine.EngineConfig.Default;
+        Set(Attr.FreeThrow, 11 + (Math.Log(ft / (1 - ft)) - cfg.FtBaseLogit - (a[Attr.Composure] - 11) * 0.02) / cfg.FtSkillBeta);
+    }
+
+    /// <summary>What the engine gives this rating at the line (GameSimulator's free throw, rested).</summary>
+    private static double FreeThrowChance(int rating, int composure)
+    {
+        var cfg = Engine.EngineConfig.Default;
+        return 1 / (1 + Math.Exp(-(cfg.FtBaseLogit + cfg.FtSkillBeta * (rating - 11) + (composure - 11) * 0.02)));
     }
 
     /// <summary>H508: the three ratings a real player is judged on as a defender. The generator deals them by overall
     /// ability, so a real star guarded the rim like Gobert and the perimeter like nobody else.</summary>
     public static readonly Attr[] DefenceRatings = { Attr.PerimeterDefense, Attr.InteriorDefense, Attr.HelpDefense };
     /// <summary>H609 (run 465): the ratings <see cref="Shape"/>'s attribute-mean restore leaves alone: the three defence
-    /// ratings and the steal rating, all rated from what he does.</summary>
-    public static readonly Attr[] RatedFromPlay = DefenceRatings.Append(Attr.Steal).ToArray();
+    /// ratings and the steal rating, and since run 551 the six in <see cref="ShapeFromRates"/>: all rated from what he does.</summary>
+    public static readonly Attr[] RatedFromPlay = DefenceRatings.Concat(new[]
+    {
+        Attr.Steal, Attr.Passing, Attr.CourtVision, Attr.OffensiveRebounding, Attr.DefensiveRebounding, Attr.Block, Attr.FreeThrow,
+    }).ToArray();
     /// <summary>H609 (run 465): share of the ability gap above CA 130's mean taken out of the steal rating (the defence
     /// ratings take <see cref="DefenceAbilityPull"/>). Before, star scorers sat at 17-20 and averaged 2.0+ steals.</summary>
     public const double StealAbilityPull = 1.0;
