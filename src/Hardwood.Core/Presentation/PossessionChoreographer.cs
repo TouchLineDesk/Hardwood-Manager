@@ -757,6 +757,7 @@ public static class PossessionChoreographer
         var windows = new List<(double A, double B, bool Full)>();
         // Run 304 (note A): the transition's get-back, guarded (see `GetBack`).
         var backs = new List<(double A, double B, Spot[] Back)>();
+        double guardingAt = -1;   // run 553: the moment the guarding pass is drawing
         double dkFrom = 0;   // run 553: when the drive and kick-out starts
         var locks = new List<(int Slot, double From, double To)>();
         void Shade(int slot, double t0, double t1, Spot to, double cap = 0)
@@ -843,7 +844,8 @@ public static class PossessionChoreographer
         Spot DefSpotAt(int k, Spot ball, Func<int, Spot> at, int[] g, bool fullCourt)
         {
             // M3: the double comes from the defender nearest their best scorer (not his own man's).
-            if (doubling && k == helper && star >= 0 && !fullCourt)
+            // Run 553 (review): the double lets go as a drive and kick goes at the rim, and he gets back to his own man.
+            if (doubling && k == helper && star >= 0 && !fullCourt && !(dk != null && guardingAt >= dk.DriveAt - 0.3))
             {
                 var sp = at(star);
                 return Spot.Lerp(sp, rim, 0.12).Clamp() with { Y = Math.Clamp(sp.Y + (sp.Y < 25 ? 2.2 : -2.2), 0.8, 49.2) };
@@ -2450,6 +2452,7 @@ public static class PossessionChoreographer
                     foreach (var at in times)
                     {
                         // Run 553 (MV1): on a drive and kick he sees the play a beat late.
+                        guardingAt = at;
                         double see = back == null && dk != null && at >= dkFrom ? Math.Max(a, at - Behind(k, at)) : at;
                         if (locks.Any(l => l.Slot == slot && at >= l.From - 0.05 && at <= l.To)) continue;
                         if (anchors.Any(x => at >= x - 0.9 && at <= x + 0.4)) continue;

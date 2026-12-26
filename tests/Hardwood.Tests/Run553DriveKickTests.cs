@@ -147,15 +147,17 @@ public class Run553DriveKickTests
 
     /// <summary>Review (run 553): not only on average. Each kick-out's closeout gets about as near as it was asked to, in every kind of
     /// defence, and a jump shooter is set on his spot, behind the line for a three, when he lets it go.</summary>
-    [Fact]
-    public void Every_closeout_gets_there_and_every_shooter_is_set()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Every_closeout_gets_there_and_every_shooter_is_set(bool doubled)
     {
         int kicks = 0, late = 0, alone = 0, jumpers = 0, running = 0, threes = 0, inside = 0; double worst = 0, wait = 0;
         foreach (var scheme in Enum.GetValues<DefensiveScheme>())
             foreach (int seed in new[] { 3, 11 })
             {
                 var (h, a) = DriveKickProbe.MadeUp(seed);
-                h.Tactic = new Tactic { Auto = false, Scheme = scheme, System = OffensiveSystem.PaceAndSpace }; a.Tactic = new Tactic { Auto = false, Scheme = scheme, System = OffensiveSystem.PaceAndSpace };
+                h.Tactic = new Tactic { Auto = false, Scheme = scheme, System = OffensiveSystem.PaceAndSpace, DoubleStar = doubled }; a.Tactic = new Tactic { Auto = false, Scheme = scheme, System = OffensiveSystem.PaceAndSpace, DoubleStar = doubled };
                 DriveKickProbe.Play(h, a, Rules.Nba, (ulong)seed, c =>
                 {
                     var e = c.Input.Events.FirstOrDefault();
@@ -176,7 +178,7 @@ public class Run553DriveKickTests
                     kicks++; worst = Math.Max(worst, off); if (off > 2) late++; if (off > 5) alone++;
                 });
             }
-        _out.WriteLine($"{kicks} closeouts: over 2 ft short of where the engine has him {late}, over 5 ft {alone}, worst {worst:0.0} ft; {jumpers} jumpers: {running} let go at a run, {inside} of {threes} threes inside the line; waited {wait / Math.Max(1, jumpers):0.00} s");
+        _out.WriteLine($"{(doubled ? "doubling the star: " : "")}{kicks} closeouts: over 2 ft short of where the engine has him {late}, over 5 ft {alone}, worst {worst:0.0} ft; {jumpers} jumpers: {running} let go at a run, {inside} of {threes} threes inside the line; waited {wait / Math.Max(1, jumpers):0.00} s");
         Assert.True(kicks >= 60, $"{kicks} closeouts");
         Assert.True(late <= kicks * 0.12, $"{late} of {kicks} closeouts 2 ft short");
         Assert.True(alone <= kicks * 0.03, $"{alone} of {kicks} shooters left alone");

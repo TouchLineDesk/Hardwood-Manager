@@ -66,6 +66,7 @@ public static class DriveKickProbe
                 RoleOf = p => (h.Roster.Contains(p) ? h : a).Tactic.RoleOf(p),
                 EnergyOf = p => tired.GetValueOrDefault(p, 1), BallWith = ballWith, AfterSteal = steal, StartVelocity = vel,
                 HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace, HomeThrees = h.Tactic.ThreePointEmphasis, AwayThrees = a.Tactic.ThreePointEmphasis,
+                HomeDouble = h.Tactic.DoubleStar, AwayDouble = a.Tactic.DoubleStar,
                 HomeAggression = h.Tactic.DefensiveAggression, AwayAggression = a.Tactic.DefensiveAggression,
             });
             each(c);
