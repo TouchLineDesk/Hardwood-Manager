@@ -796,7 +796,9 @@ public static class Board
     public static string OwnGamesClause(Expectations e, LeagueContext ctx, int wins, int losses)
     {
         int left = Math.Max(0, ctx.SeasonGames - wins - losses);
-        return (left == 0 ? "" : $"about {TargetPace(e.TargetWins, left, ctx)} over the {left} {(left == 1 ? "game" : "games")} left, ")
+        // Run 552 (H631): hired once the regular season is played, he has only the playoffs ahead of him.
+        if (left == 0) return "the regular season was played before you came, so its record isn't yours; only the playoffs are ahead";
+        return $"about {TargetPace(e.TargetWins, left, ctx)} over the {left} {(left == 1 ? "game" : "games")} left, "
             + $"the pace of a {e.TargetWins}-win season; you're judged on your own games" + (e.Survive ? ", but only the table decides who stays up" : "");
     }
 

@@ -55,11 +55,16 @@ public sealed partial class GameSession
     /// <summary>The playoffs already meet the season's goal, whatever the wins say, as the owner's review will (<see cref="Jobs.Board.Judge"/>).
     /// Not "stay up" or "go straight up", which the playoffs don't decide; and third place meets only a goal of third place ("show
     /// progress" can still be missed there).</summary>
-    public bool PlayoffsMeetGoal => PlayoffsReached is { } got && Job.Current is { Survive: false, PromotionGoal: false } e && got >= e.Goal
-        && (got > Jobs.SeasonGoal.PlayIn || e.Goal == Jobs.SeasonGoal.PlayIn) && RelegatedTo() is null;
+    public bool PlayoffsMeetGoal => PlayoffsReached is { } got && Job.Current is { Survive: false, PromotionGoal: false } e && RelegatedTo() is null
+        && (PromotionWon || got >= e.Goal && (got > Jobs.SeasonGoal.PlayIn || e.Goal == Jobs.SeasonGoal.PlayIn));
 
-    /// <summary>"In the playoffs", "Out of the playoffs", "Third in the division".</summary>
-    public string PlayoffsPlace => PlayoffsReached == Jobs.SeasonGoal.PlayIn ? "Third in the division" : StillInPlayoffs ? "In the playoffs" : "Out of the playoffs";
+    /// <summary>Tiers 3 to 5: winning the division already takes the club up, which meets any goal but "stay up" (tier 2's winners still
+    /// have a promotion playoff to win).</summary>
+    private bool PromotionWon => HumanLeague is { } c && c.Key != UsaPyramid.Tier2 && GoingUp();
+
+    /// <summary>"Champions", "Going up", "In the playoffs", "Out of the playoffs", "Third in the division".</summary>
+    public string PlayoffsPlace => PlayoffsReached == Jobs.SeasonGoal.Title ? "Champions" : PlayoffsMeetGoal && PromotionWon && PlayoffsReached < Job.Current!.Goal ? "Going up"
+        : PlayoffsReached == Jobs.SeasonGoal.PlayIn ? "Third in the division" : StillInPlayoffs ? "In the playoffs" : "Out of the playoffs";
 
     /// <summary>The first morning of your league's playoffs outside the NBA: who, the format, home court and Game 1's date. Called the
     /// day your first series is drawn, so once a season.</summary>

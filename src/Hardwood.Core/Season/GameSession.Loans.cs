@@ -187,7 +187,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Two sums side by side, near each other: to the thousand under a million ("$140K", "$110K", not "$0.1M" twice).</summary>
-    private static string Exact(long v) => v is > 0 and < 1_000_000 ? $"${v / 1000}K" : Budgets.Money(v);
+    private static string Exact(long v) => v < 1_000_000 ? v < 1000 ? "$0" : $"${v / 1000}K" : v < 10_000_000 ? FormattableString.Invariant($"${v / 1e6:0.00}M") : Budgets.Money(v);
 
     /// <summary>Accept a loan offer or request: he moves at once.</summary>
     public string AcceptLoan(LoanOffer o)

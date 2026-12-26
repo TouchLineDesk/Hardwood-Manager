@@ -154,7 +154,12 @@ public class Run552PolishTests
         Assert.Contains(opp.FullName, eve.Title);
         Assert.Matches(@"Game 1: \w{3}, \w{3} \d+\.", eve.Body);
         // The hunter's case: in with a losing record (Washington City, 19-31 against 25), under an owner who demands the playoffs.
-        var comp = s.HumanLeague!; int us = s.HumanTeam.Id;
+        var comp = s.HumanLeague!; string stage = comp.Season.Stage;
+        // As division winners (40-10) they go up whatever the bracket does: a goal of the title is met too.
+        Assert.True(s.GoingUp());
+        (s.Job.Current!.Goal, s.Job.Current.Survive, s.Job.Current.PromoteNote) = (SeasonGoal.Title, false, null);
+        Assert.True(s.PlayoffsMeetGoal); Assert.Equal("Going up", s.PlayoffsPlace);
+        int us = s.HumanTeam.Id;
         foreach (var f in comp.Season.Fixtures.Where(f => f.Played && f.WinnerId == us && f.Stage == CompetitionSeason.RegularSeason).Take(21).ToList()) (f.HomePts, f.AwayPts) = (f.AwayPts, f.HomePts);
         int wins = s.MyRecord.Wins;
         Assert.True(wins < s.MyRecord.Losses, $"{wins}-{s.MyRecord.Losses}");
@@ -207,8 +212,13 @@ public class Run552PolishTests
         e.Demands.Clear(); e.Goal = SeasonGoal.PlayIn;
         Assert.Contains("Third in the division: goal met", Line());
         e.Goal = SeasonGoal.Develop; Assert.False(s.PlayoffsMeetGoal);
+        // Champions while a cup is still on are champions, not "out".
+        (comp.Season.ChampionId, comp.Season.Stage) = (us, CompetitionSeason.Complete); e.Goal = SeasonGoal.Title;
+        Assert.Equal("Champions", s.PlayoffsPlace); Assert.True(s.PlayoffsMeetGoal && !s.StillInPlayoffs);
+        (comp.Season.ChampionId, comp.Season.Stage) = (null, stage);
         x.Round = round; e.Goal = SeasonGoal.Playoffs;
         // The owner's review agrees, one eve a season however long the run, and nothing is said once it is reviewed.
+        Assert.Same(eve, Assert.Single(s.Inbox, m => m.Title.StartsWith("The playoffs begin: ")));
         s.Inbox.Remove(eve);
         for (int i = 0; i < 70 && !s.ReviewedThisSeason; i++) s.AdvanceDay();
         Assert.True(s.ReviewedThisSeason);
