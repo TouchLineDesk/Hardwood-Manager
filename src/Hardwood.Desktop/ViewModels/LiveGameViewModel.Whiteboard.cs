@@ -1,0 +1,156 @@
+using Avalonia.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Hardwood.Core.Engine;
+using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>Run 549: one play on the timeout's whiteboard: its choice, its drawing, and the shirt number of the man it is drawn for.</summary>
+public sealed record BoardPlayRow(QuickChoice C, CalledPlay Play, string Number);
+
+/// <summary>
+/// Run 549 (Danny's `danny-match-screen-dec24`, slice 4, part 2): your timeout. The game stops at the dead ball and a whiteboard shows
+/// the four plays, drawn, and who should shoot, rated as "Call a play" rates them (<see cref="LiveAdvice.PlayBench"/>), for the ten who
+/// come out of it. The engine has taken the timeout and not yet played the trip (<c>LiveGame.OpenTrip</c>), so nothing here is ahead of
+/// the picture. Your own timeouts always stop; the ones your assistant calls to set up a late play do while "Stop at breaks" is on.
+/// </summary>
+public sealed partial class LiveGameViewModel
+{
+    /// <summary>What the trip about to be played began with, kept while the timeout holds the game.</summary>
+    private (int Plays, double Elapsed, int Timeouts, int Media, List<string> Clutch)? _open;
+    private bool _stepping;
+
+    /// <summary>The game is stopped in your timeout, whether the board is up or the court is showing.</summary>
+    [ObservableProperty] private bool _inTimeout;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp))] private bool _whiteboardUp;
+    [ObservableProperty] private string _whiteTitle = "";
+    [ObservableProperty] private string _whiteLeft = "";
+    [ObservableProperty] private string _whiteTip = "";
+    [ObservableProperty] private string _whiteNote = "";
+    [ObservableProperty] private string _whiteWho = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WhiteHasPlay), nameof(WhiteGo))] private PlayRequest? _whitePick;
+    [ObservableProperty] private IReadOnlyList<BoardPlayRow> _whitePlays = Array.Empty<BoardPlayRow>();
+    [ObservableProperty] private IReadOnlyList<QuickChoice> _whiteMen = Array.Empty<QuickChoice>();
+    public bool WhiteHasPlay => WhitePick != null;
+    public string WhiteGo => WhitePick != null ? "Run it" : "Back to the game";
+    /// <summary>Measured (runs 547 and 549): what a call is worth, on both cards.</summary>
+    public const string PlayPays = "A Good call helps on that one trip. Over a whole game it hardly shows.";
+
+    /// <summary>The timeout just taken, if it is one that stops the game for you. Only while the game is being watched: Play or Step.</summary>
+    private bool StopsForBoard(int before)
+    {
+        var all = _live.Result.Timeouts;
+        if (!(Running || _stepping) || all.Count <= before || all[^1] is not { } t || t.Home != UsHome) return false;
+        return t.Reason == TimeoutReason.Coach || t.Reason is TimeoutReason.LastPlay or TimeoutReason.LatePlay && PauseAtBreaks && ControlsShown;
+    }
+
+    private void OpenWhiteboard()
+    {
+        _timer.Stop(); Running = false;
+        CloseQuick(); BenchMan = null; Sheet = -1;
+        InTimeout = true;
+        var t = _live.Result.Timeouts[^1];
+        WhiteTitle = $"Timeout, {Short(Us)}";
+        WhiteLeft = t.Reason == TimeoutReason.Coach ? $"{t.LeftText} after this one" : $"Your assistant called it {t.Why}. {char.ToUpperInvariant(t.LeftText[0])}{t.LeftText[1..]}.";
+        RaiseTimeoutProps();
+        Refresh();
+        ShowWhiteboard();
+    }
+
+    /// <summary>Put the board up, with the play already waiting on it, or the best one there is when it is Good.</summary>
+    private void ShowWhiteboard()
+    {
+        CloseQuick();
+        WhitePick = _live.PlayPending(Us);
+        if (!BuildWhiteboard(first: true)) { SeeCourt(); return; }
+        WhiteboardUp = true;
+        Status = "Timeout. Pick a play, or go back without one.";
+        RaiseWaiting();
+    }
+
+    /// <summary>The board's words and choices, for the five who come out of the timeout.</summary>
+    /// <param name="first">As it goes up: a Good play is picked for him when none is.</param>
+    private bool BuildWhiteboard(bool first = false)
+    {
+        if (Sides(playing: true) is not { } sides) return false;
+        var (us, them) = sides;
+        us = us with { Five = NextFive() };
+        if (us.Five.Count != 5) return false;
+        double read = _live.PlayRead(Us);
+        var bench = new LiveAdvice.PlayBench(us, them, _live.Config, _live.Rules.OneAndOne);
+        bool ours = _live.OpenBall == UsHome, three = ours && _live.OpenNeedsThree;
+        bool Runs(CalledPlay p) => !three || p == CalledPlay.OffScreen;
+        var men = PlayCalling.All.ToDictionary(p => p, p => us.Five.Select(m => (Man: m, G: bench.Gain(p, m, read))).OrderByDescending(x => x.G.Total).ThenBy(x => x.Man.Id).ToList());
+        if (WhitePick is { } was && (!us.Five.Contains(was.Man) || !Runs(was.Play))) WhitePick = null;
+        var best = men.Where(x => Runs(x.Key)).OrderByDescending(x => x.Value[0].G.Total).ThenBy(x => x.Key).First();
+        bool good = LiveAdvice.Tag(best.Value[0].G.Total) == AdviceTag.Good;
+        if (first && WhitePick == null && good) WhitePick = new(best.Key, best.Value[0].Man);
+
+        string Why(LiveAdvice.PlayGain g) => PlayWhy(g, g.Guard is { } d ? Nm(d) : null, TheirScheme(them.Tactic.Scheme), read);
+        string Number(Player p) => Numbers.TryGetValue(p, out int n) ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        const string needs = "You need a three here, so this one isn't run.";
+        WhiteTip = three ? $"You need a three, and only Off a screen looks for one. Best for {Nm(best.Value[0].Man)}."
+            : good ? $"{PlayName(best.Key)} for {Nm(best.Value[0].Man)}." + (Explain ? $" {Why(best.Value[0].G)}" : "")
+            : "No play is clearly better than what you run now. Going back without one is fine.";
+        bool fouls = ours && _live.Period >= _live.Result.Periods && _live.Clock <= 120 && (UsHome ? _live.HomeScore - _live.AwayScore : _live.AwayScore - _live.HomeScore) > 0;
+        WhiteNote = !Explain ? "" : (ours ? $"Your ball: a play is run as you come out{(fouls ? ", unless they foul to stop the clock" : "")}. " : "Their ball: a play is run on your next trip that isn't a fast break. ")
+            + $"He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10. {PlayPays}";
+
+        QuickChoice Choice(string label, string note, LiveAdvice.PlayGain g, string what, bool on, bool can, Action pick)
+        {
+            var (tag, back) = can ? TagOf(g.Total) : ("Not now", TagOk);
+            return new(label, note, tag, back, Explain ? what : "", !Explain ? "" : can ? Why(g) : needs, on, can, pick);
+        }
+        WhitePlays = PlayCalling.All.Select(p =>
+        {
+            bool on = WhitePick?.Play == p;
+            var (man, g) = on ? men[p].First(x => x.Man == WhitePick!.Man) : men[p][0];
+            return new BoardPlayRow(Choice(PlayName(p), on ? $"For {Nm(man)}" : $"Best for {Nm(man)}", g, WhatIt(p), on, Runs(p), () => PickPlay(new(p, men[p][0].Man))), p, Number(man));
+        }).ToList();
+        WhiteWho = WhitePick is { } pick ? $"{PlayName(pick.Play)}: who takes the shot?" : "Pick a play to see who suits it.";
+        WhiteMen = WhitePick is not { } now ? Array.Empty<QuickChoice>()
+            : men[now.Play].Select(x => Choice(Nm(x.Man), x.G.Guard is { } d ? $"{x.Man.PrimaryPosition} · {Nm(d)} guards him" : $"{x.Man.PrimaryPosition} · against their zone", x.G, "", x.Man == now.Man, true, () => PickPlay(now with { Man = x.Man }))).ToList();
+        return true;
+    }
+    private void PickPlay(PlayRequest pick) { WhitePick = pick; BuildWhiteboard(); }
+
+    /// <summary>Put the board away and see the court, still in the timeout: a sub, another plan. "Call a play" brings the board back.</summary>
+    [RelayCommand]
+    public void SeeCourt()
+    {
+        WhiteboardUp = false;
+        Status = "Timeout. Make your changes, then press Play. Call a play brings the board back.";
+        UpdateBenchRow();
+    }
+
+    /// <summary>Back to the game with the play on the board, or with none.</summary>
+    [RelayCommand] public void WhiteboardGo() { if (InTimeout && !Running) PlayPause(); }
+    [RelayCommand]
+    public void WhiteboardNone()
+    {
+        if (!WhiteboardUp || Running) return;
+        WhitePick = null;
+        PlayPause();
+    }
+
+    /// <summary>The game goes on (Play, Step or a button on the board): the play on the board is called. One he has put away isn't.</summary>
+    /// <returns>What the status line says.</returns>
+    private string LeaveTimeout()
+    {
+        if (!InTimeout) return "";
+        string said = "";
+        // What is on the board is what counts: one called before the timeout and not on it any more is off.
+        if (WhiteboardUp && WhitePick == null) _live.CancelPlay(Us);
+        if (WhiteboardUp && WhitePick is { } p && _live.RequestPlay(Us, p.Play, p.Man)) said = $"{PlayChip}.";
+        EndTimeout();
+        return said;
+    }
+    private void EndTimeout()
+    {
+        if (!InTimeout) return;
+        InTimeout = false; WhiteboardUp = false; WhitePick = null;
+        RaiseWaiting(); UpdateBenchRow();
+    }
+}

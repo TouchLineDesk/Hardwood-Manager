@@ -49,6 +49,12 @@ public partial class LiveGameView : UserControl
 
     private static readonly Avalonia.Media.IBrush DeskBack = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(0xFF0F1318), CardBack = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(0xF20F1318);
 
+    /// <summary>Run 549: how tall a play is drawn on the timeout's whiteboard: smaller on a low page, so the men are on it too.</summary>
+    public static readonly Avalonia.StyledProperty<double> SketchHeightProperty = Avalonia.AvaloniaProperty.Register<LiveGameView, double>(nameof(SketchHeight), 200);
+    public double SketchHeight { get => GetValue(SketchHeightProperty); set => SetValue(SketchHeightProperty, value); }
+    /// <summary>What the whiteboard needs besides the drawings: its head, its two lines, the plays' words and a row of men.</summary>
+    public const double WhiteWords = 375, LeastSketch = 84, MostSketch = 200;
+
     private ViewModels.LiveGameViewModel? _vm;
 
     public LiveGameView()
@@ -68,6 +74,7 @@ public partial class LiveGameView : UserControl
             e.Handled = true; Focus();
         };
         // The pressed choice goes away with the card: the page keeps the keys.
+        Whiteboard.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         QuickList.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         RootGrid.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         ControlsDock.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
@@ -207,6 +214,8 @@ public partial class LiveGameView : UserControl
         if (Grid.GetColumn(BreakOverlay) != first) Grid.SetColumn(BreakOverlay, first);
         // Run 513: a game-night board covers the court and the panel; they're hidden under it, not drawn behind it.
         bool board = _vm?.BoardUp == true;
+        double sketch = Math.Clamp(h - ScoreBar.Bounds.Height - WhiteWords, LeastSketch, MostSketch);
+        if (Math.Abs(SketchHeight - sketch) > 1) SketchHeight = sketch;
         void Show(Control c, bool on) { if (c.IsVisible != on) c.IsVisible = on; }
         Show(BenchPanel, side && !wide && !board);
         Show(ShoutRail, rail && !wide && !board);

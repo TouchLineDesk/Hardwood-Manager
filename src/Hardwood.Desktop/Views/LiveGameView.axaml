@@ -5,7 +5,7 @@
              xmlns:v="using:Hardwood.Desktop.Views"
              xmlns:g="using:Hardwood.Desktop.Graphics"
              x:Class="Hardwood.Desktop.Views.LiveGameView"
-             x:DataType="vm:LiveGameViewModel" Focusable="True">
+             x:DataType="vm:LiveGameViewModel" x:Name="LivePage" Focusable="True">
   <UserControl.KeyBindings>
     <KeyBinding Gesture="Space" Command="{Binding PlayPauseCommand}"/>
     <KeyBinding Gesture="OemPlus" Command="{Binding SpeedUpCommand}"/>
@@ -38,6 +38,9 @@
     <Style Selector="Button.chip.on:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#4A3C1A"/></Style>
     <Style Selector="Button.quick:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#2A303B"/></Style>
     <Style Selector="Button.quick:disabled /template/ ContentPresenter"><Setter Property="Background" Value="#3A2F14"/><Setter Property="Opacity" Value="1"/></Style>
+    <!-- Run 549: the choice that is on can't be pressed again, and is the one to see: not dimmed as if it were off. -->
+    <Style Selector="Button.shout.quick.on:disabled"><Setter Property="Opacity" Value="1"/></Style>
+    <Style Selector="Button.shout.quick.on:disabled /template/ ContentPresenter"><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
     <Style Selector="Button.dock"><Setter Property="Padding" Value="9,0"/></Style>
     <Style Selector="StackPanel.close > Button.dock"><Setter Property="Padding" Value="5,0"/></Style>
     <Style Selector="Button.lv.wait"><Setter Property="Background" Value="#3A2A12"/><Setter Property="BorderBrush" Value="#F0A33A"/><Setter Property="Foreground" Value="#F6E3B0"/></Style>
@@ -715,7 +718,7 @@
 
       <!-- Run 513 (broadcast package item 3): game night's boards over the court and the panel: the tale of the tape and the
            starting fives before the tip, the final with the player of the game at the horn. -->
-      <Border x:Name="NightBoard" Grid.ColumnSpan="3" IsVisible="{Binding BoardUp}" Background="#0B0D12">
+      <Border x:Name="NightBoard" Grid.ColumnSpan="3" IsVisible="{Binding NightUp}" Background="#0B0D12">
         <DockPanel>
           <Border DockPanel.Dock="Bottom" Background="#12151C" BorderBrush="#222834" BorderThickness="0,1,0,0" Padding="14,8">
             <Panel>
@@ -737,6 +740,52 @@
             </Panel>
           </Border>
           <v:GameNightBoard x:Name="GameNightBoardView" DataContext="{Binding GameNight}"/>
+        </DockPanel>
+      </Border>
+      <!-- Run 549 (Danny's match screen, slice 4): your timeout's whiteboard, in the court's and the panels' place while it is up. -->
+      <Border x:Name="Whiteboard" Grid.ColumnSpan="3" IsVisible="{Binding WhiteboardUp}" Background="#0B0D12" Padding="16,10,8,8">
+        <DockPanel MaxWidth="1240">
+          <Grid x:Name="WhiteHead" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,8,6">
+            <WrapPanel VerticalAlignment="Center">
+              <TextBlock x:Name="WhiteTitleText" Text="{Binding WhiteTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="24" Margin="0,0,14,0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="WhiteLeftText" Text="{Binding WhiteLeft}" Foreground="#C8CDD6" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </WrapPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" Margin="12,0,0,0" VerticalAlignment="Center">
+              <CheckBox x:Name="WhiteExplain" Content="Explain" IsChecked="{Binding Explain}" FontSize="12" Margin="0,0,4,0" ToolTip.Tip="Say what each play does and why it is Good or Poor now"/>
+              <Button x:Name="WhiteCourtButton" Classes="lv" Content="See the court" Command="{Binding SeeCourtCommand}" ToolTip.Tip="Still in the timeout: make a sub or change your plan. Call a play brings the board back (Esc)"/>
+              <Button x:Name="WhiteNoneButton" Classes="lv" Content="No play" Command="{Binding WhiteboardNoneCommand}" IsVisible="{Binding WhiteHasPlay}" ToolTip.Tip="Go back and run your usual offence"/>
+              <Button x:Name="WhiteGoButton" Classes="lv gold" Content="{Binding WhiteGo}" Command="{Binding WhiteboardGoCommand}" MinWidth="92" MinHeight="34" ToolTip.Tip="Back to the game (Space)"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock x:Name="WhiteTipText" DockPanel.Dock="Top" FontSize="14" TextWrapping="Wrap" Margin="0,0,8,3"><Run Text="YOUR ASSISTANT" FontWeight="ExtraBold" Foreground="#E2C172" FontSize="12"/><Run Text="  "/><Run Text="{Binding WhiteTip}"/></TextBlock>
+          <TextBlock x:Name="WhiteNoteText" DockPanel.Dock="Top" Text="{Binding WhiteNote}" IsVisible="{Binding Explain}" Foreground="#C8CDD6" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,8,6"/>
+          <ScrollViewer x:Name="WhitePage" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,2,0">
+              <ItemsControl x:Name="WhitePlayList" ItemsSource="{Binding WhitePlays}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="200" MaxColumns="4" Balance="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BoardPlayRow">
+                    <Button Classes="shout quick" Classes.on="{Binding C.On}" Command="{Binding C.Pick}" Margin="0,0,6,6" Padding="8" VerticalAlignment="Stretch" VerticalContentAlignment="Top">
+                      <StackPanel Spacing="4">
+                        <c:PlaySketch Play="{Binding Play}" Number="{Binding Number}" MaxHeight="{Binding #LivePage.SketchHeight}" ToolTip.Tip="Solid: a run. Dashed: a pass. The bar is a screen. The filled man takes the shot"/>
+                        <Grid ColumnDefinitions="*,Auto">
+                          <TextBlock Text="{Binding C.Label}" FontSize="14.5" FontWeight="Bold" Foreground="#E8EBF0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                          <Border Grid.Column="1" Background="{Binding C.TagBack}" CornerRadius="3" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Top"><TextBlock Text="{Binding C.Tag}" Foreground="White" FontSize="11.5" FontWeight="Bold"/></Border>
+                        </Grid>
+                        <TextBlock Text="{Binding C.Note}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding C.What}" IsVisible="{Binding C.HasWhat}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding C.Why}" IsVisible="{Binding C.HasWhy}" Foreground="#E2C172" FontSize="12" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock x:Name="WhiteWhoText" Text="{Binding WhiteWho}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap" Margin="0,4,0,6"/>
+              <ItemsControl x:Name="WhiteMenList" ItemsSource="{Binding WhiteMen}" ItemTemplate="{StaticResource QuickButton}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="165" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
         </DockPanel>
       </Border>
     </Grid>
@@ -790,7 +839,7 @@
         </Border>
         <StackPanel x:Name="DockPlay" Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Button x:Name="StepButton" Classes="lv" Content="Step" Command="{Binding StepOneCommand}" IsEnabled="{Binding CanStep}" IsVisible="{Binding !Complete}" ToolTip.Tip="Paused: play one possession and stop"/>
-          <Panel x:Name="BreaksHolder"><CheckBox x:Name="BreaksBox" Content="Stop at breaks" IsChecked="{Binding PauseAtBreaks}" IsVisible="{Binding !Complete}" FontSize="12" ToolTip.Tip="Pause at the end of each period for the break card"/></Panel>
+          <Panel x:Name="BreaksHolder"><CheckBox x:Name="BreaksBox" Content="Stop at breaks" IsChecked="{Binding PauseAtBreaks}" IsVisible="{Binding !Complete}" FontSize="12" ToolTip.Tip="Pause at the end of each period for the break card, and when your assistant calls a timeout to set up a late play"/></Panel>
           <StackPanel x:Name="SoundRow" Orientation="Horizontal" Spacing="6">
             <Button x:Name="SoundButton" Classes="lv" Command="{Binding ToggleSoundCommand}" Padding="7,0" ToolTip.Tip="{Binding SoundTip}">
               <c:Icon Kind="{Binding SoundIcon}" Width="15" Height="15" Foreground="White"/>

@@ -412,9 +412,11 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (Complete || Running) return;
         ClosePregame();
         EndBreakCard();
+        LeaveTimeout();   // run 549
         // M1: finish the possession on screen, or play the next one straight to its end.
         // Review (run 148): a possession paused mid-play jumps to its end too.
-        if (_script == null) BeginPossession();
+        if (_script == null) { _stepping = true; try { BeginPossession(); } finally { _stepping = false; } }
+        if (InTimeout) return;   // run 549: stopped at the whiteboard
         if (_script != null) _scriptT = _script.Length;
         SkipSound();   // M6: a step jumps; its reactions aren't played late
         ShowFrame();
@@ -760,7 +762,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     {
         if (Complete) return;
         if (Running) { _timer.Stop(); Running = false; Status = "Paused. Change your lineup or tactics, then press Play."; }
-        else { ClosePregame(); _sw.Restart(); _lastFrame = TimeSpan.Zero; _timer.Start(); Running = true; Status = ""; EndBreakCard(); }
+        else { ClosePregame(); _sw.Restart(); _lastFrame = TimeSpan.Zero; _timer.Start(); Running = true; Status = ""; EndBreakCard(); if (LeaveTimeout() is { Length: > 0 } said) Status = said; }
     }
 
     /// <summary>Skip the ticker to its next fact.</summary>
@@ -793,6 +795,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void SimToEnd()
     {
         _timer.Stop(); Running = false;
+        EndTimeout(); _open = null;   // run 549
         SkipSound();
         ClearPop();   // run 514
         _script = null;

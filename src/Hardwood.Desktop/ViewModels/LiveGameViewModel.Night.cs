@@ -12,19 +12,21 @@ namespace Hardwood.Desktop.ViewModels;
 public sealed partial class LiveGameViewModel
 {
     [ObservableProperty] private GameNightViewModel? _gameNight;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp))] private bool _pregameUp;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp), nameof(BreakVisible))] private bool _finalUp;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp), nameof(NightUp))] private bool _pregameUp;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp), nameof(NightUp), nameof(BreakVisible))] private bool _finalUp;
     /// <summary>Run 514: the halftime comparison is up (over the halftime desk or card).</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp), nameof(BreakVisible))] private bool _halfUp;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(BoardUp), nameof(NightUp), nameof(BreakVisible))] private bool _halfUp;
     /// <summary>A game-night board covers the court.</summary>
-    public bool BoardUp => (PregameUp || FinalUp || HalfUp) && GameNight != null;
+    public bool NightUp => (PregameUp || FinalUp || HalfUp) && GameNight != null;
+    /// <summary>One of those, or the timeout's whiteboard (run 549).</summary>
+    public bool BoardUp => NightUp || WhiteboardUp;
     /// <summary>The break overlay (the desk or the break card) shows unless the final or halftime board is up over it.</summary>
     public bool BreakVisible => ShowBreak && !FinalUp && !HalfUp;
     partial void OnGameNightChanged(GameNightViewModel? oldValue, GameNightViewModel? newValue)
     {
         if (oldValue != null) oldValue.PropertyChanged -= OnNightBeat;
         if (newValue != null) newValue.PropertyChanged += OnNightBeat;
-        OnPropertyChanged(nameof(BoardUp)); NotifyNight();
+        OnPropertyChanged(nameof(BoardUp)); OnPropertyChanged(nameof(NightUp)); NotifyNight();
     }
     private void OnNightBeat(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(GameNightViewModel.Beat)) NotifyNight(); }
     private void NotifyNight() { OnPropertyChanged(nameof(NightStep)); OnPropertyChanged(nameof(NightNextText)); OnPropertyChanged(nameof(NightCanBack)); OnPropertyChanged(nameof(NightCanNext)); }

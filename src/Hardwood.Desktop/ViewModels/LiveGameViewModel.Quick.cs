@@ -48,7 +48,7 @@ public sealed partial class LiveGameViewModel
     public bool Explain
     {
         get => AppSettings.Current.MatchExplain;
-        set { if (AppSettings.Current.MatchExplain == value) return; AppSettings.Current.MatchExplain = value; AppSettings.Current.Save(); OnPropertyChanged(); QuickRows.Clear(); BuildQuick(); UpdateBenchRow(); }
+        set { if (AppSettings.Current.MatchExplain == value) return; AppSettings.Current.MatchExplain = value; AppSettings.Current.Save(); OnPropertyChanged(); QuickRows.Clear(); BuildQuick(); if (WhiteboardUp) BuildWhiteboard(); UpdateBenchRow(); }
     }
 
     /// <summary>The trip on screen is the game's last: nothing asked for now can come. Says so.</summary>
@@ -65,6 +65,7 @@ public sealed partial class LiveGameViewModel
     public void OpenQuick(string which)
     {
         if (LastTrip()) return;
+        if (which == "play" && InTimeout) { ShowWhiteboard(); return; }   // run 549
         if (Quick == which) { CloseQuick(); return; }
         ShowBreak = false;   // the card is over the court; "Break card" brings it back
         BenchMan = null;
