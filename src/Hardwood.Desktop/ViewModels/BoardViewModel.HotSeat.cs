@@ -92,6 +92,7 @@ public sealed partial class BoardViewModel
         _moodInk = C(colour);
         _paceWhy = reviewed ? "The season is reviewed. The next goal comes with the new season."
             : outlook?.Drivers.FirstOrDefault(d => d.Label == "Pace") is { } pace ? pace.Text + "."
+            : hiredAfter && !s.HiredForNextSeason ? "The regular season is done. The review comes when your season ends."   // hired before a playoff (run 550)
             : hiredAfter || s.NotYetJudged || s.MyBoardRecord.Games < 5 ? $"The {boss} starts judging you after five games."
             : "The regular season is done. The review comes when your season ends.";
         HsYours = college ? "AD APPROVAL RATING" : "BOARD APPROVAL RATING";
