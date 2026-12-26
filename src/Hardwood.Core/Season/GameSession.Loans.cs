@@ -62,6 +62,17 @@ public sealed partial class GameSession
         return games.Count == 0 ? 1 : games.Count(f => !f.Played) / (double)games.Count;
     }
 
+    /// <summary>H678 (run 552): what a loan takes from your bank the day he joins.</summary>
+    public long LoanPaidNow(LoanOffer o) => FindTeam(o.BorrowerId) is { } b ? Loans.PaidNow(o.BorrowerPays, LeagueShareLeft(b)) : 0;
+
+    /// <summary>H678: the most of a yearly wage your club can take on: its wage room, and what its bank covers for the games left.</summary>
+    private long LoanRoom(Team t)
+    {
+        double left = LeagueShareLeft(t);
+        long bank = Math.Max(0, t.Money.Balance);
+        return Math.Min(Budgets.Room(t), left <= 0 ? long.MaxValue : (long)Math.Min(1e15, bank / left));
+    }
+
     /// <summary>Whether today is a loan day: Oct 18 before opening night, Jan 3 and Jan 12 in the window.</summary>
     private bool LoanDay => Phase == SessionPhase.Preseason && Today == new DateOnly(League.Season, Loans.PreseasonMonth, Loans.PreseasonDay)
         || JanuaryWindowStories && Today.Day is Loans.JanuarySecond or Loans.JanuaryFirst;
@@ -109,7 +120,7 @@ public sealed partial class GameSession
                                                              && t.Roster.Count - 1 >= RosterMinOf(t))
             .SelectMany(t => Lendable(t).Select(p => (p, t)))
             .Where(x => x.p.CurrentAbility >= line && !LoanOfferedLately(x.p))
-            .Select(x => (x.p, x.t, pays: HumanTeam.Money.Ready ? Loans.PaysWithin(x.p.Contract!.Salary, mine - UsTier(x.t)!.Value, Budgets.Room(HumanTeam))
+            .Select(x => (x.p, x.t, pays: HumanTeam.Money.Ready ? Loans.PaysWithin(x.p.Contract!.Salary, mine - UsTier(x.t)!.Value, LoanRoom(HumanTeam))
                                                                 : Loans.BorrowerPays(x.p.Contract!.Salary, mine - UsTier(x.t)!.Value)))
             .Where(x => x.pays != null).Select(x => (x.p, x.t, pays: x.pays!.Value))
             .OrderByDescending(x => x.p.CurrentAbility).ThenBy(x => x.p.Id).Take(6).ToList();
@@ -122,7 +133,7 @@ public sealed partial class GameSession
         Post($"Loan offer: {p.Name}",
             $"{parent.FullName} ({ContextOf(parent).Name}, {Loans.TiersFromYou(down, above: true)}) will loan you {p.Name} ({p.PrimaryPosition}, {p.Age(Today)}, CA {p.CurrentAbility}) "
             + $"for the rest of the season. He'd be your {Loans.Best(rank)} player. "
-            + $"You'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%), for the games left; they pay the rest. "
+            + $"You'd pay {Budgets.Money(pays)} a year of his {Budgets.Money(p.Contract!.Salary)} wage ({Math.Round(100.0 * pays / p.Contract!.Salary):0}%), for the games left; they pay the rest.{(LoanPaidNow(offer) is > 0 and var now ? $" {Budgets.Money(now)} of it leaves your bank the day he joins ({Budgets.Money(HumanTeam.Money.Balance)} there now)." : "")} "
             + $"They lend him to play: about {Loans.PromisedMinutes:0} minutes a game. If he doesn't get them, they'll warn you, then take him back. "
             + $"He goes back when the season ends, and he can't be sold or released while he's here.{(HumanTeam.Money.Tight ? " Money is tight here: a loan is a rotation player without a fee." : "")}\n\n"
             + $"Accept or decline on the Transactions page (Bids for your players) by {offer.Expires:MMM d}.", "Transactions");
@@ -168,9 +179,15 @@ public sealed partial class GameSession
             return HumanTeam.Roster.Count - 1 < MyRosterMin ? $"You can't lend him now: you'd have {HumanTeam.Roster.Count - 1} of the {MyRosterMin} players your league needs." : null;
         if (HumanTeam.Roster.Count >= RosterMaxOf(HumanTeam)) return $"Your roster is full ({HumanTeam.Roster.Count}). Release a player first.";
         if (HumanTeam.Money.Ready && o.BorrowerPays > Budgets.Room(HumanTeam)) return $"His {Budgets.Money(o.BorrowerPays)} doesn't fit your wage room ({Budgets.Money(Math.Max(0, Budgets.Room(HumanTeam)))}).";
+        // H678 (run 552): a loan never puts the club in debt (Fort Wayne went from $0.10M to -$0.56M on one).
+        if (HumanTeam.Money.Ready && LoanPaidNow(o) is > 0 and var due && due > HumanTeam.Money.Balance)
+            return $"The bank can't cover it: {Exact(due)} is due the day he joins, and you {(HumanTeam.Money.Balance < 0 ? "owe" : "have")} {Exact(Math.Abs(HumanTeam.Money.Balance))}.";
         if (parent.Roster.Count - 1 < RosterMinOf(parent)) return $"{parent.FullName} can't spare him now.";
         return null;
     }
+
+    /// <summary>Two sums side by side, near each other: to the thousand under a million ("$140K", "$110K", not "$0.1M" twice).</summary>
+    private static string Exact(long v) => v < 1_000_000 ? v < 1000 ? "$0" : $"${v / 1000}K" : v < 10_000_000 ? FormattableString.Invariant($"${v / 1e6:0.00}M") : Budgets.Money(v);
 
     /// <summary>Accept a loan offer or request: he moves at once.</summary>
     public string AcceptLoan(LoanOffer o)
@@ -310,6 +327,9 @@ public sealed partial class GameSession
         if (days < Loans.RecallAfterDays) return $"You can recall him from {l.Since.AddDays(Loans.RecallAfterDays):MMM d} ({Loans.RecallAfterDays} days after he went).";
         if (HumanTeam.Roster.Count >= RosterMaxOf(HumanTeam)) return $"Your roster is full ({HumanTeam.Roster.Count}). Release a player first.";
         if (FindTeam(l.BorrowerId) is { } b && b.Roster.Count - 1 < RosterMinOf(b)) return $"{b.FullName} are down to {b.Roster.Count} players: they can't spare him now.";
+        // H678 (run 552): what you give back mustn't put the club in debt either.
+        if (HumanTeam.Money.Ready && FindTeam(l.BorrowerId) is { } bc && Loans.Refund(l.BorrowerPays, LeagueShareLeft(bc)) is > 0 and var back && back > HumanTeam.Money.Balance)
+            return $"The bank can't cover it: you'd give back {Exact(back)}, and you {(HumanTeam.Money.Balance < 0 ? "owe" : "have")} {Exact(Math.Abs(HumanTeam.Money.Balance))}.";
         return null;
     }
 

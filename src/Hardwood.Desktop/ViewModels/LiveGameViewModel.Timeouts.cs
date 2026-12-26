@@ -15,8 +15,9 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>The button's words: "Timeout · 3 left", "Timeout at the next dead ball", "No timeouts left".</summary>
     public string TimeoutButtonText => _live.TimeoutPending(Us) ? "Timeout at the next dead ball"
+        : InTimeout ? $"In your timeout · {OurTimeouts} left"   // H848 (run 552)
         : OurTimeouts == 0 ? "No timeouts left" : $"Call timeout · {OurTimeouts} left";
-    public bool CanCallTimeout => !Complete && OurTimeouts > 0 && !_live.TimeoutPending(Us);
+    public bool CanCallTimeout => !Complete && !InTimeout && OurTimeouts > 0 && !_live.TimeoutPending(Us);
     public string TimeoutTip => "Stop the game at the next dead ball: your five get a rest, and you pick the next play on a whiteboard. " +
         "Your assistant also calls them for you to stop a run, draw up a late play or rest a tired five.";
 

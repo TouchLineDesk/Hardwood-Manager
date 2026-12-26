@@ -58,6 +58,8 @@ public sealed class MediaDesk
     public List<SaidLine> Said { get; set; } = new();
     /// <summary>When each situation last came up (the same locker-room story doesn't repeat for months).</summary>
     public Dictionary<string, DateOnly> LastTopic { get; set; } = new();
+    /// <summary>H837 (run 552): how often each locker-room moment has come up, so the next one is told another way. Older saves load with none.</summary>
+    public Dictionary<string, int> Told { get; set; } = new();
     /// <summary>Counts by kind and answer, for the critic bot and the tests.</summary>
     public int Answered { get; set; }
     public int AutoAnswered { get; set; }

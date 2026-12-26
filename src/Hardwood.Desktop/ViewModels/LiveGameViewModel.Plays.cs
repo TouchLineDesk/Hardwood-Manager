@@ -42,7 +42,8 @@ public sealed partial class LiveGameViewModel
         double read = _live.PlayRead(Us);
         var bench = new LiveAdvice.PlayBench(us, them, _live.Config, _live.Rules.OneAndOne);
         LiveAdvice.PlayGain Gain(CalledPlay p, Player m) => bench.Gain(p, m, read);
-        string Why(LiveAdvice.PlayGain g) => PlayWhy(g, g.Guard is { } d ? Nm(d) : null, TheirScheme(them.Tactic.Scheme), read);
+        var guards = GuardsOf(Them, them.Five, us.Five);
+        string Why(Player man, LiveAdvice.PlayGain g) => PlayWhy(g, NamedGuard(man, g, guards), TheirScheme(them.Tactic.Scheme), read, zone: g.Guard == null);
         if (Explain)
             QuickNote = read >= 0.5 ? "They remember your last calls, so another one so soon is worth less. Let a few trips go by."
                 : $"It is run on your next trip that isn't a fast break. He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10, and they give him extra attention. {PlayPays}";
@@ -57,7 +58,7 @@ public sealed partial class LiveGameViewModel
             {
                 var (man, g) = us.Five.Select(m => (m, Gain(p, m))).OrderByDescending(x => x.Item2.Total).ThenBy(x => x.m.Id).First();
                 var (tag, back) = TagOf(g.Total);
-                rows.Add(new(PlayName(p), $"Best for {Nm(man)}", tag, back, WhatIt(p), Why(g), false, true, () => { QuickPlay = p; QuickRows.Clear(); BuildQuick(); }));
+                rows.Add(new(PlayName(p), $"Best for {Nm(man)}", tag, back, WhatIt(p), Why(man, g), false, true, () => { QuickPlay = p; QuickRows.Clear(); BuildQuick(); }));
             }
             return;
         }
@@ -66,18 +67,28 @@ public sealed partial class LiveGameViewModel
         {
             var (tag, back) = TagOf(g.Total);
             bool on = _live.PlayPending(Us) is { } now && now.Play == play && now.Man == man;
-            rows.Add(new(Nm(man), g.Guard is { } d ? $"{man.PrimaryPosition} · {Nm(d)} guards him" : $"{man.PrimaryPosition} · against their zone", on ? "Called" : tag, on ? TagNow : back, "", Why(g), on, true, () => CallFor(play, man)));
+            rows.Add(new(Nm(man), OnHim(man, g, guards), on ? "Called" : tag, on ? TagNow : back, "", Why(man, g), on, true, () => CallFor(play, man)));
         }
     }
 
+    /// <summary>H846 (run 552): "PF · Mason guards him": his man on the Matchups tab and on the court. The likeliest defender of a shot, worked
+    /// out man by man, named one defender for two or three of your five.</summary>
+    private string OnHim(Player man, LiveAdvice.PlayGain g, IReadOnlyDictionary<Player, Player> guards) =>
+        g.Guard == null ? $"{man.PrimaryPosition} · against their zone" : guards.TryGetValue(man, out var d) ? $"{man.PrimaryPosition} · {Nm(d)} guards him" : $"{man.PrimaryPosition}";
+    /// <summary>The defender a reason may name: only when the man on him is also the one the rating weighs most; else the reason names nobody.</summary>
+    private string? NamedGuard(Player man, LiveAdvice.PlayGain g, IReadOnlyDictionary<Player, Player> guards) =>
+        g.Guard is { } d && guards.TryGetValue(man, out var on) && on == d ? Nm(d) : null;
+
     /// <summary>Why a play is worth it, or not: the parts of the number behind its tag, the biggest first.</summary>
-    /// <param name="guard">The man likeliest to be on him, or null in a zone.</param>
-    public static string PlayWhy(LiveAdvice.PlayGain g, string? guard, string theirs, double read, int most = 2)
+    /// <param name="guard">The man likeliest to be on him, or null in a zone (<paramref name="zone"/>) or when it isn't one man.</param>
+    public static string PlayWhy(LiveAdvice.PlayGain g, string? guard, string theirs, double read, int most = 2, bool zone = false)
     {
+        // H846 (run 552): against man defence the likeliest men on his shots needn't be the one the board names as his.
+        string Name(string named, string inZone, string nobody) => guard != null ? $"{guard} {named}" : zone ? inZone : nobody;
         var parts = new (double By, string Better, string Worse)[]
         {
             (g.Shots, "his shot from it beats your usual one", "your usual shot is better"),
-            (g.Matchup, guard == null ? "they are weak where he is" : $"{guard} struggles to stop him", guard == null ? "they are strong where he is" : $"{guard} is tough on him"),
+            (g.Matchup, Name("struggles to stop him", "they are weak where he is", "they struggle to stop him"), Name("is tough on him", "they are strong where he is", "they defend him well")),
             (g.Skill, "he is good at it", "it isn't his game"),
             (g.Against, $"it works better against {theirs}", $"it works worse against {theirs}"),
             (g.Legs, "", "he is tired"),

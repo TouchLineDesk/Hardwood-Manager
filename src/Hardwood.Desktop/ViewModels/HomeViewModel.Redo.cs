@@ -187,6 +187,7 @@ public sealed partial class HomeViewModel
         var e = s.Job.Current;
         // H446 (run 371): a finished season has no pace.
         string pace = e != null && !s.InCollege && s.HiredForNextSeason ? $" · next season's target {e.TargetWins}"   // H834 (run 550)
+            : s.PlayoffsMeetGoal ? $" · {char.ToLowerInvariant(s.PlayoffsPlace[0])}{s.PlayoffsPlace[1..]}: goal met"   // H845 (run 552)
             : e != null && rec.Games > 0 && !s.InCollege && rec.Games >= s.ContextOf(team).SeasonGames ? $" · {rec.Wins} wins (target {e.TargetWins})"
             : e != null && s.MyJudgedRecord is { Own: true } my && !s.InCollege ? $" · {my.Wins}-{my.Losses} under you (target {e.TargetWins})"   // H265 (run 375)
             : e != null && rec.Games > 0 && !s.InCollege ? $" · on pace for {(double)rec.Wins / rec.Games * s.ContextOf(team).SeasonGames:0} (target {e.TargetWins})"

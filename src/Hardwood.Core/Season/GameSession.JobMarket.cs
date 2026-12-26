@@ -212,7 +212,11 @@ public sealed partial class GameSession
         // H225 (run 228): the club's record the day you arrived, so your own share of a season you joined mid-way can be told
         // apart (the Almanac credited a coach hired at 7-44 with the whole 11-71). Null for a hire before the season's games.
         // Only during the regular season: a playoff-time hire's club has played all its season (review of run 228).
-        var atHire = forSeason == League.Season && !InCollege && Phase == SessionPhase.RegularSeason ? MyRecord : null;
+        // H631 (run 552): the top league's calendar isn't this club's. One abroad or in the pyramid can be weeks into its season before
+        // the NBA's opening night, or still in it (its playoffs too) after the NBA's last one: then its own games decide (Aliaga, 1-2 on
+        // Oct 19, read "Behind: 10 wins vs 16" from three games he didn't coach). A club that is done is hired for next season, above.
+        bool gamesOn = Phase == SessionPhase.RegularSeason || !InNabl && Phase is SessionPhase.Preseason or SessionPhase.Postseason && LeagueShareLeft(team) < 1;
+        var atHire = forSeason == League.Season && !InCollege && gamesOn ? MyRecord : null;
         Job.HiredWins = atHire is { } h0 && h0.Wins + h0.Losses > 0 ? h0.Wins : null;
         Job.HiredLosses = atHire is { } h1 && h1.Wins + h1.Losses > 0 ? h1.Losses : null;
         Job.History.Clear();
@@ -222,7 +226,7 @@ public sealed partial class GameSession
         Job.SeasonStartConfidence = null;
         Job.SeasonStartSeason = 0;
         Job.LastSeasonWinning = null;
-        Job.LastSeasonPct = null;
+        Job.LastSeasonPct = null; Job.LastSeasonLeague = null;
         Job.LastReviewConfidence = null; Job.LastConferencePlace = null; Job.LastMadnessRound = null;   // H549 (run 417)
         Job.Current = Jobs.Board.NextExpectations(ContextOf(team), team, forSeason, null, MyLeagueKey, 0, 0, PromotionPlayoffFor(team), TopLeagueDrops(),
             // H427 (run 374): the club went down this summer, and you're hired before its season starts.
