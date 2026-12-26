@@ -290,6 +290,10 @@ public sealed partial class GameSession
         return list;
     }
 
+    /// <summary>H834 (run 550): hired for the coming season, the club's last one over. Not the same as <see cref="HiredAfterSeason"/>:
+    /// a man hired between the regular season and a playoff still has games to coach and this season's goal.</summary>
+    public bool HiredForNextSeason => Employed && Job.HiredSeason > League.Season;
+
     /// <summary>Hired this season after your club's regular season ended: its record isn't yours to be judged on.</summary>
     public bool HiredAfterSeason()
     {

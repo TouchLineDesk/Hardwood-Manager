@@ -341,7 +341,7 @@ public sealed partial class BoardViewModel : PageViewModel
             if (e != null)
             {
                 // H834 (run 550): next season's demands aren't judged on the season before you came.
-                bool before = HiredAfterSeason(s);
+                bool before = s.HiredForNextSeason;
                 bool missedPlayoffs = !before && e.Achieved == null && MissedPlayoffs(s, t);
                 foreach (var d in e.Demands)
                 {

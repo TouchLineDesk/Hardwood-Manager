@@ -136,7 +136,7 @@ public sealed partial class BoardViewModel
             new("WAGE ROOM", room < 0 ? $"−{M(-room)}" : M(room), room < 0 ? bad : plain, $"{M(wages)} of {M(budget)} budget" + (budget < m.WageBudget ? " after the drop" : "") + (s.MyExpiring.Count > 0 ? $" · {s.MyExpiring.Count} expiring not counted" : ""), Edge(room < 0 ? bad : plain), "What's left of the wage budget"),
             new("BANK", m.Balance < 0 ? $"−{M(-m.Balance)}" : M(m.Balance), m.Balance < 0 ? bad : plain, m.Embargo ? "Deep in debt: no transfer fees" : m.Balance < 0 ? "In debt" : "Balance", Edge(m.Balance < 0 ? bad : plain), "The club's money: revenue minus wages and costs goes in each summer"),
         };
-        bool unmet = !hiredAfter && games >= 5 && Demands.Any(d => !d.Met);
+        bool unmet = !s.HiredForNextSeason && games >= 5 && Demands.Any(d => !d.Met);
         string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? Demands.First(d => !d.Met) is { Missed: true } gone ? $"Missed: {gone.Text.ToLowerInvariant()}." : $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season."
             // H536 (run 432): the regular season over and short of the target is something the board needs, whatever the confidence.
             : done && e != null && !hiredAfter && games > 0 && !judged.Own && rec.Wins < target ? $"The target was missed: {rec.Wins} wins against {target}."
@@ -144,8 +144,8 @@ public sealed partial class BoardViewModel
             : done && e != null && !hiredAfter && games > 0 && judged.Own && (double)judged.Wins / games * full < target - 0.5 && $"{judged.Wins}-{judged.Losses}" != Board.TargetPace(target, games, ctx)
                 ? $"The target's pace was missed: {judged.Wins}-{judged.Losses} under you against {Board.TargetPace(target, games, ctx)}."
             : job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine ? $"Confidence is {job.Confidence:0}: the board needs wins from you." : "The board needs nothing from you.";   // H536 (runs 400, 422): only what the board needs; below the assistant's "losing patience" line it needs wins
-        BoardLine = (met is { } mm ? $"The season is reviewed: {(promoted ? "short of the goal, but the club goes up" : mm ? "goal met" : "goal missed")}." : hiredAfter ? $"Owner {o.Name} starts judging you next season, after five games."
-            : games < 5 && !done ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
+        BoardLine = (met is { } mm ? $"The season is reviewed: {(promoted ? "short of the goal, but the club goes up" : mm ? "goal met" : "goal missed")}." : s.HiredForNextSeason ? $"Owner {o.Name} starts judging you next season, after five games."
+            : hiredAfter || (games < 5 && !done) ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             // Run 474 (H661): a club with no game left hears when the review comes (the summer opens with the top league's Finals).
             : done && s.MySeasonDone ? "Your season is over: the owner's review comes today."   // U2 (run 478): the day the season ends
             : done ? "The regular season is over: the owner's review comes when your playoff run ends."

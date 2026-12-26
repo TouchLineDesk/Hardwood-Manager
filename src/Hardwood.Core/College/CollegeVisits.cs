@@ -110,7 +110,7 @@ public sealed partial class CollegeWorld
             string result = margin > 0 ? $"beat {opp} {g.HomePts}-{g.AwayPts}" : $"lose to {opp} {g.AwayPts}-{g.HomePts}";
             // H835 (run 550): "interest 37 → 62. It didn't help much." compared the game with a weekend on campus, which nobody can see.
             string cost = margin <= 0 ? "the defeat" : "the quiet gym";
-            string verdict = lift < 1 && r.Interest - before >= 10 ? $"The visit went well; {cost} cost it a little."
+            string verdict = lift < 1 && r.Interest - before >= 10 ? $"The visit went well; {cost} cost it {(lift >= 0.8 ? "a little" : "a good part")}."
                 : lift >= 1.25 ? "It sold the visit." : lift >= 1.0 ? "It went well." : lift >= 0.8 ? "It didn't help much." : "It hurt the visit.";
             r.VisitNote = $"{who} watched you {result} in front of {CrowdWord(fill)} of {count:N0}: interest {before:0} → {r.Interest:0}. {verdict}";
         }

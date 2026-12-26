@@ -82,7 +82,7 @@ public class VisitsAndSigningDayTests(ITestOutputHelper output)
         Assert.Equal(2, notes.Count);
         Assert.Contains(notes, n => n.Contains("lose to"));
         // H835 (run 550): a big gain isn't a flop, whatever the game did to it.
-        Assert.Contains(lost >= 10 ? "The visit went well; the defeat cost it a little." : lost >= 0 ? "." : "", notes.Single(n => n.Contains("lose to")));
+        Assert.Contains(lost >= 10 ? "The visit went well; the defeat cost it a " : lost >= 0 ? "." : "", notes.Single(n => n.Contains("lose to")));
         Assert.Empty(c.TakeVisitNotes(me));
     }
 

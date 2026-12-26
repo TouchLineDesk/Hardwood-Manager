@@ -113,7 +113,9 @@ public class Run550PolishTests
         string Card() => Assistant.Tasks(s, GuideStage.Experienced, new GuideProgress()).Single(t => t.Key.StartsWith("scout-", StringComparison.Ordinal)).Detail;
         s.HumanTeam.Tactic.Auto = true;
         Assert.StartsWith("Your assistant sets the plan", Card());
-        s.HumanTeam.Tactic.Auto = false;
+        s.HumanTeam.Tactic.Auto = false; s.HumanTeam.Tactic.AssistantPlans = true;    // "Assistant decides" on the Tactics page
+        Assert.StartsWith("Your assistant sets the plan", Card());
+        s.HumanTeam.Tactic.AssistantPlans = false;
         Assert.Contains("Fill it in for me", Card());
     }
 
@@ -136,6 +138,7 @@ public class Run550PolishTests
         s.Job.Vacancies.Add(new Vacancy { TeamId = done!.Id, Opened = s.Today, Status = "offered", DecideOn = s.Today.AddDays(5) });
         s.AcceptOffer(done.Id);
         Assert.True(s.HiredAfterSeason());
+        Assert.True(s.HiredForNextSeason);
         Assert.True(s.NotYetJudged);
         s.Job.Current!.Demands.Clear(); s.Job.Current.Demands.Add(Demand.MakePlayoffs);
         var progress = new GuideProgress();
@@ -184,6 +187,13 @@ public class Run550PolishTests
         Assert.InRange(now, full / 2, full * 1.25);   // as a full squad would have it
         var star = pool.MaxBy(p => p.CurrentAbility)!;
         Assert.Equal(FitKind.Starts, TransferFit.Of(s).For(star).Kind);
+        // A weak club's own starter is still beaten by a better man, however far below the league both are.
+        foreach (var p in team.Roster) p.CurrentAbility = 40;
+        var poor = pool.Where(p => p.CurrentAbility is > 45 and < 60).OrderBy(p => p.Id).First();
+        var five = team.Roster[0]; five.PrimaryPosition = poor.PrimaryPosition;
+        var small = TransferFit.Of(s);
+        _out.WriteLine($"{poor.CurrentAbility}: {small.For(poor).Text}");
+        Assert.True(small.StarterAt(poor.PrimaryPosition) == null || small.For(poor).Kind == FitKind.Starts);
         // Everyone gets an answer, also with nobody at his position.
         Assert.All(pool, p => Assert.NotEqual("", TransferFit.Of(s).For(p).Text));
     }
@@ -220,7 +230,7 @@ public class Run550PolishTests
         });
         // H832: the window's last evening names only what he can do.
         foreach (var p in s.HumanTeam.Roster.Where(p => p.Contract != null).OrderByDescending(p => p.Age(s.Today)).Take(5)) p.Contract!.Years = 1;
-        while (s.Today < new DateOnly(2027, 2, 1)) { Answer(s); s.AdvanceDay(); }
+        while (s.Today < new DateOnly(2027, 2, 1)) { if (s.Today.Day >= 30) s.IncomingBids.Clear(); Answer(s); s.AdvanceDay(); }
         var eve = s.Inbox.First(m => m.Title == "The window closes tomorrow").Body;
         _out.WriteLine(eve);
         Assert.Contains("Expiring and 30 or over", eve);

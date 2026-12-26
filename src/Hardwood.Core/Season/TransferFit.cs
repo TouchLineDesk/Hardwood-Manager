@@ -65,10 +65,10 @@ public sealed class TransferFit
     {
         var pos = p.PrimaryPosition;
         var ahead = StarterAt(pos);
-        bool below = p.CurrentAbility < _level;   // H727: a short roster has room for anyone, but not every man is a rotation man
-        if (!below && (ahead == null || p.CurrentAbility > ahead.CurrentAbility))
+        bool below = p.CurrentAbility < _level;   // H727: an empty place isn't a reason by itself; a man better than your starter still is
+        if (ahead == null ? !below : p.CurrentAbility > ahead.CurrentAbility)
             return new(FitKind.Starts, ahead == null ? $"Would start at {pos}" : $"Would start at {pos}, ahead of {ahead.LastName}");
-        if (!below && p.SecondaryPosition is { } second && second != pos && (StarterAt(second) is not { } other || p.CurrentAbility > other.CurrentAbility))
+        if (p.SecondaryPosition is { } second && second != pos && (StarterAt(second) is { } other ? p.CurrentAbility > other.CurrentAbility : !below))
             return new(FitKind.Starts, $"Would start at {second}");
         bool young = p.Age(_today) <= LaterAge;
         int rank = _roster.Count(x => x.CurrentAbility >= p.CurrentAbility) + 1;

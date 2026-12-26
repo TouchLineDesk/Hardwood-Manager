@@ -424,7 +424,7 @@ public static class Assistant
         bool underWay = s.Phase == SessionPhase.Preseason && !s.InNabl && s.MyGames().Any(g => g.Played);
         if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
             yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
-                team.Tactic.Auto ? "Your assistant sets the plan for this opponent. Press Continue to play, or take the plan over on the Tactics page."   // H839 (run 550)
+                team.Tactic.Auto || team.Tactic.AssistantPlans ? "Your assistant sets the plan for this opponent. Press Continue to play."   // H839 (run 550)
                     : "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
         // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
         // doesn't repeat them.

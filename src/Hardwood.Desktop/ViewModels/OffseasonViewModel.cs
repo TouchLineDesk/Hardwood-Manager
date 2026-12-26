@@ -595,7 +595,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         var board = s.MyDraftBoard();
         var went = o.Report.Draft.GroupBy(d => d.Player.Id).ToDictionary(g => g.Key, g => g.First());
         var ranges = DraftProjection.Of(o);
-        var squad = new TransferFit(team, college ? 15 : s.MyRosterMax, s.Today);
+        var squad = TransferFit.Of(s, college ? 15 : null);
         var top = college || mine.Count == 0 ? null : s.TopOfMyBoard();
         int next = MyPicksLeft(o).FirstOrDefault();
         var grads = MyGraduates(s, o);

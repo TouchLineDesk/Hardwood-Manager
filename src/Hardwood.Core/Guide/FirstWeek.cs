@@ -51,7 +51,7 @@ public static class FirstWeek
 
     /// <summary>H834 (run 550): hired once the club's season was over, there is no game to get ready for until the next one: the
     /// strip waits for preseason (hired on Feb 24, the next game was on Oct 6).</summary>
-    public static bool Waits(GameSession s) => s.Employed && s.Phase != SessionPhase.Preseason && s.HiredAfterSeason();
+    public static bool Waits(GameSession s) => s.HiredForNextSeason;
 
     /// <summary>Whether Home shows the strip: you coach a club, the job is young, something is left and you haven't hidden it.</summary>
     public static bool Shows(GameSession s, GuideProgress progress)
