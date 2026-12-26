@@ -450,7 +450,8 @@ public sealed partial class GameSession
                 return $"Game {i + 1}: {(u.Points > t.Points ? "W" : "L")} {u.Points}-{t.Points} {(u == g.Home ? "vs" : "at")} {t.Team.Abbreviation} · {best.Player.Name} {best.Points}";
             });
             Post($"{series.Round}: {(weWon ? "won" : "lost")} {ours}-{theirs} {(weWon ? "against" : "to")} {opp.Abbreviation}",
-                string.Join("\n", lines) + "\n\nBox scores are on the Schedule & Results page.", "Game");
+                (SeriesTurn(series.Games.Select(g => g.Winner.Team == HumanTeam), series.WinsNeeded) is { Length: > 0 } turn ? turn + "\n\n" : "")   // K82 (run 554)
+                + string.Join("\n", lines) + "\n\nBox scores are on the Schedule & Results page.", "Game");
         }
         foreach (var (p, inj) in r.Injuries.Where(x => x.player.TeamId == HumanTeam.Id))
         {

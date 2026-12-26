@@ -329,9 +329,10 @@ public sealed partial class GameSession
         get
         {
             var expiring = MyExpiring;
-            if (expiring.Count == 0) return Budgets.Describe(HumanTeam);
+            // H129 (run 554): the summer's letter quotes the budget the deals answer to (the next league's, going up or down), as the pages do.
+            if (expiring.Count == 0) return Budgets.Describe(HumanTeam, budget: MySummerBudget);
             long up = expiring.Sum(p => p.Contract?.Salary ?? 0);
-            return Budgets.Describe(HumanTeam, MyCommittedWages, "wages committed")
+            return Budgets.Describe(HumanTeam, MyCommittedWages, "wages committed", MySummerBudget)
                 + $" (not counting {Budgets.Money(up)} of {expiring.Count} expiring deal{(expiring.Count == 1 ? "" : "s")})";
         }
     }

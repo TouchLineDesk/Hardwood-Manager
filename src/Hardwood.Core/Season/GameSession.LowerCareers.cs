@@ -119,9 +119,28 @@ public sealed partial class GameSession
                 : $"{p.Name} passed {m.Threshold:N0} {m.Stat} {Season.LowerCareers.Where} on {Today:MMM d}.", "League");
         }
         // H680 (run 516): your own man's smaller steps are no longer posted to the digest either.
-        else if (!mine && Season.LowerCareers.Landmark(m.Stat, m.Threshold))
+        // H852 (run 554): only a man you'd know, one a week: from the fifth season these were half the world's news (564 lines of 742).
+        else if (!mine && WorthTelling(m) && WeeksPick(m))
             PostWorld(title, $"{p.Name}{(club != null ? $" ({club.FullName})" : "")} passed {m.Threshold:N0} {m.Stat} {Season.LowerCareers.Where} on {Today:MMM d}.");
     }
+
+    /// <summary>One a week: the book read in order, a mark told once seven days have passed since the last one told. A mark left out
+    /// doesn't hold back the next (review of PR #649).</summary>
+    internal bool WeeksPick(Milestone m)
+    {
+        int told = int.MinValue / 2;
+        foreach (var o in LowerCareers.Milestones)
+        {
+            if (!WorthTelling(o) || o.Date.DayNumber - told < 7) continue;
+            if (o == m) return true;
+            told = o.Date.DayNumber;
+        }
+        return false;
+    }
+
+    /// <summary>H852 (run 554): another club's long career that the digest tells you: a man of your own league, or one you coached.</summary>
+    internal bool WorthTelling(Milestone m) => Season.LowerCareers.Landmark(m.Stat, m.Threshold) && (!Employed || m.TeamId != HumanTeam.Id)
+        && (Employed && !InCollege && HumanLeague is { } c && c.Clubs.Any(t => t.Id == m.TeamId) || Coach.SeasonLog.Any(x => x.Roster?.Contains(m.PlayerId) == true));
 
     /// <summary>Your player's lower-league milestone night, told as run 454 tells the top league's.</summary>
     internal string LowerMilestoneNight(Milestone m, Player p, PlayerLine l, Team us, Team opp, GameResult r)

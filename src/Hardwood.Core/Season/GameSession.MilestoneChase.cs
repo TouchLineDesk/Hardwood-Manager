@@ -59,7 +59,8 @@ public sealed partial class GameSession
         if (ahead.Count == 0 && unset) return games > 3 ? null : x with { Games = games, OutUntil = back };   // a handful at most are left
         if (ahead.Count == 0) return games > seasonLength ? null : x with { Games = games, NextSeason = true, OutUntil = back };
         var his = back is { } b ? ahead.Where(g => g.Date >= b).ToList() : ahead;
-        int nights = games == 1 ? 1 : (int)Math.Ceiling(games / Math.Clamp(share, 0.05, 1) - 1e-9);
+        // H857 (run 554): a man out hurt is counted from the day he is back, so the games he misses now don't stretch the date twice.
+        int nights = games == 1 || back != null ? games : (int)Math.Ceiling(games / Math.Clamp(share, 0.05, 1) - 1e-9);
         if (nights > his.Count) return null;
         var g = his[nights - 1];
         return x with { Games = games, On = g.Date, Against = g.Opponent, AtHome = g.Home, OutUntil = back };

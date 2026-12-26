@@ -86,9 +86,10 @@ public sealed class Coach
 
 /// <summary>Run 361: one of your seasons the day it was reviewed. <paramref name="Season"/> is its start year, <paramref name="Place"/>
 /// your place in <paramref name="Table"/> (0: none), <paramref name="Reputation"/> yours after the review; <paramref name="HadPlayoffs"/> is false where the table alone decides.
-/// <paramref name="Roster"/> (run 493, L9): the player ids on your roster at the review, for "the climb" (null in older saves).</summary>
+/// <paramref name="Roster"/> (run 493, L9): the player ids on your roster at the review, for "the climb" (null in older saves).
+/// <paramref name="UpTo"/> (run 554, K98): the league the club won promotion to that season; null when it didn't, and in older saves; empty when it was won before you came.</summary>
 public sealed record CoachLogSeason(int Season, int TeamId, string Team, bool College, string League, int Wins, int Losses, int Place, string Table,
-    SeasonGoal Achieved, string Result, double Reputation, bool HadPlayoffs = true, List<int>? Roster = null);
+    SeasonGoal Achieved, string Result, double Reputation, bool HadPlayoffs = true, List<int>? Roster = null, string? UpTo = null);
 
 /// <summary>K95 (run 546): a cup won: its season's start year, its name, the club, the side beaten in the final and the score.</summary>
 public sealed record CoachCup(int Season, string Cup, int TeamId, string Team, string Beaten, string Score);

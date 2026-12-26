@@ -205,6 +205,13 @@ public sealed partial class GameSession
             name = $"HSN {NationalCup.Name}";
             line = $"{NationalCup.Name} · {NationalCup.Rounds[natTie.Round]} · {NationalCup.TierWord(natTie.AwayTier)} at {NationalCup.TierWord(natTie.HomeTier)}";
         }
+        // K98 (run 554): the promotion playoff is a night of its own: the desk opened with "Another night, another big one".
+        var promo = cupTie == null && natTie == null && MyPromotionTie is { } pt && pt.Opponent == them ? pt : null;
+        if (promo != null)
+        {
+            name = "HSN Promotion Playoff";
+            line = $"Promotion playoff, Game {promo.Game}: a place in {promo.Up}";
+        }
         var rng = new Rng((ulong)(date.DayNumber * 7919L + home.Id * 131L + away.Id * 17L + 1));
         var euro = ContinentalOn(them, date);   // H454 (run 372): a EuroLeague night reads the EuroLeague's table
         var table = euro?.Table ?? MyStandings;
@@ -233,7 +240,7 @@ public sealed partial class GameSession
             Set = set, ShowName = name, SetLine = line, Accent = accent, Second = second, Home = home, Away = away, Date = date,
             Venue = venue, AwayRecord = Rec(away), HomeRecord = Rec(home), Host = StudioShow.HostDesk, Panel = panel, HomeChance = homeChance,
             TipTime = set == StudioSet.Christmas ? "12:00 PM ET" : date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday ? "6:00 PM" + zone : "7:30 PM" + zone,
-            Stakes = series != null ? SeriesLine(series, us) : cupNight != null ? CupStakes(cupNight, us, them) : natTie != null ? NationalTieStakes(natTie, us) : "",
+            Stakes = series != null ? SeriesLine(series, us) : cupNight != null ? CupStakes(cupNight, us, them) : natTie != null ? NationalTieStakes(natTie, us) : promo != null ? PromotionDesk(promo, us, them) : "",
             Neutral = neutralFloor, MarchRound = marchRound,
         };
         var host = show.Host;
@@ -267,6 +274,8 @@ public sealed partial class GameSession
             ? $"Welcome to {NbaCup.Name} night on HSN: {cupNight.Group.Name}, {CupNightWords(cupNight)}. It counts in the standings and in the cup."
             : natTie != null
             ? $"Welcome to the {NationalCup.Name} on HSN: the {NationalCup.Word(natTie.Round)}. One game, no replay, and it doesn't count in the standings."
+            : promo != null
+            ? $"Welcome to the promotion playoff on HSN. One of these clubs plays in {promo.Up} next season, and the other in {promo.Down}."
             : set switch
         {
             StudioSet.Christmas => "Merry Christmas, everybody, and welcome to the HSN studio on the biggest regular-season day of the year.",
@@ -299,7 +308,7 @@ public sealed partial class GameSession
         var coldTeam = form[home].streak <= form[away].streak ? home : away;
         if (form[coldTeam].streak <= -3)
             open.Add(new(big, $"{Named(coldTeam)} have dropped {-form[coldTeam].streak} in a row. {Pick("Somebody in that locker room has to stand up tonight.", "That's when you find out who your leaders are.", "Losing becomes a habit if you let it.")}"));
-        show.Segments.Add(new("THE OPEN", set == StudioSet.Regular && cupNight == null && natTie == null ? "Tonight on HSN" : show.ShowName, open));
+        show.Segments.Add(new("THE OPEN", set == StudioSet.Regular && cupNight == null && natTie == null && promo == null ? "Tonight on HSN" : show.ShowName, open));
 
         // --- Tale of the tape ---
         static string Per(int total, int games) => games == 0 ? "–" : $"{(double)total / games:F1}";
@@ -513,6 +522,18 @@ public sealed partial class GameSession
         if (theirs == s.WinsNeeded - 1) return $"{ClubNames.Call(them, us)} lead {theirs}-{ours}: {ClubNames.Call(us, them)} face elimination";
         string lead = ours > theirs ? $"{ClubNames.Call(us, them)} lead {ours}-{theirs}" : $"{ClubNames.Call(them, us)} lead {theirs}-{ours}";
         return ours == s.WinsNeeded - 1 ? $"{lead}: one win from moving on" : lead;
+    }
+
+    /// <summary>K98 (run 554): the promotion playoff's score and what tonight does, as the desk says it (no full stop).</summary>
+    private static string PromotionDesk(PromotionTie t, Team us, Team them)
+    {
+        string a = ClubNames.Call(us, them), b = ClubNames.Call(them, us);
+        string ours = t.FromBelow ? $"go up to {t.Up}" : $"stay in {t.Up}", theirs = t.FromBelow ? $"stay in {t.Up}" : $"go up to {t.Up}";
+        bool canWin = t.Ours == t.Need - 1, canLose = t.Theirs == t.Need - 1;
+        return canWin && canLose ? $"It's level at {t.Ours}-{t.Theirs}, and tonight decides it: the winner plays in {t.Up}, the loser in {t.Down}"
+            : canWin ? $"{a} lead {t.Ours}-{t.Theirs}: win tonight and they {ours}"
+            : canLose ? $"{b} lead {t.Theirs}-{t.Ours}: win tonight and they {theirs}"
+            : $"Game {t.Game} of a best of {t.Need * 2 - 1}, and the prize is a place in {t.Up}";
     }
 
     private static string SeriesStakes(Series s, Team us)
@@ -729,6 +750,12 @@ public sealed partial class GameSession
                 ? $"Win and {ClubNames.Call(us, them)} are {((series.Higher == us ? series.HigherWins : series.LowerWins) + 1 >= series.WinsNeeded ? "champions" : "one step closer to the title")}."
                 : Postseason.IsThirdPlace(series.Round) ? $"The third-place winner takes {Postseason.ThirdPlacePrizeFor(true) / 1_000_000.0:F1} million dollars and a trophy; the runner-up half the money."
                 : SeriesStakes(series, us)));
+            return;
+        }
+        if (MyPromotionTie is { } promo && promo.Opponent == them)   // K98 (run 554): not the league table, which is settled
+        {
+            show.ImpactLines.Add(new(num, $"{PromotionDesk(promo, us, them)}."));
+            show.ImpactLines.Add(new(big, "Forget the seeding and forget the season. This is about where you go to work next October."));
             return;
         }
         if (!table.Has(us)) return;

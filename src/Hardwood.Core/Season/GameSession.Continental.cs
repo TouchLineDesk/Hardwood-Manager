@@ -75,12 +75,21 @@ public sealed partial class GameSession
         });
         bool promotion = UsaPyramid.IsPromotion(x.Round), third = Season.Postseason.IsThirdPlace(x.Round);
         bool final = !promotion && !third && x.Round == comp.Profile.Playoffs.LastOrDefault()?.Name || comp.Profile.DivisionPlayoffs && x.Round is "Finals" or "Final";
-        string after = promotion ? (won ? (InNabl ? "You stay up." : "You go up at the end of the summer.") : InNabl ? "You go down at the end of the summer." : "No promotion this time.")
+        string after = promotion ? (won ? (InNabl ? "You stay up." : "You go up at the end of the summer.") : InNabl ? "You go down at the end of the summer." : $"No promotion this time{(x.Score.EndsWith("-1", StringComparison.Ordinal) ? $": one win short of the {Hardwood.Core.Names.Brand.Top}" : "")}.")
             : third ? (won ? (x.Round == Season.Postseason.ThirdFinal ? "You win the third-place tournament." : "You're through to the next round.") : "You're out of the third-place tournament.")
             : final ? (won ? $"You are the {comp.Profile.Name} champions." : $"You finish runners-up in the {comp.Profile.Name}.")
             : x.Round == GameWorld.PlayInHigh && !won ? "One more play-in game, for the last place in the quarter-finals."
             : x.Round == GameWorld.PlayInLow && won ? "One more play-in game, for the last place in the quarter-finals."
             : won ? "You're through to the next round." : $"You're out of the {comp.Profile.Name}{(x.RoundIndex < 0 ? "" : " playoffs")}.";
+        if (SeriesTurn(games.Select(f => f.WinnerId == us), x.WinsNeeded) is { Length: > 0 } turn) after += " " + turn;   // K82 (run 554): a final lost from 3-0 up
+        // K98 (run 554): the night you reach the league above is a message of its own (Home's card reads it), not "Promotion playoff: won 2-1".
+        if (promotion && won && !InNabl)
+        {
+            string up = $"the {Hardwood.Core.Names.Brand.Top}";
+            Post($"{PromotedLead}{up}", $"You beat {opp.FullName} {x.Score} in the promotion playoff. Next season you play in {up}.\n\n"
+                + $"Promotion night: the players, the staff and the town celebrate. The move comes at the end of the summer, with a new wage budget.\n\n{string.Join("\n", lines)}\n\nBox scores are on the Schedule & Results page.", "Game");
+            return;
+        }
         string score = x.BestOf > 1 ? x.Score : won ? Score(games[^1], true) : Score(games[^1], false);
         Post($"{(promotion ? "" : comp.Profile.Name + " · ")}{x.Round}: {(won ? "won" : "lost")} {(x.BestOf > 1 && !won ? Flip(x.Score) : score)} {(won ? "against" : "to")} {opp.FullName}",
             $"{after}\n\n{string.Join("\n", lines)}\n\nBox scores are on the Schedule & Results page.", "Game");

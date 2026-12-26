@@ -45,7 +45,7 @@ public sealed partial class GameSession
                 return ("Division won: the promotion playoff is next",
                     $"{record}: {HumanTeam.FullName} win the {div} division. Next: a best-of-three promotion playoff against the {Hardwood.Core.Names.Brand.Top} club that finishes last in the {div} division; the winner plays in the {Hardwood.Core.Names.Brand.Top} next season.");
             case UsaPyramid.Fate.Up:
-                return ($"Promoted: up to {above}",
+                return ($"{PromotedLead}{above}",
                     $"{record}: {HumanTeam.FullName} win the {div} division{(when.Length > 0 ? " " + when : "")} and go up to {above} at the end of the summer."
                     + (was is { First: false, Back: > 0 } w ? $"\n\nThey were {PromotionRace.Games(w.Back)} back the day before." : "")
                     + $"\n\nPromotion night: the players, the staff and the town celebrate. Next season it's {above}, and stronger opponents every night.");

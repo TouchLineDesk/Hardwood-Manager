@@ -95,7 +95,9 @@ public sealed partial class GameSession
             if (f.Proposals.Count > 0)
                 lines.Add("The front office proposes (the owner will fund any of these):\n" + string.Join("\n", f.Proposals.Select(p => "• " + Franchise.Describe(p) + ": " + Franchise.Info(p.Kind).Effect.ToLower())) +
                           "\n\nApprove or decline them on the Board page, or tick \"Let the GM decide\" there.");
-            else lines.Add("No proposals this summer: the owner has nothing above the reserve to put into facilities.");
+            // H851 (run 554): an empty list isn't always an empty bank ($7.3M above the reserve in Minsk).
+            else lines.Add(FacilityBudget is > 0 and var spare ? $"No proposals this summer: there is {Franchise.Money(spare)} above the reserve, and no project the owner would back fits that."
+                : "No proposals this summer: the owner has nothing above the reserve to put into facilities.");
         }
         Post(books != "" ? "The summer's books and the facilities" : "Facilities: the summer meeting", string.Join("\n\n", lines), "Board");
     }

@@ -15,7 +15,7 @@ public sealed record GuideTask(string Key, int Priority, string Title, string De
 {
     /// <summary>H388: whether the panel tags this task NEEDS YOU. Unread mail is worth reading but holds nothing (the Inbox says
     /// "Nothing waiting on you"), so it ranks among the soon tasks without the tag.</summary>
-    public bool NeedsYou => Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal);
+    public bool NeedsYou => Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal) && !Key.StartsWith(Assistant.PromotionKey, StringComparison.Ordinal);
 }
 
 public sealed record GuideAdvice(GuideStage Stage, string Headline, IReadOnlyList<GuideTask> Tasks, string PageTitle, string PageTip, IReadOnlyList<string> Strategy,
@@ -55,6 +55,9 @@ public static class Assistant
     public const int DutyPriority = 33;
     /// <summary>S3 part 2 (run 505): a tired starter before the next game is a heads-up too: resting him is the coach's call.</summary>
     public const int TiredPriority = 34;
+
+    /// <summary>H850 (run 554): the promotion playoff's card: first on the list, a game to play and not a chore (so no NEEDS YOU).</summary>
+    public const string PromotionKey = "scout-promotion-";
 
     public static GuideStage StageFor(GuideLevel level, GuideProgress progress) => level switch
     {
@@ -235,6 +238,8 @@ public static class Assistant
         // than saying "Ready to play on" beside three "To do" steps.
         if (firstWeek && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")))
             return "First week: set the steps on Home, or hand them to me. All optional.";
+        if (tasks.Any(t => t.Key.StartsWith(PromotionKey, StringComparison.Ordinal)) && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")))
+            return "The promotion playoff decides our season.";
         return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
             : tasks.Any(t => t.Priority < 30) ? "Ready to play on. A couple of things when you have time."
             : "Nothing urgent. We're good to play on.";
@@ -337,6 +342,8 @@ public static class Assistant
                         hurt.Count == 1 ? "Until he's back the rotation starts the best healthy fit in his place. Pick someone else on the Rotation page if you prefer."
                             : "Until they're back the rotation starts the best healthy fits in their places. Pick others on the Rotation page if you prefer.", "Rotation");
                 }
+                // K101 (run 554): a man taken out while he was hurt, fit again and still on the bench behind a worse one.
+                foreach (var t in FitAgain(s, team, chart, gameDay)) yield return t;
                 // S3 part 2 (run 505; Danny: "resting a star is a real decision"): a tired starter, said once per game day.
                 foreach (var t in TiredStarters(s, team, chart.Starters, today)) yield return t;
                 // Run 176 (academics' polish): an ineligible starter gets his own line; he can't play until his date.
@@ -420,9 +427,14 @@ public static class Assistant
                 $"Latest: {important[0].Title}. {(s.InCollege ? "AD, medical, squad and recruiting" : "Board, medical, squad and transfer")} news is worth reading; results and world news can wait.", "Inbox");
 
         // ---- game day
+        // H850 (run 554): the games that decide the league you play in next season come first, from the day the pairing is drawn.
+        var tie = s.Phase == SessionPhase.Offseason ? null : s.MyPromotionTie;
+        if (tie != null && s.NextMyGame is { } decider && decider.Opponent == tie.Opponent)
+            yield return new($"{PromotionKey}{decider.Date.DayNumber}", 2, $"Promotion playoff: {decider.At} {tie.Opponent.FullName}", $"{tie.Stakes} It's on {decider.Date.ToString("ddd, MMM d", System.Globalization.CultureInfo.InvariantCulture)}.", "Tactics");
+        else tie = null;
         // H797 (run 546): a club abroad opens weeks before the NBA: from its first game it is in season, whatever the NBA's phase.
         bool underWay = s.Phase == SessionPhase.Preseason && !s.InNabl && s.MyGames().Any(g => g.Played);
-        if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy)
+        if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy && tie == null)
             yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
                 team.Tactic.Auto || team.Tactic.AssistantPlans ? "Your assistant sets the plan for this opponent. Press Continue to play."   // H839 (run 550)
                     : "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
@@ -525,6 +537,28 @@ public static class Assistant
             + (resting.Count > 0 ? $"I'm resting {Names(resting)}. " : "")
             + $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page; "
             + "two days off clears most of it.", "Rotation");
+    }
+
+    /// <summary>K101 (run 554): how much better than a starter a returning man must be, how few minutes he must have, and for how many days
+    /// after his return it is said.</summary>
+    public const int BackBetterBy = 10, BackMinutes = 15, BackDays = 45;
+
+    /// <summary>K101 (run 554): the critic's stars came back in April, twenty days before the decider, and stayed on the bench behind an 81:
+    /// "Nothing urgent". Read from the rotation and each man's injury history, so nothing is kept.</summary>
+    private static IEnumerable<GuideTask> FitAgain(GameSession s, Team team, DepthChart chart, DateOnly gameDay)
+    {
+        var five = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>().Where(p => p.PlaysFor(team, gameDay)).OrderBy(p => p.CurrentAbility).ToList();
+        if (five.Count == 0) yield break;
+        var weakest = five[0];
+        var back = team.Roster.Where(p => !chart.Starters.Contains(p.Id) && chart.MinutesTargets.GetValueOrDefault(p.Id) < BackMinutes && p.PlaysFor(team, gameDay)
+                && p.InjuryHistory.LastOrDefault() is { } inj && inj.ReturnDate <= gameDay && gameDay.DayNumber - inj.ReturnDate.DayNumber <= BackDays
+                && p.CurrentAbility >= weakest.CurrentAbility + BackBetterBy)
+            .OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+        if (back.Count == 0) yield break;
+        bool one = back.Count == 1;
+        yield return new($"back-{string.Join('.', back.Select(p => p.Id))}", 14, $"{Names(back)} {(one ? "is" : "are")} fit again: back into the rotation?",
+            $"{(one ? "He's" : "They're")} still where the injury left {(one ? "him" : "them")}, on the bench, while {weakest.Name} ({weakest.CurrentAbility}) starts. {back[0].Name} is {back[0].CurrentAbility}. "
+            + "On Rotation, press Suggest rotation or drag him in.", "Rotation");
     }
 
     private static string Names(IEnumerable<Player> ps)

@@ -29,6 +29,8 @@ public sealed partial class GameSession
         if (!Employed) return null;
         string us = HumanTeam.FullName;
         if (InCollege) return m.Category == "World" && ($"{m.Title}. {m.Body}").Contains($"{us} win March Madness", StringComparison.Ordinal) ? "we win March Madness: national champions" : null;
+        // K98 (run 554): a promotion, on the night it is certain.
+        if (m.Category is "Board" or "Game" && m.Title.StartsWith(PromotedLead, StringComparison.Ordinal)) return $"we're going up to {m.Title[PromotedLead.Length..]}";
         if (m.Category == "League" && m.Title == $"{us} are champions") return $"we win the {Hardwood.Core.Names.Brand.TopShort} title";
         // K95 (run 546): the two US cups, in their own bulletins.
         foreach (string cup in new[] { NationalCup.Name, NbaCup.Name })

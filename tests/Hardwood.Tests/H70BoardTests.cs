@@ -97,7 +97,7 @@ public class H70BoardTests
             wonDivision: true, goingUp: false);
         Assert.Contains("won your division but lost the promotion playoff", body2);
         Assert.DoesNotContain("go up", body2);
-        Assert.Contains("satisfied with the regular season", body2);   // H622 (run 450): the goal was missed
+        Assert.Contains("proud of the division title", body2);   // H622 (run 450): the goal was missed
     }
 
     [Fact]
