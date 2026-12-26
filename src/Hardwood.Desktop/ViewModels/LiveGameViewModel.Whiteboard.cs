@@ -120,7 +120,7 @@ public sealed partial class LiveGameViewModel
         bool good = LiveAdvice.Tag(best.Value[0].G.Total) == AdviceTag.Good;
 
         var guards = GuardsOf(Them, them.Five, us.Five);   // H846 (run 552)
-        string Why(Player man, LiveAdvice.PlayGain g) => PlayWhy(g, NamedGuard(man, g, guards), TheirScheme(them.Tactic.Scheme), read);
+        string Why(Player man, LiveAdvice.PlayGain g) => PlayWhy(g, NamedGuard(man, g, guards), TheirScheme(them.Tactic.Scheme), read, zone: g.Guard == null);
         string Number(Player p) => Numbers.TryGetValue(p, out int n) ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
         const string needs = "You need a three here, so this one isn't run.";
         WhiteTip = three ? $"You need a three, and only Off a screen looks for one. Best for {Nm(best.Value[0].Man)}."

@@ -117,14 +117,16 @@ public sealed partial class BoardViewModel
         bool promoted = reviewed && Board.MetByGoingUp(e, s.InCollege);   // H739 (run 536)
         // H845 (run 552): in the playoffs, the goal is judged on them, not on the wins: 19-31 against 25 read "The target was missed" in red
         // on the first playoff morning of a season whose goal was the playoffs.
-        bool inPlayoffs = done && met == null && !hiredAfter && e is { Survive: false, PromotionGoal: false } && s.PlayoffsReached != null && s.RelegatedTo() is null;
-        bool goalDone = inPlayoffs && s.PlayoffsMeetGoal;
-        string vsTarget = judged.Own ? $"{judged.Wins}-{judged.Losses} yours" : $"{rec.Wins} wins against {target}";
+        bool inPlayoffs = done && met == null && !hiredAfter && e is { Survive: false, PromotionGoal: false } && s.RelegatedTo() is null
+            && (s.PlayoffsMeetGoal || s.PlayoffsReached is >= SeasonGoal.Playoffs);
+        bool goalDone = inPlayoffs && s.PlayoffsMeetGoal, goalOn = !goalDone && s.StillInPlayoffs;
+        string goalNow = goalDone ? "goal met" : goalOn ? "the goal is still on" : "goal missed", place = s.PlayoffsPlace;
+        string vsTarget = judged.Own && games > 0 ? $"{judged.Wins}-{judged.Losses} yours" : $"{rec.Wins} wins against {target}";
         string paceText = hiredAfter ? $"Last season, before you came: {rec.Wins}-{rec.Losses}" : games == 0 ? judged.Own ? $"{rec.Wins}-{rec.Losses} when you came: your own games count" : "The season hasn't started"
             : met is { } ok ? $"Finished {rec.Wins}-{rec.Losses}{(job.HiredSeason == e!.Season && job.HiredWins is { } hw ? $" ({Math.Max(0, rec.Wins - hw)}-{Math.Max(0, rec.Losses - (job.HiredLosses ?? 0))} yours)" : "")} · {(promoted ? "short of the goal, but going up" : ok ? "goal met" : "goal missed")}"
-            : inPlayoffs ? $"In the playoffs: {(goalDone ? "goal met" : "the goal is still on")} ({vsTarget})"
+            : inPlayoffs ? $"{place}: {goalNow} ({vsTarget})"
             : done ? $"Finished with {rec.Wins} wins vs {target}" + (judged.Own ? $" ({judged.Wins}-{judged.Losses} yours)" : "") : judged.Own ? $"{judged.Wins}-{judged.Losses} under you · target pace {Board.TargetPace(target, games, ctx)}" : $"{(gap >= 0 ? "On pace" : "Behind")}: {pace:0} wins vs {target}" + (gap == 0 ? "" : $" · {Math.Abs(gap):0} {(gap > 0 ? "ahead" : "short")}");
-        var paceTone = inPlayoffs ? goalDone ? good : plain : hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
+        var paceTone = inPlayoffs ? goalDone ? good : goalOn ? plain : bad : hiredAfter || games == 0 || (done && judged.Own && met == null) ? plain : met is { } k ? k ? good : bad : gap >= 0 ? good : gap * 82.0 / full >= -6 ? warn : bad;
         string goal = e == null ? "No goal yet" : Board.Upper(Board.GoalText(e, ctx));
         // H653 (run 486): once the club is certain to go down, the result says so wherever the goal's result is told.
         // Review: not for a coach hired after the season (that relegation isn't his); the tile's edge is red, whatever the pace said.
@@ -144,7 +146,7 @@ public sealed partial class BoardViewModel
         };
         bool unmet = !s.HiredForNextSeason && games >= 5 && Demands.Any(d => !d.Met);
         string needs = HasProposals ? "The front office's proposals need your answer." : unmet && !reviewed ? Demands.First(d => !d.Met) is { Missed: true } gone ? $"Missed: {gone.Text.ToLowerInvariant()}." : $"{o.Name.Split(' ')[0]} wants more: {Demands.First(d => !d.Met).Text.ToLowerInvariant()}." : met != null ? "The next goal comes with the new season."
-            : inPlayoffs ? goalDone ? $"The goal is met: you're in the playoffs ({vsTarget})." : $"You're in the playoffs, and the goal is still on ({vsTarget})."
+            : inPlayoffs ? $"{place}: {goalNow} ({vsTarget})."
             // H536 (run 432): the regular season over and short of the target is something the board needs, whatever the confidence.
             : done && e != null && !hiredAfter && games > 0 && !judged.Own && rec.Wins < target ? $"The target was missed: {rec.Wins} wins against {target}."
             // Review: a mid-season hire is judged on his own games' pace.
@@ -155,6 +157,7 @@ public sealed partial class BoardViewModel
             : (hiredAfter || games < 5) && !done ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             // Run 474 (H661): a club with no game left hears when the review comes (the summer opens with the top league's Finals).
             : done && s.MySeasonDone ? "Your season is over: the owner's review comes today."   // U2 (run 478): the day the season ends
+            : inPlayoffs && !s.StillInPlayoffs ? "The owner's review comes when your last game is played."   // review (run 552): out of them, with a cup still to play
             : done ? "The regular season is over: the owner's review comes when your playoff run ends."
             : gap >= 0 ? $"Owner {o.Name} is happy with the pace." : paceTone == warn ? $"Owner {o.Name} expects a few more wins." : $"Owner {o.Name} is worried: you're well short of the target.") + " " + needs;
         bool notJudging = met == null && (hiredAfter || (games < 5 && !done));   // H536 (run 422): "starts judging after five games" isn't a warning

@@ -309,7 +309,7 @@ public sealed partial class BoxScoreViewModel
             var prev = s.Job.History.LastOrDefault(h => Result.Date == null || h.Date < Result.Date);
             int delta = prev == null ? 0 : (int)Math.Round(conf - prev.Confidence);
             var e = s.Job.Current;
-            string pace = s.PlayoffsMeetGoal && !s.ReviewedThisSeason ? "In the playoffs: goal met"   // H845 (run 552)
+            string pace = s.PlayoffsMeetGoal ? $"{s.PlayoffsPlace}: goal met"   // H845 (run 552)
                 : e != null && !s.InCollege && rec.Games > 0 && rec.Games >= s.ContextOf(s.HumanTeam).SeasonGames ? $"Finished with {rec.Wins} wins (target {e.TargetWins})"   // H446 (run 371)
                 : e != null && s.MyJudgedRecord is { Own: true } my ? $"{my.Wins}-{my.Losses} under you (target {e.TargetWins})"   // H265 (run 375)
                 : e != null && rec.Games >= 5 && !s.InCollege

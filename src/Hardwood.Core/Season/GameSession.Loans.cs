@@ -181,10 +181,13 @@ public sealed partial class GameSession
         if (HumanTeam.Money.Ready && o.BorrowerPays > Budgets.Room(HumanTeam)) return $"His {Budgets.Money(o.BorrowerPays)} doesn't fit your wage room ({Budgets.Money(Math.Max(0, Budgets.Room(HumanTeam)))}).";
         // H678 (run 552): a loan never puts the club in debt (Fort Wayne went from $0.10M to -$0.56M on one).
         if (HumanTeam.Money.Ready && LoanPaidNow(o) is > 0 and var due && due > HumanTeam.Money.Balance)
-            return $"The bank can't cover it: {Budgets.Money(due)} is due the day he joins, and you {(HumanTeam.Money.Balance < 0 ? "owe" : "have")} {Budgets.Money(Math.Abs(HumanTeam.Money.Balance))}.";
+            return $"The bank can't cover it: {Exact(due)} is due the day he joins, and you {(HumanTeam.Money.Balance < 0 ? "owe" : "have")} {Exact(Math.Abs(HumanTeam.Money.Balance))}.";
         if (parent.Roster.Count - 1 < RosterMinOf(parent)) return $"{parent.FullName} can't spare him now.";
         return null;
     }
+
+    /// <summary>Two sums side by side, near each other: to the thousand under a million ("$140K", "$110K", not "$0.1M" twice).</summary>
+    private static string Exact(long v) => v is > 0 and < 1_000_000 ? $"${v / 1000}K" : Budgets.Money(v);
 
     /// <summary>Accept a loan offer or request: he moves at once.</summary>
     public string AcceptLoan(LoanOffer o)
@@ -324,6 +327,9 @@ public sealed partial class GameSession
         if (days < Loans.RecallAfterDays) return $"You can recall him from {l.Since.AddDays(Loans.RecallAfterDays):MMM d} ({Loans.RecallAfterDays} days after he went).";
         if (HumanTeam.Roster.Count >= RosterMaxOf(HumanTeam)) return $"Your roster is full ({HumanTeam.Roster.Count}). Release a player first.";
         if (FindTeam(l.BorrowerId) is { } b && b.Roster.Count - 1 < RosterMinOf(b)) return $"{b.FullName} are down to {b.Roster.Count} players: they can't spare him now.";
+        // H678 (run 552): what you give back mustn't put the club in debt either.
+        if (HumanTeam.Money.Ready && FindTeam(l.BorrowerId) is { } bc && Loans.Refund(l.BorrowerPays, LeagueShareLeft(bc)) is > 0 and var back && back > HumanTeam.Money.Balance)
+            return $"The bank can't cover it: you'd give back {Exact(back)}, and you {(HumanTeam.Money.Balance < 0 ? "owe" : "have")} {Exact(Math.Abs(HumanTeam.Money.Balance))}.";
         return null;
     }
 

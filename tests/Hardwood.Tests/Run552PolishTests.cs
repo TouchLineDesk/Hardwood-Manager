@@ -107,7 +107,7 @@ public class Run552PolishTests
         s.LoanOffers.Add(offer);
         Assert.Equal(200_000, s.LoanPaidNow(offer));   // no game played yet
         s.HumanTeam.Money.Balance = 60_000;
-        Assert.Equal("The bank can't cover it: $0.2M is due the day he joins, and you have $60K.", s.LoanBlocked(offer));
+        Assert.Equal("The bank can't cover it: $200K is due the day he joins, and you have $60K.", s.LoanBlocked(offer));
         Assert.Contains("can't cover", s.AcceptLoan(offer));
         Assert.True(s.HumanTeam.Money.Balance == 60_000 && s.HumanTeam.Roster.All(p => p != man));
         s.HumanTeam.Money.Balance = 200_000;
@@ -153,9 +153,16 @@ public class Run552PolishTests
         _out.WriteLine($"{s.Today}\n{eve.Title}\n{eve.Body}");
         Assert.Contains(opp.FullName, eve.Title);
         Assert.Matches(@"Game 1: \w{3}, \w{3} \d+\.", eve.Body);
-        var e = s.Job.Current!; int wins = s.MyRecord.Wins;
+        // The hunter's case: in with a losing record (Washington City, 19-31 against 25), under an owner who demands the playoffs.
+        var comp = s.HumanLeague!; int us = s.HumanTeam.Id;
+        foreach (var f in comp.Season.Fixtures.Where(f => f.Played && f.WinnerId == us && f.Stage == CompetitionSeason.RegularSeason).Take(21).ToList()) (f.HomePts, f.AwayPts) = (f.AwayPts, f.HomePts);
+        int wins = s.MyRecord.Wins;
+        Assert.True(wins < s.MyRecord.Losses, $"{wins}-{s.MyRecord.Losses}");
+        var e = s.Job.Current!;
         (e.Goal, e.Survive, e.PromoteNote, e.TargetWins) = (SeasonGoal.Playoffs, false, null, wins + 6);
-        Assert.True(s.PlayoffsMeetGoal);
+        if (!e.Demands.Contains(Demand.MakePlayoffs)) e.Demands.Add(Demand.MakePlayoffs);
+        Assert.Null(s.RelegatedTo());
+        Assert.True(s.PlayoffsMeetGoal && s.StillInPlayoffs);
         foreach (var (width, height, scale) in new[] { (1480.0, 900.0, 1.0), (1280.0, 800.0, 1.3) })
             WithWindow(s, (w, vm) =>
             {
@@ -163,8 +170,9 @@ public class Run552PolishTests
                 var board = Assert.IsType<BoardViewModel>(vm.CurrentPage);
                 _out.WriteLine($"{board.BoardTiles[1].Sub} | {board.BoardLine}");
                 Assert.Contains($"In the playoffs: goal met ({wins} wins against {wins + 6})", board.BoardTiles[1].Sub);
-                Assert.Contains("The goal is met", board.BoardLine);
+                Assert.EndsWith($"In the playoffs: goal met ({wins} wins against {wins + 6}).", board.BoardLine);
                 Assert.DoesNotContain("missed", board.BoardLine);
+                Assert.All(board.Demands.Where(d => d.Text == Board.Describe(Demand.MakePlayoffs)), d => Assert.True(d.Met && !d.Missed));
                 Shot(w, $"board-{width:0}-{scale:0.0}");
                 vm.Navigate("Home"); Settle(w);
                 var home = Assert.IsType<HomeViewModel>(vm.CurrentPage);
@@ -174,19 +182,61 @@ public class Run552PolishTests
                 Assert.Contains(home.Tiles, t => t.Sub.Contains("in the playoffs: goal met"));
                 Shot(w, $"home-{width:0}-{scale:0.0}");
             }, scale, width, height);
-        // A higher goal is still to play for, and a goal to stay up isn't the playoffs' to decide.
-        e.Goal = SeasonGoal.Finals; e.Demands.Clear();
-        Assert.False(s.PlayoffsMeetGoal);
-        WithWindow(s, (w, vm) =>
+        string Line()
         {
-            vm.Navigate("Board");
-            var board = Assert.IsType<BoardViewModel>(vm.CurrentPage);
-            Assert.Contains("the goal is still on", board.BoardLine);
-        });
-        e.Survive = true; Assert.False(s.PlayoffsMeetGoal);
-        // One eve a season, however long the run.
-        for (int i = 0; i < 25; i++) s.AdvanceDay();
-        Assert.Single(s.Inbox, m => m.Title.StartsWith("The playoffs begin: "));
+            string line = "";
+            WithWindow(s, (w, vm) => { vm.Navigate("Board"); line = Assert.IsType<BoardViewModel>(vm.CurrentPage).BoardLine; });
+            _out.WriteLine(line);
+            return line;
+        }
+        // A higher goal is still to play for, until he is out; a goal to stay up isn't the playoffs' to decide.
+        e.Goal = SeasonGoal.Finals;
+        Assert.False(s.PlayoffsMeetGoal);
+        Assert.Contains("In the playoffs: the goal is still on", Line());
+        bool high = x.HighId == us;
+        if (high) x.LowWins = x.WinsNeeded; else x.HighWins = x.WinsNeeded;
+        Assert.False(s.StillInPlayoffs);
+        Assert.Contains("Out of the playoffs: goal missed", Line());
+        e.Goal = SeasonGoal.Playoffs;
+        Assert.Contains("Out of the playoffs: goal met", Line());
+        x.LowWins = x.HighWins = 0;
+        e.Survive = true; Assert.False(s.PlayoffsMeetGoal); e.Survive = false;
+        // The third-place tournament meets a goal of third place, and no other.
+        string round = x.Round; x.Round = Postseason.ThirdQuarters;
+        Assert.False(s.PlayoffsMeetGoal);
+        e.Demands.Clear(); e.Goal = SeasonGoal.PlayIn;
+        Assert.Contains("Third in the division: goal met", Line());
+        e.Goal = SeasonGoal.Develop; Assert.False(s.PlayoffsMeetGoal);
+        x.Round = round; e.Goal = SeasonGoal.Playoffs;
+        // The owner's review agrees, one eve a season however long the run, and nothing is said once it is reviewed.
+        s.Inbox.Remove(eve);
+        for (int i = 0; i < 70 && !s.ReviewedThisSeason; i++) s.AdvanceDay();
+        Assert.True(s.ReviewedThisSeason);
+        Assert.True(e.Met, s.Inbox.First(m => m.Title == "Season review").Body);
+        Assert.DoesNotContain(s.Inbox, m => m.Title.StartsWith("The playoffs begin: "));
+        Assert.False(s.PlayoffsMeetGoal);
+    }
+
+    [Fact]
+    public void A_hire_during_the_clubs_own_playoffs_answers_for_no_game_before_him()
+    {
+        var (probe, _) = RealWorldData.NewWorld(9);
+        var s = GameSession.NewGame(9, probe.Teams.First(t => t.Abbreviation == "PHX").Id, savePath: null, outOfWork: true);
+        for (int i = 0; i < 260 && s.Phase != SessionPhase.Postseason; i++) s.AdvanceDay();
+        Team? club = null;
+        for (int i = 0; i < 40 && club == null; i++)
+        {
+            club = s.World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic && !UsaPyramid.IsNational(c.Key))
+                .SelectMany(c => c.Season.Series.Where(x => !x.Complete && c.Season.Fixtures.Any(f => f.SeriesId == x.Id && !f.Played)).Select(x => s.World.FixtureTeam(x.HighId))).FirstOrDefault(t => t != null);
+            if (club == null) s.AdvanceDay();
+        }
+        Assert.NotNull(club);
+        s.Job.Vacancies.RemoveAll(v => v.TeamId == club!.Id);
+        s.Job.Vacancies.Add(new Vacancy { TeamId = club!.Id, Opened = s.Today, Status = "offered", DecideOn = s.Today.AddDays(5) });
+        s.AcceptOffer(club.Id);
+        _out.WriteLine($"{s.Today} {s.Phase} {club.FullName} {s.MyRecord.Wins}-{s.MyRecord.Losses}");
+        Assert.Equal(SessionPhase.Postseason, s.Phase);
+        Assert.Equal((0, 0, true), s.MyJudgedRecord);
     }
 
     // ---- H846, H848
@@ -245,14 +295,25 @@ public class Run552PolishTests
         var said = new List<string>();
         for (int i = 0; i < 8; i++)
         {
-            string text = s.Worded(ways);
-            Assert.Equal(text, s.Worded(ways));   // asking twice changes nothing
+            string text = s.Worded("feud", ways);
+            Assert.Equal(text, s.Worded("feud", ways));   // asking twice changes nothing
             said.Add(text);
-            s.Media.Decisions.Add(new PendingDecision { Id = s.Media.NextId, Text = text, Chosen = 0, TeamId = s.HumanTeam.Id });
-            s.Media.NextId += 1 + i % 3;   // other questions come between
+            s.Media.Told["feud"] = i + 1;   // as opening one does
+            s.Media.Told["late"] = 7;       // another moment's count is its own
         }
         Assert.Equal(4, said.Take(4).Distinct().Count());
         Assert.Equal(said.Take(4), said.Skip(4));
+        Assert.Empty(System.Text.Json.JsonSerializer.Deserialize<MediaDesk>("{}")!.Told);   // an older save
+    }
+
+    /// <summary>The real moments: opening one moves its count on.</summary>
+    [Fact]
+    public void A_locker_room_moment_counts_itself()
+    {
+        var s = GameSession.NewGame(31, 1, null);
+        for (int i = 0; i < 150 && s.Media.Told.Count == 0; i++) { s.AdvanceDay(); foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); }
+        var topic = Assert.Single(s.Media.Told);
+        Assert.Contains(s.Media.Decisions, d => d.Kind == "locker" && d.Topic == topic.Key);
     }
 
     [Fact]
@@ -281,6 +342,7 @@ public class Run552PolishTests
     public void Small_sums_read_in_thousands()
     {
         Assert.Equal("$28K", Franchise.Money(28_000));
+        Assert.Equal("-$28K", Franchise.Money(-28_000));
         Assert.Equal("$0.0M", Franchise.Money(0));
         Assert.Equal("$0.1M", Franchise.Money(100_000));
         Assert.Equal("$12.6M", Franchise.Money(12_600_000));

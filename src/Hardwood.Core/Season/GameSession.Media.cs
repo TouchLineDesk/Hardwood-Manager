@@ -168,6 +168,7 @@ public sealed partial class GameSession
     private void Open(PendingDecision d)
     {
         Media.LastTopic[d.Topic] = Today;
+        if (d.Kind == "locker") Media.Told[d.Topic] = Media.Told.GetValueOrDefault(d.Topic) + 1;   // H837 (run 552)
         d.Id = Media.NextId++;
         d.TeamId = HumanTeam.Id;
         d.Created = Today;
@@ -297,7 +298,7 @@ public sealed partial class GameSession
                 if (hot.Count < 2) return null;
                 var (older, younger) = hot[0].Age(Today) >= hot[1].Age(Today) ? (hot[0], hot[1]) : (hot[1], hot[0]);
                 var d = Locker("feud", $"{older.LastName} and {younger.LastName} clash",
-                    Worded(
+                    Worded("feud",
                         $"{older.Name} and {younger.Name} had words at practice and it carried into the film session.",
                         $"A hard screen in a scrimmage, and {older.Name} and {younger.Name} had to be pulled apart.",
                         $"{younger.Name} wanted the ball at the end of practice, {older.Name} told him to earn it, and they haven't spoken since.",
@@ -315,7 +316,7 @@ public sealed partial class GameSession
                 var late = HumanTeam.Roster.Where(p => p.Hidden.Professionalism <= 7).OrderBy(p => p.Hidden.Professionalism).FirstOrDefault();
                 if (late == null) return null;
                 var d = Locker("late", $"{late.LastName} late again",
-                    Worded(
+                    Worded("late",
                         $"{late.Name} turned up late for practice for the second time this month. The others noticed.",
                         $"The bus was held ten minutes for {late.Name} this morning. Nobody on it said much.",
                         $"{late.Name} missed the start of film again, coffee in hand. A few of the others looked your way.",
@@ -334,7 +335,7 @@ public sealed partial class GameSession
                 int young = HumanTeam.Roster.Count(p => p.Age(Today) <= 23);
                 if (vet == null || young == 0) return null;
                 var d = Locker("mentor", $"{vet.LastName} offers to mentor",
-                    Worded(
+                    Worded("mentor",
                         $"{vet.Name} has offered to take the {young} young player{(young == 1 ? "" : "s")} under his wing: extra film, extra shooting, a word after games.",
                         $"{vet.Name} remembers who did it for him as a rookie. He'd like to do the same for the {young} young player{(young == 1 ? "" : "s")} here.",
                         $"{vet.Name} has been staying late with the {young} young player{(young == 1 ? "" : "s")} anyway. He asks if you'd make it a regular thing."), 0, new()
@@ -350,9 +351,9 @@ public sealed partial class GameSession
                 if (MyStreak() < 3) return null;
                 // CS4 (run 129): a college program has no money to spend; the dinner is the coach's call, not a bill.
                 return Locker("dinner", "A team dinner?",
-                    InCollege ? Worded("The players want to celebrate the run with a team dinner together.", "Winning is fun, and the players would like an evening together to enjoy it. They ask if you'd set up a dinner.",
+                    InCollege ? Worded("dinner", "The players want to celebrate the run with a team dinner together.", "Winning is fun, and the players would like an evening together to enjoy it. They ask if you'd set up a dinner.",
                             "The seniors have found a place that seats the whole team. They think this run deserves a dinner.")
-                        : Worded("The players want to celebrate the run with a team dinner, on the club.", "Winning is fun, and the players would like an evening together to enjoy it, on the club.",
+                        : Worded("dinner", "The players want to celebrate the run with a team dinner, on the club.", "Winning is fun, and the players would like an evening together to enjoy it, on the club.",
                             "The veterans have found a place that seats the whole team. They think this run deserves a dinner, on the club."), 0, new()
                     {
                         InCollege ? O("Set it up", "Spirit up for four weeks") : O($"Pay for it (${DinnerCost / 1000}K)", "Spirit up for four weeks"),
@@ -366,10 +367,9 @@ public sealed partial class GameSession
         return null;
     }
 
-    /// <summary>H837 (run 552): the same moment in other words: never the sentence you read last, and the one you read longest ago first.
-    /// Told from what you've been asked, so no random number is drawn and a reload says the same.</summary>
-    internal string Worded(params string[] ways) => ways.Select((w, i) => (w, at: (i + ways.Length - Media.NextId % ways.Length) % ways.Length))
-        .OrderBy(x => Media.Decisions.Where(d => d.Text == x.w).Select(d => d.Id).DefaultIfEmpty(-1).Max()).ThenBy(x => x.at).First().w;
+    /// <summary>H837 (run 552): the same moment in other words each time it comes up (<see cref="People.MediaDesk.Told"/> counts them), from a
+    /// place that differs between careers. No random number is drawn.</summary>
+    internal string Worded(string topic, params string[] ways) => ways[(int)(((ulong)Media.Told.GetValueOrDefault(topic) + Seed) % (ulong)ways.Length)];
 
     public const long DinnerCost = 40_000;
 
