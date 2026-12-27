@@ -52,6 +52,11 @@ public sealed class AppSettings
     /// <summary>Run 543: the match screen's quick controls give their reasons.</summary>
     public bool MatchExplain { get; set; } = true;
 
+    /// <summary>Visual run V1: the live match is drawn with the pixel people instead of the discs (a preview: off unless chosen), and shows the
+    /// whole court rather than following the ball.</summary>
+    public bool PixelMatch { get; set; }
+    public bool PixelWhole { get; set; }
+
     /// <summary>Run 353: how a live game starts, picked on the Pre-game page: the speed (0–3: 1×, 2×, 4×, 8×) and whether it
     /// stops at the breaks.</summary>
     public int LiveSpeed { get; set; }
