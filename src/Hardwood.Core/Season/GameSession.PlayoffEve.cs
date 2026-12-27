@@ -90,8 +90,10 @@ public sealed partial class GameSession
     /// <summary>H893 (run 560): the regular season is over and a playoff can still meet the goal, or has. Not a promotion playoff that can't
     /// (an NBA club asked for the playoffs that finished last), nor the third-place tournament under a higher goal.</summary>
     public bool GoalStillAlive => PlayoffsMeetGoal || PromotionStillOn != null && GoalBeforePromotion != false
+        || PromotedTo() != null && Job.Current is { Survive: false }   // going up meets it: the owner's review is still to say so
         || StillInPlayoffs && Job.Current is { Survive: false, PromotionGoal: false } e
-            && !(e.Goal > Jobs.SeasonGoal.PlayIn && Season.Postseason.IsThirdPlace((InNabl ? HumanSeries?.Round : MyLeagueSeries?.Round) ?? ""));
+            && !(e.Goal > Jobs.SeasonGoal.PlayIn && Season.Postseason.IsThirdPlace((InNabl ? HumanSeries?.Round
+                : HumanLeague?.Season.Series.LastOrDefault(x => x.HighId == HumanTeam.Id || x.LowId == HumanTeam.Id)?.Round) ?? ""));
 
     /// <summary>Tiers 3 to 5: winning the division already takes the club up, which meets any goal but "stay up" (tier 2's winners still
     /// have a promotion playoff to win).</summary>

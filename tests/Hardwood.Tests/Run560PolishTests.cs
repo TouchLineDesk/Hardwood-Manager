@@ -91,15 +91,23 @@ public class Run560PolishTests
         var good = c.CrowdAt(next);
         Assert.Equal(before, c.CrowdAt(first));
         // The week it changes, the results message says so, once.
-        var told = mine.Where(g => g.Played && g.HomeId == me.Id && !g.IsNeutral() && !c.IsBigNight(g)).Select(g => (g.Date, Fill: c.CrowdAt(g).Fill)).ToList();
+        List<string> Told(Func<int, bool> won, int upTo)
+        {
+            Play(upTo, won);
+            var today = typeof(GameSession).GetProperty(nameof(GameSession.Today))!; var now = s.Today; var said = new List<string>();
+            for (var monday = new DateOnly(2026, 11, 9); monday <= mine[upTo - 1].Date.AddDays(7); monday = monday.AddDays(7)) { today.SetValue(s, monday); if (s.CollegeStands(7) is { Length: > 0 } l) said.Add($"{monday:MMM d}: {l}"); }
+            today.SetValue(s, now);
+            return said;
+        }
         s.Job.HiredOn = new DateOnly(2026, 10, 1);
-        var setToday = typeof(GameSession).GetProperty(nameof(GameSession.Today))!; var was = s.Today;
-        var lines = new List<string>();
-        for (var monday = new DateOnly(2026, 11, 9); monday <= mine[15].Date.AddDays(7); monday = monday.AddDays(7)) { setToday.SetValue(s, monday); if (s.CollegeStands(7) is { Length: > 0 } l) lines.Add($"{monday:MMM d}: {l}"); }
-        setToday.SetValue(s, was);
+        var lines = Told(i => i is not (3 or 9), 16);
         lines.ForEach(_out.WriteLine);
         Assert.Contains(lines, l => l.Contains("(a big crowd), up from"));
         Assert.True(lines.Count <= 2);
+        var slow = Told(i => i % 3 != 1, 26);   // a 17-9 winter climbs slowly, and is still told
+        slow.ForEach(l => _out.WriteLine("slow " + l));
+        Assert.Contains("(a fair crowd), up from", Assert.Single(slow));
+        foreach (var g in mine) g.HomePts = g.AwayPts = null;
         Play(16, i => i is 3 or 9);
         var bad = c.CrowdAt(next);
         _out.WriteLine($"November {before}, 14-2 {good}, 2-14 {bad}");
@@ -204,6 +212,9 @@ public class Run560PolishTests
         Assert.DoesNotContain(Tasks(s), t => t.Title == "The board is losing patience");
         // Win it, with money in the bank.
         foreach (var p in s.MyPromotionTie!.Opponent.Roster) foreach (var a in Enum.GetValues<Attr>()) p.Attributes[a] = 1;
+        for (int i = 0; i < 20 && s.PromotedTo() == null; i++) s.AdvanceDay();
+        s.Job.Confidence = 30;
+        Assert.DoesNotContain(Tasks(s), t => t.Title == "The board is losing patience");   // won: the goal is met, the review is to come
         s.Job.Confidence = 80;
         s.HumanTeam.Money.Balance = 150_000_000;
         for (int i = 0; i < 120 && s.Phase != SessionPhase.Offseason; i++) s.AdvanceDay();

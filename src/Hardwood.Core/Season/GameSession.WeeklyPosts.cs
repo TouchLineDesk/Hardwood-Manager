@@ -170,19 +170,20 @@ public sealed partial class GameSession
             .Select(g => (g.Date, Opp: c.Program(g.AwayId), At: c.CrowdAt(g))).ToList();
         // Review: every fresh night against the nights before it, the latest that changed the picture: a crowd that crossed the line on Tuesday
         // and slipped back on Saturday was never told.
+        if (nights.Count < 2) return "";
+        double opened = nights[0].At.Fill;
+        // Another word than the opener's, and seats enough to be a story: 230 more isn't one. A losing record moves a gym less than a winning one.
+        bool Story(double fill) => CollegeWorld.CrowdWord(fill) != CollegeWorld.CrowdWord(opened) && Math.Round(fill - opened, 2) is >= 0.08 or <= -0.04;
         for (int i = nights.Count - 1; i > 0; i--)
         {
             var (day, opp, at) = nights[i];
             if (day <= Today.AddDays(-span) || day <= Job.HiredOn) break;
-            var before = nights.Take(i).ToList();
             string word = CollegeWorld.CrowdWord(at.Fill);
-            if (day > Today || before.Any(n => CollegeWorld.CrowdWord(n.At.Fill) == word)) continue;
-            if (Math.Abs(at.Fill - before[0].At.Fill) < 0.08) continue;   // 230 more seats is not a story
-            bool up = at.Fill > before.Max(n => n.At.Fill);
-            if (!up && at.Fill >= before.Min(n => n.At.Fill)) continue;
+            if (day > Today || !Story(at.Fill) || nights.Take(i).Any(n => CollegeWorld.CrowdWord(n.At.Fill) == word && Story(n.At.Fill))) continue;
+            bool up = at.Fill > opened;
             // The reason only when it is the record's (a ranking lost empties seats for a winning team too).
             string why = up && MyRecord.Wins > MyRecord.Losses ? "Winning fills the gym, and recruits notice." : !up && MyRecord.Wins < MyRecord.Losses ? "Losing empties the gym, and recruits notice." : "Recruits notice.";
-            return $"In the stands: {at.Count:N0} for {opp?.TheFullName ?? "the visitors"} ({word}), {(up ? "up" : "down")} from {before[0].At.Count:N0} on {before[0].Date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}. {why}";
+            return $"In the stands: {at.Count:N0} for {opp?.TheFullName ?? "the visitors"} ({word}), {(up ? "up" : "down")} from {nights[0].At.Count:N0} on {nights[0].Date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}. {why}";
         }
         return "";
     }
