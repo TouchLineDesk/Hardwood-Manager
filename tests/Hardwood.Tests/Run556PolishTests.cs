@@ -165,10 +165,10 @@ public class Run556PolishTests
         }
         foreach (var m in s.Inbox.Where(m => m.Date >= new DateOnly(2027, 3, 1) && m.Date <= new DateOnly(2027, 3, 31))) march.AddRange(m.Body.Split('\n').Where(l => l.StartsWith("• ")));
         _out.WriteLine(string.Join("\n", march));
-        Assert.Contains(march, l => l.Contains("College Championship Week: ") && l.Contains("automatic bids to March Madness won"));
+        var week = march.Where(l => l.Contains("College Championship Week: ")).ToList();
+        Assert.InRange(week.Count, 1, 3);
+        Assert.Contains(week, l => l.Contains("all 32 automatic bids to March Madness are won"));
         Assert.DoesNotContain(march, l => l.Contains(CollegeWorld.AutoBidWords));
-        int bids = march.Where(l => l.Contains("College Championship Week: ")).Sum(l => int.Parse(System.Text.RegularExpressions.Regex.Match(l, @"\d+").Value));
-        Assert.Equal(32, bids);
         Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("New league record"));
 
         var hurt = Assert.Single(s.PlayoffStarsOut);
@@ -202,6 +202,21 @@ public class Run556PolishTests
                 if (SquadRules.InjuredInRotation(s) == null) Assert.Equal($"We play on without {hurt.Name}.", home.HomeHeadline);
                 Assert.Contains(home.HomeHeadline, OnScreen(win));
             }, scale, w, h);
+
+        // A card dismissed is that injury's only; two stars out share a card, and the hold on one leaves the other named.
+        string Key() => Assistant.Tasks(s, GuideStage.Experienced, new GuideProgress()).First(t => t.Key.StartsWith(Assistant.StarOutKey)).Key;
+        string first = Key();
+        hurt.Injury = new Injury { Name = "Sprained knee", Occurred = s.Today, ReturnDate = new DateOnly(2027, 5, 20) };
+        Assert.NotEqual(first, Key());
+        var best = s.HumanTeam.Roster.Where(p => p != hurt).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).First();
+        best.Injury = new Injury { Name = "Broken hand", Occurred = s.Today, ReturnDate = new DateOnly(2027, 5, 2) };
+        var two = Assistant.Advise(s, "Home", GuideLevel.Experienced, new GuideProgress { SeasonsPlayed = 1 }, rotationHolds: true, heldBy: hurt).Tasks.Single(t => t.Key.StartsWith(Assistant.StarOutKey));
+        _out.WriteLine($"{two.Title}: {two.Detail}");
+        Assert.Contains($"{best.Name} is out until May 2; {hurt.Name} is out until May 20.", two.Detail);
+        // Long gone is no news.
+        best.Injury = new Injury { Name = "Broken hand", Occurred = s.Today.AddDays(-120), ReturnDate = new DateOnly(2027, 5, 2) };
+        Assert.Equal(new[] { hurt }, s.PlayoffStarsOut);
+        best.Injury = null;
 
         // Out for good, and a short knock.
         hurt.Injury = new Injury { Name = "Torn ACL", Occurred = s.Today, ReturnDate = new DateOnly(2027, 11, 20) };

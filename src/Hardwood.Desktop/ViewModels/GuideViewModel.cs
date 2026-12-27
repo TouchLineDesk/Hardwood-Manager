@@ -153,7 +153,7 @@ public sealed partial class GuideViewModel : ObservableObject
     /// panel keeps only what changes this game (an injured or ineligible starter, a short roster); press, locker-room,
     /// mood, inbox, staff and money items wait until you leave the game.</summary>
     public static bool HiddenInLiveGame(GuideTask t) =>
-        !(t.Key.StartsWith("hurt-", StringComparison.Ordinal) || t.Key.StartsWith("inelig-", StringComparison.Ordinal) || t.Key.StartsWith("short-", StringComparison.Ordinal));
+        !(t.Key.StartsWith("hurt-", StringComparison.Ordinal) || t.Key.StartsWith(Assistant.StarOutKey, StringComparison.Ordinal) || t.Key.StartsWith("inelig-", StringComparison.Ordinal) || t.Key.StartsWith("short-", StringComparison.Ordinal));
 
     /// <summary>The live game moved on: refresh only the live lines (cheap; called every few possessions).</summary>
     public void LiveTick()

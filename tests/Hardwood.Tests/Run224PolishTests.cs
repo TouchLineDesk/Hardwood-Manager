@@ -46,6 +46,7 @@ public class Run224PolishTests
     {
         GuideTask T(string key) => new(key, 10, "t", "b", null);
         Assert.False(GuideViewModel.HiddenInLiveGame(T("hurt-12")));
+        Assert.False(GuideViewModel.HiddenInLiveGame(T(Assistant.StarOutKey + "12-9630")));   // run 556: a hurt star's own card
         Assert.False(GuideViewModel.HiddenInLiveGame(T("inelig-12")));
         Assert.False(GuideViewModel.HiddenInLiveGame(T("short-2026-11-03")));
         foreach (var k in new[] { "decision-4", "morale-7.9", "inbox-33", "staff-Physio", "board-6", "trail-2027-2-0", "bids-1-x", "scout-x", "visit-Squad" })

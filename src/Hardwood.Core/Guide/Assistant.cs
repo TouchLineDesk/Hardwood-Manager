@@ -59,7 +59,8 @@ public static class Assistant
     /// <summary>H850 (run 554): the promotion playoff's card: first on the list, a game to play and not a chore (so no NEEDS YOU).</summary>
     public const string PromotionKey = "scout-promotion-";
 
-    /// <summary>H690 (run 556): the card for a star who misses the playoff games ahead: news for the next game, not a chore.</summary>
+    /// <summary>H690 (run 556): the card for a star who misses the playoff games ahead: news for the next game, not a chore. The key carries the
+    /// men and the day the first is back, so a card dismissed says nothing about the next injury.</summary>
     public const string StarOutKey = "scout-star-";
 
     /// <summary>The headline when a card on the list is about the games that decide the season (the promotion playoff, then a star out of the
@@ -90,7 +91,7 @@ public static class Assistant
         {
             // Review (run 512): the heads-up "X is hurt: Y starts instead" says nothing holds, so it goes while the hold card shows.
             tasks.RemoveAll(t => t.Key.StartsWith("hurt-", StringComparison.Ordinal) && t.Key[5..].Split('.').Contains(heldBy.Id.ToString())
-                || t.Key.StartsWith(StarOutKey, StringComparison.Ordinal) && t.Key[StarOutKey.Length..].Split('.').Contains(heldBy.Id.ToString()));
+                || t.Key.StartsWith($"{StarOutKey}{heldBy.Id}-", StringComparison.Ordinal));   // the only star out: a card for two still names the other
             tasks.Insert(0, HoldCard(s, heldBy));
         }
         var (title, tip) = PageTip(page, stage, s.Employed && s.InCollege);
@@ -343,10 +344,10 @@ public static class Assistant
                 var lineup = Engine.Lineups.StartingFive(team, s.NextClubGame?.Date ?? today);
                 var slots = stars.Select(p => chart?.Starters.IndexOf(p.Id) ?? -1).Where(i => i >= 0).ToHashSet();
                 var ins = lineup.Count == 5 && chart?.Starters.Count == 5 ? lineup.Where((p, i) => slots.Contains(i) && !chart.Starters.Contains(p.Id)).ToList() : new List<Player>();
-                yield return new($"{StarOutKey}{string.Join('.', stars.Select(p => p.Id))}", 3, stars.Count == 1 ? $"{stars[0].Name} is {s.OutWords(stars[0])}" : $"{Names(stars)} are out",
+                yield return new($"{StarOutKey}{string.Join('.', stars.Select(p => p.Id))}-{stars.Min(p => p.Injury!.ReturnDate.DayNumber)}", 3, stars.Count == 1 ? $"{stars[0].Name} is {s.OutWords(stars[0])}" : $"{Names(stars)} are out",
                     (stars.Count == 1 ? "" : string.Join("; ", stars.Select(p => $"{p.Name} is {s.OutWords(p)}")) + ". ")
                     + (ins.Count > 0 ? $"{Names(ins)} {(ins.Count == 1 ? "starts" : "start")} instead. " : "")
-                    + $"Look at who takes {(stars.Count == 1 ? "his" : "their")} minutes and shots before the next game.", "Rotation");
+                    + $"Look at who takes {(stars.Count == 1 ? "his" : "their")} minutes and shots.", "Rotation");
             }
             // H620 (run 474): once the club's season is over there's no next game to start, so no hurt-starter or ineligible card.
             if (chart != null && !s.MyGamesDone)
@@ -792,7 +793,7 @@ public static class Assistant
                              "Each other nation's twelve is its federation's pick on true ability; every rating you see is exact. If you coach a nation, you pick its twelve for every event it plays: the windows, the World Cup, the Olympics and their qualifying tournaments, the continental championships and the U23 Nations Cup (under-23s only), whose side keeps its own tactic, rotation and captains (the U23 button beside the flag in a U23 summer). The tournaments are played over the summer; your club keeps its players."),
         ["College"] = ("College basketball: the Top 25, conferences, March Madness, prospects and the high-school recruiting classes. Seniors sign by mid-April, enroll at 18 and turn pro at 22, after four years.",
                        "Track the best 21-year-olds in Prospects; they're free agents next summer at 22."),
-        ["Awards race"] = ($"Who would win the {Hardwood.Core.Names.Brand.TopShort}'s awards if the season ended today, drawn up every Monday by the rule that decides them.", "Coach of the Year goes to the club furthest above where its roster ranks."),
+        ["Awards race"] = ($"Who would win the {Hardwood.Core.Names.Brand.TopShort}'s awards if the season ended today, drawn up every Monday by the rule that decides them.", "Coach of the Year goes to the club furthest above where its roster ranks; a losing club only if there is no other."),
         ["League Leaders"] = ("The best players in the league by points, rebounds, assists and more.", "Spot breakout players before their value rises."),
         ["Transactions"] = ("Sign free agents, bid for players at other clubs, and answer bids for yours (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.",
                             "Bid when the window is open; players with a year left are cheaper. Mind the wage budget."),

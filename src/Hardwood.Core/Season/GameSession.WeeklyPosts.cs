@@ -50,9 +50,12 @@ public sealed partial class GameSession
     /// 36 to 38 stories in the week of March 15): the digest's line counts the bids and names the latest.</summary>
     private void TellAutoBid(string title)
     {
-        int at = WorldDigest.FindLastIndex(d => d.Title.StartsWith(AutoBidLead, StringComparison.Ordinal) && d.Date >= Today.AddDays(-21));
-        int n = 1 + (at < 0 ? 0 : int.TryParse(System.Text.RegularExpressions.Regex.Match(WorldDigest[at].Title, @"\d+").Value, out int before) ? before : 0);
-        var item = new DigestItem(Today, $"{AutoBidLead}: {n} automatic bid{(n == 1 ? "" : "s")} to March Madness won", $"The latest: {title}.");
+        if (World.College is not { } c) return;
+        int at = WorldDigest.FindLastIndex(d => d.Title.StartsWith(AutoBidLead, StringComparison.Ordinal));
+        // Counted from the season, not from the digest, which starts again after each message.
+        var all = c.Active.ToList();
+        int won = all.Count(x => c.Season.EventWinners.ContainsKey($"{x.Short} tournament"));
+        var item = new DigestItem(Today, $"{AutoBidLead}: {(won == all.Count ? $"all {won}" : $"{won} of {all.Count}")} automatic bids to March Madness are won", $"The latest: {title}.");
         if (at < 0) WorldDigest.Add(item); else WorldDigest[at] = item;
     }
     private const string AutoBidLead = "College Championship Week";

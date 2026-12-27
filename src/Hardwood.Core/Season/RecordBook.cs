@@ -105,7 +105,7 @@ public sealed class RecordBook
     /// Add a regular-season game. Returns a line for each new league record (a new number one in a category),
     /// e.g. "League record: Jason Parker scored 61 points (old record 58)". H861 (run 556): none once the book holds the real NBA's marks:
     /// a new best here counts from the career's first season only ("153 points, a new league record", 33 short of the real one), and
-    /// <see cref="RealWorld.RealRecordChase"/> tells the real ones falling.
+    /// <see cref="RealWorld.RealRecordChase"/> tells the real ones falling (the biggest margin has no real mark here, so it makes no news).
     /// </summary>
     public List<string> Consider(GameResult r, DateOnly date, int season)
     {
