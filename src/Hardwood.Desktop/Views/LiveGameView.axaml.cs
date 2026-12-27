@@ -81,7 +81,7 @@ public partial class LiveGameView : UserControl
         ControlsDock.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         foreach (var row in new Control[] { PlayRow, ViewRow, ScoreBug }) row.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
         ScoreBar.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };
-        foreach (var part in new Control[] { WhitePage, WhiteBody }) part.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };   // H848 (run 552)
+        foreach (var part in new Control[] { WhitePage, WhiteBody, QuickPage, QuickList, QuickSinceBox }) part.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) FitSoon(); };   // H848 (run 552), H819 (run 558)
     }
 
     protected override void OnDataContextChanged(EventArgs e)

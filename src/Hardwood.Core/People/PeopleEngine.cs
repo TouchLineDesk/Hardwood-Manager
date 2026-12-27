@@ -433,7 +433,7 @@ public static class PeopleEngine
             }
             if (pr.Kind == Promise.Move)
             {
-                if (pr.Until is { } last && today <= last) continue;
+                if (pr.Until is { } last && today <= last.AddDays(1)) continue;   // the morning after: a bid ignored to the last day is judged first
                 promises.Remove(pr);   // no bigger club came: nobody's fault
                 yield return new(p, team, PeopleEventKind.Settled, $"No bigger club came for {p.Name} before the window shut. He knows you'd have let him go, and he's getting on with it.");
                 continue;

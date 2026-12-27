@@ -171,6 +171,23 @@ public class Run558DeniedMoveTests
     }
 
     [Fact]
+    public void A_raise_or_a_promise_ends_an_earlier_no()
+    {
+        foreach (string key in new[] { "raise", "promise" })
+        {
+            var s = Maine();
+            var (bid, star) = Wanted(s);
+            AllThree(s, star);
+            star.BoostReason = PeopleEngine.DeniedReason; star.MoodBoost = -10; star.BoostUntil = s.Today.AddDays(100);
+            s.RejectBid(bid);
+            var d = Moment(s);
+            s.Answer(d.Id, Of(d, key));
+            Assert.NotEqual(PeopleEngine.DeniedReason, star.BoostReason);
+            Assert.Equal(key == "raise" ? 10 : 0, star.MoodBoost);
+        }
+    }
+
+    [Fact]
     public void A_promise_is_judged_by_the_next_bid()
     {
         foreach (bool sell in new[] { true, false })
@@ -262,7 +279,12 @@ public class Run558DeniedMoveTests
         Assert.All(men.Take(2), m => Assert.Contains(s.Inbox, x => x.Title == $"{m.Name}: \"You were right\""));
         Assert.True(men[0].MoodBoost > 0); Assert.Null(s.MovePromise(men[1])); Assert.Equal(other, men[2].MoodBoost);
         int told = s.Inbox.Count(x => x.Title.EndsWith("\"You were right\""));
-        s.AdvanceOffseason();
+        // A bid he wanted, ignored all summer: the club goes up, the new season opens, and nobody asks why.
+        var late = s.HumanTeam.Roster.First(p => p.Contract is { Years: >= 2 });
+        s.IncomingBids.Add(new IncomingBid { PlayerId = late.Id, FromTeamId = 1, Fee = 100_000, Expires = new DateOnly(2027, 7, 15), WantsToGo = true, WageThere = 9_000_000 });
+        for (int i = 0; i < 200 && s.Phase == SessionPhase.Offseason; i++) { Quiet(s); s.AdvanceOffseason(); }
+        Assert.Equal(SessionPhase.Preseason, s.Phase); Assert.Equal(UsaPyramid.Tier3, s.HumanLeague!.Key);
+        Assert.DoesNotContain(s.OpenDecisions, x => x.Topic == GameSession.DeniedTopic);
         Assert.Equal(told, s.Inbox.Count(x => x.Title.EndsWith("\"You were right\"")));   // told once
         Assert.DoesNotContain(s.Inbox, x => x.Date.Month >= 5 && x.Body.Contains("he'll want a word"));          // the summer's bids don't ask it either
     }
@@ -377,6 +399,7 @@ public class Run558DeniedMoveTests
             while (game.Result.Elapsed < 900) page.Play(0.25);
             foreach (var (width, height, scale) in Sizes)
             {
+                page.CloseQuick(); Settle(w);   // so the card opens fresh at each size
                 w.ApplyScale(scale); w.Width = width; w.Height = height; Settle(w);
                 foreach (string q in new[] { "play", "offence" })
                 {

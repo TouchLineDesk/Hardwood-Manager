@@ -67,7 +67,8 @@ public sealed partial class GameSession
         string next = january ? "in the summer" : "in January";
         var options = new List<DecisionOption>();
         // A deal that ends this summer needs no promise: he can leave then anyway. Nor does a man who no longer believes you.
-        if (!(january && EndsThisSummer(p, HumanTeam)) && !(p.DistrustUntil is { } until && until > Today))
+        // Nor can a new promise take the place of one he is still waiting on (review).
+        if (!(january && EndsThisSummer(p, HumanTeam)) && !(p.DistrustUntil is { } until && until > Today) && Promises.All(x => x.PlayerId != p.Id))
             options.Add(new() { Key = AnswerPromise, Label = $"Promise he can go {next}", Hint = $"His mood lifts. Refuse the next bigger club that bids for him {next} and he'll be furious" });
         long raise = RaiseFor(p, bid.WageThere) ?? 0;
         if (raise > 0)
@@ -107,11 +108,12 @@ public sealed partial class GameSession
         switch (d.Options[option].Key)
         {
             case AnswerPromise:
-                Promises.RemoveAll(x => x.PlayerId == p.Id);
+                AirCleared(p);
                 Promises.Add(new Promise { PlayerId = p.Id, TeamId = HumanTeam.Id, Made = Today, Kind = Promise.Move, Until = NextWindowEnds(DeniedDay(d)) });
                 p.Morale = Math.Min(100, p.Morale + PromiseLift);
                 return $"{p.LastName} nods. \"I'll hold you to that.\"";
             case AnswerRaise:
+                AirCleared(p);
                 p.Contract!.Salary = Math.Max(p.Contract.Salary, d.Amount);
                 p.Morale = Math.Min(100, p.Morale + RaiseLift);
                 PeopleEngine.Boost(p, RaiseLift, NextWindowEnds(DeniedDay(d)), "You gave him a raise to stay", Today);
@@ -137,6 +139,13 @@ public sealed partial class GameSession
         p.BoostReason = PeopleEngine.DeniedReason;
     }
 
+    /// <summary>An earlier refusal is off his mind (a raise, a promise, or the club going up).</summary>
+    private static void AirCleared(Player p)
+    {
+        if (p.BoostReason != PeopleEngine.DeniedReason) return;
+        p.MoodBoost = 0; p.BoostReason = null; p.BoostUntil = null;
+    }
+
     /// <summary>Bids nobody answered: one he wanted is a "no" to him too.</summary>
     private void StarBidsLapsed(Func<IncomingBid, bool> lapsed)
     {
@@ -158,11 +167,12 @@ public sealed partial class GameSession
             else if (d.Expires <= Today) { Resolve(d, d.SafeOption, auto: true); Media.AutoAnswered++; }
         }
         if (!up) return;
+        foreach (var b in IncomingBids) b.WantsToGo = false;   // review: he's going up with the club; a bid left open all summer isn't a move denied
         var kept = HumanTeam.Roster.Where(p => p.BoostReason == PeopleEngine.DeniedReason || MovePromise(p) != null).OrderBy(p => p.Id).ToList();
         foreach (var p in kept)
         {
             if (MovePromise(p) is { } promise) Promises.Remove(promise);
-            if (p.BoostReason == PeopleEngine.DeniedReason) { p.MoodBoost = 0; p.BoostReason = null; p.BoostUntil = null; }
+            AirCleared(p);
             PeopleEngine.Boost(p, 6, new DateOnly(Today.Year, 12, 1), "You kept him, and you went up", Today);
             Post($"{p.Name}: \"You were right\"", $"You kept {p.Name} when a bigger club came for him, and now he's going up with you. He's glad he stayed.", "Squad");
         }
