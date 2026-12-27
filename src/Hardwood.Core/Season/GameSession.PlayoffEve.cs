@@ -16,6 +16,35 @@ public sealed partial class GameSession
         Post(PlayoffEveTitle(hs, opp), PlayoffEveBody(hs, opp), "League");
     }
 
+    // ---- H690 (run 556): a star out of the games that matter most
+
+    /// <summary>A star counts as missing when he is out at least this many days past your next game (most of a round).</summary>
+    public const int StarOutDays = 7;
+
+    /// <summary>Your stars (your best two, and any All-Star of this season) who miss the next game and at least a week after it.</summary>
+    private List<Player> StarsHurt(DateOnly game)
+    {
+        var stars = HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(2).Select(p => p.Id).ToHashSet();
+        if (InNabl && Midseason is { } m) stars.UnionWith(m.AllStarsEast.Concat(m.AllStarsWest));
+        return HumanTeam.Roster.Where(p => stars.Contains(p.Id) && p.IsHurt(game.AddDays(StarOutDays - 1))).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+    }
+
+    /// <summary>A man hurt before this day is no news by the playoffs: the side has long played without him.</summary>
+    private DateOnly StarNewsFrom => new(League.Season + 1, 3, 1);
+
+    /// <summary>The stars you have lately lost, while your club is in its playoffs, a play-in or a promotion playoff; empty otherwise.</summary>
+    public IReadOnlyList<Player> PlayoffStarsOut => Phase != SessionPhase.Offseason && !MyGamesDone && NextClubGame is { } g
+        && (StillInPlayoffs || MyPromotionTie != null || MyLeagueSeries != null || Employed && InNabl && Phase == SessionPhase.Postseason && HumanSeries is { Complete: false })
+        ? StarsHurt(g.Date).Where(p => p.Injury!.Occurred >= StarNewsFrom).ToList() : Array.Empty<Player>();
+
+    /// <summary>"out until May 15", or "out for the rest of the season" when he won't be back before the summer.</summary>
+    public string OutWords(Player p) => p.Injury is not { } i ? ""
+        : i.ReturnDate >= new DateOnly(League.Season + 1, 7, 1) ? "out for the rest of the season" : $"out until {i.ReturnDate.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}";
+
+    /// <summary>The eve story's line for them ("You start without Stephon Castle (sprained ankle, out until May 15)."), or nothing.</summary>
+    private string StarsOutEve(DateOnly? first) => first is { } day && StarsHurt(day) is { Count: > 0 } hurt
+        ? $"\n\nYou start without {string.Join(" and ", hurt.Select(p => $"{p.Name} ({p.Injury!.Name.ToLowerInvariant()}, {OutWords(p)})"))}." : "";
+
     // ---- H845 (run 552): every other league's playoffs
 
     /// <summary>Your own league's series now on, outside the NBA (its play-in and third-place tournament included, a promotion playoff
@@ -85,7 +114,7 @@ public sealed partial class GameSession
         string meetings = met.Count == 0 ? "You didn't meet them in the regular season."
             : won == lost ? $"The regular season's meetings were split {won}-{lost}."
             : won > lost ? $"You won the regular season's meetings {won}-{lost}." : $"They won the regular season's meetings {lost}-{won}.";
-        Post(title, $"You finished {Rec(us)}; {opp.TheFullName} went {Rec(opp.Id)}. {format} {court} {(x.BestOf == 1 ? "Tip-off" : "Game 1")}: {g.Date:ddd, MMM d}.\n\n{meetings}"
+        Post(title, $"You finished {Rec(us)}; {opp.TheFullName} went {Rec(opp.Id)}. {format} {court} {(x.BestOf == 1 ? "Tip-off" : "Game 1")}: {g.Date:ddd, MMM d}.{StarsOutEve(g.Date)}\n\n{meetings}"
             + "\n\nThe bracket is on the Leagues page, under Playoffs & history.", "League");
     }
 
@@ -118,7 +147,7 @@ public sealed partial class GameSession
             : won * 2 == met.Count ? $"The regular season's meetings were split {won}-{met.Count - won}."
             : won * 2 > met.Count ? $"You won the regular season's meetings {won}-{met.Count - won}." : $"They won the regular season's meetings {met.Count - won}-{won}.";
         string when = hs.NextOn is { } d ? $" {(hs.WinsNeeded == 1 ? "Tip-off" : "Game 1")}: {d:ddd, MMM d}." : "";
-        return $"You finished {mine.Wins}-{mine.Losses}; the {opp.FullName} went {theirs.Wins}-{theirs.Losses}. {format} {court}{when}\n\n{meetings}"
+        return $"You finished {mine.Wins}-{mine.Losses}; the {opp.FullName} went {theirs.Wins}-{theirs.Losses}. {format} {court}{when}{StarsOutEve(hs.NextOn)}\n\n{meetings}"
             + "\n\nThe bracket is on the Leagues page, under Playoffs & history.";
     }
 }

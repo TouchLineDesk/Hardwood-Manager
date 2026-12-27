@@ -41,7 +41,7 @@
         <TextBlock x:Name="LdQualifiers" Text="{Binding Qualifiers}" IsVisible="{Binding ShowCards}" Classes="muted" FontSize="11" Margin="0,0,14,6" TextWrapping="Wrap" VerticalAlignment="Center"/>
         <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6" IsVisible="{Binding YoursHere}" VerticalAlignment="Center">
           <Border Width="10" Height="10" CornerRadius="2" Background="#C9A24A" VerticalAlignment="Center"/>
-          <TextBlock Text="Your players" Foreground="#C8CDD6" FontSize="11" VerticalAlignment="Center"/>
+          <TextBlock Text="Gold bar or number: your player" Foreground="#C8CDD6" FontSize="11" VerticalAlignment="Center"/>
         </StackPanel>
       </WrapPanel>
     </StackPanel>

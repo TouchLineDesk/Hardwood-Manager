@@ -1537,12 +1537,15 @@ public sealed partial class CollegeWorld
             + (road.Count > 0 ? $"\nThe road: {string.Join(", ", road)}." : ""));
     }
 
+    /// <summary>What a conference tournament's headline always says (a pro coach's digest counts these instead of listing them, H864).</summary>
+    internal const string AutoBidWords = "the automatic bid to March Madness";
+
     private void Crowned(string name, CollegeGame final)
     {
         if (name == Madness) return; // the champion is announced with the final
         if (name == Nit) { NitCrowned(final); return; }
         var w = Program(final.WinnerId!.Value)!;
-        if (name.EndsWith("tournament")) News.Add(($"{w.FullName} win the {name}", $"{w.FullName} take the {name} and the automatic bid to March Madness."));
+        if (name.EndsWith("tournament")) News.Add(($"{w.FullName} win the {name}", $"{w.FullName} take the {name} and {AutoBidWords}."));
     }
 
     /// <summary>K39 (run 204): the day a March Madness game in a round and bracket slot is (or will be) played: a split round's

@@ -24,6 +24,9 @@ public sealed class TeamLink : Button
     public string? Text { get => GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public bool ShowRank { get => GetValue(ShowRankProperty); set => SetValue(ShowRankProperty, value); }
 
+    /// <summary>H868 (run 556): a long name takes a second line instead of being cut, as <see cref="PlayerLink.Wrap"/>. Set it before the team.</summary>
+    public bool Wrap { get; set; }
+
     public TeamLink()
     {
         Classes.Add("link");
@@ -36,7 +39,8 @@ public sealed class TeamLink : Button
         if (change.Property == TeamProperty || change.Property == TextProperty || change.Property == ShowRankProperty)
         {
             var name = Text ?? Team?.FullName ?? "";
-            Content = ShowRank && Team != null ? CollegeRank.Prefix(Team, name) : name;
+            string text = ShowRank && Team != null ? CollegeRank.Prefix(Team, name) : name;
+            Content = Wrap ? new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } : text;
             ToolTip.SetTip(this, Team == null ? null : $"Open {Team.FullName}");
         }
     }

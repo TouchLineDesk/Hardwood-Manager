@@ -26,7 +26,7 @@ public sealed record RaceCard(string Name, string Tip, IReadOnlyList<RaceRow> Ro
     public RaceCard Short() => this with { Rows = Rows.Take(4).Concat(Rows.Skip(4).Where(r => r.Mine).Take(Rows.Take(4).Any(r => r.Mine) ? 0 : 1)).ToList() };
 
     public const string VoteTip = "Share of the vote: 100 voters, five names each (10-7-5-3-1), by the same rule that decides the award.";
-    public const string CoachTip = "No vote: it goes to the club furthest above where its roster ranks, with a nod to wins. The number is where the roster ranks and where the club is.";
+    public const string CoachTip = "No vote: it goes to the club furthest above where its roster ranks, with a nod to wins, and to a losing club only if there is no other. The number is where the roster ranks and where the club is.";
 
     /// <summary>The five races, from the race as it stands (or the season's vote).</summary>
     public static IReadOnlyList<RaceCard> From(GameSession s, AwardsRace race)
@@ -47,7 +47,8 @@ public sealed record RaceCard(string Name, string Tip, IReadOnlyList<RaceRow> Ro
         else
         {
             double top = race.Coaches.Count > 0 ? Math.Max(0.01, race.Coaches[0].Score) : 1;
-            coaches = race.Coaches.Select((x, i) => new RaceRow(i + 1, Mine(x.Team.Id) ? "You" : x.Coach.Length > 0 ? x.Coach : x.Team.FullName, null, x.Team, Math.Clamp(100 * x.Score / top, 0, 100),
+            double last = 100;   // H632 (run 556): a losing club stands below the rest however far it climbed, so its bar is no longer than the one above
+            coaches = race.Coaches.Select((x, i) => new RaceRow(i + 1, Mine(x.Team.Id) ? "You" : x.Coach.Length > 0 ? x.Coach : x.Team.FullName, null, x.Team, last = Math.Min(last, Math.Clamp(100 * x.Score / top, 0, 100)),
                 $"{Drawn.Ord(x.Expected)} → {Drawn.Ord(x.Actual)}", $"Roster ranks {Drawn.Ord(x.Expected)}, club is {Drawn.Ord(x.Actual)} at {x.Wins}-{x.Losses}", Mine(x.Team.Id))).ToList();
         }
         return new[]

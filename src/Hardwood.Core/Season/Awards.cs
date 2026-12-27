@@ -177,14 +177,15 @@ public sealed class AwardsEngine
     }
 
     /// <summary>Coach of the Year, best first: the biggest overachievement versus roster strength, with a nod to wins. There's no
-    /// vote: the first on the list wins it.</summary>
+    /// vote: the first on the list wins it. H632 (run 556): a club with a losing record comes after every club without one (a 37-45 club
+    /// "expected 29th, finished 18th" won it).</summary>
     public List<(Team Team, double Score, int Expected, int Actual)> CoachRanking()
     {
         var expected = _league.Teams.Select(t => (t, core: t.Roster.OrderByDescending(p => p.CurrentAbility).Take(8).DefaultIfEmpty().Average(p => p?.CurrentAbility ?? 0)))
             .OrderByDescending(x => x.core).Select((x, i) => (x.t, rank: i + 1)).ToDictionary(x => x.t.Id, x => x.rank);
         var actual = _standings.All().Select((r, i) => (r.Team.Id, rank: i + 1)).ToDictionary(x => x.Id, x => x.rank);
         return _league.Teams.Select(t => (t, score: (expected[t.Id] - actual[t.Id]) * 1.0 + (PaceWins(t.Id) - 41) * 0.12, expected[t.Id], actual[t.Id]))
-            .OrderByDescending(x => x.score).ToList();
+            .OrderByDescending(x => TeamWinPct(x.t.Id) >= 0.5).ThenByDescending(x => x.score).ToList();
     }
 
     /// <summary>Run 363: the same vote held on an unfinished season (the Awards race). Give it its own random stream.</summary>

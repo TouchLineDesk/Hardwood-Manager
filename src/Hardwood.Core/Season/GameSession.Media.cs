@@ -334,13 +334,14 @@ public sealed partial class GameSession
                 var vet = HumanTeam.Roster.Where(p => p.Age(Today) >= 30 && p.Hidden.Professionalism >= 13).OrderByDescending(p => p.Hidden.Professionalism).FirstOrDefault();
                 int young = HumanTeam.Roster.Count(p => p.Age(Today) <= 23);
                 if (vet == null || young == 0) return null;
+                string them = young == 1 ? "our one young player" : $"the {young} young players";   // H870 (run 556): "the 1 young player"
                 var d = Locker("mentor", $"{vet.LastName} offers to mentor",
                     Worded("mentor",
-                        $"{vet.Name} has offered to take the {young} young player{(young == 1 ? "" : "s")} under his wing: extra film, extra shooting, a word after games.",
-                        $"{vet.Name} remembers who did it for him as a rookie. He'd like to do the same for the {young} young player{(young == 1 ? "" : "s")} here.",
-                        $"{vet.Name} has been staying late with the {young} young player{(young == 1 ? "" : "s")} anyway. He asks if you'd make it a regular thing."), 0, new()
+                        $"{vet.Name} has offered to take {them} under his wing: extra film, extra shooting, a word after games.",
+                        $"{vet.Name} remembers who did it for him as a rookie. He'd like to do the same for {them}{(young == 1 ? "" : " here")}.",
+                        $"{vet.Name} has been staying late with {them} anyway. He asks if you'd make it a regular thing."), 0, new()
                     {
-                        O("Make it official", $"{vet.LastName} and the young players get a lift; spirit up for four weeks"),
+                        O("Make it official", $"{vet.LastName} and {(young == 1 ? "the young player" : "the young players")} get a lift; spirit up for four weeks"),
                         O("Not now", $"{vet.LastName} is a little disappointed"),
                     });
                 d.PlayerIds.Add(vet.Id);

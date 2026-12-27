@@ -144,11 +144,12 @@ public class Run547CallAPlayTests
                 // A call worth making is worth less with one more lately (a bad one is taken away more often, which does it no harm).
                 if (g.Total > 0) Assert.True(LiveAdvice.Play(a, b, play, man, read + 1, live.Config, false).Total < g.Total);
                 // Run 552 (H846): a man defence whose likeliest defender isn't the one named as his gets words that name nobody.
-                foreach (string why in new[] { LiveGameViewModel.PlayWhy(g, g.Guard?.LastName, "their defence", read, zone: g.Guard == null), LiveGameViewModel.PlayWhy(g, null, "their defence", read) })
+                var legs = LiveGameViewModel.Legs(live.EnergyOf(man), live.SubOutEnergy);   // run 556 (H860): "tired" only when the Sub card says so
+                foreach (string why in new[] { LiveGameViewModel.PlayWhy(g, g.Guard?.LastName, "their defence", read, legs, zone: g.Guard == null), LiveGameViewModel.PlayWhy(g, null, "their defence", read, legs) })
                 {
                 Assert.EndsWith(".", why);
                 bool good = new[] { "beats your usual one", "struggles to stop", "they struggle to stop", "they are weak", "he is good at", "works better" }.Any(x => why.Contains(x, StringComparison.OrdinalIgnoreCase));
-                bool bad = new[] { "usual shot is better", "tough on him", "they defend him well", "they are strong", "isn't his game", "works worse", "is tired", "remember", "load up" }.Any(x => why.Contains(x, StringComparison.OrdinalIgnoreCase));
+                bool bad = new[] { "usual shot is better", "tough on him", "they defend him well", "they are strong", "isn't his game", "works worse", "is tired", "is tiring", "at full energy", "remember", "load up" }.Any(x => why.Contains(x, StringComparison.OrdinalIgnoreCase));
                 if (LiveAdvice.Tag(g.Total) == AdviceTag.Good) Assert.True(good, why);
                 if (LiveAdvice.Tag(g.Total) == AdviceTag.Poor) Assert.True(bad, why);
                 Assert.Equal(g.Total, g.Shots + g.Matchup + g.Skill + g.Against + g.Legs + g.Seen, 9);

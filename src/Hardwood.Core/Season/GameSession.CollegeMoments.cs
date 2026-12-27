@@ -169,7 +169,8 @@ public sealed partial class GameSession
             ? $"Bracketology has us as a No. {seed} seed for March Madness already: these games are about the seed line and a trophy."
             : p.LastFourIn.Contains(HumanTeam.Id) ? "We're one of the last four in: a win or two this week should be enough; an early loss leaves it to the committee."
             : p.FirstFourOut.Contains(HumanTeam.Id) || p.NextFourOut.Contains(HumanTeam.Id) ? $"We're on the wrong side of the bubble ({status.ToLowerInvariant()}): a run to the final would change that, and the title takes the automatic bid."
-            : p.AutoBids.ContainsKey(HumanTeam.Id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
+            : p.AutoBids.ContainsKey(HumanTeam.Id) ? c.AtLargeHope(p, HumanTeam.Id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
+                : "We lead the conference, but the committee is unlikely to take us without the title: win the tournament, and the automatic bid is ours."
             : $"Our only way into March Madness is the automatic bid: win {Words(toWin)} games in {Words(toWin)} days.";
         var mine = games.FirstOrDefault(g => g.HomeId == HumanTeam.Id || g.AwayId == HumanTeam.Id);
         bool inField = firstRound >= 0;

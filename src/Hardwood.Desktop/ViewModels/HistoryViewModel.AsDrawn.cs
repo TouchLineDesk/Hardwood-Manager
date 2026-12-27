@@ -349,7 +349,7 @@ public sealed partial class HistoryViewModel
             ChampionsTitle = $"{shown.Profile.Name.ToUpperInvariant()} CHAMPIONS";
             ChampionsNote = shown.History.Count == 0 ? "No season finished yet: the first champions join the list when the final is played."
                 : $"Champions since {SeasonText(shown.History.Min(h => h.Season))}, the first season of this world: earlier titles aren't kept."
-                  + (mvps && shown.History.Any(h => h.Book == null) ? " MVPs are kept from v0.459.0 on." : "")
+                  + (mvps && shown.History.Any(h => h.Book == null) ? " This career's first seasons kept no MVPs." : "")
                   + (shown.History.Any(h => h.Book != null && h.Book.Mvp == null) ? " A season with too few games to vote has no MVP." : "")
                   + (mvps && anyThird ? " Third places: the banner, for the latest season." : "");
             Bars(shown.History.GroupBy(h => h.ChampionId).Select(g => (s.FindTeam(g.Key), g.Last().ChampionName, 0, g.Count())).OrderByDescending(x => x.Item4).ToList());
@@ -367,7 +367,7 @@ public sealed partial class HistoryViewModel
                     }.Where(x => x.Length > 0).DefaultIfEmpty("nobody moved"))).ToList();
                 HasMoves = true;
                 if (MoveLines.Count == 0)
-                    MoveLines = new() { "The clubs move at the end of each summer: each season's ups and downs join this list then (seasons before v0.459.0 kept only their champions)." };
+                    MoveLines = new() { "The clubs move at the end of each summer: each season's ups and downs join this list then" + (shown.History.Any(h => h.Book == null) ? " (this career's first seasons kept only their champions)." : ".") };
             }
             return;
         }
@@ -513,7 +513,7 @@ public sealed partial class HistoryViewModel
             RecordsNote = $"{league.Profile.Name} honours since your world began. Gold: your club.";
         }
         if (seasons.Count < league.History.Count)
-            RecordsNote += $" Seasons before v0.459.0 kept only their champions ({league.History.Count - seasons.Count} of {league.History.Count}).";
+            RecordsNote += $" This career's first seasons kept only their champions ({league.History.Count - seasons.Count} of {league.History.Count}).";
         RecordTiles = tiles;
         RecordsToSet = unset.Count == 0 ? "" : (tiles.Count == 0 ? $"No {league.Profile.Name} records yet: the first are set when {(league.History.Count > 0 ? "this season" : "its first season")} ends: " : "Still to be set: ") + string.Join(" · ", unset) + "."
             + (unset.Contains("Promotions") ? " Promotions and relegations are written at the end of each summer, when the clubs move." : "");
