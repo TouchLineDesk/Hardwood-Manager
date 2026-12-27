@@ -69,9 +69,11 @@ public sealed partial class RotationRow : ObservableObject
     private static readonly Avalonia.Media.IBrush Bench = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#6E7C8F"));
     public string Role => IsStarter ? "Starter" : Minutes > 0 ? "Bench" : "Out of the rotation";
 
-    [RelayCommand] private void More() => Minutes = Math.Min(MaxMinutes, Minutes + 2);
+    [RelayCommand] private void More() => Minutes = Math.Min(Most, Minutes + 2);
     /// <summary>Run 344: a player's minutes run 0–48 (the mock-up), in steps of two.</summary>
     public const double MaxMinutes = 48;
+    /// <summary>K102 (run 562): the most one man can play in a game on this page: 48, or 40 where a game is 40 minutes.</summary>
+    public double Most => Owner?.GameLength ?? MaxMinutes;
     [RelayCommand] private void Less() => Minutes = Math.Max(0, Minutes - 2);
     /// <summary>Review (run 344): an injured player's minutes can still come down to 0 (the hold asks for that); only + needs him fit.</summary>
     public bool CanLess => Healthy || Minutes > 0;
@@ -118,8 +120,8 @@ public sealed partial class RotationViewModel : PageViewModel
         "Starters by position, then the minutes each player gets.",
         "The game follows these targets and adjusts for fatigue and foul trouble.",
         "\"Suggest rotation\" fills it from the best healthy players.",
-        "Chose \"Keep automatic\" on Home? Your assistant picks before every game until you change something here.",
-        "The minutes should add up to 240 (200 for your national team: FIBA games are 40 minutes); the total under the table turns green when they do.",
+        "It starts automatic: your assistant picks before every game, and looking here changes nothing. It becomes yours when you change something or press \"Set it myself\"; \"Back to automatic\" hands it back.",
+        "The minutes should add up to five men for the whole game: 240 where a game is 48 minutes, 200 where it is 40. The total turns green when they do.",
     };
 
     public override string Title => "Rotation";
@@ -132,10 +134,16 @@ public sealed partial class RotationViewModel : PageViewModel
     /// <summary>Run 421: the pill's text ("ESP", or "ESP U23" for the U23 side).</summary>
     public string PillText => ForNation ? Shell.SidePill(Shell.ActiveTeam) : "";
     /// <summary>N1b (run 325): a FIBA game is 40 minutes, so the national team's minutes are shown out of 200. The chart keeps the
-    /// engine's 48-minute scale (it scales the targets by the rules' length), so a change is stored back at 240.</summary>
-    public double MinuteScale => ForNation ? FibaTotal / 240.0 : 1;
-    /// <summary>N1b: the minutes the five spots share in a game on this page: 200 for the national team, 240 for a club.</summary>
-    public double GameTotal => ForNation ? FibaTotal : 240;
+    /// 48-minute scale (the engine reads the targets as shares of the game), so a change is stored back at 240.
+    /// K102 (run 562): a club's too, in a 40-minute league and in college.</summary>
+    public double MinuteScale => ScaleFor(Session, Shell.ActiveTeam);
+    /// <summary>The minutes the five spots share in a game on this page: 200 where a game is 40 minutes, else 240.</summary>
+    public double GameTotal => 240 * MinuteScale;
+    /// <summary>A game's length on this page, in minutes.</summary>
+    public double GameLength => GameTotal / 5;
+    /// <summary>K102: what a chart's 48-minute targets are multiplied by to read as minutes of <paramref name="side"/>'s games.</summary>
+    public static double ScaleFor(Hardwood.Core.Season.GameSession s, Team side) =>
+        !ReferenceEquals(side, s.HumanTeam) || s.InCollege ? FibaTotal / 240 : (s.HumanLeague?.Profile.Rules ?? s.League.Rules).GameMinutes / 48.0;
     public const double FibaTotal = 200;
     /// <summary>N1b: the chart's own minutes as loaded, so a row nobody touched is stored back exactly (viewing never rounds a saved plan).</summary>
     private Dictionary<int, double> _loadedMinutes = new();
@@ -196,17 +204,14 @@ public sealed partial class RotationViewModel : PageViewModel
     {
         _loading = true;
         var team = Shell.ActiveTeam;
-        // Run 307 review: "Keep automatic" on Home's first week means the assistant picks before every game; looking at
-        // this page mustn't fix his suggestion as your rotation. The suggestion is shown and becomes yours on your first change.
-        // N1 review (run 323): the national team likewise: until you change something, the engine picks its five on the day.
-        _keepAuto = team.DepthChart == null && Working && (!ReferenceEquals(team, Session.HumanTeam)
-            || Hardwood.Core.Guide.FirstWeek.Peek(Session, AppSettings.Current.GuideProgress).Contains(Hardwood.Core.Guide.FirstWeek.RotationAuto));
+        // K102 (run 562, critic #44): with no rotation of yours the assistant picks before every game, for every coach; looking at
+        // this page mustn't fix his suggestion as your rotation (run 307 kept that only for a coach who had pressed "Keep
+        // automatic" on Home). The suggestion is shown, and becomes yours on your first change or "Set it myself".
+        _keepAuto = team.DepthChart == null && Working;
         // H397 (run 336): left automatic, the page shows the five the engine will start at the next game (the Tactics
-        // court's date); a suggestion that becomes your rotation is the whole roster's, so a man out for two days isn't
-        // benched for good (the engine replaces a hurt starter on the day).
+        // court's date).
         var chart = team.DepthChart ?? (_keepAuto ? Suggest(team, SuggestDate(Session, team)) : Suggest(team));
         _chart = chart;
-        if (Working && !_keepAuto) team.DepthChart = chart;   // H52 (run 84): never write a chart to a club you've left
 
         _loadedMinutes = new Dictionary<int, double>(chart.MinutesTargets);
         _resetTo ??= team.DepthChart == null ? null : Copy(team.DepthChart);
@@ -249,6 +254,39 @@ public sealed partial class RotationViewModel : PageViewModel
         try { Recalc(); } finally { _display = false; }
         RebuildDepth();
         Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation);
+        ModeChanged();
+    }
+
+    // ------------------------------------------------------------------ K102 (run 562): whose rotation it is
+
+    /// <summary>No rotation of yours: the assistant (the engine) picks before every game.</summary>
+    public bool Automatic => Working && Shell.ActiveTeam.DepthChart == null;
+    public bool Yours => Working && !Automatic;
+    /// <summary>Hidden out of work: there is nobody to set a rotation for.</summary>
+    public bool ShowMode => Working;
+    public string ModeTitle => Automatic ? "AUTOMATIC" : "YOUR ROTATION";
+    public string ModeLine => Automatic ? "Your assistant picks before every game, around injuries and tired legs. Change anything and it's yours."
+        : "It stays as you set it until you change it.";
+    public string ModeButton => Automatic ? "Set it myself" : "Back to automatic";
+    public string ModeTip => Automatic ? "Take the five and minutes below as your own: they stay the same from game to game until you change them"
+        : "Your assistant picks the five and the minutes before every game again";
+
+    private void ModeChanged()
+    {
+        foreach (var n in new[] { nameof(Automatic), nameof(ShowMode), nameof(Yours), nameof(ModeTitle), nameof(ModeLine), nameof(ModeButton), nameof(ModeTip) }) OnPropertyChanged(n);
+    }
+
+    /// <summary>Takes the assistant's rotation as your own, or hands yours back to him.</summary>
+    [RelayCommand]
+    public void SwitchMode()
+    {
+        if (!Working) return;
+        bool mine = Automatic;
+        Shell.ActiveTeam.DepthChart = mine ? Copy(_chart) : null;
+        Refresh();
+        Session.SaveNow();
+        Shell.RefreshHeader();
+        Status = mine ? "" : "Automatic again: your assistant picks before every game.";
     }
 
     // ------------------------------------------------------------------ run 344: the Squad page's Rotation tab
@@ -422,6 +460,7 @@ public sealed partial class RotationViewModel : PageViewModel
         Status = "";
         Recalc();
         RebuildDepth();
+        ModeChanged();
         return true;
     }
 
@@ -453,14 +492,15 @@ public sealed partial class RotationViewModel : PageViewModel
             : holds || ForNation ? $"{hurtIn.Name} is {(hurtIn.AwayWith != null ? "away" : "injured")} but still in your rotation."
             : $"{hurtIn.Name} is {(hurtIn.AwayWith != null ? "away" : "injured")}: the assistant stands someone in for him on the day.";
         RotLineBrush = hurtIn != null ? (holds || ForNation ? SquadHeaderModel.SoftRed : SquadHeaderModel.SoftAmber) : !TotalOk ? SquadHeaderModel.SoftAmber : SquadHeaderModel.SoftGreen;
-        if (!_loading && !_display) { Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation); Shell.RefreshHeader(); }   // review: the top bar's "Fix rotation first" follows
+        if (!_loading && !_display) { ModeChanged(); Header = SquadHeaderModel.Build(Shell, "Rotation", ForNation); Shell.RefreshHeader(); }   // review: the top bar's "Fix rotation first" follows
         var hurtStarters = Rows.Where(r => r.IsStarter && !r.Healthy).Select(r => r.Player.LastName).ToList();
         var starterNoMinutes = fit.Where(r => r.IsStarter && r.Minutes < Math.Round(20 * MinuteScale)).Select(r => r.Player.LastName).ToList();
         if (hurtStarters.Count > 0) Status = $"Injured starters: {string.Join(", ", hurtStarters)}. Pick fit players to start, or the engine starts someone else.";
         else if (starterNoMinutes.Count > 0) Status = $"Starters with under {Math.Round(20 * MinuteScale):0} minutes: {string.Join(", ", starterNoMinutes)}";
         else if (fit.Count(r => r.Minutes > 0) < 8) Status = "Give at least eight fit players minutes.";
         else Status = "";
-        Session.SaveNow();
+        // K102 (run 562): a save restarts the random streams, so a look at the page mustn't save either.
+        if (!_display) Session.SaveNow();
     }
 
     /// <summary>"238 of 240 minutes", the fit players' total; the minutes set for injured players are named apart.</summary>
@@ -486,12 +526,12 @@ public sealed partial class RotationViewModel : PageViewModel
                 : "The assistant's rotation is in: his starters and minutes.";
     }
 
-    /// <summary>N1b: a stored (48-minute scale) target as this page shows it: whole minutes of a FIBA game for the nation.</summary>
-    private double Shown(double stored) => ForNation ? Math.Round(stored * MinuteScale) : stored;
+    /// <summary>N1b: a stored (48-minute scale) target as this page shows it: whole minutes of a 40-minute game where that is the rule.</summary>
+    private double Shown(double stored) => MinuteScale != 1 ? Math.Round(stored * MinuteScale) : stored;
 
     /// <summary>N1b: a row's minutes back on the chart's scale; a row still showing what was loaded keeps its exact value.</summary>
     private double Stored(RotationRow r) =>
-        !ForNation ? r.Minutes
+        MinuteScale == 1 ? r.Minutes
         : _loadedMinutes.TryGetValue(r.Player.Id, out var v) && Shown(v) == r.Minutes ? v
         : r.Minutes / MinuteScale;
 

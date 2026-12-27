@@ -45,7 +45,7 @@ public sealed partial class GameSession
     private double DeniedDip(Player p) => Math.Round(Math.Clamp(8 + (p.Hidden.Ambition - p.Hidden.Loyalty) / 2.5, 5, 14) * Coach.TalkMultiplier(false));
 
     /// <summary>Whether refusing a star's bid opens his moment (none left this window, or the club is going up and he with it).</summary>
-    private bool DeniedMoveCounts => StarBidsOn && MyPromotion() == null && Fresh(DeniedTopic);
+    private bool DeniedMoveCounts => BiggerClubsCall && MyPromotion() == null && Fresh(DeniedTopic);
 
     /// <summary>The line a star bid's message ends his wish with: what your answer means to him.</summary>
     private string WantsToGoLine(Player p) => "He wants to go."

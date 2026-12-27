@@ -242,7 +242,8 @@ public sealed partial class GameSession
             WorldDigest.Clear();
             LastDigest = Today;
         }
-        Post($"{(twoWeeks ? "Last two weeks" : "This week")}: {w}-{l} ({MyRecord.Wins}-{MyRecord.Losses} {WeekRecordWhere})", body, "Game");
+        string euro = MyContinental() is { } ec ? $", {ec.Wins}-{ec.Losses} in the {ec.Name}" : "";   // K103 (run 562)
+        Post($"{(twoWeeks ? "Last two weeks" : "This week")}: {w}-{l} ({MyRecord.Wins}-{MyRecord.Losses} {WeekRecordWhere}{euro})", body, "Game");
         WeekResults.Clear();
         WeekKnocks.Clear();
         WeekRecruiting.Clear();

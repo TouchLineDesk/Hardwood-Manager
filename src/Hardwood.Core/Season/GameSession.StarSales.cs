@@ -43,6 +43,25 @@ public sealed partial class GameSession
     /// <summary>The words every star bid carries (how a reload tells one from the other bids).</summary>
     private const string StarBidMark = "a step up for him";
 
+    /// <summary>K104 (run 562, critic #44): a coach of any club below the NBA, in work: what a bigger club's bid means to the player is
+    /// told, and refusing it has a price. (The number of bids is as it was: <see cref="StarBidsOn"/> is still the US pyramid's.)</summary>
+    private bool BiggerClubsCall => Employed && !InCollege && !InNabl && League.Finance.OpenMarket && HumanLeague != null;
+
+    /// <summary>K104: a bid from a clearly bigger club, in words: his wage there, whether he wants to go, and your assistant's view. It
+    /// marks the bid, so a refusal opens the same talk a star bid's does. Empty when the buyer isn't bigger.</summary>
+    private (string Wish, string View) BiggerClubSays(IncomingBid bid, Player p, Team buyer, double myScale)
+    {
+        if (!BiggerClubsCall || ScaleOf(buyer) < myScale * StarBids.BiggerBy || p.Contract is not { } c) return ("", "");
+        bool summer = Phase == SessionPhase.Offseason;
+        bid.WageThere = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, false, floor: FloorAt(p, buyer)).Wage;
+        bid.WantsToGo = StarBids.WantsToGo(c.Salary, bid.WageThere);
+        long saved = summer ? c.Salary : (long)(c.Salary * ShareOfSeasonLeft()) / 10_000 * 10_000;
+        string? place = summer || MyRecord.Games == 0 || MyRank <= 0 ? null : $"we're {Ordinal(MyRank)} in the {HumanLeagueName}";
+        return ($" They'd pay him about {Budgets.Money(bid.WageThere)} a year (he's on {Budgets.Money(c.Salary)} with you). "
+                + (bid.WantsToGo ? WantsToGoLine(p) : "He'd listen, but he's settled here."),
+            $"\n\nYour assistant: \"Selling funds two signings at about {Budgets.Money(StarBids.EachOfTwo(bid.Fee, saved))} each, or keep him{(place == null ? " for next season" : $": {place}")}.\"");
+    }
+
     private void BidForStars(int count, int salt, bool summer)
     {
         double myScale = MySalaryScale;

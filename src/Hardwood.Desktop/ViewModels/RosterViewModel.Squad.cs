@@ -97,7 +97,7 @@ public sealed class SquadCells
         var st = (team == s.HumanTeam ? s.MyStats : s.Stats).GetValueOrDefault(p.Id);
         // The slot: from the rotation the next game will use (the Rotation tab's chart; left automatic, the assistant's five).
         int si = chart?.Starters.IndexOf(p.Id) ?? -1;
-        double target = chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0;
+        double target = (chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0) * RotationViewModel.ScaleFor(s, team);   // K102 (run 562): minutes of a game of his league
         int bi = benchOrder.ToList().IndexOf(p.Id);
         string[] spots = { "PG", "SG", "SF", "PF", "C" };
         var (slot, order, sbg, sfg, stip) = si is >= 0 and < 5 ? (spots[si], si, StartBg, StartFg, $"Starts at {spots[si]}")

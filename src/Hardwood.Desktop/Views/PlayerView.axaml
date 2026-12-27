@@ -10,7 +10,10 @@
       <Border Classes="recruitCard" Padding="11,9" Margin="0,0,10,10" ToolTip.Tip="{Binding Tip}">
         <StackPanel Spacing="3">
           <TextBlock Text="{Binding Key}" Classes="drawnHead"/>
-          <TextBlock Text="{Binding Value}" Foreground="{Binding ValueFg}" FontSize="18" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+          <!-- H869 (run 562): one word that is too wide for a narrow tile gets smaller; it broke in the middle ("Delighte / d"). -->
+          <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+            <TextBlock Text="{Binding Value}" Foreground="{Binding ValueFg}" FontSize="18" FontWeight="ExtraBold"/>
+          </Viewbox>
           <c:GoalBar Height="12" Fill="{Binding Fill}" Mark="{Binding Mark}" Bar="{Binding ValueFg}" IsVisible="{Binding HasBar}"/>
           <TextBlock Text="{Binding Note}" Foreground="{Binding NoteFg}" FontSize="11" TextWrapping="Wrap"/>
         </StackPanel>
@@ -54,7 +57,7 @@
       <Grid x:Name="PlayerBody" ColumnDefinitions="Auto,*" RowDefinitions="Auto,*">
         <c:PlayerCard x:Name="Card" Grid.RowSpan="2" Player="{Binding Player}" Team="{Binding TeamObj}" Knowledge="{Binding Knowledge}" Footer="{Binding CardFooter}" Width="220" Height="321" Margin="0,0,16,0" VerticalAlignment="Top" ToolTip.Tip="Click his card to flip it"/>
           <ItemsControl x:Name="PlayerTiles" Grid.Column="1" ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource Tile}" Margin="0,0,-10,2" VerticalAlignment="Top">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="108" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="108" MaxColumns="6" Balance="True"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           </ItemsControl>
         <StackPanel x:Name="PlayerPanes" Grid.Row="1" Grid.Column="1" Spacing="12">
           <ItemsControl x:Name="PlayerTabs" Classes="drawnTabs" ItemsSource="{Binding Tabs}" HorizontalAlignment="Left"/>
