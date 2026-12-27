@@ -279,9 +279,40 @@ public class VisualRun1Tests
                 Assert.Null(pixels.PlayerAt(new Point(1, 1)));
             }
             Assert.True(AppSettings.Load().PixelWhole);
-            page.DiscView = true; settle();
+            page.PixelView = false; settle();
             Assert.True(discs.IsVisible && !pixels.IsVisible);
         });
+    }
+
+    /// <summary>Bound both ways, the two buttons switched each other for ever and froze the page: pressed by hand here, from either start, on the Settings page and in the Filters list.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_two_choices_of_picture_work_from_either_start(bool pixels)
+    {
+        WithGame((w, page, settle, shot) =>
+        {
+            void Pair(Func<RadioButton> discs, Func<RadioButton> pixel, Func<bool> on)
+            {
+                foreach (bool to in new[] { !pixels, pixels, !pixels, pixels })
+                {
+                    var b = to ? pixel() : discs();
+                    typeof(Button).GetMethod("OnClick", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.Invoke(b, null); settle();   // as a press does it
+                    Assert.Equal((to, to, !to), (on(), pixel().IsChecked, discs().IsChecked));
+                    Assert.Equal(to, AppSettings.Current.PixelMatch);
+                }
+            }
+            var filters = Named<Button>(w, "FiltersButton"); filters.Flyout!.ShowAt(filters); settle();
+            var list = (Control)((Flyout)filters.Flyout).Content!;
+            RadioButton In(string name) => list.GetVisualDescendants().OfType<RadioButton>().First(b => b.Name == name);
+            Assert.Equal((pixels, !pixels), (In("PixelChoice").IsChecked, In("DiscChoice").IsChecked));
+            Pair(() => In("DiscChoice"), () => In("PixelChoice"), () => page.PixelView);
+            filters.Flyout.Hide(); settle();
+            var vm = (MainViewModel)w.DataContext!; vm.InLiveGame = false; vm.Navigate("Settings"); settle();
+            var settings = Assert.IsType<SettingsViewModel>(vm.CurrentPage);
+            Assert.Equal(pixels, settings.MatchPixels);
+            Pair(() => Named<RadioButton>(w, "DiscSetting"), () => Named<RadioButton>(w, "PixelSetting"), () => settings.MatchPixels);
+        }, new AppSettings { PixelMatch = pixels });
     }
 
     [AvaloniaFact]
@@ -296,7 +327,7 @@ public class VisualRun1Tests
         }
         for (int i = 0; i < 10; i++) { page.StepOneCommand.Execute(null); OnBall($"step {i}"); }
         page.PixelWhole = true; settle(); w.CaptureRenderedFrame()?.Dispose(); page.PixelWhole = false; OnBall("whole court and back");
-        page.DiscView = true; settle(); for (int i = 0; i < 40; i++) page.Play(0.25); settle(); page.PixelView = true; OnBall("discs and back");
+        page.PixelView = false; settle(); for (int i = 0; i < 40; i++) page.Play(0.25); settle(); page.PixelView = true; OnBall("discs and back");
         Assert.Null(PixelCourt.LastRenderError);
     }, new AppSettings { PixelMatch = true });
 

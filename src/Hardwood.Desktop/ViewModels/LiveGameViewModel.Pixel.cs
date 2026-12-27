@@ -9,7 +9,9 @@ public sealed partial class LiveGameViewModel
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView))] private bool _pixelView = AppSettings.Current.PixelMatch;
     partial void OnPixelViewChanged(bool value) { if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
-    public bool DiscView { get => !PixelView; set => PixelView = !value; }
+    public bool DiscView => !PixelView;
+    /// <summary>The Filters list's two buttons (one way, as on the Settings page).</summary>
+    [RelayCommand] private void ChoosePicture(string which) => PixelView = which == "pixel";
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(PixelCameraLabel))] private bool _pixelWhole = AppSettings.Current.PixelWhole;
     partial void OnPixelWholeChanged(bool value) { if (AppSettings.Current.PixelWhole == value) return; AppSettings.Current.PixelWhole = value; AppSettings.Current.Save(); }
