@@ -122,9 +122,21 @@ public sealed class EngineConfig
     /// College keeps <see cref="CollegeReboundSharePower"/>.</summary>
     public double ReboundSharePower { get; set; } = 1.5;
     public double CollegeReboundSharePower { get; set; } = 2.0;
-    public double BlockRateRim { get; set; } = 0.26;
-    public double BlockRateMid { get; set; } = 0.06;
-    public double BlockSkillBeta { get; set; } = 0.012;
+    /// <summary>D98 (run 561): the share of missed, unfouled shots at the rim and from mid-range that are blocked by five men who weigh 1
+    /// each (a Block rating of 10). Blocks are only ever drawn on a miss, so they never move a field-goal percentage. Were 0.26 and
+    /// 0.06: 3.4-3.5 blocks a team (real 2025-26: 4.8), nearly all by the bigs; now about 4.8.</summary>
+    public double BlockRateRim { get; set; } = 0.37;
+    public double BlockRateMid { get; set; } = 0.095;
+    /// <summary>D98 (run 561): how much of the five's summed weight reaches the team's total. Kept low on purpose: a made-up man's Block
+    /// rating runs about a third above a real one's of his level, so at 0.35 the NBA went from 4.8 blocks a team to 5.9 in five
+    /// seasons as they came in, and at 1 the leagues abroad block 6 to 7. At 1 the real players fit a little better (r .97, not .94).</summary>
+    public double BlockTeamSlope { get; set; } = 0.15;
+    /// <summary>D98 (run 561): a man's weight is (his Block rating / 10) to this power. <c>RealPlayers.BlockCurve</c> is close to its
+    /// inverse (1 / 0.55 = 1.8); a little steeper, so centres stay where they were beside guards who now block too.</summary>
+    public const double BlockRatingPower = 2.2;
+    /// <summary>D98 (run 561): both rates times this in college and in the 40-minute game abroad, so the engine blocks about the 3.3 a team
+    /// a game that a quick result does (<c>QuickSim</c>).</summary>
+    public const double CollegeBlockScale = 0.90, FortyMinuteBlockScale = 0.75;
     /// <summary>H94 (run 109): how much likelier the man on the ball is than a helper to be the blocker (rim, mid-range).</summary>
     public double BlockOnBallRim { get; set; } = 1.5;
     public double BlockOnBallMid { get; set; } = 3.0;
@@ -459,6 +471,7 @@ public sealed class EngineConfig
         c.ZoneBaseLogit = baseLogit; c.ZoneBaseWeight = baseWeight;
         if (outsideNba) { c.ShotSkillKnee = 99; c.ShotSkillAboveKnee = 1.0; if (!college) c.UsageSharpness = FortyMinuteUsageSharpness; }
         if (outsideNba) (c.StealRatingPower, c.StealGamblePower, c.StealRepeatDecay) = OutsideNbaStealWeights;   // H609 (run 465)
+        if (outsideNba) { double k = college ? CollegeBlockScale : FortyMinuteBlockScale; c.BlockRateRim *= k; c.BlockRateMid *= k; }   // D98 (run 561)
         if (rules.ShotLogitShift != 0) c.ZoneBaseLogit = baseLogit.Select(x => x + rules.ShotLogitShift).ToArray();
         // K11 (run 134): the college profile. Threes are zones 3 and 4 (corner, above the break).
         if (rules.ThreeLogitShift != 0) c.ZoneBaseLogit = c.ZoneBaseLogit.Select((x, z) => z >= 3 ? x + rules.ThreeLogitShift : x).ToArray();

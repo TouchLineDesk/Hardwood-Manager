@@ -49,13 +49,11 @@ public sealed class GameSimulator
         return Math.Max(m, floor);
     }
 
-    /// <summary>H94 (run 109): how likely a defender is to be the one who blocks a shot near the basket: his Block rating
-    /// (curved, so a 20 stands out), his position (QuickSim's C 2.6, PF 1.8, SF 0.9, guards 0.5) and his height.</summary>
-    public static double BlockWeight(Player p) =>
-        Math.Pow(Math.Max(1, p.Attributes[Attr.Block]) / 10.0, 2)
-        * (p.PrimaryPosition switch { Position.C => 2.6, Position.PF => 1.8, Position.SF => 0.9, _ => 0.5 })
-        * Math.Clamp(1 + (p.HeightCm - 203) / 15.0, 0.4, 2.5);
-
+    /// <summary>H94 (run 109): how likely a defender is to be the one who blocks a shot inside the arc. D98 (run 561, Danny: guards and wings
+    /// block shots): his Block rating alone, a little steeper than the curve the real ratings were set from (<c>RealPlayers.ShapeFromRates</c>). It was also
+    /// multiplied by his position (a centre 5.2 times a guard) and his height, which the rating already holds, so guards blocked
+    /// 0.05 a 36 minutes (really 0.44) and small forwards 0.2 (0.6). A rating of 10 weighs 1.</summary>
+    public static double BlockWeight(Player p) => Math.Pow(Math.Max(1, p.Attributes[Attr.Block]) / 10.0, EngineConfig.BlockRatingPower);
 
     /// <summary>How readily a player shoots before the system tilt and fatigue (his attributes and tendencies). H453 (run 402): shot creation leads (weight
     /// <see cref="EngineConfig.ShotCreationUsageWeight"/>, was 1.2): measured against real shots per 36 it is the one rating that
@@ -1457,21 +1455,20 @@ public sealed class GameSimulator
             if (!made && !zone.IsThree() && !fouled)
             {
                 // H94 (run 109): most blocks come from the help, not the man guarding the shooter, so any of the five can
-                // block, weighted by his Block rating, size and position (QuickSim's weights), the man on the ball a little
-                // more (much more on a mid-range pull-up). The chance follows the likely blocker's rating. One draw, in the
-                // same place as before, so the random stream and every score are unchanged; only blocks (and what reads them) move.
+                // block, weighted by his Block rating (D98: no longer by size and position too), the man on the ball a little
+                // more (much more on a mid-range pull-up). D98 (run 561): the chance follows what the five add up to, so guards'
+                // blocks come on top of the centre's. One draw, always taken.
                 var pool = def.OnCourt;
                 Span<double> w = stackalloc double[pool.Length];
-                double sum = 0, rating = 0;
+                double sum = 0;
                 for (int i = 0; i < pool.Length; i++)
                 {
                     var p = pool[i];
                     w[i] = BlockWeight(p) * (p == defender ? (zone == ShotZone.Rim ? _cfg.BlockOnBallRim : _cfg.BlockOnBallMid) : 1);
-                    sum += w[i]; rating += w[i] * p.Attributes[Attr.Block];
+                    sum += w[i];
                 }
-                rating = sum > 0 ? rating / sum : defender.Attributes[Attr.Block];
                 double blockRate = (zone == ShotZone.Rim ? _cfg.BlockRateRim : _cfg.BlockRateMid)
-                                   * (1 + _cfg.BlockSkillBeta * (rating - 11) * 5);
+                                   * Math.Pow(sum / pool.Length, _cfg.BlockTeamSlope);
                 double u = _rng.NextDouble();
                 if (u < blockRate)
                 {

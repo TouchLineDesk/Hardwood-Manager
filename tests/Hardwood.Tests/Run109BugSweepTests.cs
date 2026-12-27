@@ -35,8 +35,10 @@ public class Run109BugSweepTests
         double centre = GameSimulator.BlockWeight(Make(Position.C, 211, 15));
         double guard = GameSimulator.BlockWeight(Make(Position.PG, 188, 12));
         _out.WriteLine($"big {big:F2}, centre {centre:F2}, guard {guard:F2}");
-        Assert.True(big > 2 * centre, "a 224 cm, 20-block centre stands out among centres");
-        Assert.True(centre > 6 * guard, "a centre is far likelier than a guard to be the blocker");
+        // D98 (run 561): his rating alone, no longer his position and height on top (2 and 6 times before: guards blocked nothing).
+        Assert.True(big > 1.5 * centre, "a 20-block centre stands out among centres");
+        Assert.True(centre > 1.4 * guard, "a centre is likelier than a guard to be the blocker");
+        Assert.Equal(GameSimulator.BlockWeight(Make(Position.PG, 188, 12)), GameSimulator.BlockWeight(Make(Position.C, 211, 12)), 9);
     }
 
     [Fact]
@@ -67,12 +69,11 @@ public class Run109BugSweepTests
         foreach (var (p, t) in top) _out.WriteLine($"{p.Name} {p.PrimaryPosition} {p.HeightCm} blk {p.Attributes[Attr.Block]}: {(double)t.b / t.g:F2}");
         double perTeam = (double)teamBlocks / teamGames;
         _out.WriteLine($"{perTeam:F2} blocks a team a game");
-        // Run 551 (H730): 4.0 → 3.2. The NBA has about 4.8. Centres' blocks are now their real ones (they made up the total by
-        // blocking half as many again); BlockWeight's position and height factors leave guards and wings almost none. Raise this
-        // back to 4.0 when the engine shares blocks more widely. The audit's own row stays LOW until then.
-        Assert.InRange(perTeam, 3.2, 6.5);
+        // D98 (run 561): guards and wings block shots, so the bound run 551 dropped to 3.2 is back at 4.0 (the NBA has about 4.8).
+        Assert.InRange(perTeam, 4.0, 6.5);
         Assert.All(top, kv => Assert.True(kv.Key.PrimaryPosition is Position.C or Position.PF, $"{kv.Key.Name} ({kv.Key.PrimaryPosition}) in the top 5"));
-        Assert.True((double)top[0].Value.b / top[0].Value.g >= 2.8, "the leader blocks about 3 a game or more");
+        // (2.8 before run 561. The leader is at 3.0-3.5 over a season on seeds 31, 77 and 2026; this is about 20 games a man.)
+        Assert.True((double)top[0].Value.b / top[0].Value.g >= 2.2, "the leader blocks well over 2 a game");
     }
 
     [Fact]

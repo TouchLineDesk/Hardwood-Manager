@@ -86,7 +86,8 @@ public static class QuickSim
         int teamBlk = Math.Max(0, (int)Math.Round(side.NextGaussian(long48 ? 4.9 : 3.3, 1.8)));
         int teamTpa = Math.Max(0, (int)Math.Round(side.NextGaussian(points * (long48 ? 0.36 : college ? 0.315 : 0.34), 4))); // K11: college about 22-23 threes tried a game
         var stl = Share(teamStl, rotation.Select((p, i) => mins[i] * (0.5 + p.Attributes[Attr.Steal] / 10.0) * (0.6 + p.Tendencies.GambleSteals / 75.0)).ToArray());
-        var blk = Share(teamBlk, rotation.Select((p, i) => mins[i] * Math.Pow(p.Attributes[Attr.Block] / 10.0, 1.3) * (p.PrimaryPosition switch { Position.C => 2.6, Position.PF => 1.8, Position.SF => 0.9, _ => 0.5 })).ToArray());
+        // D98 (run 561): the engine's own weights, so guards and wings block shots in a quick result too (the side stream's draws are the same).
+        var blk = Share(teamBlk, rotation.Select((p, i) => mins[i] * Engine.GameSimulator.BlockWeight(p)).ToArray());
         var tpa = Share(teamTpa, rotation.Select((p, i) => pts[i] * (0.03 + p.Tendencies.ThreePointRate / 100.0) * (0.4 + p.Attributes[Attr.ThreePoint] / 10.0)).ToArray());
         for (int i = 0; i < rotation.Count; i++)
         {

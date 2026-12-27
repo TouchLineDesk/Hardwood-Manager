@@ -640,6 +640,9 @@ public sealed class Choreography
 /// </summary>
 public static class PossessionChoreographer
 {
+    /// <summary>Run 561: how long before the shot a man may leave his own to come and block it (seconds).</summary>
+    public const double BlockComes = 2.4;
+
     public const double RimRight = 88.75, RimLeft = 5.25;
     /// <summary>Where substitutes walk on from: the scorer's table at midcourt.</summary>
     public static readonly Spot ScorersTable = new(47, 50.5);
@@ -755,7 +758,15 @@ public static class PossessionChoreographer
             five.Select(m => new Spot((at(m).X - bx) * o, at(m).Y)).ToList(), five.Select(RoleAt).ToList(),
             from - offBase, to - offBase, assister < 0 ? -1 : assister - offBase, e, a, b, threes, system == OffensiveSystem.Motion ? 1 : 0);
         string action = "";
-        int bringer = input.How == PossessionStart.AfterStop && input.BallWith is { } bw0 && Slot(bw0) is var bs0 && bs0 / 5 == offBase / 5 && bs0 >= 0 ? bs0 : offBase;
+        // K25 (run 174): after a rebound or a steal, the man who has the ball (the outlet's target, the stealer) pushes it. Run 561: if he went off
+        // in the same trip, the man nearest the ball has it (it flew 25 ft in a quarter of a second to the point guard).
+        int bringer = offBase;
+        if (input.How == PossessionStart.AfterStop && input.BallWith is { } bw)
+        {
+            if (Slot(bw) is var bs && bs >= offBase && bs < offBase + 5) bringer = bs;
+            else if (!input.Timeout && input.DeadBallAt is { } lies && input.Start is { } stood)
+                bringer = five.OrderBy(m => stood.TryGetValue(players[m], out var at) ? at.DistanceTo(lies) : double.MaxValue).ThenBy(m => m).First();
+        }
         if (firstBall != null)
         {
             // (The time it will have, and about where the five will be, once the ball is up the floor.)
@@ -1040,9 +1051,7 @@ public static class PossessionChoreographer
         if (ev.Count == 0) D = Math.Max(0, input.StartClock - input.EndClock);
         c.ClockPoints.Add((0, input.StartClock));
         double t = 0;
-        int handler = offBase;   // the point guard brings it up
-        // K25 (run 174): after a rebound or a steal, the man who has the ball (the outlet's target, the stealer) pushes it.
-        if (input.How == PossessionStart.AfterStop && input.BallWith is { } bw && Slot(bw) is var bs && bs >= offBase && bs < offBase + 5) handler = bs;
+        int handler = bringer;   // the point guard brings it up, or after a stop the man who has it
 
         // 0. A substitution at the dead ball: those coming off walk to the scorer's table, those coming on walk out
         // (the clock is stopped).
@@ -1541,7 +1550,29 @@ public static class PossessionChoreographer
                         if (e.Blocked)
                         {
                             int bl = Slot(e.Other);
-                            if (bl >= 0) Go(bl, t - 0.8, t + 0.2, Spot.Lerp(cur[target], rim, 0.15));
+                            if (bl >= 0)
+                            {
+                                // Run 561 (D98): guards and wings block shots now, often from the help side. He leaves his man early enough to be at the
+                                // ball as it is let go (he had one second, whatever the distance, and half of them were still on their way).
+                                var at = Spot.Lerp(cur[target], rim, 0.15);
+                                c.Bake();
+                                int his = bl >= defBase && bl < defBase + 5 && !Engine.Tactics.IsZone(scheme) ? offBase + guard[bl - defBase] : bl;
+                                double leaves = t - 0.8;
+                                while (leaves > t - BlockComes && Motion.TimeFor(c.PositionOf(his, leaves), at) > t + 0.2 - leaves) leaves -= 0.1;
+                                c.Unbake();
+                                leaves = Math.Max(0, leaves);
+                                if (cur[bl].DistanceTo(at) > 4)
+                                {
+                                    // Whatever else he was sent to do in that time (a rotation, a closeout) he drops: this is where he was.
+                                    var k = c.Tracks[bl];
+                                    int keep = Math.Max(1, k.FindIndex(x => x.T > leaves) is var n && n < 0 ? k.Count : n);
+                                    k.RemoveRange(keep, k.Count - keep);
+                                    c.HardKeys.RemoveWhere(h => h.Slot == bl && h.Key >= keep);
+                                    c.ChopKeys.RemoveWhere(h => h.Slot == bl && h.Key >= keep);
+                                    locks.RemoveAll(l => l.Slot == bl && l.From > leaves);
+                                }
+                                Sprint(bl, leaves, t + 0.2, at);
+                            }
                             var deflect = Spot.Lerp(cur[target], rim, 0.3) with { Y = cur[target].Y + (cur[target].Y < 25 ? -4 : 4) };
                             c.Ball.Add(new BallSegment(t, t + 0.3, BallMode.Shot, target, -1, default, Spot.Lerp(cur[target], rim, 0.15), 1.5));
                             c.Ball.Add(new BallSegment(t + 0.3, t + 0.9, BallMode.Loose, -1, -1, Spot.Lerp(cur[target], rim, 0.15), deflect.Clamp(), 0.8));
@@ -1651,7 +1682,8 @@ public static class PossessionChoreographer
                     // here from the release to the rebound in hand (after a free throw: from when it comes off the rim).
                     // K93 (run 539): when it runs out on the way, it does so at its own rate, and the horn comes before the ball is down.
                     bool expired = evClock <= 0.01 && releaseAt is { } let && let + clockNow < t + ReboundTime && EndsThePeriod(ev, i);
-                    if (run > 0.01)
+                    // (Run 561: with a hundredth of a second left too. The clock stood at 0.01 until the rebound was down, and the horn with it.)
+                    if (run > 0.01 || expired && run > 0)
                     {
                         if (releaseAt == null) c.ClockPoints.Add((t, clockNow));
                         c.ClockPoints.Add((Math.Max(expired ? releaseAt!.Value + clockNow : t + ReboundTime, c.ClockPoints[^1].T + 0.01), evClock));

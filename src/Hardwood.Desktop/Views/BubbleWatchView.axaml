@@ -46,7 +46,7 @@
         <Border x:Name="BwBanner" Canvas.Left="48" Canvas.Top="112" Width="1184" Height="48" CornerRadius="8" Background="{Binding BannerBg}" Padding="20,0" IsVisible="{Binding HasBanner}">
           <StackPanel Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
             <TextBlock Text="{Binding BannerTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="22" LetterSpacing="2" Foreground="#1A0606" VerticalAlignment="Center"/>
-            <TextBlock x:Name="BwBannerText" Text="{Binding BannerText}" FontSize="15" FontWeight="Bold" Foreground="#1A0606" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="980"
+            <TextBlock x:Name="BwBannerText" Text="{Binding BannerText}" FontSize="15" FontWeight="Bold" Foreground="#1A0606" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" LineHeight="19" TextTrimming="CharacterEllipsis" MaxWidth="930"
                        ToolTip.Tip="{Binding BannerText}"/>
           </StackPanel>
         </Border>
