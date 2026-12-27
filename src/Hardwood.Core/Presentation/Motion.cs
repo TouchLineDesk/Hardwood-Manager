@@ -86,7 +86,7 @@ public static class Motion
     public static Spot[][] Run10(IReadOnlyList<List<(double T, Spot P)>> tracks, IReadOnlySet<(int Slot, int Key)> hard, IReadOnlyList<double> top, double end,
         IReadOnlyList<(double X, double Y)>? start = null, IReadOnlySet<(int Slot, int Key)>? follow = null, IReadOnlySet<(int Slot, int Key)>? chop = null,
         IReadOnlySet<(int Slot, int Key)>? carry = null, IReadOnlyDictionary<(int Slot, int Key), double>? caps = null,
-        IReadOnlyDictionary<(int Slot, int Key), double>? quick = null)
+        IReadOnlyDictionary<(int Slot, int Key), double>? quick = null, int yields = -1)
     {
         int n = tracks.Count;
         int samples = (int)Math.Ceiling(end / Step) + 1;
@@ -111,6 +111,11 @@ public static class Motion
         // first, then anyone else, and last a defender following his guarding target (he slides round a man, he doesn't
         // wall him off).
         var priority = new int[n];
+        // Run 555: what a key says of him (hard, followed, chopped, carried, its own pace and first step) is looked up when he turns to it, not at every
+        // step: the lookups were most of a trip's drawing time.
+        var on = new int[n]; Array.Fill(on, -1);
+        var hardOn = new bool[n]; var followOn = new bool[n]; var chopOn = new bool[n]; var carryOn = new bool[n];
+        var capOn = new double[n]; var quickOn = new double[n];   // NaN: none
         for (int s = 0; s < samples; s++)
         {
             double t = s * Step;
@@ -126,11 +131,17 @@ public static class Motion
                 var target = keys[k].P;
                 double dx = target.X - pos[i].X, dy = target.Y - pos[i].Y;
                 double d = Math.Sqrt(dx * dx + dy * dy);
-                bool isHard = hard.Contains((i, k));
+                if (on[i] != k)
+                {
+                    on[i] = k; hardOn[i] = hard.Contains((i, k)); followOn[i] = follow != null && follow.Contains((i, k)); chopOn[i] = chop != null && chop.Contains((i, k));
+                    carryOn[i] = carry != null && carry.Contains((i, k));
+                    capOn[i] = caps != null && caps.TryGetValue((i, k), out var c0) ? c0 : double.NaN; quickOn[i] = quick != null && quick.TryGetValue((i, k), out var q0) ? q0 : double.NaN;
+                }
+                bool isHard = hardOn[i];
                 double cap = isHard ? Math.Max(top[i], HardRun) : top[i];
                 // Run 379 (#1677): a key may carry its own pace (the walk-up, the push, a lane in transition), scaled by
                 // how tired he is like his half-court pace (top / Run), never past a sprint.
-                if (caps != null && caps.TryGetValue((i, k), out var kc)) cap = Math.Min(Sprint, kc * Math.Min(1, top[i] / Run));
+                if (!double.IsNaN(capOn[i])) cap = Math.Min(Sprint, capOn[i] * Math.Min(1, top[i] / Run));
                 double left = keys[k].T - t;
                 // He aims to be there a little early (a key the play needs: well early, then he waits on it).
                 double want = left > Step ? Math.Min(cap, isHard ? d / left * 1.5 + 3 : d / left * 1.2) : cap;
@@ -138,7 +149,7 @@ public static class Motion
                 bool through = k + 1 < keys.Count && keys[k + 1].T - keys[k].T < Through && keys[k + 1].P.DistanceTo(target) > 0.5;
                 // Run 292 (B3, the push): a key he carries on from (the outlet's catch, the steal) is met on time, not
                 // early, and in its last 2.5 ft he already heads for the next one: he is running as the ball arrives.
-                if (carry != null && k + 1 < keys.Count && carry.Contains((i, k)))
+                if (carryOn[i] && k + 1 < keys.Count)
                 {
                     through = true;
                     if (left > Step) want = Math.Min(cap, d / left * 1.1 + 1);
@@ -150,11 +161,12 @@ public static class Motion
                     }
                 }
                 // Run 291 (B2): a guarding target redrawn every 0.1 s is a moving point he follows, not a spot to stop on.
-                bool follows = follow != null && follow.Contains((i, k)) && k + 1 < keys.Count && keys[k + 1].T - keys[k].T <= FollowGap;
+                bool follows = followOn[i] && k + 1 < keys.Count && keys[k + 1].T - keys[k].T <= FollowGap;
                 if (follows) { through = true; cap = Math.Max(cap, FollowRun * Math.Min(1, top[i] / Run)); }
-                priority[i] = isHard ? 2 : follows ? 0 : 1;
+                // Run 555: and of two such men the defender (the side `yields`, 0 or 5) gives way: the driver was held off the rim by the help.
+                priority[i] = isHard ? yields >= 0 && i / 5 == yields / 5 ? 1 : 2 : follows ? 0 : 1;
                 // Run 291 (B2): a closeout's last 6 ft are a chop: he brakes into it and comes in on short steps.
-                if (chop != null && chop.Contains((i, k))) want = Math.Min(want, ChopSpeed(d));
+                if (chopOn[i]) want = Math.Min(want, ChopSpeed(d));
                 // Run 290 (B1): off the ball he brakes on a curve he can hold (it assumed 28 ft/s² while the turn rate allowed
                 // 16, so he came in too fast and was stopped dead on the spot), and eases the last foot onto it. A key the play needs
                 // (a closeout, the shooter's spot) keeps the late, hard stop: he gets there on time.
@@ -178,7 +190,7 @@ public static class Motion
                 double ax = wx - vx[i], ay = wy - vy[i];
                 double a = Math.Sqrt(ax * ax + ay * ay), lim = (isHard ? HardAccel : Accel) * Step;
                 // Run 553 (MV1): his own first step. He can always stop harder than he starts, enough to hold the braking curve above.
-                if (quick != null && quick.TryGetValue((i, k), out var qa)) lim = (ax * vx[i] + ay * vy[i] < 0 ? Math.Max(qa, Brake * 1.15) : qa) * Step;
+                if (quickOn[i] is var qa && !double.IsNaN(qa)) lim = (ax * vx[i] + ay * vy[i] < 0 ? Math.Max(qa, Brake * 1.15) : qa) * Step;
                 if (a > lim) { ax *= lim / a; ay *= lim / a; }
                 vx[i] += ax; vy[i] += ay;
                 double mx = vx[i] * Step, my = vy[i] * Step;
@@ -191,15 +203,16 @@ public static class Motion
                 for (int j = i + 1; j < n; j++)
                 {
                     double dx = pos[j].X - pos[i].X, dy = pos[j].Y - pos[i].Y;
-                    double d = Math.Sqrt(dx * dx + dy * dy);
-                    double gap = GapOf(i, j);
-                    if (d >= gap) continue;
+                    double gap = GapOf(i, j), d2 = dx * dx + dy * dy;
+                    if (d2 >= gap * gap) continue;
+                    double d = Math.Sqrt(d2);
                     if (d < 1e-6) { dx = j < 5 == i < 5 ? 0 : 1; dy = j < 5 == i < 5 ? 1 : 0; d = 1; }
                     double push = Math.Min((gap - Math.Max(d, 1e-6)) * 0.5, Run * Step * 0.5);
                     double ux = dx / Math.Max(d, 1e-6), uy = dy / Math.Max(d, 1e-6);
                     // Run 304 (note A): with defenders now standing on their men, a man running for his spot was held off it
                     // by the man guarding him (a stall of a second): the one with less right of way gives way.
-                    double pi = priority[i] == priority[j] ? push : priority[i] > priority[j] ? 0.5 * push : 1.5 * push, pj = 2 * push - pi;
+                    // Run 555: a man running for a key the play needs isn't moved at all by the side that yields (the shooter was leant off his spot).
+                    double pi = yields >= 0 && i / 5 != j / 5 && Math.Max(priority[i], priority[j]) == 2 ? priority[i] == 2 ? 0 : 2 * push : priority[i] == priority[j] ? push : priority[i] > priority[j] ? 0.5 * push : 1.5 * push, pj = 2 * push - pi;
                     pos[i] = Floor(new Spot(pos[i].X - ux * pi, pos[i].Y - uy * pi));
                     pos[j] = Floor(new Spot(pos[j].X + ux * pj, pos[j].Y + uy * pj));
                 }
@@ -233,16 +246,16 @@ public static class Motion
         {
             var corr = new Spot[n][];
             for (int i = 0; i < n; i++) corr[i] = new Spot[samples];
-            bool any = false;
+            bool any = false; var moved = new bool[n];
             for (int s = 1; s < samples; s++)
                 for (int i = 0; i < n; i++)
                     for (int j = i + 1; j < n; j++)
                     {
                         double dx = paths[j][s].X - paths[i][s].X, dy = paths[j][s].Y - paths[i][s].Y;
-                        double d = Math.Sqrt(dx * dx + dy * dy);
-                        double gap = GapOf(i, j);
-                        if (d >= gap) continue;
-                        any = true;
+                        double gap = GapOf(i, j), d2 = dx * dx + dy * dy;
+                        if (d2 >= gap * gap) continue;
+                        double d = Math.Sqrt(d2);
+                        any = moved[i] = moved[j] = true;
                         if (d < 1e-6) { dx = j < 5 == i < 5 ? 0 : 1; dy = j < 5 == i < 5 ? 1 : 0; d = 1; }
                         double push = (gap - Math.Max(d, 1e-6)) * 0.5;
                         double ux = dx / Math.Max(d, 1e-6) * push, uy = dy / Math.Max(d, 1e-6) * push;
@@ -252,6 +265,7 @@ public static class Motion
             if (!any) break;
             for (int i = 0; i < n; i++)
             {
+                if (!moved[i]) continue;   // nobody touched him: nothing to correct
                 var sm = Smoothed(corr[i], SpacingSmooth);
                 for (int s = 1; s < samples; s++)
                 {
@@ -272,8 +286,17 @@ public static class Motion
         if (len < 3 || h < 1) return p;
         var o = new Spot[len];
         o[0] = p[0];
+        double all = (h + 1.0) * (h + 1);
         for (int s = 1; s < len; s++)
         {
+            if (s >= h && s + h < len)
+            {
+                // (The usual case, away from both ends.)
+                double sx = 0, sy = 0;
+                for (int k = -h; k <= h; k++) { double wk = h + 1 - Math.Abs(k); sx += p[s + k].X * wk; sy += p[s + k].Y * wk; }
+                o[s] = new Spot(sx / all, sy / all);
+                continue;
+            }
             double x = 0, y = 0, w = 0;
             for (int k = -h; k <= h; k++)
             {

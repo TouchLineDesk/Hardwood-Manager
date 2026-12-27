@@ -42,9 +42,6 @@ public class Run553DriveKickTests
         int seen = 0;
         foreach (var c in Trips(3, 7))
         {
-            // A second chance after the play still draws (MV2).
-            if (c.Input.Events.Any(e => e.Kind == PlayKind.OffensiveRebound)) continue;
-            Assert.Equal(0, c.Dice);
             seen++;
             var again = PossessionChoreographer.Build(c.Input);
             for (int i = 0; i < 10; i++) Assert.Equal(c.Paths![i], again.Paths![i]);

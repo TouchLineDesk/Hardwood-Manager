@@ -96,14 +96,14 @@ public class Run285DefenceMovementTests
     public void A_drive_brings_the_help_to_the_rim(DefensiveScheme scheme)
     {
         int helped = 0;
-        for (int i = 0; i < 8; i++)
+        for (int i = 0; i < 24; i++)   // run 555: the call depends on the trip (some are post-ups), so more of them
         {
             var c = PossessionChoreographer.Build(Input(scheme, index: i, zone: ShotZone.Rim, assisted: false, system: OffensiveSystem.Isolation));
             if (!c.Actions.Any(x => x.Tag == "drive")) continue;
             var help = Assert.Single(c.Actions, x => x.Tag == "help");
             var shot = c.Ball.First(b => b.Mode == BallMode.Shot);
             Assert.True(c.PositionOf(help.Slot, shot.T0).DistanceTo(Rim) <= 7, $"the help is {c.PositionOf(help.Slot, shot.T0).DistanceTo(Rim):0.0} ft from the rim");
-            Assert.True(c.PositionOf(help.Slot, shot.T0).DistanceTo(c.PositionOf(shot.Holder, shot.T0)) >= 2.0, "not on top of the driver");
+            Assert.True(c.PositionOf(help.Slot, shot.T0).DistanceTo(c.PositionOf(shot.Holder, shot.T0)) >= Motion.OppGap - 0.05, $"{c.PositionOf(help.Slot, shot.T0).DistanceTo(c.PositionOf(shot.Holder, shot.T0)):0.00} ft: not on top of the driver");
             if (scheme == DefensiveScheme.Man) Assert.Contains(c.Actions, x => x.Tag == "rotate");
             helped++;
         }
@@ -145,9 +145,9 @@ public class Run285DefenceMovementTests
     private static Spot[] Shape(DefensiveScheme scheme, double ballY)
     {
         // Build a possession and read the defence where the ball is on the requested side, mid-set.
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < 160; i++)
         {
-            var c = PossessionChoreographer.Build(Input(scheme, index: i));
+            var c = PossessionChoreographer.Build(Input(scheme, index: i, assisted: i % 4 < 2));   // run 555: his own shots too, so the ball gets to both sides
             var held = c.Ball.Where(b => b.Mode == BallMode.Held && b.Holder is >= 0 and < 5 && b.T1 - b.T0 > 1.2).ToList();
             foreach (var b in held)
             {

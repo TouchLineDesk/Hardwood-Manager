@@ -150,7 +150,8 @@ public class Run203CollegePolishTests
         // Down six with five minutes left, or level late: the set is still run.
         var early = PossessionChoreographer.Build(Input(300, 280, 60, 66));
         Assert.False(early.Hurried);
-        Assert.Contains(early.Lines, x => x.Text.Contains("clear out"));
+        Assert.NotNull(early.SetAction);   // run 555: whichever play is called (an isolation side doesn't clear out every trip)
+        Assert.Null(late.SetAction);
         Assert.False(PossessionChoreographer.Build(Input(40, 25, 66, 66)).Hurried);
     }
 

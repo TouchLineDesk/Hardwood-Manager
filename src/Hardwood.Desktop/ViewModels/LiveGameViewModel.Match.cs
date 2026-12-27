@@ -258,6 +258,8 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>K25: who had the ball as the last possession ended.</summary>
     private Player? _ballWith;
+    /// <summary>Run 555: the plays each side has run on the court so far, so the next one called isn't the last one again.</summary>
+    private readonly List<RanPlay> _homeRan = new(), _awayRan = new();
 
     /// <summary>K25 (run 174): what this game means, for the result call: the March round and seeds, the Top 25 ranks and
     /// the rivalry (college only).</summary>
@@ -326,6 +328,7 @@ public sealed partial class LiveGameViewModel
             Notes = notes ?? Array.Empty<string>(),
             Calls = calls ?? Array.Empty<string>(),
             BallWith = _ballWith, AfterSteal = _afterSteal,   // run 379
+            HomeRan = _homeRan.ToList(), AwayRan = _awayRan.ToList(),   // run 555
             Neutral = NeutralFloor,   // K61 C (run 440): no home crowd
             StartVelocity = _velocities,
             // Run 237: the most the home side trailed by before this possession (the crowd goes quiet once a game).
@@ -470,6 +473,7 @@ public sealed partial class LiveGameViewModel
         if (_script == null) return;
         _spots = _script.FinalSpots();
         _velocities = _script.FinalVelocities();
+        if (_script.Ran is { } ran) (_script.HomeOffense ? _homeRan : _awayRan).Add(ran);   // run 555
         _ballWith = _script.EndHolder; _afterSteal = _script.EndedOnSteal;
         _nextStart = _script.Next;
         _deadAt = _script.Length > 0 ? _script.Sample(_script.Length).Ball : null;   // run 414 (review): where the ball went dead

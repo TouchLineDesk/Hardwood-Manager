@@ -42,6 +42,15 @@ public static class DriveKickProbe
         return to - from >= 1 ? (from, to) : null;
     }
 
+    /// <summary>Run 555 (MV2): the same for any half-court set.</summary>
+    public static (double From, double To)? SetWindow(Choreography c)
+    {
+        if (c.SetAction == null) return null;
+        double from = c.Actions.First(a => a.Tag == c.SetAction).T;
+        double to = c.Flashes.Where(f => f.Kind == FlashKind.Shot).Select(f => f.T).Concat(c.Moments.Select(m => m.T)).DefaultIfEmpty(c.Length).Min();
+        return to - from >= 1 ? (from, to) : null;
+    }
+
     /// <summary>Plays a game the way the live page does, one trip at a time.</summary>
     public static GameResult Play(Team h, Team a, Rules rules, ulong seed, Action<Choreography> each, OffensiveSystem? system = null)
     {
@@ -51,6 +60,7 @@ public static class DriveKickProbe
         Dictionary<Player, (double X, double Y)>? vel = null;
         var next = PossessionStart.PeriodStart;
         Player? ballWith = null; bool steal = false; int index = 0;
+        List<RanPlay> homeRan = new(), awayRan = new();   // run 555: as the live page keeps them
         while (!live.Complete)
         {
             int before = r.Plays.Count; double elapsed = r.Elapsed;
@@ -66,10 +76,11 @@ public static class DriveKickProbe
                 RoleOf = p => (h.Roster.Contains(p) ? h : a).Tactic.RoleOf(p),
                 EnergyOf = p => tired.GetValueOrDefault(p, 1), BallWith = ballWith, AfterSteal = steal, StartVelocity = vel,
                 HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace, HomeThrees = h.Tactic.ThreePointEmphasis, AwayThrees = a.Tactic.ThreePointEmphasis,
-                HomeDouble = h.Tactic.DoubleStar, AwayDouble = a.Tactic.DoubleStar,
+                HomeRan = homeRan.ToList(), AwayRan = awayRan.ToList(), HomeDouble = h.Tactic.DoubleStar, AwayDouble = a.Tactic.DoubleStar,
                 HomeAggression = h.Tactic.DefensiveAggression, AwayAggression = a.Tactic.DefensiveAggression,
             });
             each(c);
+            if (c.Ran is { } ran) (c.HomeOffense ? homeRan : awayRan).Add(ran);
             spots = c.FinalSpots(); vel = c.FinalVelocities(); next = c.Next; ballWith = c.EndHolder; steal = c.EndedOnSteal;
         }
         return r;
@@ -83,9 +94,9 @@ public static class DriveKickProbe
         return (h, a);
     }
 
-    public static void Measure(Choreography c, Stats st)
+    public static void Measure(Choreography c, Stats st, (double From, double To)? window = null)
     {
-        if (Window(c) is not { } w) return;
+        if ((window ?? Window(c)) is not { } w) return;
         int offBase = c.HomeOffense ? 0 : 5, defBase = 5 - offBase, n = (int)((w.To - w.From) / Dt);
         st.Plays++; st.Seconds += n * Dt;
         var p = new Spot[10][];
@@ -164,14 +175,15 @@ public class Run553ExportTests
 
     private static void Write(Choreography c, StringBuilder sb, Dictionary<int, (double From, double To)>? times)
     {
+        bool all = Environment.GetEnvironmentVariable("HW_DK_ALL") is { Length: > 0 };   // run 555: every half-court set, not only the drive and kick
         (double From, double To) w;
         if (times != null) { if (!times.TryGetValue(c.Input.Index, out w)) return; }
-        else if (DriveKickProbe.Window(c) is { } own) w = own; else return;
+        else if ((all ? DriveKickProbe.SetWindow(c) : DriveKickProbe.Window(c)) is { } own) w = own; else return;
         double from = Math.Max(0, w.From - 1), to = Math.Min(c.Length, w.To + 2.4);
         string N(double v) => v.ToString("0.00", CultureInfo.InvariantCulture);
         var e = c.Input.Events[0];
         sb.Append("P|").Append(c.Input.Index).Append('|').Append(c.HomeOffense ? 1 : 0).Append('|').Append(N(w.From)).Append('|').Append(N(w.To)).Append('|')
-          .Append(e.Kind).Append(' ').Append(e.Zone).Append(e.Made ? " made" : "").Append('|').Append(e.Period).Append('|')
+          .Append(e.Kind).Append(' ').Append(e.Zone).Append(e.Made ? " made" : "").Append(all ? $" [{c.SetAction ?? c.Call}] {c.Scheme}" : "").Append('|').Append(e.Period).Append('|')
           .Append(string.Join(';', c.Players.Select(p => p.Name + "," + p.Overall + "," + p.PrimaryPosition))).Append('\n');
         foreach (var l in c.Lines.Where(l => l.T <= to)) sb.Append("L|").Append(N(l.T)).Append('|').Append(l.Text).Append('\n');
         for (double t = from; t <= to; t += 0.05)
