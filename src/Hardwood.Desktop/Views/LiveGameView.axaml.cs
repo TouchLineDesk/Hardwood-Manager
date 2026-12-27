@@ -52,8 +52,9 @@ public partial class LiveGameView : UserControl
     /// <summary>Run 549: how tall a play is drawn on the timeout's whiteboard: smaller on a low page, so the men are on it too.</summary>
     public static readonly Avalonia.StyledProperty<double> SketchHeightProperty = Avalonia.AvaloniaProperty.Register<LiveGameView, double>(nameof(SketchHeight), 200);
     public double SketchHeight { get => GetValue(SketchHeightProperty); set => SetValue(SketchHeightProperty, value); }
-    /// <summary>What the whiteboard needs besides the drawings: its head, its two lines, the plays' words and a row of men.</summary>
-    public const double WhiteWords = 375, LeastSketch = 48, MostSketch = 200;
+    /// <summary>What the whiteboard needs besides the drawings: its head, its two lines, the plays' words and a row of men. (Run 561: the least was 48; with
+    /// wordier plays the men were cut by a line at 1280 px and 130% text.)</summary>
+    public const double WhiteWords = 375, LeastSketch = 34, MostSketch = 200;
 
     private ViewModels.LiveGameViewModel? _vm;
     private double _sinceHeight;   // H819 (run 558): how tall the counts were when last shown

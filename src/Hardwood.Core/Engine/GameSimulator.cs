@@ -50,7 +50,7 @@ public sealed class GameSimulator
     }
 
     /// <summary>H94 (run 109): how likely a defender is to be the one who blocks a shot inside the arc. D98 (run 561, Danny: guards and wings
-    /// block shots): his Block rating alone, on the curve the real ratings were set from (<c>RealPlayers.ShapeFromRates</c>). It was also
+    /// block shots): his Block rating alone, a little steeper than the curve the real ratings were set from (<c>RealPlayers.ShapeFromRates</c>). It was also
     /// multiplied by his position (a centre 5.2 times a guard) and his height, which the rating already holds, so guards blocked
     /// 0.05 a 36 minutes (really 0.44) and small forwards 0.2 (0.6). A rating of 10 weighs 1.</summary>
     public static double BlockWeight(Player p) => Math.Pow(Math.Max(1, p.Attributes[Attr.Block]) / 10.0, EngineConfig.BlockRatingPower);

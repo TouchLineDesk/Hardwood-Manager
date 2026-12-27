@@ -190,9 +190,6 @@ public sealed class Choreography
     public List<Burst> Bursts { get; } = new();
     /// <summary>Run 541: the shots, blocks and steals to flash, in order.</summary>
     public List<Flash> Flashes { get; } = new();
-    /// <summary>Run 561: how long before the shot a man may leave his own to come and block it (seconds).</summary>
-    public const double BlockComes = 2.4;
-
     /// <summary>Run 541: how long a shot's ring shows, and a block's or steal's word (seconds; a steal's trip
     /// runs 0.8 s and its epilogue past it, just as long).</summary>
     public const double ShotFlash = 0.7, StopFlash = 1.3;

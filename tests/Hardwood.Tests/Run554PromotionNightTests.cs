@@ -52,11 +52,14 @@ public class Run554PromotionNightTests
         }
     }
 
-    private static GameSession ToThePlayoff(ulong seed, Func<GameSession, Team> pick)
+    private static GameSession ToThePlayoff(ulong seed, Func<GameSession, Team> pick, bool stronger = false)
     {
         var s = GameSession.NewGame(seed, pick(GameSession.NewGame(seed, 1, null)).Id, null);
+        // (Run 561: not left to one seed's luck. A second-tier club is made too good for its division.)
+        if (stronger) foreach (var p in s.HumanTeam.Roster) foreach (var a in Enum.GetValues<Attr>()) p.Attributes[a] = Math.Min(20, p.Attributes[a] + 3);
         for (int i = 0; i < 330 && s.MyPromotionTie == null && s.Phase != SessionPhase.Offseason; i++) s.AdvanceDay();
         Assert.NotNull(s.MyPromotionTie);
+        foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);   // (run 561: a question in the Inbox rightly comes first)
         return s;
     }
 
@@ -66,7 +69,7 @@ public class Run554PromotionNightTests
     public void A_g_league_club_is_told_what_the_playoff_is_for_and_going_up_is_a_moment()
     {
         // Maine Celtics, the critic's club: division winners against Brooklyn.
-        var s = ToThePlayoff(31, p => p.World[UsaPyramid.Tier2].Clubs.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).First());
+        var s = ToThePlayoff(31, p => p.World[UsaPyramid.Tier2].Clubs.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).First(), stronger: true);
         var e = s.Job.Current!;
         // K99: first in the division skips the league's playoffs, so the best squad isn't asked for that title.
         Assert.True(e.PromotionGoal);
