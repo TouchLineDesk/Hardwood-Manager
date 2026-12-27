@@ -58,6 +58,16 @@
                 <TextBlock Classes="small" Text="At the larger sizes, some tables scroll sideways. 150% and 175% need a wide window."/>
               </StackPanel>
             </Border>
+            <Border x:Name="MatchViewCard" Classes="recruitCard" CornerRadius="10" Padding="16">
+              <StackPanel Spacing="8">
+                <TextBlock Text="Live match" FontWeight="ExtraBold"/>
+                <WrapPanel>
+                  <RadioButton x:Name="DiscSetting" GroupName="MatchView" IsChecked="{Binding MatchDiscs, Mode=OneWay}" Command="{Binding ChooseMatchViewCommand}" CommandParameter="discs" Content="Discs" Margin="0,0,20,0"/>
+                  <RadioButton x:Name="PixelSetting" GroupName="MatchView" IsChecked="{Binding MatchPixels, Mode=OneWay}" Command="{Binding ChooseMatchViewCommand}" CommandParameter="pixel" Content="Pixel (preview)"/>
+                </WrapPanel>
+                <TextBlock Classes="small" Text="Pixel draws the same game with players, benches and a crowd. You can change over during a game too, under Filters."/>
+              </StackPanel>
+            </Border>
           </StackPanel>
 
           <!-- Your assistant -->

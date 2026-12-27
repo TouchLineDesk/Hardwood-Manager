@@ -1,0 +1,24 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+
+namespace Hardwood.Desktop.ViewModels;
+
+/// <summary>Visual run V1: which picture of the match is up, the discs (as always, unless he chose otherwise) or the pixel people, and whether the pixel camera follows the ball. Kept in the app's settings, never in a
+/// save. The two draw the same frame, so changing over in the middle of a play changes nothing else.</summary>
+public sealed partial class LiveGameViewModel
+{
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView))] private bool _pixelView = AppSettings.Current.PixelMatch;
+    partial void OnPixelViewChanged(bool value) { if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
+    public bool DiscView => !PixelView;
+    /// <summary>The Filters list's two buttons (one way, as on the Settings page).</summary>
+    [RelayCommand] private void ChoosePicture(string which) => PixelView = which == "pixel";
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PixelCameraLabel))] private bool _pixelWhole = AppSettings.Current.PixelWhole;
+    partial void OnPixelWholeChanged(bool value) { if (AppSettings.Current.PixelWhole == value) return; AppSettings.Current.PixelWhole = value; AppSettings.Current.Save(); }
+    /// <summary>What the button on the court does.</summary>
+    public string PixelCameraLabel => PixelWhole ? "Follow the ball" : "Whole court";
+    [RelayCommand] private void TogglePixelCamera() => PixelWhole = !PixelWhole;
+
+    /// <summary>The day of the game, for how old everybody looks.</summary>
+    public DateOnly PixelDay => Session.Today;
+}
