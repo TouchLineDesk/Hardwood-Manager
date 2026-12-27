@@ -136,6 +136,16 @@ public sealed partial class CollegeWorld
     /// <summary>The field if it were picked today, ignoring any real selection (tests compare it with Selection Sunday's).</summary>
     public BracketProjection ProjectNow() => ProjectNow(Season);
 
+    /// <summary>H866 (run 556): whether a projected champion could still go in at large if it lost its tournament: a winning record, and a rating no
+    /// worse than the last team the projection has on the bubble (the next four out).</summary>
+    public bool AtLargeHope(BracketProjection p, int id)
+    {
+        var (w, l) = Records(Season).GetValueOrDefault(id);
+        if (w <= l) return false;
+        var rating = SelectionRating(Season);
+        return p.NextFourOut.Count == 0 || rating(id) >= rating(p.NextFourOut[^1]);
+    }
+
     private BracketProjection ProjectNow(CollegeSeason s)
     {
         var auto = new Dictionary<int, string>();
@@ -203,7 +213,7 @@ public sealed partial class CollegeWorld
             string last = p.LastFourIn.Count > 0 ? $" The last team in was {Named(p.LastFourIn[^1])}." : "";
             string party = p.FirstFourOut.Contains(me) || p.NextFourOut.Contains(me)
                 ? "\nThe team watched the show together; by the last region the room had gone quiet." : "";
-            CoachNews.Add(("Selection Sunday: we're left out", $"{t.FullName} weren't picked for March Madness. {why}{last}{party}{NitInvite(me)}"));
+            CoachNews.Add(("Selection Sunday: we're left out", $"{t.FullName} weren't picked for March Madness. {why}{last}{party}{(NitInvite(me) is { Length: > 0 } nit ? nit : "\nThe NIT hasn't picked us either.")}"));
         }
     }
 }

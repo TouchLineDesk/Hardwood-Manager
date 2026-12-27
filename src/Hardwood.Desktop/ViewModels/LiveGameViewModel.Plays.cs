@@ -43,7 +43,7 @@ public sealed partial class LiveGameViewModel
         var bench = new LiveAdvice.PlayBench(us, them, _live.Config, _live.Rules.OneAndOne);
         LiveAdvice.PlayGain Gain(CalledPlay p, Player m) => bench.Gain(p, m, read);
         var guards = GuardsOf(Them, them.Five, us.Five);
-        string Why(Player man, LiveAdvice.PlayGain g) => PlayWhy(g, NamedGuard(man, g, guards), TheirScheme(them.Tactic.Scheme), read, zone: g.Guard == null);
+        string Why(Player man, LiveAdvice.PlayGain g) => PlayWhy(g, NamedGuard(man, g, guards), TheirScheme(them.Tactic.Scheme), read, Legs(us.Energy(man), _live.SubOutEnergy), zone: g.Guard == null);
         if (Explain)
             QuickNote = read >= 0.5 ? "They remember your last calls, so another one so soon is worth less. Let a few trips go by."
                 : $"It is run on your next trip that isn't a fast break. He gets the shot about {10 * PlayCalling.Carry(read, _live.Config):0} times in 10, and they give him extra attention. {PlayPays}";
@@ -79,9 +79,20 @@ public sealed partial class LiveGameViewModel
     private string? NamedGuard(Player man, LiveAdvice.PlayGain g, IReadOnlyDictionary<Player, Player> guards) =>
         g.Guard is { } d && guards.TryGetValue(man, out var on) && on == d ? Nm(d) : null;
 
+    /// <summary>How tired a man is, in the live page's own three steps.</summary>
+    public enum LegState { Fresh, Tiring, Tired }
+
+    /// <summary>H860 (run 556): one rule for the Sub card's tag and a play's reason ("Fresh" on one card and "he is tired" on the next were the
+    /// same man at 91%).</summary>
+    public static LegState Legs(double energy, double subOut) =>
+        energy < subOut ? LegState.Tired : energy < Controls.MatchCourt.TiredBelow ? LegState.Tiring : LegState.Fresh;
+    /// <summary>What his energy costs a play, said no harder than the Sub card says it.</summary>
+    private static string LegsWords(LegState s) => s switch { LegState.Tired => "he is tired", LegState.Tiring => "he is tiring", _ => "he isn't at full energy" };
+
     /// <summary>Why a play is worth it, or not: the parts of the number behind its tag, the biggest first.</summary>
+    /// <param name="legs">His energy as the Sub card tags it (<see cref="Legs"/>).</param>
     /// <param name="guard">The man likeliest to be on him, or null in a zone (<paramref name="zone"/>) or when it isn't one man.</param>
-    public static string PlayWhy(LiveAdvice.PlayGain g, string? guard, string theirs, double read, int most = 2, bool zone = false)
+    public static string PlayWhy(LiveAdvice.PlayGain g, string? guard, string theirs, double read, LegState legs, int most = 2, bool zone = false)
     {
         // H846 (run 552): against man defence the likeliest men on his shots needn't be the one the board names as his.
         string Name(string named, string inZone, string nobody) => guard != null ? $"{guard} {named}" : zone ? inZone : nobody;
@@ -91,7 +102,7 @@ public sealed partial class LiveGameViewModel
             (g.Matchup, Name("struggles to stop him", "they are weak where he is", "they struggle to stop him"), Name("is tough on him", "they are strong where he is", "they defend him well")),
             (g.Skill, "he is good at it", "it isn't his game"),
             (g.Against, $"it works better against {theirs}", $"it works worse against {theirs}"),
-            (g.Legs, "", "he is tired"),
+            (g.Legs, "", LegsWords(legs)),
             (g.Seen, "", read >= 0.5 ? "they remember your last calls" : "they will load up on him"),
         }.OrderByDescending(x => Math.Abs(x.By)).ToList();
         // That they load up on the man you call for, or remember your calls, is true of every play, and the card's note says it: said here

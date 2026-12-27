@@ -188,8 +188,8 @@ public sealed partial class GameSession
             + "the challenger at home in Games 1 and 3. The winner plays in the " + Hardwood.Core.Names.Brand.Top + $" next season.\n\n{list}";
         var ours = pairs.FirstOrDefault(x => x.Challenger == HumanTeam);
         if (ours.Top != null)
-            Post("Promotion playoff", $"You won the {HumanTeam.Division} and play {ours.Top.FullName} for a place in the {Hardwood.Core.Names.Brand.Top}: best of three, Games 1 and 3 at home. Win it and you go up at the end of the summer.\n\n{body}", "League");
-        else if (pairs.Any(x => x.Top == HumanTeam)) Post("Promotion playoffs begin", body, "League");
+            Post("Promotion playoff", $"You won the {HumanTeam.Division} and play {ours.Top.FullName} for a place in the {Hardwood.Core.Names.Brand.Top}: best of three, Games 1 and 3 at home. Win it and you go up at the end of the summer.{StarsOutEve(NextClubGame?.Date)}\n\n{body}", "League");
+        else if (pairs.Any(x => x.Top == HumanTeam)) Post("Promotion playoffs begin", body + StarsOutEve(NextClubGame?.Date), "League");
         else PostWorld("Promotion playoffs begin", body);
     }
 

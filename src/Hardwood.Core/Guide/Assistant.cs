@@ -15,7 +15,7 @@ public sealed record GuideTask(string Key, int Priority, string Title, string De
 {
     /// <summary>H388: whether the panel tags this task NEEDS YOU. Unread mail is worth reading but holds nothing (the Inbox says
     /// "Nothing waiting on you"), so it ranks among the soon tasks without the tag.</summary>
-    public bool NeedsYou => Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal) && !Key.StartsWith(Assistant.PromotionKey, StringComparison.Ordinal);
+    public bool NeedsYou => Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal) && !Key.StartsWith("scout-", StringComparison.Ordinal);
 }
 
 public sealed record GuideAdvice(GuideStage Stage, string Headline, IReadOnlyList<GuideTask> Tasks, string PageTitle, string PageTip, IReadOnlyList<string> Strategy,
@@ -59,6 +59,18 @@ public static class Assistant
     /// <summary>H850 (run 554): the promotion playoff's card: first on the list, a game to play and not a chore (so no NEEDS YOU).</summary>
     public const string PromotionKey = "scout-promotion-";
 
+    /// <summary>H690 (run 556): the card for a star who misses the playoff games ahead: news for the next game, not a chore.</summary>
+    public const string StarOutKey = "scout-star-";
+
+    /// <summary>The headline when a card on the list is about the games that decide the season (the promotion playoff, then a star out of the
+    /// playoffs); null otherwise. Home's headline reads it too.</summary>
+    public static string? GameNews(GameSession s, IEnumerable<GuideTask> tasks)
+    {
+        var keys = tasks.Select(t => t.Key).ToList();
+        if (keys.Any(k => k.StartsWith(PromotionKey, StringComparison.Ordinal))) return "The promotion playoff decides our season.";
+        return keys.Any(k => k.StartsWith(StarOutKey, StringComparison.Ordinal)) && s.PlayoffStarsOut is { Count: > 0 } o ? $"We play on without {Names(o)}." : null;
+    }
+
     public static GuideStage StageFor(GuideLevel level, GuideProgress progress) => level switch
     {
         GuideLevel.Beginner => GuideStage.Beginner,
@@ -77,7 +89,8 @@ public static class Assistant
         if (rotationHolds && heldBy != null)
         {
             // Review (run 512): the heads-up "X is hurt: Y starts instead" says nothing holds, so it goes while the hold card shows.
-            tasks.RemoveAll(t => t.Key.StartsWith("hurt-", StringComparison.Ordinal) && t.Key[5..].Split('.').Contains(heldBy.Id.ToString()));
+            tasks.RemoveAll(t => t.Key.StartsWith("hurt-", StringComparison.Ordinal) && t.Key[5..].Split('.').Contains(heldBy.Id.ToString())
+                || t.Key.StartsWith(StarOutKey, StringComparison.Ordinal) && t.Key[StarOutKey.Length..].Split('.').Contains(heldBy.Id.ToString()));
             tasks.Insert(0, HoldCard(s, heldBy));
         }
         var (title, tip) = PageTip(page, stage, s.Employed && s.InCollege);
@@ -238,8 +251,7 @@ public static class Assistant
         // than saying "Ready to play on" beside three "To do" steps.
         if (firstWeek && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")))
             return "First week: set the steps on Home, or hand them to me. All optional.";
-        if (tasks.Any(t => t.Key.StartsWith(PromotionKey, StringComparison.Ordinal)) && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")))
-            return "The promotion playoff decides our season.";
+        if (GameNews(s, tasks) is { } news && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-"))) return news;
         return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
             : tasks.Any(t => t.Priority < 30) ? "Ready to play on. A couple of things when you have time."
             : "Nothing urgent. We're good to play on.";
@@ -323,12 +335,26 @@ public static class Assistant
                 yield return new($"short-{today}", 4, $"We're short: {team.Roster.Count} players",
                     $"A club needs at least {min}. Sign a free agent on the Transactions page.", "Transactions");
             var chart = team.DepthChart;
+            // H690 (run 556): a star out past the week of a playoff game was an INFO row like an ankle sprain's, and no row at all while the
+            // rotation is the assistant's.
+            var stars = s.PlayoffStarsOut;
+            if (stars.Count > 0)
+            {
+                var lineup = Engine.Lineups.StartingFive(team, s.NextClubGame?.Date ?? today);
+                var slots = stars.Select(p => chart?.Starters.IndexOf(p.Id) ?? -1).Where(i => i >= 0).ToHashSet();
+                var ins = lineup.Count == 5 && chart?.Starters.Count == 5 ? lineup.Where((p, i) => slots.Contains(i) && !chart.Starters.Contains(p.Id)).ToList() : new List<Player>();
+                yield return new($"{StarOutKey}{string.Join('.', stars.Select(p => p.Id))}", 3, stars.Count == 1 ? $"{stars[0].Name} is {s.OutWords(stars[0])}" : $"{Names(stars)} are out",
+                    (stars.Count == 1 ? "" : string.Join("; ", stars.Select(p => $"{p.Name} is {s.OutWords(p)}")) + ". ")
+                    + (ins.Count > 0 ? $"{Names(ins)} {(ins.Count == 1 ? "starts" : "start")} instead. " : "")
+                    + $"Look at who takes {(stars.Count == 1 ? "his" : "their")} minutes and shots before the next game.", "Rotation");
+            }
             // H620 (run 474): once the club's season is over there's no next game to start, so no hurt-starter or ineligible card.
             if (chart != null && !s.MyGamesDone)
             {
                 // H833 (run 550): who is out of the next game, as the Squad page's line asks, not who is hurt this morning.
                 var gameDay = s.NextClubGame?.Date ?? today;
                 var hurt = chart.Starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>().Where(p => p.IsHurt(gameDay)).ToList();
+                hurt.RemoveAll(p => stars.Contains(p));   // H690 (run 556): told on their own card
                 if (hurt.Count > 0)
                 {
                     // H557 (run 432): the engine already starts a healthy man in a hurt starter's slot (Lineups.StartingFive), so

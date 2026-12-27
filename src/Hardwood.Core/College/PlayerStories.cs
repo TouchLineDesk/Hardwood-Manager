@@ -118,7 +118,7 @@ public static class PlayerStories
             yield return ("walkon", $"From walk-on to the rotation: {p.Name}",
                 $"Nobody gave {p.Name} a scholarship. He walked on at {school} and has earned his minutes: "
                 + (st.Gs > 0 ? $"{st.Gs} starts, " : "") + $"{st.Mpg:F1} minutes a game ({Line(st)}). "
-                + "If a scholarship opens up this summer, it's his.");
+                + (cy.Final ? "He leaves with the seniors this summer." : "If a scholarship opens up this summer, it's his."));
         if (cy.Final && priorG >= BreakoutPriorGames && st.Ppg >= BreakoutPpg && st.Ppg >= priorPts / (double)priorG + BreakoutJump)
             yield return ("breakout", $"The senior's breakout: {p.Name}",
                 $"Three years of patience, then this: {p.Name} averaged {priorPts / (double)priorG:F1} points over his first {priorG} college games, "

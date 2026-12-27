@@ -314,8 +314,8 @@ public sealed partial class LiveGameViewModel
                 var l = LineShown(box, p);
                 bool leaving = asked != null && !asked.Contains(p);
                 int left = _live.FoulsToFoulOut - l.Fouls;
-                var (tag, back) = leaving ? ("Coming off", TagNow) : left == 1 ? ("1 foul left", TagPoor) : l.Energy < _live.SubOutEnergy ? ("Tired", TagPoor)
-                    : l.Energy < Controls.MatchCourt.TiredBelow ? ("Tiring", TagAmber) : ("Fresh", TagOk);
+                var (tag, back) = leaving ? ("Coming off", TagNow) : left == 1 ? ("1 foul left", TagPoor)
+                    : Legs(l.Energy, _live.SubOutEnergy) switch { LegState.Tired => ("Tired", TagPoor), LegState.Tiring => ("Tiring", TagAmber), _ => ("Fresh", TagOk) };
                 string why = left == 1 ? "One more foul and he is out of the game." : l.Energy < Controls.MatchCourt.TiredBelow ? "He shoots and defends worse as he tires." : "";
                 rows.Add(new(Nm(p), $"{100 * l.Energy:0}% energy · {l.Points} pts · {l.Fouls}F", tag, back, "", why, false, !leaving, () => { QuickMan = p; QuickRows.Clear(); BuildQuick(); }));
             }

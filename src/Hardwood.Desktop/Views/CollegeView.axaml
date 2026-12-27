@@ -1028,7 +1028,7 @@
                   <DataTemplate x:DataType="vm:ClassRankRow"><c:TeamLogo Team="{Binding Team}" Width="24" Height="24" ShowText="False" Margin="4,0"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Program" Width="300">
+              <DataGridTemplateColumn Header="Program" Width="*" MinWidth="170">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:ClassRankRow"><c:TeamLink Team="{Binding Team}" Margin="4,0"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -1037,7 +1037,7 @@
               <DataGridTextColumn Header="Signed" Binding="{Binding Commits}" Width="76"/>
               <DataGridTextColumn Header="5-star" Binding="{Binding FiveStars}" Width="70"/>
               <DataGridTextColumn Header="4-star" Binding="{Binding FourStars}" Width="70"/>
-              <DataGridTextColumn Header="Points" Binding="{Binding Points}" Width="*" MinWidth="70"/>
+              <DataGridTextColumn Header="Points" Binding="{Binding Points}" Width="84"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

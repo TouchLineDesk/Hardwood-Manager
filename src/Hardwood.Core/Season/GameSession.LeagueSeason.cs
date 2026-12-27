@@ -151,7 +151,8 @@ public sealed partial class GameSession
         return (LeagueAwardsTitle(league, s.Year, mvp.Name), string.Join("\n\n", parts));
     }
 
-    /// <summary>The Coach of the Year: the club whose finish beat its squad's rank by most (ties: the better record).</summary>
+    /// <summary>The Coach of the Year: the club whose finish beat its squad's rank by most (ties: the better record), a losing record
+    /// only when nobody else has a winning one (H632, run 556).</summary>
     private static (Team Team, int Expected, int Actual, int Wins, int Losses)? CoachOfTheYear(WorldCompetition c, List<TableRow> table)
     {
         if (table.Count < 4) return null;
@@ -159,7 +160,7 @@ public sealed partial class GameSession
         var ranked = table.Select((row, i) => (row, actual: i + 1))
             .Where(x => expected.ContainsKey(x.row.TeamId))
             .Select(x => (x.row, x.actual, exp: expected[x.row.TeamId], score: expected[x.row.TeamId] - x.actual + (x.row.Pct - 0.5) * 10))
-            .OrderByDescending(x => x.score).ThenByDescending(x => x.row.Pct).ThenBy(x => x.row.TeamId).ToList();
+            .OrderByDescending(x => x.row.Pct >= 0.5).ThenByDescending(x => x.score).ThenByDescending(x => x.row.Pct).ThenBy(x => x.row.TeamId).ToList();
         if (ranked.Count == 0) return null;
         var best = ranked[0];
         var team = c.Clubs.First(t => t.Id == best.row.TeamId);

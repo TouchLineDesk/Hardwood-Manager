@@ -41,9 +41,21 @@ public sealed partial class GameSession
             Post(title, body, "World"); return;
         }
         if (Employed && InCollege && !college && !World.CollegeTitles.Contains(title)) return;
+        if (!(Employed && InCollege) && body.Contains(College.CollegeWorld.AutoBidWords, StringComparison.Ordinal)) { TellAutoBid(title); return; }
         WorldDigest.Add(new DigestItem(Today, title, FirstSentence(body)));
         if (WorldDigest.Count > 200) WorldDigest.RemoveRange(0, WorldDigest.Count - 200);
     }
+
+    /// <summary>H864 (run 556): a coach outside college reads Championship Week as one story, not one for each of 32 conferences (31 or 32 of the
+    /// 36 to 38 stories in the week of March 15): the digest's line counts the bids and names the latest.</summary>
+    private void TellAutoBid(string title)
+    {
+        int at = WorldDigest.FindLastIndex(d => d.Title.StartsWith(AutoBidLead, StringComparison.Ordinal) && d.Date >= Today.AddDays(-21));
+        int n = 1 + (at < 0 ? 0 : int.TryParse(System.Text.RegularExpressions.Regex.Match(WorldDigest[at].Title, @"\d+").Value, out int before) ? before : 0);
+        var item = new DigestItem(Today, $"{AutoBidLead}: {n} automatic bid{(n == 1 ? "" : "s")} to March Madness won", $"The latest: {title}.");
+        if (at < 0) WorldDigest.Add(item); else WorldDigest[at] = item;
+    }
+    private const string AutoBidLead = "College Championship Week";
 
     /// <summary>
     /// H579 (run 431): the digest's order. A coach outside college reads his own level's news first: the high-school recruiting

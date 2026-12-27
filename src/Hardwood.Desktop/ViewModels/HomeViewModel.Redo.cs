@@ -308,6 +308,8 @@ public sealed partial class HomeViewModel
             + (hurtIn.Injury is { } hin && hin.IsOut(s.Today) ? $": he's hurt until {hin.ReturnDate:MMM d}." : ".");   // H686 (run 512): the reason
         HomeHeadlineBrush = questions > 0 || callUp || hurtIn != null ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
         if (questions == 0 && !callUp && hurtIn == null && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
+        // H690 (run 556): the assistant's own headline for a star out of the playoffs or a promotion playoff, not "when you have time".
+        else if (questions == 0 && !callUp && hurtIn == null && Hardwood.Core.Guide.Assistant.GameNews(s, all) is { } news) { HomeHeadline = news; HomeHeadlineBrush = SoftAmber; }
         if (Needs.Count == 0)
             Needs.Add(new NeedItem { Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = "Nothing needs you", Sub = "Press Continue when you're ready.",
                 Button = "Continue", ButtonBg = Gold, ButtonFg = GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on" });
