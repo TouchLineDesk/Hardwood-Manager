@@ -393,7 +393,9 @@ public static class Assistant
                 var back = duty.Max(p => p.AwayUntil!.Value);
                 yield return new($"duty-{string.Join('.', duty.Select(p => p.Id))}", DutyPriority,
                     $"{Names(duty)} {(duty.Count == 1 ? "is" : "are")} away {with} until {back:MMM d}",
-                    (missed == 0 ? "FIBA window: we have no games while they're away. "
+                    // H880 (run 558): on the window's last day the games they missed are played, so "no games" was wrong.
+                    (missed == 0 && duty.Any(p => s.MyGames().Any(g => g.Played && g.Date >= p.AwayFrom && g.Date <= p.AwayUntil)) ? "FIBA window: no more of our games to miss. "
+                        : missed == 0 ? "FIBA window: we have no games while they're away. "
                         : $"FIBA window: {(duty.Count == 1 ? "he misses" : "they miss")} {missed} game{(missed == 1 ? "" : "s")} of ours. ")
                     + "The rotation plays the best fit in an away man's place; change it on the Rotation page if you prefer.", "Squad");
             }
@@ -451,7 +453,7 @@ public static class Assistant
         var important = WorthReading(s);
         if (important.Count > 0)
             yield return new($"inbox-{important.Max(m => m.Id)}", 22, $"{important.Count} unread message{(important.Count == 1 ? "" : "s")} worth reading",   // H388 (run 382): they don't hold the game, so they don't "need you"
-                $"Latest: {important[0].Title}. {(s.InCollege ? "AD, medical, squad and recruiting" : "Board, medical, squad and transfer")} news is worth reading; results and world news can wait.", "Inbox");
+                $"Latest: {important[0].Title}{(important[0].Title is [.., '.' or '!' or '?' or '"'] ? "" : ".")} {(s.InCollege ? "AD, medical, squad and recruiting" : "Board, medical, squad and transfer")} news is worth reading; results and world news can wait.", "Inbox");
 
         // ---- game day
         // H850 (run 554): the games that decide the league you play in next season come first, from the day the pairing is drawn.

@@ -51,6 +51,10 @@ public sealed partial class GameSession
         World.Competitions.FirstOrDefault(c => c.Profile.Kind == Hardwood.Core.World.CompetitionKind.Continental
             && c.Season.ChampionId == teamId && c.Season.Stage == Hardwood.Core.World.CompetitionSeason.Complete)?.Profile.Name;
 
+    /// <summary>H876 (run 558): a club that won its league or a continental cup this season.</summary>
+    internal bool WonATitle(Team t) =>
+        (League.Teams.Contains(t) ? Postseason?.Champion == t : World.LeagueOf(t)?.Season is { IsComplete: true } s && s.ChampionId == t.Id) || ContinentalTitleWon(t.Id) != null;
+
     /// <summary>H639 (run 462): the division your tier 2–4 club is last in today under a "stay up" goal, or null.</summary>
     public string? MyLastInDivision =>
         Employed && !InCollege && Job.Current?.Survive == true && HumanLeague is { } c ? UsaPyramid.LastInDivision(c, HumanTeam) : null;
@@ -67,7 +71,7 @@ public sealed partial class GameSession
     {
         if (Abroad) PlayWorld(DateOnly.MaxValue); // every overseas season ends with the NABL's
         bool overachieved = ReviewMySeason();
-        foreach (var t in Jobs.Board.AiSeasonChanges(League, Standings, _rng, ControlledTeamId)) CoachLeaves(t, "parted ways with");
+        foreach (var t in Jobs.Board.AiSeasonChanges(League, Standings, _rng, ControlledTeamId, WonATitle)) CoachLeaves(t, "parted ways with");
         WorldCoachingChanges();
         // The career path (#651): college programs change coaches too, then bigger clubs may come for you.
         // U2 (run 478): the college carousel turns the day after the national final; only one not yet turned turns here.

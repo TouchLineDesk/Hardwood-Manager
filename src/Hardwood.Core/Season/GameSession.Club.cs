@@ -354,6 +354,26 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>H875 (run 558): the games of your top-league playoff series still certain to be played, dated as the series' calendar will
+    /// date them (one that depends on a result isn't listed). For a page's calendar only: they aren't in <see cref="MyGames"/>.</summary>
+    public List<MyGame> SeriesGamesAhead()
+    {
+        var list = new List<MyGame>();
+        if (!Employed || !InNabl || Phase != SessionPhase.Postseason || Postseason is not { Complete: false } ps
+            || ps.Active.FirstOrDefault(x => x.Higher == HumanTeam || x.Lower == HumanTeam) is not { } se) return list;
+        var on = se.NextOn is { } d && d > Today ? d : Today;
+        int certain = se.WinsNeeded - Math.Max(se.HigherWins, se.LowerWins);
+        for (int i = 0; i < certain; i++)
+        {
+            int game = se.GameNumber + i;
+            bool home = se.HigherHosts(game) == (se.Higher == HumanTeam);
+            list.Add(new MyGame(on, se.Higher == HumanTeam ? se.Lower : se.Higher, home, League.Name, se.Round, null, null, null)
+                { Group = ScheduleFilter.ProGroup(League.Name, se.Round, League.Name) });
+            on = on.AddDays(PlayoffCalendar.DaysAfter(game, se.WinsNeeded, se.Round == "Finals"));
+        }
+        return list;
+    }
+
     /// <summary>
     /// H258 (run 252): a senior on your college roster whose college career is over (the title is decided, and this was his
     /// final season). He stays on the roster until the summer, but no screen asks you to talk to him about minutes.
@@ -616,7 +636,7 @@ public sealed partial class GameSession
         LeagueChangesDone.RemoveAll(k => KeySeason(k) is int y && y < League.Season - 1);   // keep last season's and this one's
         var rng = LeagueStream(comp.Key, League.Season);
         var table = TableOf(comp);
-        foreach (var t in Board.AiSeasonChanges(LeagueContext.Of(comp), t => table[t].Wins, rng, ControlledTeamId, League.Season))
+        foreach (var t in Board.AiSeasonChanges(LeagueContext.Of(comp), t => table[t].Wins, rng, ControlledTeamId, League.Season, champion: WonATitle))
             CoachLeaves(t, "parted ways with", rng);
     }
 

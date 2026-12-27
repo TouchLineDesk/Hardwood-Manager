@@ -576,12 +576,13 @@
                   <DataTemplate x:DataType="vm:ProspectListRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="66"/>
-              <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="66"/>
-              <DataGridTextColumn Header="Program or high school" Binding="{Binding Program}" Width="330"/>
-              <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="80"/>
-              <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="80"/>
-              <DataGridTextColumn Header="This season" Binding="{Binding Line}" Width="240"/>
+              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="60"/>
+              <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="60"/>
+              <!-- H878 (run 558): the numbers it is sorted by come before the long names, so large text never cuts them off. -->
+              <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="60"/>
+              <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="60"/>
+              <DataGridTextColumn Header="Program or high school" Binding="{Binding Program}" Width="230"/>
+              <DataGridTextColumn Header="This season" Binding="{Binding Line}" Width="230"/>
               <DataGridTextColumn Header="" Binding="{Binding Turns}" Width="*" MinWidth="190"/>
             </DataGrid.Columns>
           </DataGrid>

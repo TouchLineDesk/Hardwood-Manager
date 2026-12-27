@@ -123,7 +123,7 @@ public static class Talks
             case TalkTopic.PromiseMinutes:
             {
                 if (p.DistrustUntil is { } d && d > today) { r = new($"{name} laughs. \"You said that last time.\"", -3, false); break; }
-                if (promises.Any(x => x.PlayerId == p.Id)) { r = new($"{name}: \"You already promised me. Let's see it.\"", 0, false); break; }
+                if (promises.Any(x => x.PlayerId == p.Id && x.Kind != Promise.Move)) { r = new($"{name}: \"You already promised me. Let's see it.\"", 0, false); break; }
                 double now = stats?.Mpg ?? 0;
                 double target = Math.Min(34, Math.Max(PeopleEngine.ExpectedMinutes(p, team), now + 5));
                 promises.Add(new Promise { PlayerId = p.Id, TeamId = team.Id, TargetMpg = target, GamesAtStart = stats?.Games ?? 0, MinutesAtStart = stats?.Minutes ?? 0, Made = today });

@@ -335,7 +335,7 @@ public sealed partial class TransactionsViewModel
                 Foot = $"If you accept, he talks terms with {from.TheFullName}; if they can't agree, he stays. Leave it and it lapses on {b.Expires:MMM d}.",
                 // H592 (run 456): greyed while the sale would leave the roster short; the advice line says why.
                 Accept = new RelayCommand(() => { IncomingReply = Session.AcceptBid(bid); Update(); }, () => Session.SaleBlocked() == null),
-                Reject = new RelayCommand(() => { Session.RejectBid(bid); IncomingReply = $"You turned down {from.TheFullName}'s bid for {p.Name}."; Update(); }),
+                Reject = new RelayCommand(() => { var after = Session.RejectBid(bid); IncomingReply = $"You turned down {from.TheFullName}'s bid for {p.Name}.{(after == null ? "" : " " + after)}"; Update(); Shell.RefreshHeader(); }),
             });
         }
         FillLoans(squad);

@@ -49,7 +49,10 @@ public sealed partial class GameSession
         int made = 0;
         var clubs = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
             .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale * StarBids.BiggerBy).ToList();
-        foreach (var p in StarsOnShow())
+        // K100 (run 558): a man you promised a move is shown first, whatever the others are worth.
+        var show = StarsOnShow();
+        var promised = HumanTeam.Roster.Where(p => MovePromise(p) != null && p.Contract is { Years: >= 1 } && !OnLoan(p)).OrderBy(p => p.Id).ToList();
+        foreach (var p in promised.Concat(show.Except(promised)).ToList())
         {
             if (made >= count) break;
             if (IncomingBids.Any(b => b.PlayerId == p.Id) || StarBidThisWindow(p, summer)) continue;
@@ -71,12 +74,12 @@ public sealed partial class GameSession
             if (bidders.Count == 0) continue;
             var (buyer, demand) = bidders[(int)(VeteranBids.Unit(Seed, League.Season, p.Id, salt + 10) * bidders.Count) % bidders.Count];
             var expires = summer ? Today.AddDays(14) : new DateOnly(Today.Year, 1, 31);
-            IncomingBids.Add(new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = expires });
             long wage = p.Contract!.Salary;
             long saved = summer ? wage : (long)(wage * ShareOfSeasonLeft()) / 10_000 * 10_000;
             bool wants = StarBids.WantsToGo(wage, demand.Wage);
+            IncomingBids.Add(new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = expires, WantsToGo = wants, WageThere = demand.Wage });
             int rank = HumanTeam.Roster.OrderByDescending(x => x.CurrentAbility).ThenBy(x => x.Id).ToList().IndexOf(p) + 1;
-            string who = rank == 1 ? "your best player" : "one of your best three";
+            string who = rank == 1 ? "your best player" : rank <= StarBids.Considered ? "one of your best three" : "one of your players";
             var race = summer ? null : HumanLeague is { } lg ? PromotionRace.Of(lg, HumanTeam, Today) : null;
             string? raceLine = race == null ? null
                 : race.First ? $"We're top of the {race.Division} division{(race.Back < 0 ? $", {PromotionRace.Games(-race.Back)} clear" : "")}."
@@ -85,7 +88,7 @@ public sealed partial class GameSession
             Post($"Bid for {p.Name}",
                 $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid {Budgets.Money(fee)} for {p.Name}, {who} (CA {p.CurrentAbility}, {p.Age(Today)}). "
                 + $"It's {StarBidMark}: they'd pay him about {Budgets.Money(demand.Wage)} a year (he's on {Budgets.Money(wage)} with you). "
-                + (wants ? "He wants to go." : "He'd listen, but he's settled here.")
+                + (wants ? WantsToGoLine(p) : "He'd listen, but he's settled here.")
                 + $" Selling saves {Budgets.Money(saved)} of wages{(summer ? " next season" : " this season")}; your front office values him at about {Budgets.Money(value)}.{SaleBillsLine(fee)}\n\n"
                 + StarBids.Framing(fee, saved, raceLine, inRace, summer, race?.UpAlive == true) + $" Accept or reject on the Transactions page by {expires:MMM d}.", "Transactions");
             made++;

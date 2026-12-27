@@ -256,6 +256,7 @@ public sealed partial class GameSession
         // Clubs answer your summer applications at each step (#651), in work or out of it (H75, run 97).
         // N3a (run 326): while your nation's summer tournament holds the summer, the clubs' summer business is done.
         if (Offseason.Phase != OffseasonPhase.Complete) { if (Employed) CareerMarketStep(); else SummerJobMarket(); }
+        DeniedMovesDay();   // K100 (run 558)
         switch (Offseason.Phase)
         {
             case OffseasonPhase.ReSigning:

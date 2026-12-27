@@ -21,8 +21,12 @@ public sealed class Promise
     public double MinutesAtStart { get; set; }
     public DateOnly Made { get; set; }
     public int Games { get; set; } = 10;
-    /// <summary>"minutes" or "trade" (a promise to trade him within 30 days).</summary>
+    /// <summary>"minutes", "trade" (a promise to trade him within 30 days) or <see cref="Move"/>.</summary>
     public string Kind { get; set; } = "minutes";
+    /// <summary>K100 (run 558): he can go when a bigger club next bids. Judged by that bid; it lapses after <see cref="Until"/>.</summary>
+    public const string Move = "move";
+    /// <summary>The last day of a <see cref="Move"/> promise (null for the others and in older saves).</summary>
+    public DateOnly? Until { get; set; }
 }
 
 /// <summary>
@@ -154,6 +158,8 @@ public static class PeopleEngine
         // K37 A (review, run 442): a player who has soured stays soured until the summer; a talk or a kept promise
         // can't turn his season-long drag into a season-long lift (their own morale change still lands).
         if (active && p.BoostReason == SouredReason) return;
+        // K100 (run 558): nor does a kind word lift a refused move off his mind; making his peace with it (below) does.
+        if (active && p.BoostReason == DeniedReason && reason is not ("Has accepted his situation" or "Withdrew his request to leave")) return;
         if (active && p.MoodBoost >= amount && p.BoostUntil >= until) return;
         p.MoodBoost = active ? Math.Max(amount, p.MoodBoost) : amount;
         p.BoostUntil = active && p.BoostUntil > until ? p.BoostUntil : until;
@@ -176,6 +182,8 @@ public static class PeopleEngine
     public const double SourChemistry = 6;
     /// <summary>The mood line a soured player carries (it also ends the spell: no more complaints this season).</summary>
     public const string SouredReason = "Has soured on you";
+    /// <summary>K100 (run 558): the mood line of a man whose move you refused.</summary>
+    public const string DeniedReason = "You blocked his move";
 
     /// <summary>
     /// K37 A: three weeks after he took it to the dressing room, does he settle? Yes if his mood has come back up to
@@ -421,6 +429,13 @@ public static class PeopleEngine
             if (team.Id != pr.TeamId)
             {
                 promises.Remove(pr); // he's moved on: a trade promise is kept, a minutes promise lapses
+                continue;
+            }
+            if (pr.Kind == Promise.Move)
+            {
+                if (pr.Until is { } last && today <= last.AddDays(1)) continue;   // the morning after: a bid ignored to the last day is judged first
+                promises.Remove(pr);   // no bigger club came: nobody's fault
+                yield return new(p, team, PeopleEventKind.Settled, $"No bigger club came for {p.Name} before the window shut. He knows you'd have let him go, and he's getting on with it.");
                 continue;
             }
             if (pr.Kind == "trade")

@@ -2038,18 +2038,20 @@ public static class Board
     /// The coaching carousel for computer-run teams at the end of a season: owners who expected more may fire their
     /// coach (impatient owners more readily). Returns the teams that changed coach.
     /// </summary>
-    public static List<Team> AiSeasonChanges(League league, Standings standings, Rng rng, int? humanTeamId) =>
-        AiSeasonChanges(LeagueContext.Nabl(league), t => standings[t].Wins, rng, humanTeamId, league.Season);
+    public static List<Team> AiSeasonChanges(League league, Standings standings, Rng rng, int? humanTeamId, Func<Team, bool>? champion = null) =>
+        AiSeasonChanges(LeagueContext.Nabl(league), t => standings[t].Wins, rng, humanTeamId, league.Season, champion: champion);
 
     /// <param name="baseChance">The chance a coach who met his target is let go anyway (CS9, run 191: college passes
     /// <see cref="CollegeBaseSackChance"/>, so a 23-9 coach is rarely fired; the pros keep 4%).</param>
-    public static List<Team> AiSeasonChanges(LeagueContext ctx, Func<Team, int> wins, Rng rng, int? humanTeamId, int season, double baseChance = 0.04)
+    /// <param name="champion">H876 (run 558): whether a club won a title this season. A champion's coach is never let go, as in your own review
+    /// (one champion in eight changed coach the day it won); the draw is still taken.</param>
+    public static List<Team> AiSeasonChanges(LeagueContext ctx, Func<Team, int> wins, Rng rng, int? humanTeamId, int season, double baseChance = 0.04, Func<Team, bool>? champion = null)
     {
         var fired = new List<Team>();
         foreach (var t in ctx.Teams.Where(t => t.Id != humanTeamId))
         {
             var e = SetExpectations(ctx, t, season);
-            if (rng.Chance(SeasonSackChance(ctx, t, e.TargetWins, wins(t), baseChance))) fired.Add(t);
+            if (rng.Chance(champion?.Invoke(t) == true ? 0 : SeasonSackChance(ctx, t, e.TargetWins, wins(t), baseChance))) fired.Add(t);
         }
         return fired;
     }
