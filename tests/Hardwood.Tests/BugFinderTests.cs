@@ -427,7 +427,6 @@ public class BugFinderTests
             // Bug hunt 119: the pixel people (visual run V1) and the discs, each chosen in turn, with both of the pixel cameras.
             bool pixelWas = live.PixelView, wholeWas = live.PixelWhole;
             bool PixelUp() => window.GetVisualDescendants().OfType<Hardwood.Desktop.Controls.PixelCourt>().Any(c => c.IsEffectivelyVisible);
-            Hardwood.Desktop.Controls.PixelCourt.ForgetError();
             live.ChoosePictureCommand.Execute("pixel"); bf.Settle();
             Check(live.PixelView && PixelUp(), "choosing Pixel didn't show the pixel court");
             for (int i = 0; i < 2; i++)
