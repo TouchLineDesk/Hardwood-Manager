@@ -212,7 +212,7 @@ public class Run557UpFloorTests
     {
         double Side(bool press, out int traps, out int outs, out double near)
         {
-            double side = 0; int n = 0, tr = 0, ou = 0; double gap = 0;
+            double side = 0; int n = 0, tr = 0, ou = 0; double gap = 0; int far = 0;
             UpFloorProbe.Read(new[] { 3, 7 }, t => { t.Auto = false; t.FullCourtPress = press; }, Rules.College, c =>
             {
                 if (c.Input.How != PossessionStart.AfterMake || c.Pushed || c.InboundCaught != null || UpFloorProbe.Window(c) is not { } w) return;
@@ -220,10 +220,15 @@ public class Run557UpFloorTests
                 for (double t = w.From + 1.5; t < w.To - 2; t += 0.1) moved += Math.Abs(c.Sample(t).Ball.Y - c.Sample(t - 0.1).Ball.Y);
                 side += moved;
                 if (c.Actions.FirstOrDefault(a => a.Tag == "trap") is not { } trap) return;
-                tr++; if (c.Lines.Any(l => l.T >= trap.T && (l.Text.StartsWith("Trapped", StringComparison.Ordinal) || l.Text.Contains("jumps him")))) ou++;
-                int def = c.HomeOffense ? 5 : 0; var ball = c.Sample(trap.T).Ball;
-                gap += Enumerable.Range(def, 5).Select(i => c.PositionOf(i, trap.T).DistanceTo(ball)).OrderBy(d => d).ElementAt(1);
+                tr++;
+                if (c.Lines.Any(l => l.T >= trap.T && (l.Text.StartsWith("Trapped", StringComparison.Ordinal) || l.Text.Contains("jumps him")))) ou++;
+                // The second man himself, not whoever is nearest (review); and nobody says the press is beaten before it is.
+                double d = Enumerable.Range(-2, 6).Min(k => c.PositionOf(trap.Slot, trap.T + 0.1 * k).DistanceTo(c.Sample(trap.T + 0.1 * k).Ball));
+                gap += d; if (d > 9) far++;
+                Assert.DoesNotContain(c.Lines, l => l.T < trap.T && (l.Text.Contains("breaks the pressure") || l.Text.Contains("handle the press") || l.Text.Contains("against the press") && l.Text.Contains("beats")));
             });
+            _out.WriteLine($"{tr} traps in {n} trips, {far} with the second man over 9 ft away");
+            Assert.True(far <= tr * 0.05, $"{far} of {tr}");
             (traps, outs, near) = (tr, ou, gap / Math.Max(1, tr));
             return side / n;
         }
@@ -231,7 +236,7 @@ public class Run557UpFloorTests
         _out.WriteLine($"the ball goes {with:0} ft across the floor against a press, {without:0} without; {traps} traps, the second man {second:0.0} ft from the ball; {outs} times it went to the middle");
         Assert.True(with > without * 1.4 && none == 0);
         Assert.True(traps > 40 && outs > 5 && outs < traps, $"{traps} traps, {outs} passes out");
-        Assert.True(second < 9, $"the second man is {second:0.0} ft away");
+        Assert.True(second < 6, $"the second man is {second:0.0} ft away");
     }
 
     /// <summary>A period's last shot: with the clock to hold the side holds it, and on a last play drawn from a dead ball the shooter works for it

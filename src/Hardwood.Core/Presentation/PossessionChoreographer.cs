@@ -903,8 +903,9 @@ public static class PossessionChoreographer
             {
                 bool weak = (man.Y - 25) * (ball.Y - 25) < 0 && Math.Abs(man.Y - 25) > 6 || man.DistanceTo(ball) > 30;
                 if (fullCourt && k == trapper && up is { ReleaseAt: >= 0 } tr && guardingAt >= tr.ReleaseAt - TrapFrom && guardingAt <= tr.ReleaseAt + 0.5)
-                    // Run 557: the trap: he leaves his man and jumps the ball from the middle, so it has nowhere to go but the sideline.
-                    s = new Spot(ball.X + o * -1.5, ball.Y + (ball.Y < 25 ? 3 : -3));
+                    // Run 557: the trap: he leaves his man and jumps the ball from the middle, so it has nowhere to go but the sideline. (Whoever his man is:
+                    // none of the half court's rules below hold him back.)
+                    return new Spot(ball.X + o * -1.5, ball.Y + (ball.Y < 25 ? 3 : -3)).Clamp();
                 else if (fullCourt) s = Spot.Lerp(man, ball, 0.15);   // the press denies the next pass
                 else if (weak)
                 {
@@ -1284,6 +1285,9 @@ public static class PossessionChoreographer
                     : firstBall.Period > input.Periods ? $"{offName} have the ball to start overtime"
                     : $"{offName} have the ball to start the {(input.Periods == 2 ? "second half" : PeriodWord(firstBall.Period))}",
                 // Run 194: against a full-court press the walk-up is the press beaten (or not: a steal follows in the events).
+                // Run 557: with a trap still to come it isn't beaten yet.
+                _ when up is { ReleaseAt: >= 0 } => Vary(input.Index, $"{offName} get it in against the press, {bringer2} with it",
+                    $"{N(players[DefOf(offBase + up.Carrier)])} picks {bringer2} up full court", $"{defName} press, {bringer2} brings it up"),
                 _ when (homeOff ? input.AwayPress : input.HomePress) => Vary(input.Index, $"{offName} get it in against the press, {bringer2} with it",
                     $"{bringer2} breaks the pressure in the backcourt", $"{offName} handle the press. {ScoreLine(input, input.StartHomeScore, input.StartAwayScore)}",
                     $"{N(players[DefOf(offBase + (up?.Carrier ?? 0))])} picks {bringer2} up full court",
@@ -1350,11 +1354,9 @@ public static class PossessionChoreographer
                 bool press = homeOff ? input.AwayPress : input.HomePress;
                 if (press && up.ReleaseAt >= 0)
                 {
-                    trapper = Enumerable.Range(0, 5).Where(k => guard[k] != up.Carrier && guard[k] != up.Release).OrderBy(k => cur[defBase + k].DistanceTo(S(54, 25 + up.Side * 11))).ThenBy(k => k).First();
-                    Act(up.ReleaseAt, "trap", defBase + trapper);
-                    if (up.ReleaseAt > began + 2.2)
-                        c.Lines.Add(new(up.ReleaseAt + 0.2, up.Release >= 0 ? Vary(input.Index, $"Trapped, {bringerOf(up)} finds {N(players[offBase + up.Release])} in the middle", $"{N(players[defBase + trapper])} jumps him, out to {N(players[offBase + up.Release])}")
-                            : Vary(input.Index, $"{bringerOf(up)} splits the trap", $"{bringerOf(up)} dribbles through two of them"), false));
+                    // Whoever gets there soonest, but the man on their centre only if he is much nearer. (Marked and said once it is seen to come off: `Trap`.)
+                    trapper = Enumerable.Range(0, 5).Where(k => guard[k] != up.Carrier && guard[k] != up.Release)
+                        .OrderBy(k => cur[defBase + k].DistanceTo(S(54, 25 + up.Side * 11)) / UpFloor.Lane(players[defBase + k]) + (guard[k] == 4 ? 1 : 0)).ThenBy(k => k).First();
                 }
                 for (int k = 0; k < 5; k++) Shade(defBase + k, began, bring + 0.3, DefSpotAt(k, cur[handler], s => cur[s], guard, false), UpFloor.Lane(players[defBase + k]));
                 // After a make the side that scored gets back (or picks up, pressing) while the ball is taken out.
@@ -1367,7 +1369,6 @@ public static class PossessionChoreographer
                     if (says < bring - 1.5) c.Lines.Add(new(says, Vary(input.Index, $"{offName} hold for the last shot", $"{N(players[handler])} lets the clock run down"), false));
                 }
             }
-            string bringerOf(UpFloor u) => N(players[offBase + u.Carrier]);
             // M3: what the levers did to the shape, for tests (the spots above already show it), as the walk-up ends.
             if (threes >= 70) Act(bring, "spread", -1); else if (threes <= 30) Act(bring, "attack-paint", -1);
             if (aggression >= 70) Act(bring, "pressure", DefOf(handler)); else if (aggression <= 30) Act(bring, "pack-paint", -1);
@@ -1484,7 +1485,7 @@ public static class PossessionChoreographer
                 c.Bake();
                 var here = five.ToDictionary(m => m, m => c.PositionOf(m, setStart));
                 c.Unbake();
-                var play = PlanTrip(Asks(e, from, target, assister, setStart, setEnd, m => here[m]), firstChance && !hurried);
+                var play = PlanTrip(Asks(e, from, target, assister, setStart, setEnd, m => here[m]) with { Break = firstChance && c.Pushed }, firstChance && !hurried);
                 t = RunPlay(play, e, from, target, assister, setStart);
                 if (firstChance && play is SetPlay { Action: null })
                 {
@@ -1880,6 +1881,7 @@ public static class PossessionChoreographer
         if (plays.Count > 0) c.Bake();
         // Run 285 (V3): the defence's keys through the bring-up and the sets, from where the play actually is.
         Guarding();
+        Trap();
         // K25's leftover (run 237): the commentary hears the crowd, from the same moments and rules as its sounds.
         CrowdCalls.AddLines(c);
         // Run 283: the markers run the keys at believable speeds, keeping their spacing.
@@ -1888,6 +1890,20 @@ public static class PossessionChoreographer
         var sorted = c.Lines.OrderBy(l => l.T).ToList();
         c.Lines.Clear(); c.Lines.AddRange(sorted);
         return c;
+
+        // Run 557 (MV3): the trap against a press is marked and said only when the second man is there as the ball reaches it.
+        void Trap()
+        {
+            if (trapper < 0 || up is not { ReleaseAt: >= 0 } u) return;
+            c.Bake();
+            double near = Enumerable.Range(-2, 6).Select(k => u.ReleaseAt + 0.1 * k).Min(at => c.PositionOf(defBase + trapper, at).DistanceTo(c.PositionOf(offBase + u.Carrier, at)));
+            if (near > TrapReach) return;
+            Act(u.ReleaseAt, "trap", defBase + trapper);
+            string who = N(players[offBase + u.Carrier]), out1 = u.Release < 0 ? "" : N(players[offBase + u.Release]);
+            if (u.ReleaseAt > c.Lines.Where(l => l.T <= u.ReleaseAt).Select(l => l.T).DefaultIfEmpty(0).Max() + 1.8)
+                c.Lines.Add(new(u.ReleaseAt + 0.2, u.Release >= 0 ? Vary(input.Index, $"Trapped, {who} finds {out1} in the middle", $"{N(players[defBase + trapper])} jumps him, out to {out1}")
+                    : Vary(input.Index, $"{who} splits the trap", $"{who} dribbles through two of them"), false));
+        }
 
         // Run 557 (MV3): how the ball comes up the floor: a break, against a press, holding for the period's last shot, or a walk.
         UpFloor PlanUp()
@@ -1906,7 +1922,7 @@ public static class PossessionChoreographer
             var mine = spots.Select(In).ToArray();
             // (A period's first line, and the notes before it, get their own beat.)
             double early = input.How == PossessionStart.PeriodStart ? Math.Max(lead + Math.Min(4, D * 0.3), lead + NoteTime * (said.Count + 1)) : stopped ? t + Math.Min(3, D * 0.25) : input.How == PossessionStart.DeadBall ? lead + Math.Min(7, D * 0.4) : 0;
-            return UpFloor.Plan(ask, new UpFloor.Trip(kind, mine, screened ? mine[0] : new Spot(26, 25), Math.Max(t + 0.8, ends - Math.Clamp((called != null ? 0.5 : 0.3) * D, 1.5, called != null ? 6 : 4)), early, paceK,
+            return UpFloor.Plan(ask, new UpFloor.Trip(kind, mine, screened ? mine[0] : new Spot(26, 25), Math.Max(t + 0.8, ends - Math.Clamp((called != null ? 0.5 : 0.3) * D, runs ? 2.2 : 1.5, called != null ? 6 : 4)), early, paceK,
                 kind == UpFloor.Kind.Hold ? ends - HoldGo : -1, hurried || called != null ? 4 : input.How != PossessionStart.AfterStop || stopped ? 0 : input.AfterSteal ? 6 : 3.5, called != null || input.How != PossessionStart.AfterStop || stopped, press && aggression >= 45, five.Select(m => c.TopSpeed[m] / Motion.Run).ToArray()));
         }
 
@@ -2343,9 +2359,9 @@ public static class PossessionChoreographer
     public const double GuardStep = 0.1, GuardBlend = 0.3;
     /// <summary>Run 304 (note A): how far in front of the ball the man stopping it on a break stands (ft).</summary>
     public const double StopBall = 4.5;
-    /// <summary>Run 557 (MV3): how long before the trap the second man leaves for it (s); a period's last trip is held when there is more than this left,
+    /// <summary>Run 557 (MV3): how long before the trap the second man leaves for it (s) and how near he has to get (ft); a period's last trip is held when there is more than this left,
     /// and the last play starts this long before its shot (s).</summary>
-    public const double TrapFrom = 2.2, HoldFrom = 12, HoldGo = 7;
+    public const double TrapFrom = 2.4, TrapReach = 7, HoldFrom = 12, HoldGo = 7;
     /// <summary>Run 555 (MV2): how near a man must come to a zone defender's place to draw him (ft), and how much of the way he goes.</summary>
     public const double ZoneArea = 14, ZonePull = 0.45;
     /// <summary>Run 291 (B2): a defence less aggressive than this chops its closeouts; at or above it, it flies out.</summary>

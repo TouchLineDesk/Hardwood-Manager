@@ -24,9 +24,10 @@ public abstract class HalfCourt
     public sealed record Pass(double T, double Fly, int From, int To);
 
     /// <summary>What the plan is made from. <paramref name="Guards"/>[m] is the defender on man m; <paramref name="Start"/> and
-    /// <paramref name="End"/> are when the set starts and when the engine's play is due (seconds into the trip). <paramref name="Swings"/>: 1 for a side that moves the ball.</summary>
+    /// <paramref name="End"/> are when the set starts and when the engine's play is due (seconds into the trip). <paramref name="Swings"/>: 1 for a side that moves the ball.
+    /// <paramref name="Break"/>: it comes straight off a fast break, so with no time for an action it is finished on the run.</summary>
     public sealed record Ask(IReadOnlyList<Player> Men, IReadOnlyList<Player> Guards, IReadOnlyList<Spot> At, IReadOnlyList<Role> Roles,
-        int From, int Target, int Assister, PlayEvent Event, double Start, double End, int Threes, int Swings = 0);
+        int From, int Target, int Assister, PlayEvent Event, double Start, double End, int Threes, int Swings = 0, bool Break = false);
 
     public List<Move> Moves { get; } = new();
     public List<Pass> Passes { get; } = new();

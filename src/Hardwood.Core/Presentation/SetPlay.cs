@@ -71,6 +71,8 @@ public sealed class SetPlay : HalfCourt
             pre = early >= 0 && next <= early || next >= over ? early < 0 ? Math.Max(0.3, over - 0.7) : over == double.MaxValue ? early + 0.7 : (early + over) / 2 : next;
         }
         if (action != null && best!.PlayAt > a.End + 0.5) return null;
+        // Run 557: a break with time in hand isn't finished on the run: they pull it out and work the ball to the shot.
+        if (action == null && a.Break && best!.PlayAt < a.End - 0.6) return Plan(a with { Break = false }, null, drag, man);
         best!.PlayAt = Math.Max(best.PlayAt, a.End);
         return best;
     }
@@ -230,8 +232,9 @@ public sealed class SetPlay : HalfCourt
         while (swings > (_a.From == starts ? 0 : 1) && pre / (swings + 1) < 1.1) swings--;
         if (starts != target && target != u) Side = _at[target].Y > 25 ? 1 : -1;
         Driver = starts;
-        BuildUp(Route(_a.From, starts, swings, target), pre, _a.Start + pre, null);
-        _has = starts; _now = _a.Start + pre;
+        bool onTheRun = Action == null && _a.Break;   // run 557: nobody stops to work it round at the end of a break
+        if (onTheRun) swings = 0; else BuildUp(Route(_a.From, starts, swings, target), pre, _a.Start + pre, null);
+        _has = starts; _now = onTheRun ? _a.Start : _a.Start + pre;
         _stay.Clear();
         double from = _now;
         switch (Action)
@@ -661,7 +664,7 @@ public sealed class SetPlay : HalfCourt
     /// <summary>One more pass, to the man who has to have it next.</summary>
     private void Link(int to)
     {
-        double at = Math.Max(_now + (Drove && _now - DriveAt < 3 ? 0.1 : 0.4), _free[to] - PossessionChoreographer.PassTime);
+        double at = Math.Max(_now + (Drove && _now - DriveAt < 3 || Action == null && _a.Break ? 0.1 : 0.4), _free[to] - PossessionChoreographer.PassTime);
         int was = _has; double from = _now;
         Give(to, at);
         Others(from, _now + 0.3, false, 1);
@@ -680,7 +683,7 @@ public sealed class SetPlay : HalfCourt
         Driver = g; Deep = _at[g];
         if (!_spotted)
         {
-            Shot = close ? OpenSpot(e.Zone, Big(t) ? new Spot(4, 25 + (_at[t].Y < 25 ? -6 : 6)) : _at[t], 0) : OpenSpot(e.Zone, _at[t], 5);
+            Shot = close ? OpenSpot(e.Zone, Big(t) ? new Spot(4, 25 + (_at[t].Y < 25 ? -6 : 6)) : _at[t], 0) : OpenSpot(e.Zone, _at[t], Action == null && _a.Break ? 0 : 5);
             // (He leaves as the passer turns to look for him, not only when the ball does.)
             Run(t, Math.Max(_free[t], _now - 0.5), Shot, Burst(_a.Men[t]), true, true);
         }
@@ -717,15 +720,16 @@ public sealed class SetPlay : HalfCourt
             {
                 ChooseSide(-1);
                 Beat = Math.Clamp(Of(_a.Men[t], Attr.BallHandling, Attr.ShotCreation, Attr.Acceleration) - Of(_a.Guards[t], Attr.PerimeterDefense, Attr.Agility), -1, 1);
-                double go = Math.Max(_now + 0.35, _free[t]);
-                Probe(t, Math.Max(_now, _free[t]), go, -1);
+                bool run1 = Action == null && _a.Break;
+                double go = Math.Max(_now + (run1 ? 0 : 0.35), _free[t]);
+                if (!run1) Probe(t, Math.Max(_now, _free[t]), go, -1);
                 DriveAt = go;
                 Held.Add(new(t, go, go + 1.6, 0.12 + 0.3 * Math.Max(0, Beat)));
             }
             var p = _at[t];
             Shot = close ? OpenSpot(e.Zone, new Spot(8, 25 + Side * 5), 0) : three ? OpenSpot(e.Zone, new Spot(p.X, p.Y + Side * (going ? 2 : 6)), 0)
                 : OpenSpot(e.Zone, going ? Toward(p, Rim, 7) : Polar(14, Side * 0.55), 0);
-            if (three && !going) Run(t, _free[t], Toward(p, Rim, 3.5), run, burst: true);   // one hard dribble at the rim to put his man on his heels
+            if (three && !going && !(Action == null && _a.Break)) Run(t, _free[t], Toward(p, Rim, 3.5), run, burst: true);   // one hard dribble at the rim to put his man on his heels
             else if (p.DistanceTo(Shot) > 12)
             {
                 var hip = Spot.Lerp(p, Shot, 0.4);

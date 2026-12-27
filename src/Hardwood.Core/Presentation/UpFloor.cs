@@ -98,12 +98,12 @@ public sealed class UpFloor : HalfCourt
     private double Legs(int m) => _t.Legs?[m] ?? 1;
     private double Handles(int m) => Of(_a.Men[m], Attr.BallHandling, Attr.BallHandling, Attr.Passing) - (Big(m) ? 0.6 : 0);
 
-    /// <summary>A big man who has it gives it to a man who can bring it up.</summary>
+    /// <summary>A big man who has it gives it to a man who can bring it up (never back over half court).</summary>
     private void HandOver()
     {
         int h = _a.From;
         if (_t.Keeps) return;
-        int to = Best(m => m != h && _at[m].DistanceTo(_at[h]) < 34, m => Handles(m) - 0.012 * _at[m].DistanceTo(_at[h]));
+        int to = Best(m => m != h && _at[m].DistanceTo(_at[h]) < 34 && (_at[h].X > 45 || _at[m].X < 45), m => Handles(m) - 0.012 * _at[m].DistanceTo(_at[h]));
         if (to < 0 || !Big(h) && _at[h].X < 60 || Handles(to) < Handles(h) + (Big(h) ? 0.15 : 0.6)) return;   // (already on his way: he keeps it)
         double at = _a.Start + 0.3, fly = Math.Clamp(_at[h].DistanceTo(_at[to]) / 38, 0.4, 0.85);
         // He takes it a few steps up the floor, on the run.
@@ -178,7 +178,9 @@ public sealed class UpFloor : HalfCourt
         back = Math.Min(Push(p), back * hurry); front = Math.Min(Push(p), front * hurry);
         if (far) Way(h, start, back, true, half);
         double there = Way(h, start, front, top);
-        Arrive = Math.Max(there, _t.Earliest);
+        // He looks the floor over until all but the last of them have jogged into place (as long as there is time for it): a set starts from its places.
+        var coming = Enumerable.Range(0, 5).Where(m => m != h).Select(m => _a.Start + _at[m].DistanceTo(_spots[m]) / (0.8 * Legs(m) * (Jog(_a.Men[m]) + 1.2 * _t.Pace)) + 0.8).OrderDescending().ToArray();
+        Arrive = Math.Max(Math.Max(there, _t.Earliest), Math.Min(coming[1], _t.Latest));
         if (_t.Kind == Kind.Hold) Arrive = Math.Max(there, _t.Hold);
         Others(h, _t.Kind == Kind.Hold ? there : Arrive);
         if (_t.Kind == Kind.Hold) RunItDown(h, there);
@@ -231,9 +233,10 @@ public sealed class UpFloor : HalfCourt
             var placed = new List<int> { h };
             foreach (int m in Enumerable.Range(0, 5).Where(m => m != h).OrderByDescending(Work).ThenBy(m => m)) { Relocate(m, t0, t1, _at[h], placed, false, false, 0); placed.Add(m); }
         }
-        Probe(h, from, Arrive, -1);
-        // And in to where the last play starts from.
-        Way(h, _free[h] - 0.6, 9, _t.Top);
+        // And in to where the last play starts from as it starts.
+        double in1 = 0.5 + new Spot(31, _t.Top.Y).DistanceTo(_t.Top) / 8;
+        Probe(h, from, Math.Max(from + 0.4, Arrive - in1), -1);
+        Way(h, _free[h], 9, _t.Top);
     }
 
     // ---- The break --------------------------------------------------------------------------------------------------
@@ -275,7 +278,8 @@ public sealed class UpFloor : HalfCourt
         double needs = at.DistanceTo(top3) / (0.92 * pace) + 0.5, can = Math.Max(0.6, _t.Latest - start);
         if (needs > can) { pace = Math.Min(20, pace * needs / can); }
         var mid = new Spot((at.X + top3.X) / 2, 25 + (at.Y - 25) * 0.35);
-        Arrive = Math.Max(at.X > 40 ? Way(h, start, pace, mid, top3) : Way(h, start, pace, top3), _t.Earliest);
+        // (He doesn't stop there: what comes next goes on from his run.)
+        Arrive = Math.Max(at.X > 40 ? Way(h, start, pace, true, mid, top3) : Way(h, start, pace, true, top3), _t.Earliest);
         foreach (int m in four)
         {
             var p = _a.Men[m]; double go = _a.Start + 0.4 * React(m), lane = Lane(p) * Legs(m); var from = _at[m];
