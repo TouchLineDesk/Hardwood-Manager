@@ -62,7 +62,7 @@ public class LayoutCheckTests
         if (live != null) yield return ("Live shouts", v => { v.CurrentPage = live; live.Fold("panel"); live.Refresh(); });
         if (live != null) yield return ("Live broadcast", v => { v.CurrentPage = live; live.SetView("tv"); live.Refresh(); });
         if (live != null) yield return ("Live full court", v => { v.CurrentPage = live; live.SetView("court"); live.Refresh(); });
-        if (live != null) yield return ("Live pixel", v => { v.CurrentPage = live; live.PixelView = true; live.SetView("mine"); live.Refresh(); });   // visual run V1 (the first live page puts the discs back)
+        if (live != null) yield return ("Live pixel", v => { v.CurrentPage = live; live.HideBreakCommand.Execute(null); live.Sheet = -1; live.PixelView = true; live.SetView("court"); live.Refresh(); });   // visual run V1 (the first live page puts the discs back)
         foreach (var nav in vm.Nav.ToList())
             // The page keeps its view between visits (run 72): each size checks the tiles here and the table below.
             yield return (nav.Name, v =>
