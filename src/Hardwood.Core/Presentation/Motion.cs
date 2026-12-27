@@ -162,7 +162,7 @@ public static class Motion
                 }
                 // Run 291 (B2): a guarding target redrawn every 0.1 s is a moving point he follows, not a spot to stop on.
                 bool follows = followOn[i] && k + 1 < keys.Count && keys[k + 1].T - keys[k].T <= FollowGap;
-                if (follows) { through = true; cap = Math.Max(cap, FollowRun * Math.Min(1, top[i] / Run)); }
+                if (follows) { through = true; if (double.IsNaN(capOn[i])) cap = Math.Max(cap, FollowRun * Math.Min(1, top[i] / Run)); }   // run 557: or at the pace the key gives him (getting back)
                 // Run 555: and of two such men the defender (the side `yields`, 0 or 5) gives way: the driver was held off the rim by the help.
                 priority[i] = isHard ? yields >= 0 && i / 5 == yields / 5 ? 1 : 2 : follows ? 0 : 1;
                 // Run 291 (B2): a closeout's last 6 ft are a chop: he brakes into it and comes in on short steps.

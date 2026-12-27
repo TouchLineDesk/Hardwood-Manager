@@ -19,14 +19,15 @@ public abstract class HalfCourt
     public enum Finish { Own, PullUp, Kick, OneMore, Dump, Cut, Lost, PickedOff, Whistle, Catch }
 
     /// <summary>A man (0–4) runs to a spot over [T0, T1] at up to <see cref="Cap"/> ft/s. Hard: the play needs him there.
-    /// Burst: he goes at it as hard as he can (a drive, a cut, the run to the shot).</summary>
-    public sealed record Move(int Man, double T0, double T1, Spot To, double Cap, bool Hard = false, bool Burst = false);
+    /// Burst: he goes at it as hard as he can (a drive, a cut, the run to the shot). Carry: he runs on through it to his next move.</summary>
+    public sealed record Move(int Man, double T0, double T1, Spot To, double Cap, bool Hard = false, bool Burst = false, bool Carry = false);
     public sealed record Pass(double T, double Fly, int From, int To);
 
     /// <summary>What the plan is made from. <paramref name="Guards"/>[m] is the defender on man m; <paramref name="Start"/> and
-    /// <paramref name="End"/> are when the set starts and when the engine's play is due (seconds into the trip). <paramref name="Swings"/>: 1 for a side that moves the ball.</summary>
+    /// <paramref name="End"/> are when the set starts and when the engine's play is due (seconds into the trip). <paramref name="Swings"/>: 1 for a side that moves the ball.
+    /// <paramref name="Break"/>: it comes straight off a fast break, so with no time for an action it is finished on the run.</summary>
     public sealed record Ask(IReadOnlyList<Player> Men, IReadOnlyList<Player> Guards, IReadOnlyList<Spot> At, IReadOnlyList<Role> Roles,
-        int From, int Target, int Assister, PlayEvent Event, double Start, double End, int Threes, int Swings = 0);
+        int From, int Target, int Assister, PlayEvent Event, double Start, double End, int Threes, int Swings = 0, bool Break = false);
 
     public List<Move> Moves { get; } = new();
     public List<Pass> Passes { get; } = new();
@@ -99,6 +100,8 @@ public abstract class HalfCourt
 
     /// <summary>True when the shooter gets it on the move, so he waits a run away from his spot.</summary>
     protected abstract bool RunsToShot { get; }
+    /// <summary>How far out from the rim a move may go (ft): the half court, or for a trip up the floor all of it.</summary>
+    protected virtual double Far => 40;
     /// <summary>Men who hold a formation or a job (a big at the elbow, the man on the block): they only shift on the spot.</summary>
     protected readonly HashSet<int> _stay = new();
 
@@ -194,6 +197,7 @@ public abstract class HalfCourt
         // (Towards him from range; away from a man already close, so they keep their room.)
         double dir = next >= 0 ? Math.Sign(_at[next].Y - home.Y) * (_at[next].DistanceTo(home) > 15 ? 1 : -1) : -Side;
         if (dir == 0) dir = 1;
+        if (home.X < 9 && Math.Abs(home.Y - 25) > 15) deep = -deep;   // run 557: in a corner he works up out of it (he backed over the baseline)
         int n = Math.Max(1, (int)Math.Round((t1 - t0) / 0.8));
         double pace = Pace(_a.Men[m]);
         for (int i = 0; i < n; i++)
@@ -202,7 +206,7 @@ public abstract class HalfCourt
             bool go = (n - 1 - i) % 2 == 0;
             var to = go ? new Spot(home.X - deep, home.Y + dir * wide) : new Spot(home.X + 0.8, home.Y - dir * wide * 0.5);
             if (!big) { double r = to.DistanceTo(Rim); if (r < 23.5) to = Toward(Rim, to, 23.5); }
-            Add(m, t0 + (t1 - t0) * i / n, t0 + (t1 - t0) * (i + 1) / n, new Spot(to.X, Math.Clamp(to.Y, 4, 46)), pace);
+            Add(m, t0 + (t1 - t0) * i / n, t0 + (t1 - t0) * (i + 1) / n, new Spot(Math.Max(1.5, to.X), Math.Clamp(to.Y, 4, 46)), pace);
         }
     }
 
@@ -290,7 +294,7 @@ public abstract class HalfCourt
     {
         t0 = Math.Max(t0, _free[m]);
         t1 = Math.Max(t1, t0 + 0.2);
-        to = new Spot(Math.Clamp(to.X, -4, 40), Math.Clamp(to.Y, 1.5, 48.5));
+        to = new Spot(Math.Clamp(to.X, -4, Far), Math.Clamp(to.Y, 1.5, 48.5));
         Moves.Add(new Move(m, t0, t1, to, cap, hard, burst || hard));
         if (_at[m].DistanceTo(to) >= 4) _was[m] = _at[m];
         _at[m] = to; _free[m] = t1;

@@ -161,20 +161,23 @@ public class Run284TacticMovementTests
     [Fact]
     public void A_slow_side_walks_it_up_after_a_stop_and_a_fast_side_pushes_after_a_make()
     {
-        var slow = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, how: PossessionStart.AfterStop, pace: 90));
+        // Run 557 (MV3): it depends on how soon the chance comes too (it was a rate and a hash): the same trips, the shot five and a half seconds away.
+        PossessionInput Soon(PossessionStart how, double pace) => Input(OffensiveSystem.PickAndRoll, how: how, pace: pace) with { StartClock = 505.6 };
+        var slow = PossessionChoreographer.Build(Soon(PossessionStart.AfterStop, 90));
         Assert.False(slow.Pushed);
         Assert.Contains(slow.Actions, x => x.Tag == "walk-up");
         Assert.DoesNotContain(slow.Actions, x => x.Tag == "lanes");
         Assert.DoesNotContain(slow.Lines, l => l.Text.Contains("push", StringComparison.OrdinalIgnoreCase));
 
-        var normal = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, how: PossessionStart.AfterStop));
+        var normal = PossessionChoreographer.Build(Soon(PossessionStart.AfterStop, 99));
         Assert.True(normal.Pushed);
 
-        var fast = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, how: PossessionStart.AfterMake, pace: 108));
+        var fast = PossessionChoreographer.Build(Soon(PossessionStart.AfterMake, 108));
         Assert.True(fast.Pushed);
         Assert.Contains(fast.Actions, x => x.Tag == "lanes");
-        var plain = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, how: PossessionStart.AfterMake));
+        var plain = PossessionChoreographer.Build(Soon(PossessionStart.AfterMake, 99));
         Assert.False(plain.Pushed);
+        Assert.False(PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, how: PossessionStart.AfterStop, pace: 108)).Pushed);   // a shot 16 s away isn't a break
     }
 
     [Theory]
