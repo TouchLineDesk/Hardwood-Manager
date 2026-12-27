@@ -14,9 +14,10 @@ public static class PixelTones
 {
     private static readonly ConcurrentDictionary<string, int?> Read = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<string, bool> Asked = new(StringComparer.OrdinalIgnoreCase);
-    private static int _version;
-    /// <summary>Goes up when a tone that wasn't known has been read.</summary>
+    private static int _version, _reading;
+    /// <summary>Goes up when every tone asked for has been read (once for a whole team, not once a man), and <see cref="Changed"/> says so, from a background thread.</summary>
     public static int Version => Volatile.Read(ref _version);
+    public static event Action? Changed;
 
     /// <summary>The picture his tone comes from, and whether it is a photo; null when there is none.</summary>
     public static (string File, bool Photo)? Source(Player p)
@@ -31,7 +32,14 @@ public static class PixelTones
         if (Source(p) is not { } s) return null;
         if (Read.TryGetValue(s.File, out var tone)) return tone;
         if (Asked.TryAdd(s.File, true))
-            Task.Run(() => { Read[s.File] = FromFile(s.File, s.Photo); Interlocked.Increment(ref _version); });
+        {
+            Interlocked.Increment(ref _reading);
+            Task.Run(() =>
+            {
+                Read[s.File] = FromFile(s.File, s.Photo);
+                if (Interlocked.Decrement(ref _reading) == 0) { Interlocked.Increment(ref _version); Changed?.Invoke(); }
+            });
+        }
         return null;
     }
 

@@ -53,6 +53,7 @@ public sealed class PixelCourt : Control
 
     /// <summary>The last drawing error (tests read it; a frame that fails is skipped, never the game).</summary>
     public static string? LastRenderError { get; private set; }
+    public static void ForgetError() => LastRenderError = null;
     public PixelMatch? Match { get; private set; }
     public int FramesDrawn { get; private set; }
     public List<double> FrameMs { get; } = new();
@@ -62,7 +63,7 @@ public sealed class PixelCourt : Control
 
     private ArenaDress? _dress; private string _key = ""; private int _tones = -1;
     private WriteableBitmap? _bmp;
-    private double _camX = double.NaN, _camY; private double _camAt;
+    private double _camX = double.NaN, _camY; private double _camAt; private Choreography? _camTrip; private double _camTime;
 
     public override void Render(DrawingContext ctx)
     {
@@ -71,7 +72,7 @@ public sealed class PixelCourt : Control
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var match = Ready();
-            match.Names = (Marks & CourtMarks.Names) != 0;
+            match.Names = (Marks & CourtMarks.Names) != 0; match.Rings = (Marks & CourtMarks.Ball) != 0; match.Words = (Marks & CourtMarks.Flashes) != 0;
             var pic = match.Draw(f);
             double dpi = Dpi();
             var size = new PixelSize(Math.Max(1, (int)Math.Round(Bounds.Width * dpi)), Math.Max(1, (int)Math.Round(Bounds.Height * dpi)));
@@ -88,11 +89,13 @@ public sealed class PixelCourt : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        Graphics.LogoPackService.Changed -= Forget;
+        Graphics.LogoPackService.Changed -= Forget; PixelTones.Changed -= Repaint;
         _bmp?.Dispose(); _bmp = null; Match = null; _key = "";
     }
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Graphics.LogoPackService.Changed += Forget; }
-    private void Forget() { _key = ""; if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) InvalidateVisual(); else Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual); }
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Graphics.LogoPackService.Changed += Forget; PixelTones.Changed += Repaint; }
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e) { base.OnPropertyChanged(e); if (e.Property == IsVisibleProperty || e.Property == WholeProperty) _camX = double.NaN; }   // it opens on the ball
+    private void Repaint() => Avalonia.Threading.Dispatcher.UIThread.Post(InvalidateVisual);
+    private void Forget() { _key = ""; Repaint(); }
 
     /// <summary>Real screen pixels to one of this control's units: the screen's own scaling and the game's text size, which enlarges the whole page.</summary>
     private double Dpi()
@@ -180,7 +183,10 @@ public sealed class PixelCourt : Control
             wantX = Math.Clamp(match.BallAt.X + (f.HomeOffense ? 40 : -40), centre - reach, centre + reach);
         }
         double now = match.Clock, dt = Math.Clamp(now - _camAt, 0, 0.25); _camAt = now;
-        if (double.IsNaN(_camX) || Math.Abs(wantX - _camX) > 520) (_camX, _camY) = (wantX, wantY);
+        // Play that was skipped (a step, a trip finished at once) moves it straight to the ball: a paused game draws no more frames to follow it with.
+        bool skipped = ReferenceEquals(_camTrip, f.Script) ? Math.Abs(f.Time - _camTime) > 1 : f.Time > 1;
+        (_camTrip, _camTime) = (f.Script, f.Time);
+        if (double.IsNaN(_camX) || skipped) (_camX, _camY) = (wantX, wantY);
         else { double k = 1 - Math.Exp(-dt * 2.6); _camX += (wantX - _camX) * (Whole ? 1 : k); _camY = wantY; }
         double x = Math.Clamp(_camX - w / 2, Math.Min(0, (PixelArena.W - w) / 2), Math.Max(PixelArena.W - w, (PixelArena.W - w) / 2));
         double y = Math.Clamp(_camY - h / 2, Math.Min(0, (PixelArena.H - h) / 2), Math.Max(PixelArena.H - h, (PixelArena.H - h) / 2));

@@ -233,6 +233,7 @@
                   <RadioButton x:Name="DiscChoice" GroupName="MatchPicture" IsChecked="{Binding DiscView}" Content="Discs"/>
                   <RadioButton x:Name="PixelChoice" GroupName="MatchPicture" IsChecked="{Binding PixelView}" Content="Pixel (preview)"/>
                 </StackPanel>
+                <TextBlock x:Name="PixelFilterNote" IsVisible="{Binding PixelView}" Text="Pixel follows Names, Ball handler, Shots, blocks and steals, and Bench row. The other marks are only on the discs for now." Foreground="#F0C56A" FontSize="12" TextWrapping="Wrap" Width="300" HorizontalAlignment="Left" Margin="0,0,0,6"/>
                 <ItemsControl x:Name="FilterList" ItemsSource="{Binding Filters}" Width="300">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:CourtFilterRow">

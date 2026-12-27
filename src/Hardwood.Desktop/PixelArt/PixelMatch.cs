@@ -36,7 +36,10 @@ public sealed class PixelMatch
     public (double X, double Y)[] Feet { get; } = new (double X, double Y)[10];
     /// <summary>Where the ball was drawn (art pixels).</summary>
     public (double X, double Y) BallAt { get; private set; }
+    /// <summary>What the Filters list says to draw: the name and the ring of the man with the ball, and the words for a block or a steal.</summary>
     public bool Names { get; set; } = true;
+    public bool Rings { get; set; } = true;
+    public bool Words { get; set; } = true;
 
     public PixelMatch(PixelArena arena, PixelKit home, PixelKit away, Func<Player, PlayerLook> look, Func<Player, int> number)
     {
@@ -96,7 +99,7 @@ public sealed class PixelMatch
         bool OnFloor(int x, int y) => x >= PixelArena.X0 && x < PixelArena.X0 + PixelArena.CourtW && y > PixelArena.Y0 && y < PixelArena.Y0 + PixelArena.CourtH;
         for (int i = 0; i < 10; i++) Shadow(to, Feet[i].X, Feet[i].Y, 7 - Math.Min(3, poses[i].Air / 5));
         Shadow(to, ball.X, ball.Y, 4);
-        if (f.Holder >= 0) Ring(to, Feet[f.Holder].X, Feet[f.Holder].Y, f.Holder < 5 ? _home : _away);
+        if (Rings && f.Holder >= 0) Ring(to, Feet[f.Holder].X, Feet[f.Holder].Y, f.Holder < 5 ? _home : _away);
 
         var draw = new List<(double Y, int What)>();
         for (int i = 0; i < 10; i++) draw.Add((ys[i], i));
@@ -351,6 +354,6 @@ public sealed class PixelMatch
             int pts = e.Kind == PlayKind.FreeThrow ? 1 : e.Kind != PlayKind.Shot ? 0 : e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree ? 3 : 2; if (pts == 0) continue;
             Word("+" + pts, PixelArena.Sx(e.Home ? 88.75 : 5.25) + (e.Home ? -16 : 16), PixelArena.Sy(25) - PixelArena.Rim - 30 - age * 12, Hex("#FFD35C"), 2);
         }
-        if (f.Stop is { } stop && f.StopAge < 1) Word(stop.Kind == FlashKind.Block ? "BLOCK" : "STEAL", PixelArena.Sx(f.StopAt.X), PixelArena.Sy(f.StopAt.Y) - 52 - f.StopAge * 8, PixelHead.White, 1);
+        if (Words && f.Stop is { } stop && f.StopAge < 1) Word(stop.Kind == FlashKind.Block ? "BLOCK" : "STEAL", PixelArena.Sx(f.StopAt.X), PixelArena.Sy(f.StopAt.Y) - 52 - f.StopAge * 8, PixelHead.White, 1);
     }
 }

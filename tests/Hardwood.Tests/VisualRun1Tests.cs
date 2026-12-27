@@ -201,7 +201,7 @@ public class VisualRun1Tests
         var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
         settings ??= new AppSettings(); settings.AutoPortraits = false; settings.StudioShow = false; settings.UiScale = scale; AppSettings.Use(settings);
-        MainWindow? window = null;
+        MainWindow? window = null; PixelCourt.ForgetError();
         try
         {
             var s = GameSession.NewGame(2026, 5, null);
@@ -268,6 +268,22 @@ public class VisualRun1Tests
     }
 
     [AvaloniaFact]
+    public void The_camera_is_on_the_ball_after_a_step_and_after_changing_over_while_paused() => WithGame((w, page, settle, shot) =>
+    {
+        var pixels = Named<PixelCourt>(w, "PixelMatch");
+        void OnBall(string when)
+        {
+            settle(); w.CaptureRenderedFrame()?.Dispose(); settle();
+            var b = pixels.Match!.BallAt; var see = pixels.Shown;
+            Assert.True(b.X > see.X + 20 && b.X < see.Right - 20, $"{when}: the ball at {b.X:0}, {see.X:0} to {see.Right:0} shown");
+        }
+        for (int i = 0; i < 10; i++) { page.StepOneCommand.Execute(null); OnBall($"step {i}"); }
+        page.PixelWhole = true; settle(); w.CaptureRenderedFrame()?.Dispose(); page.PixelWhole = false; OnBall("whole court and back");
+        page.DiscView = true; settle(); for (int i = 0; i < 40; i++) page.Play(0.25); settle(); page.PixelView = true; OnBall("discs and back");
+        Assert.Null(PixelCourt.LastRenderError);
+    }, new AppSettings { PixelMatch = true });
+
+    [AvaloniaFact]
     public void The_same_game_ends_the_same_with_the_pixels_on_or_off()
     {
         var results = new List<string>();
@@ -275,7 +291,9 @@ public class VisualRun1Tests
             WithGame((w, page, settle, shot) =>
             {
                 for (int i = 0; i < 300; i++) { page.Play(0.25); if (i % 12 == 0) { settle(); w.CaptureRenderedFrame()?.Dispose(); } }
-                results.Add($"{page.BarClock} {page.BarPeriod} {page.BarHomeScore}-{page.BarAwayScore} {page.Commentary}");
+                string stretch = $"{page.BarClock} {page.BarPeriod} {page.BarHomeScore}-{page.BarAwayScore} {page.Commentary}";
+                page.SimToEndCommand.Execute(null); settle(); w.CaptureRenderedFrame()?.Dispose();
+                results.Add($"{stretch} | final {page.BarHomeScore}-{page.BarAwayScore} {string.Join(";", page.HomeBox.Concat(page.AwayBox))}");
             }, new AppSettings { PixelMatch = on });
         Assert.Equal(results[0], results[1]);
         Assert.Null(PixelCourt.LastRenderError);
