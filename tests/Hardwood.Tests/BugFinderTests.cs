@@ -30,7 +30,7 @@ namespace Hardwood.Tests;
 /// college career's first day from Apr 9; "during the Finals" shoots an NBA career with the Finals one to three games in;
 /// "All-Star week" shoots a pro career with the ten starters' reveal still fresh; "signing day" shoots a college career
 /// on the first day National Signing Day's board is up; the nation career adds "summer tournament" and "mid-tournament"); HW_BUGFINDER_SCALE (1.3) plays at
-/// 130% text on a 1280x800 window.</para>
+/// 130% text on a 1280x800 window; HW_BUGFINDER_PIXEL=1 plays the live game in the pixel view (without it, it is only tried mid-game).</para>
 /// </summary>
 [Collection(SharedUiState.Name)]
 public class BugFinderTests
@@ -54,7 +54,8 @@ public class BugFinderTests
         // panel's Ana (130% text) and Run261's fixture see the game, so the tour's shots show what is cut at that size.
         double scale = double.TryParse(Environment.GetEnvironmentVariable("HW_BUGFINDER_SCALE"), System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var sc) && sc > 1 ? sc : 1.0;
-        AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false, UiScale = scale });
+        AppSettings.Use(new AppSettings { FaceFolder = oldSettings.FaceFolder, LogoFolder = oldSettings.LogoFolder, AutoPortraits = false, UiScale = scale,
+            PixelMatch = Environment.GetEnvironmentVariable("HW_BUGFINDER_PIXEL") == "1" }); // bug hunt 119: play the live game in the pixel view
         var sink = new BugFinder.BindingSink();
         var oldSink = Avalonia.Logging.Logger.Sink;
         Avalonia.Logging.Logger.Sink = sink;
@@ -423,6 +424,23 @@ public class BugFinderTests
             if (live.OurFive.Count != 5 || live.TheirFive.Count != 5) bf.Add("wrong number", page, $"{live.OurFive.Count} of ours and {live.TheirFive.Count} of theirs on the floor", true);
             // Every filter off and on again: the court must draw without an error.
             foreach (var f in live.Filters.ToList()) { bool was = f.On; f.On = !was; bf.Settle(); Check((f.Mark == Hardwood.Desktop.Controls.CourtMarks.None ? live.BenchShown : live.Marks.HasFlag(f.Mark)) == !was, $"the {f.Label} filter didn't change the court"); f.On = was; }
+            // Bug hunt 119: the pixel people (visual run V1) and the discs, each chosen in turn, with both of the pixel cameras.
+            bool pixelWas = live.PixelView, wholeWas = live.PixelWhole;
+            bool PixelUp() => window.GetVisualDescendants().OfType<Hardwood.Desktop.Controls.PixelCourt>().Any(c => c.IsEffectivelyVisible);
+            Hardwood.Desktop.Controls.PixelCourt.ForgetError();
+            live.ChoosePictureCommand.Execute("pixel"); bf.Settle();
+            Check(live.PixelView && PixelUp(), "choosing Pixel didn't show the pixel court");
+            for (int i = 0; i < 2; i++)
+            {
+                string cam = live.PixelWhole ? "whole court" : "follow the ball";
+                bf.Scan(page, $"live game pixel {cam}"); bf.Tour($"Match pixel {cam}", $"live game pixel {cam}");
+                bool whole = live.PixelWhole;
+                if (Press("PixelCamera")) Check(live.PixelWhole != whole, "the pixel camera's button didn't change the camera");
+            }
+            live.ChoosePictureCommand.Execute("discs"); bf.Settle();
+            Check(live.DiscView && !PixelUp(), "choosing Discs didn't take the pixel court away");
+            live.PixelWhole = wholeWas; live.PixelView = pixelWas; bf.Settle();
+            if (Hardwood.Desktop.Controls.PixelCourt.LastRenderError is { } pixelErr) bf.Add("crash", page, $"the pixel court: {pixelErr}", true);
             // Every shout on and off again: it says so, and the tactics are as they were.
             if (live.RailFolded) Press("OpenRail");
             foreach (var row in live.ShoutRows.ToList())
