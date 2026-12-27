@@ -538,7 +538,7 @@ public sealed partial class GameSession
         }
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         // K100 (run 558, review): a man you promised a move counts any bigger club's bid, not only the star bids.
-        if (MovePromise(p) != null && ScaleOf(buyer) >= myScale * StarBids.BiggerBy)
+        if (MovePromiseDue(p) && ScaleOf(buyer) >= myScale * StarBids.BiggerBy)
         {
             bid.WageThere = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, false, floor: FloorAt(p, buyer)).Wage;
             bid.WantsToGo = StarBids.WantsToGo(p.Contract!.Salary, bid.WageThere);

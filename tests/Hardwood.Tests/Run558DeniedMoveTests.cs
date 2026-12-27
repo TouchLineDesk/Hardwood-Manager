@@ -217,6 +217,10 @@ public class Run558DeniedMoveTests
             else
             {
                 double before = star.Morale;
+                // You promised the summer: another bid this January doesn't test it.
+                Assert.Null(s.RejectBid(next)); Assert.NotNull(s.MovePromise(star)); Assert.Equal(before, star.Morale);
+                s.MovePromise(star)!.Until = new DateOnly(s.Today.Year, 1, 31);   // as a summer promise stands in January
+                s.IncomingBids.Add(next);
                 Assert.Contains("broke your promise", s.RejectBid(next));
                 Assert.True(star.Morale <= Math.Max(0, before - 25));
                 Assert.True(star.DistrustUntil > s.Today);

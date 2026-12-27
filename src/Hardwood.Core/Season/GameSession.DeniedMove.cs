@@ -27,6 +27,11 @@ public sealed partial class GameSession
     /// <summary>The promise you made a player that he can go when a bigger club next bids, or null.</summary>
     public Promise? MovePromise(Player p) => Promises.FirstOrDefault(x => x.PlayerId == p.Id && x.TeamId == HumanTeam.Id && x.Kind == Promise.Move);
 
+    /// <summary>Whether the window you promised him is the one open now (review: a January promise is for the summer, so another bid
+    /// that same January doesn't test it).</summary>
+    private bool MovePromiseDue(Player p) => MovePromise(p)?.Until is { } until
+        && (until.Month == 1 ? Today.Year == until.Year && Today.Month <= 2 : Phase == SessionPhase.Offseason);
+
     /// <summary>The wage a raise would put him on, or null when the wage budget has no room for one.</summary>
     public long? RaiseFor(Player p, long wageThere)
     {
@@ -44,7 +49,7 @@ public sealed partial class GameSession
 
     /// <summary>The line a star bid's message ends his wish with: what your answer means to him.</summary>
     private string WantsToGoLine(Player p) => "He wants to go."
-        + (MovePromise(p) != null ? " You promised him he could." : DeniedMoveCounts ? " Turn it down and he'll want a word with you." : "");
+        + (MovePromiseDue(p) ? " You promised him he could." : DeniedMoveCounts ? " Turn it down and he'll want a word with you." : "");
 
     /// <summary>A bid that he wanted is off the table and he's still here. Returns what it led to, for the page, or null.</summary>
     private string? MoveDenied(IncomingBid bid, bool ignored)
@@ -52,6 +57,7 @@ public sealed partial class GameSession
         if (!bid.WantsToGo || !Employed || HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId) is not { } p || FindTeam(bid.FromTeamId) is not { } club) return null;
         if (MovePromise(p) is { } promise)
         {
+            if (!MovePromiseDue(p)) return null;   // he has your word for the next window
             Promises.Remove(promise);
             p.Morale = Math.Max(0, p.Morale - 25);
             p.DistrustUntil = Today.AddDays(90);
