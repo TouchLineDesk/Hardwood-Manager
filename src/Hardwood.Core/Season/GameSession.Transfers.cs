@@ -537,15 +537,10 @@ public sealed partial class GameSession
             back = $" They're back after you turned down ${(before / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M.";
         }
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
-        // K100 (run 558, review): a man you promised a move counts any bigger club's bid, not only the star bids.
-        if (MovePromiseDue(p) && ScaleOf(buyer) >= myScale * StarBids.BiggerBy)
-        {
-            bid.WageThere = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, false, floor: FloorAt(p, buyer)).Wage;
-            bid.WantsToGo = StarBids.WantsToGo(p.Contract!.Salary, bid.WageThere);
-            if (bid.WantsToGo) back += " He wants to go, and you promised him he could.";
-        }
+        // K104 (run 562): his wage there, his wish and the assistant's view, as a star bid gives them (K100's promise included).
+        var (wish, view) = BiggerClubSays(bid, p, buyer, myScale);
         IncomingBids.Add(bid);
-        Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}.{back} "
-            + $"Your front office values him at about ${value / 1e6:F2}M. Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
+        Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}.{back}{wish} "
+            + $"Your front office values him at about ${value / 1e6:F2}M.{view} Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
     }
 }

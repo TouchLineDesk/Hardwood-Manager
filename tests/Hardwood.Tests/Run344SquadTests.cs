@@ -122,6 +122,9 @@ public class Run344SquadTests
 
             vm.Navigate("Rotation"); Settle(window);
             var rot = Assert.IsType<RotationViewModel>(vm.CurrentPage);
+            // K102 (run 562): a look leaves it automatic; "Set it myself" takes the assistant's five as your own.
+            Assert.Null(s.HumanTeam.DepthChart);
+            rot.SwitchMode(); rot.NewVisit(); rot.Refresh();
             var chart = s.HumanTeam.DepthChart!;
             Assert.Equal(new[] { "PLAYERS", "WAGES", "INJURED", "EXPIRING", "TEAM CHEMISTRY", "UNHAPPY" }, rot.Header.Tiles.Select(t => t.Key));
 

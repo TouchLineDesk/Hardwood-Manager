@@ -21,19 +21,21 @@ public static class PlanRows
     public static string Tip(SystemOption o) => o.Description + (o.HasReasons ? "\n" + string.Join("\n", o.Reasons) : "");
 
     /// <summary>What the chosen system or scheme is, and how it does against <paramref name="against"/> when that matters.</summary>
-    private static string Line(string describe, double matchup, string? against)
+    /// <param name="fit">How well it suits the roster, 0 to 1: the stars on its button. H818 (run 562): when they point the other way from
+    /// the matchup, the line says that they are two answers to two questions.</param>
+    public static string Line(string describe, double matchup, string? against, double fit = 0.5)
     {
         int i = describe.IndexOf(". ", StringComparison.Ordinal);
-        return (i > 0 ? describe[..i] : describe).TrimEnd('.') + (against != null && Math.Abs(matchup) >= MatchupRead.Notable ? $". {(matchup > 0 ? "Good" : "Bad")} against {against}." : ".");
+        return (i > 0 ? describe[..i] : describe).TrimEnd('.') + (against != null && Math.Abs(matchup) >= MatchupRead.Notable ? $". {(matchup > 0 ? (fit <= 0.4 ? "Few stars: it doesn't suit your players. But it's good" : "Good") : fit >= 0.7 ? "The stars are for your players: it suits them, but it's bad" : "Bad")} against {against}." : ".");
     }
 
     public static ChoiceRow System(PlanButton b, IReadOnlyCollection<SystemOption> all, OffensiveSystem now, Action<SystemOption> set, string? against) =>
         new("What do you run?", all.Select(o => b(o.Name, o.System == now, () => set(o), Tip(o), o.Fit * 5)).ToList(),
-            Line(Systems.Describe(now), all.FirstOrDefault(o => o.System == now)?.Matchup ?? 0, against));
+            Line(Systems.Describe(now), all.FirstOrDefault(o => o.System == now)?.Matchup ?? 0, against, all.FirstOrDefault(o => o.System == now)?.Fit ?? 0.5));
 
     public static ChoiceRow Scheme(PlanButton b, IReadOnlyCollection<SystemOption> all, DefensiveScheme now, Action<SystemOption> set, string? against) =>
         new("How do you defend?", all.Select(o => b(o.Name, o.Scheme == now, () => set(o), Tip(o), o.Fit * 5)).ToList(),
-            Line(Systems.Describe(now), all.FirstOrDefault(o => o.Scheme == now)?.Matchup ?? 0, against));
+            Line(Systems.Describe(now), all.FirstOrDefault(o => o.Scheme == now)?.Matchup ?? 0, against, all.FirstOrDefault(o => o.Scheme == now)?.Fit ?? 0.5));
 
     /// <summary>Slow, Normal, Fast; a pace set further out (an older save) shows as itself until you change it.</summary>
     public static ChoiceRow Pace(PlanButton b, double pace, double normal, Action<double> set, string tip)

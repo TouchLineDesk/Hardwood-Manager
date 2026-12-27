@@ -345,6 +345,8 @@ public sealed partial class GameSession
         // K86 (run 502): on a National Cup night "what it means" is the cup, not the standings.
         if (NationalTieToday(home, away) != null)
             beats = beats.Select(b => b.Kicker == "WHAT IT MEANS" ? b with { Title = $"The {NationalCup.Name} now" } : b).ToList();
+        else if (OneGameTonight(home, away) is { } one)   // K82 (run 562)
+            beats = beats.Select(b => b.Kicker == "WHAT IT MEANS" ? b with { Title = $"The {one.Event} now" } : b).ToList();
         // In the playoffs the final says where the series stands, tonight counted.
         var series = StudioSeriesOf(home, away, Today);
         if (series is { Need: > 1 })

@@ -463,6 +463,23 @@ public sealed partial class HomeViewModel
         return f;
     }
 
+    /// <summary>K103 (run 562): a headline read from the season itself, not from a message: click to read it, with a button to its page.</summary>
+    private NewsItem SeasonRow(GameSession s, string tag, string text, string body, string link, string page)
+    {
+        NewsItem? n = null;
+        return n = new NewsItem
+        {
+            Tag = tag, TagBg = InfoTagBg, TagFg = InfoTagFg, Text = text, Date = s.Today.ToString("MMM d"), Body = body, LinkText = link, Weight = FontWeight.SemiBold,
+            Toggle = new RelayCommand(() =>
+            {
+                bool open = !n!.IsOpen;
+                foreach (var h in Headlines) h.IsOpen = false;
+                n.IsOpen = open;
+            }),
+            OpenLink = new RelayCommand(() => Shell.Navigate(page)),
+        };
+    }
+
     private void BuildNews(GameSession s)
     {
         // Run 454 (milestones on the night): your players in reach of a big career step in the next game, first.
@@ -490,8 +507,11 @@ public sealed partial class HomeViewModel
             Headlines.Add(w);
         }
         // Fan culture (run 455): the stands, when they have something to say (turning, a run of sell-outs, a promoted club's honeymoon).
+        // K103 (run 562): the league side's run (or its end), and where the continental season stands, before the sell-outs.
+        if (s.LeagueRunNews() is { } runs) Headlines.Add(SeasonRow(s, "RUN", runs.Text, runs.Body, "Schedule", "Schedule & Results"));
+        if (s.ContinentalNews() is { } euro) Headlines.Add(SeasonRow(s, s.MyContinental()!.Short, euro, "Your place and the places that go on. The whole table is on Standings.", "Standings", "Standings"));
         if (FansRow(s) is { } fans) Headlines.Add(fans);
-        foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(Math.Max(4, 6 - Headlines.Count)))   // review: six rows with the watch
+        foreach (var m in s.Inbox.Where(m => !InboxRules.IsQuestion(s, m)).Take(Math.Max(3, 6 - Headlines.Count)))   // review: six rows with the watch
         {
             NewsItem? item = null;
             var (tag, bg, fg) = InboxRules.Tag(m);

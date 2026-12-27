@@ -515,6 +515,9 @@ public sealed partial class GameSession
         var rows = new List<DeskRow> { new("", a.FullName, h.FullName) };
         string ra = Rec(a), rh = Rec(h);
         if (ra != "" || rh != "") rows.Add(new("Record", ra, rh, Key: true));
+        // K82 (run 562): a one-game knockout's first row is what tonight did.
+        var one = NationalTieToday(a, h) == null ? OneGameTonight(h, a) : null;
+        if (one != null) rows.Add(new("Tonight", OneGameWord(one, r.Winner.Team == a), OneGameWord(one, r.Winner.Team == h), Key: true));
         if (InCollege && World.College is { } cw)
         {
             int? rkA = cw.Rank(a.Id), rkH = cw.Rank(h.Id);
@@ -529,19 +532,20 @@ public sealed partial class GameSession
             // Review (run 145): a game that doesn't count in the record (a playoff or cup game) doesn't "move" it.
             // K86 (run 502): a National Cup tie says through or out, not the league record it doesn't touch.
             string result = NationalTieToday(a, h) is { } nt ? NationalTieResult(nt, us, r.Winner.Team == us)
+                : one != null ? OneGameOutcome(one, us.FullName, r.Winner.Team == us)   // K82 (run 562): through or out, not "a loss"
                 : counts ? (r.Winner.Team == us ? $"{us.FullName} win and move to {rec}." : $"{us.FullName} fall to {rec}.")
                 : r.Winner.Team == us ? $"A win for {us.FullName}." : $"A loss for {us.FullName}.";
             // A neutral-site game is "vs" even when you're the listed home side.
             string Where(MyGame g) => g.Neutral ? "vs" : g.Home ? "home to" : "at";
             line = result
-                + (next == null ? KnockoutNext(r) is { } ko ? $" {ko.Line}" : (counts ? " That's the last game on the schedule for now." : "")
+                + (next == null ? one != null ? "" : KnockoutNext(r) is { } ko ? $" {ko.Line}" : (counts ? " That's the last game on the schedule for now." : "")
                    : $" Next up: {(next.Neutral ? $"{next.Opponent.FullName} on a neutral floor" : next.Home ? $"{next.Opponent.FullName} at home" : $"at {next.Opponent.FullName}")}, {next.Date:ddd MMM d}.");
             if (next != null)
             {
                 string cell = $"{Where(next)} {next.Opponent.Abbreviation} · {next.Date:MMM d}";
                 rows.Add(new("Next", us == a ? cell : "", us == h ? cell : ""));
             }
-            if (counts && rec == "") line = null;
+            if (counts && rec == "" && one == null) line = null;
         }
         return (rows, line);
     }

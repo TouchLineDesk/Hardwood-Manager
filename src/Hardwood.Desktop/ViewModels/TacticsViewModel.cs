@@ -552,7 +552,7 @@ public sealed partial class TacticsViewModel : PageViewModel
             var best = Roles.Best(p);
             var row = new RoleRow
             {
-                Player = p, Owner = this, Choices = choices, Minutes = (chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0) * (ForNation ? RotationViewModel.FibaTotal / 240 : 1), // N1b: a FIBA game's minutes
+                Player = p, Owner = this, Choices = choices, Minutes = (chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0) * RotationViewModel.ScaleFor(Session, team), // N1b: a FIBA game's minutes; K102 (run 562): and a 40-minute league's
                 Best = $"{Roles.Info(best).Name} {StarText(Roles.Stars(p, best))}",
                 Short = Lineups.Label(p, team.Roster),
             };

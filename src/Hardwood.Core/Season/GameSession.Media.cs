@@ -235,8 +235,8 @@ public sealed partial class GameSession
                     O("Take the blame", "Pressure off the players and spirit up for three weeks; your standing with the board dips"),
                 });
         if (streak >= 4 && StreakIsNews("winning-streak"))
-            return Press("winning-streak", $"{streak} wins in a row",
-                StreakQuestion(streak, rank, table.Count, variant), 1, new()
+            return Press("winning-streak", LeagueRunPress(streak)?.Title ?? $"{streak} wins in a row",   // K103 (run 562): the league's own run
+                LeagueRunPress(streak)?.Question ?? StreakQuestion(streak, rank, table.Count, variant), 1, new()
                 {
                     O("\"We can beat anyone\"", "Morale up, the big egos most; the board likes the ambition"),
                     O("\"One game at a time\"", "Spirit up for four weeks"),

@@ -1,5 +1,6 @@
 using Hardwood.Core.Model;
 using Hardwood.Core.People;
+using Hardwood.Core.World;
 
 namespace Hardwood.Core.Season;
 
@@ -45,7 +46,7 @@ public sealed partial class GameSession
     private double DeniedDip(Player p) => Math.Round(Math.Clamp(8 + (p.Hidden.Ambition - p.Hidden.Loyalty) / 2.5, 5, 14) * Coach.TalkMultiplier(false));
 
     /// <summary>Whether refusing a star's bid opens his moment (none left this window, or the club is going up and he with it).</summary>
-    private bool DeniedMoveCounts => StarBidsOn && MyPromotion() == null && Fresh(DeniedTopic);
+    private bool DeniedMoveCounts => BiggerClubsCall && MyPromotion() == null && Fresh(DeniedTopic);
 
     /// <summary>The line a star bid's message ends his wish with: what your answer means to him.</summary>
     private string WantsToGoLine(Player p) => "He wants to go."
@@ -80,7 +81,7 @@ public sealed partial class GameSession
         if (raise > 0)
             options.Add(new() { Key = AnswerRaise, Label = $"Give him a raise to {Budgets.Money(raise)}", Hint = $"His mood lifts. It costs {Budgets.Money(raise - wage)} a year more until his deal ends" });
         double dip = DeniedDip(p);
-        options.Add(new() { Key = AnswerNo, Label = "\"We need you here\"", Hint = $"His mood drops by {dip:0} and stays down {(january ? "into the summer" : "until February")}, unless we go up" });
+        options.Add(new() { Key = AnswerNo, Label = "\"We need you here\"", Hint = $"His mood drops by {dip:0} and stays down {(january ? "into the summer" : "until February")}{(HumanLeague is { } hl && UsaPyramid.IsPyramid(hl.Key) ? ", unless we go up" : "")}" });
 
         long more = Math.Max(0, bid.WageThere - wage);
         string text = Worded(DeniedTopic,
