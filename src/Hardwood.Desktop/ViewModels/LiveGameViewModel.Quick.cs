@@ -167,7 +167,7 @@ public sealed partial class LiveGameViewModel
         if (LiveAdvice.Tag(g.Total) != AdviceTag.Ok) least = Math.Min(least, new[] { g.Suits, g.Against, g.Known, g.Shots, g.Ball }.Max(v => v * Math.Sign(g.Total)));
         var said = new List<(double By, string Better, string Worse)>();
         void Say(double v, string better, string worse) => said.Add((v, better, worse));
-        Say(g.Suits, "suits the five out there better", "suits the five out there less");
+        Say(g.Suits, $"suits the five out there better than {now}", $"suits the five out there less than {now}");   // H818 (run 562): against what, since the stars rate the whole rotation
         Say(g.Against, $"works better against {theirs}", $"works worse against {theirs}");
         Say(g.Known, "your team knows it better", "your team has run it less");
         Say(g.Shots, attack ? "gets you better shots" : "gives them tougher shots", attack ? "gets you worse shots" : "gives them easier shots");

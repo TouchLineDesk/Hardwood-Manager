@@ -63,6 +63,7 @@ public class Run73RotationDepthTests
             // The live view (a page transition can leave the old one in the tree for a moment).
             var view = window.GetVisualDescendants().OfType<RotationView>()
                 .First(v => v.DataContext == rot && v.GetVisualDescendants().OfType<Button>().Any(b => b.DataContext is StarterSlot));
+            rot.SwitchMode(); Settle();   // run 562 (K102): a look no longer writes a chart
             var chart = s.HumanTeam.DepthChart!;
 
             // Cards first: five cards on the court, each his own starter, the rest on the bench, everyone in the bars.

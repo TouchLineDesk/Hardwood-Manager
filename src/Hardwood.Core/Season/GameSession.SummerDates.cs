@@ -100,11 +100,12 @@ public sealed partial class GameSession
             var buyer = bidders[(int)(VeteranBids.Unit(Seed, League.Season, p.Id, salt + 10) * bidders.Count) % bidders.Count];
             var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = new DateOnly(Today.Year, 1, 31) };
             IncomingBids.Add(bid);
+            string wish = BiggerClubSays(bid, p, buyer, myScale).Wish;   // K104 (run 562): the framing below is the veteran's own
             long saved = (long)(p.Contract!.Salary * ShareOfSeasonLeft()) / 10_000 * 10_000;
             var rec = MyRecord;
             Post($"Bid for {p.Name}",
                 $"{buyer.FullName} ({ContextOf(buyer).Name}) want {p.Name} for their run-in and have bid {Budgets.Money(fee)}. "
-                + $"He's {p.Age(Today)} and his deal ends this summer, so this is the last window anyone will pay a fee for him. "
+                + $"He's {p.Age(Today)} and his deal ends this summer, so this is the last window anyone will pay a fee for him.{wish} "
                 + $"{(saved > 0 ? $"Selling saves {Budgets.Money(saved)} of his wages this season; your" : "Your")} front office values him at about {Budgets.Money(value)}.\n\n"
                 + VeteranBids.Framing(rec.Wins, rec.Losses) + $" Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
             made++;

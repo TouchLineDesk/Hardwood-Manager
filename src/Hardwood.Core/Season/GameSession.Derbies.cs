@@ -40,7 +40,7 @@ public sealed partial class GameSession
     public string? DerbySecondHalf(Team home, Team away, int homePts, int awayPts)
     {
         if (!Employed || (home != HumanTeam && away != HumanTeam) || DerbyOf(home, away) is not { } d) return null;
-        if (homePts == awayPts) return $"Level at {homePts} in {d.Name}. Twenty-four minutes for the bragging rights.";
+        if (homePts == awayPts) return $"Level at {homePts} in {d.Name}. One half for the bragging rights.";
         var (lead, by) = homePts > awayPts ? (home, homePts - awayPts) : (away, awayPts - homePts);
         return $"The second half of {d.Name}, and {The(lead, lead == home ? away : home)} lead by {by}. Nobody in this building is sitting down.";
     }

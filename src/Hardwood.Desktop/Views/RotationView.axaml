@@ -21,11 +21,21 @@
         </StackPanel>
         <TextBlock x:Name="RotLine" Grid.Column="1" Text="{Binding RotLine}" Foreground="{Binding RotLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-          <Button x:Name="ResetButton" Content="Reset" Command="{Binding ResetCommand}" Height="32" VerticalContentAlignment="Center" ToolTip.Tip="Back to the rotation you opened the tab with"/>
-          <Button x:Name="SuggestButton" Classes="primary" Content="{Binding SuggestText}" Command="{Binding AutoRotationCommand}" Height="32" VerticalContentAlignment="Center"
+          <Button x:Name="ResetButton" IsVisible="{Binding Yours}" Content="Reset" Command="{Binding ResetCommand}" Height="32" VerticalContentAlignment="Center" ToolTip.Tip="Back to the rotation you opened the tab with"/>
+          <Button x:Name="SuggestButton" IsVisible="{Binding Yours}" Classes="primary" Content="{Binding SuggestText}" Command="{Binding AutoRotationCommand}" Height="32" Padding="14,0" VerticalContentAlignment="Center"
                   ToolTip.Tip="The assistant's five and minutes for the next game, around injuries"/>
         </StackPanel>
       </Grid>
+      <!-- K102 (run 562): whose rotation it is, and the switch. -->
+      <Border x:Name="ModeRow" DockPanel.Dock="Top" Classes="panel" Padding="12,8" Margin="0,0,0,8" IsVisible="{Binding ShowMode}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="1" VerticalAlignment="Center" Margin="0,0,12,0">
+            <TextBlock x:Name="ModeTitle" Text="{Binding ModeTitle}" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" Foreground="#E2C172"/>
+            <TextBlock x:Name="ModeLine" Text="{Binding ModeLine}" FontSize="12.5" TextWrapping="Wrap"/>
+          </StackPanel>
+          <Button Grid.Column="1" x:Name="ModeButton" Content="{Binding ModeButton}" Command="{Binding SwitchModeCommand}" Height="32" VerticalContentAlignment="Center" VerticalAlignment="Center" ToolTip.Tip="{Binding ModeTip}"/>
+        </Grid>
+      </Border>
       <TextBlock DockPanel.Dock="Top" Text="Drag a player from the bench onto a spot on the court to swap him in. Or click one player, then the other." Classes="muted" FontSize="12"
                  TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding ShowCards}"/>
       <!-- H693 (run 512): the totals and the warning sit above the court, not docked under it: at 1480 with the assistant open
@@ -128,7 +138,7 @@
                       <Grid ColumnDefinitions="24,112,*,26,30,26,96" ToolTip.Tip="{Binding Role}">
                         <TextBlock Text="{Binding SlotTag}" FontSize="10" FontWeight="ExtraBold" Foreground="#E2C172" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="{Binding ShortName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Classes.bad="{Binding !Healthy}" Margin="0,0,6,0" ToolTip.Tip="{Binding Name}"/>
-                        <c:RatingBar Grid.Column="2" Value="{Binding Minutes}" Maximum="{x:Static vm:RotationRow.MaxMinutes}" Fill="{Binding BarBrush}" VerticalAlignment="Center"/>
+                        <c:RatingBar Grid.Column="2" Value="{Binding Minutes}" Maximum="{Binding Most}" Fill="{Binding BarBrush}" VerticalAlignment="Center"/>
                         <Button Grid.Column="3" Content="−" Command="{Binding LessCommand}" IsEnabled="{Binding CanLess}" Padding="0" Width="22" Height="22" Margin="4,0,0,0"
                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Two minutes fewer"/>
                         <TextBlock Grid.Column="4" Text="{Binding MinutesText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -173,7 +183,7 @@
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:RotationRow">
                     <Grid ColumnDefinitions="*,40" Margin="4,0">
-                      <Slider Minimum="0" Maximum="48" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Minutes}" IsEnabled="{Binding Healthy}"/>
+                      <Slider Minimum="0" Maximum="{Binding Most}" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding Minutes}" IsEnabled="{Binding Healthy}"/>
                       <TextBlock Grid.Column="1" Text="{Binding MinutesText}" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold"/>
                     </Grid>
                   </DataTemplate>

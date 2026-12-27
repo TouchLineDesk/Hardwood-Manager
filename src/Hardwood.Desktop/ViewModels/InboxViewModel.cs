@@ -467,7 +467,7 @@ public sealed partial class InboxViewModel : PageViewModel
         int open = m.Title.IndexOf('('), close = m.Title.LastIndexOf(')');
         if (open > 0 && close > open)
         {
-            var inside = m.Title[(open + 1)..close];
+            var inside = m.Title[(open + 1)..close].Split(", ")[0];   // run 562: the league's own; the EuroLeague record may follow it
             int sp = inside.IndexOf(' ');
             season = sp > 0 ? inside[..sp] : inside;
             if (sp > 0) seasonLabel = inside[(sp + 1)..].ToUpperInvariant().Replace("IN THE ", "");

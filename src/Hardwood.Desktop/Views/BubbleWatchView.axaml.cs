@@ -61,6 +61,11 @@ public partial class BubbleWatchView : UserControl
         BwBanner.Width = inner;
         Canvas.SetTop(BwBanner, 112 + dy);
         BwBannerText.MaxWidth = narrow ? 470 : 980;
+        // Run 562: a stolen bid's banner takes three lines on the narrow board, and the rest moves down with it.
+        double tall = narrow ? 18 : 0;
+        BwBannerText.MaxLines = narrow ? 3 : 2;
+        BwBanner.Height = 48 + tall;
+        dy += tall;
         Body.Width = narrow ? inner + 16 : 1200;
         Body.Height = narrow ? 624 : 308;
         Canvas.SetTop(Body, 172 + dy);
