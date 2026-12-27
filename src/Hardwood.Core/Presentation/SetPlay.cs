@@ -661,9 +661,13 @@ public sealed class SetPlay : HalfCourt
         Others(_now, PlayAt, true, 1);
     }
 
+    /// <summary>Run 557: how far from the rim a man is safely over half court (ft; the line is 41.75 out).</summary>
+    private const double OverHalf = 39;
+
     /// <summary>One more pass, to the man who has to have it next.</summary>
     private void Link(int to)
     {
+        if (_a.Break && _at[to].X > OverHalf) Run(to, _now, new Spot(OverHalf - 3, _at[to].Y), Burst(_a.Men[to]), burst: true);
         double at = Math.Max(_now + (Drove && _now - DriveAt < 3 || Action == null && _a.Break ? 0.1 : 0.4), _free[to] - PossessionChoreographer.PassTime);
         int was = _has; double from = _now;
         Give(to, at);
@@ -681,13 +685,17 @@ public sealed class SetPlay : HalfCourt
         bool close = e.Zone == ShotZone.Rim;
         double fly = close ? 0.4 : PossessionChoreographer.PassTime;
         Driver = g; Deep = _at[g];
+        double over = 0;
         if (!_spotted)
         {
+            var from = _at[t]; double leaves = Math.Max(_free[t], _now - 0.5);
             Shot = close ? OpenSpot(e.Zone, Big(t) ? new Spot(4, 25 + (_at[t].Y < 25 ? -6 : 6)) : _at[t], 0) : OpenSpot(e.Zone, _at[t], Action == null && _a.Break ? 0 : 5);
             // (He leaves as the passer turns to look for him, not only when the ball does.)
-            Run(t, Math.Max(_free[t], _now - 0.5), Shot, Burst(_a.Men[t]), true, true);
+            Run(t, leaves, Shot, Burst(_a.Men[t]), true, true);
+            // (On a break he may still be in his own half: the ball doesn't go back there.)
+            if (_a.Break && from.X > OverHalf) over = leaves + 0.6 + (_free[t] - leaves) * (from.X - OverHalf) / Math.Max(1, from.X - Shot.X);
         }
-        double at = Math.Max(_now + 0.12, _free[t] - fly - 0.05);
+        double at = Math.Max(Math.Max(_now + 0.12, over - fly), _free[t] - fly - 0.05);
         if (at - Math.Max(_now, _free[g]) > 0.5 && !_posting) Probe(g, Math.Max(_now, _free[g]), at, t);
         Passes.Add(new Pass(at, fly, g, t));
         DriveEnd = at;

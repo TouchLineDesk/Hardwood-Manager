@@ -156,6 +156,10 @@ public class Run557UpFloorTests
         {
             if (!c.Pushed) return;
             breaks++;
+            // Review: once it is over half court the ball isn't thrown back.
+            double X(Spot p) => c.HomeOffense ? p.X : 94 - p.X;
+            foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Pass && b.Holder >= 0 && b.To >= 0 && b.Holder / 5 == b.To / 5 && b.Holder / 5 == (c.HomeOffense ? 0 : 1)))
+                Assert.False(X(c.PositionOf(b.Holder, b.T0)) > 48 && X(c.PositionOf(b.To, b.T1)) < 45.5, $"trip {c.Input.Index}: over and back at {b.T0:0.0}");
             int off = c.HomeOffense ? 0 : 5; string? JobOf(int slot) => c.Actions.FirstOrDefault(a => a.Slot == slot && UpFloor.Jobs.Contains(a.Tag))?.Tag;
             foreach (string j in UpFloor.Jobs) Assert.Single(c.Actions, a => a.Tag == j);
             double at = c.Play!.Made.Start;
