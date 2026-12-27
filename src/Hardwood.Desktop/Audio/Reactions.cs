@@ -455,6 +455,18 @@ public static class Reactions
     private static void Dribbles(Choreography c, List<SoundCue> cues)
     {
         int bounces = 0;
+        // Run 559 (MV4): the ball on the court is drawn bouncing, so what is heard is what is seen: each time it meets the floor, a bounce pass too.
+        if (c.Drawn is { } drawn)
+        {
+            foreach (var b in drawn.Bounces.OrderBy(b => b.T))
+            {
+                if (b.T >= c.Length) break;
+                double gain = b.Holder < 0 ? 0.75 : (bounces % 2 == 0 ? 0.8 : 0.62) * (bounces < LoudBounces ? 1 : 0.7);
+                cues.Add(new SoundCue(b.T, Cue.Bounce, gain, Pan(b.At.X)));
+                bounces++;
+            }
+            return;
+        }
         // Run 380: one man's hold drawn as two segments back to back (the play moved on while he kept it) is one hold:
         // two 0.5 s halves made no bounce, and a quick inbound after a make left the court silent for 4 s.
         var holds = new List<(int Holder, double T0, double T1)>();
@@ -482,6 +494,7 @@ public static class Reactions
     /// </summary>
     private static void LooseBounces(Choreography c, List<SoundCue> cues)
     {
+        if (c.Drawn != null) return;   // run 559: heard with the dribbles, from the ball as drawn
         foreach (var b in c.Ball.Where(b => b.Mode == BallMode.Loose && b.T1 - b.T0 >= 0.8))
         {
             double t = b.T0 + 0.35, gap = 0.5, gain = 0.7;
@@ -524,6 +537,8 @@ public static class Reactions
         // The bodies landing on a rebound (the strongest squeak of a trip).
         foreach (var (t, e) in c.Moments.Where(m => m.E.Kind is PlayKind.OffensiveRebound or PlayKind.DefensiveRebound))
             if (Array.IndexOf(c.Players, e.Actor) is var slot and >= 0) found.Add((t + 0.05, 30, slot));
+        // Run 559: a man who catches it and goes straight up (or moves it straight on) plants his feet.
+        if (c.Drawn is { } drawn) foreach (var (t, slot) in drawn.Plants) found.Add((t, 20, slot));
         var kept = new List<(double T, double Strength, int Slot)>();
         foreach (var f in found.OrderByDescending(f => f.Strength))
         {

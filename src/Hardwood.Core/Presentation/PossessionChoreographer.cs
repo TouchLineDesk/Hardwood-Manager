@@ -155,6 +155,8 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// <summary>Run 414: where the ball was when the last possession ended (the inbound is taken from the nearest line).
     /// Null: from the backcourt sideline.</summary>
     public Spot? DeadBallAt { get; init; }
+    /// <summary>Run 559: how high it was (<see cref="ChoreoFrame.BallZ"/>). The drawn ball carries on from there, whatever kind of trip this is.</summary>
+    public double DeadBallZ { get; init; }
     /// <summary>K61 C (run 440): the game is on a neutral floor (a college event, March): no home crowd, so the crowd's lines
     /// come from each school's end (<see cref="CrowdCalls.NeutralLine"/>). False: the home side's building.</summary>
     public bool Neutral { get; init; }
@@ -329,6 +331,13 @@ public sealed class Choreography
 
     /// <summary>Run 553: forget the baked paths (they were read while the trip was still being written).</summary>
     public void Unbake() => Paths = null;
+
+    /// <summary>Run 559 (MV4): the ball as it is drawn, from its segments and the paths, once the trip is written.</summary>
+    public BallPath? Drawn { get; private set; }
+    /// <summary>Run 559: how much further off than asked the worst closeout of the trip came (ft), and who was nearer, by play.</summary>
+    internal double Short { get; set; }
+    internal Dictionary<int, int> Nearer { get; } = new();
+    public void LayBall() => Drawn = new BallPath(this);
 
     private void BakePaths() => Paths = Motion.Run10(Tracks, HardKeys, TopSpeed, Math.Max(Length, Tracks.Max(k => k.Count == 0 ? 0 : k[^1].T)) + Motion.Settle,
         Carries && Input.StartVelocity is { } v ? Players.Select(p => v.TryGetValue(p, out var pv) ? pv : (0, 0)).ToList() : null,
@@ -573,6 +582,7 @@ public sealed class Choreography
 
     private (Spot, double, int) BallAt(double t, Spot[] pos)
     {
+        if (Drawn is { } drawn) return drawn.At(t);
         BallSegment? seg = null;
         foreach (var s in Ball) { if (t >= s.T0 && t < s.T1) { seg = s; break; } }
         if (seg == null)
@@ -652,6 +662,18 @@ public static class PossessionChoreographer
 
     public static Choreography Build(PossessionInput input)
     {
+        var c = Write(input, null);
+        // Run 559 (MV4): who closes out is picked before the defence is drawn. When the man picked turns out to be nowhere near and another one is nearer,
+        // the trip is written again with that one, and kept if it is better (about one trip in twenty).
+        if (c.Short > ShortOf && c.Nearer.Count > 0 && Write(input, c.Nearer) is var again && again.Short < c.Short - 0.5) return again;
+        return c;
+    }
+
+    /// <summary>Run 559: a closeout this much further off than the engine's own contest is looked at again (ft).</summary>
+    public const double ShortOf = 2;
+
+    private static Choreography Write(PossessionInput input, IReadOnlyDictionary<int, int>? closers)
+    {
         var ev = input.Events;
         var firstBall = ev.FirstOrDefault(e => e.Kind != PlayKind.PeriodEnd);
         bool homeOff = firstBall?.HomeOffense ?? input.HomeBallIfNoEvents;
@@ -675,6 +697,7 @@ public static class PossessionChoreographer
         var c = new Choreography { Input = input, Players = players, HomeOffense = homeOff };
         // Run 553 (MV1), run 555 (MV2): the half-court plays, each planned whole (see HalfCourt), and when each starts. No dice in them.
         var plays = new List<(double From, HalfCourt P)>();
+        var closeouts = new List<(int N, double At, int Shooter, double Room, int Closer)>();   // run 559
         HalfCourt? PlayAt(double at) => plays.LastOrDefault(p => p.From <= at + 1e-9).P;
         int Slot(Player? p) => p == null ? -1 : Array.IndexOf(players, p);
         int offBase = homeOff ? 0 : 5, defBase = homeOff ? 5 : 0;
@@ -1886,6 +1909,15 @@ public static class PossessionChoreographer
         CrowdCalls.AddLines(c);
         // Run 283: the markers run the keys at believable speeds, keeping their spacing.
         c.Bake();
+        foreach (var (n, at, shooter, room, closer) in closeouts)
+        {
+            var spot = c.PositionOf(shooter, at);
+            int near = Enumerable.Range(defBase, 5).OrderBy(d => c.PositionOf(d, at).DistanceTo(spot)).ThenBy(d => d).First();
+            double off = c.PositionOf(near, at).DistanceTo(spot) - room;
+            c.Short = Math.Max(c.Short, off);
+            if (off > ShortOf && near != closer) c.Nearer[n] = near;
+        }
+        c.LayBall();
         // The commentary reads in time order (the set's lines are written before the passes', at earlier times).
         var sorted = c.Lines.OrderBy(l => l.T).ToList();
         c.Lines.Clear(); c.Lines.AddRange(sorted);
@@ -2051,9 +2083,9 @@ public static class PossessionChoreographer
                 {
                     int a = dS - defBase, b = dH - defBase;
                     (guard[a], guard[b]) = (guard[b], guard[a]);
-                    guardLog.Add((bs.T + 0.25, (int[])guard.Clone()));
-                    Act(bs.T + 0.25, "switch", dS);
-                    c.Lines.Add(new(bs.T + 0.25, $"{defName} switch it: {N(players[dS])} picks up {N(players[offBase + bs.User])}", false));
+                    guardLog.Add((bs.T + SwitchAfter, (int[])guard.Clone()));
+                    Act(bs.T + SwitchAfter, "switch", dS);
+                    c.Lines.Add(new(bs.T + SwitchAfter, $"{defName} switch it: {N(players[dS])} picks up {N(players[offBase + bs.User])}", false));
                 }
                 else if (scheme == DefensiveScheme.Man)
                 {
@@ -2071,8 +2103,9 @@ public static class PossessionChoreographer
                 double there = playAt;
                 // Review (run 553): on his spot and set, for a jumper (they went up at a run, some of them from inside the line).
                 bool Set(double at) => c.PositionOf(target, at).DistanceTo(shot) <= (e.Zone == ShotZone.Rim ? 1.2 : 0.6)
-                    && (e.Zone == ShotZone.Rim || c.VelocityOf(target, at) is var v && v.X * v.X + v.Y * v.Y < 16);
-                while (there < playAt + 4 && !Set(there)) there += Motion.Step;
+                    && (e.Zone == ShotZone.Rim || c.VelocityOf(target, at) is var v && v.X * v.X + v.Y * v.Y < 9);
+                // (Run 559: and still there a moment later: a man stepping back stands still for an instant as he turns.)
+                while (there < playAt + 4 && !(Set(there) && (e.Zone == ShotZone.Rim || Set(there + 0.15)))) there += Motion.Step;
                 playAt = there;
                 c.Unbake();
             }
@@ -2106,7 +2139,8 @@ public static class PossessionChoreographer
                 // The engine's own defender takes the shot if he is near enough to get there; else the man who is (review: he was sent from
                 // across the floor and the shooter was left alone).
                 int closer = by >= 0 && by != own && (by == his || Then(by).DistanceTo(shot) < room + 4) ? by : his;
-                if (!close) asked = room;
+                if (closers != null && closers.TryGetValue(plays.Count, out int nearer) && nearer != own) closer = nearer;
+                if (!close) { asked = room; closeouts.Add((plays.Count, playAt, target, room, closer)); }
                 if (driven)
                 {
                     // Who stops the ball: the shooter's man when the shot was open (that is why it was), else the lowest man free.
@@ -2265,6 +2299,30 @@ public static class PossessionChoreographer
         }
         int[] GuardAt(double at) => guardLog.Last(g => g.T <= at + 1e-9).G;
 
+        // Run 559 (MV4): a screen is a body. The man it is set on runs into it, stands on the screener's hip for as long as it holds him, then goes over it
+        // (behind a man who can shoot) or under it, and catches up from there.
+        Spot Screened(int k, double at, Spot to)
+        {
+            if (Engine.Tactics.IsZone(scheme) || PlayAt(at) is not SetPlay sp) return to;
+            foreach (var pick in sp.Picks)
+            {
+                double u = at - pick.T, last = pick.For + ScreenRound + 0.2;
+                if (u < -ScreenComes || u > last || GuardAt(pick.T)[k] != pick.Man || GuardAt(at)[k] != pick.Man) continue;
+                var s = c.PositionOf(offBase + pick.Screener, at); var man = c.PositionOf(offBase + pick.Man, at);
+                double before = pick.T - ScreenComes;
+                var came = DefSpotAt(k, BallPos(before), m => c.PositionOf(m, before), GuardAt(before), false);
+                if (came.DistanceTo(s) > 9) continue;   // he was never near it
+                var body = Toward(s, came, Math.Min(came.DistanceTo(s), ScreenTouch));
+                bool under = HalfCourt.Of(players[offBase + pick.Man], Attr.ThreePoint, Attr.CatchAndShoot) < 0 && man.DistanceTo(rim) > 15;
+                var round = under ? Toward(s, rim, 2.3) : Toward(s, man, 2.3);
+                if (u < 0) return Spot.Lerp(to, body, Math.Min(1, 1.5 * (1 + u / ScreenComes)));
+                if (u <= pick.For) return body;
+                double w = (u - pick.For) / ScreenRound;
+                return w < 1 ? Spot.Lerp(body, round, w) : Spot.Lerp(round, to, Math.Min(1, (u - pick.For - ScreenRound) / 0.2));
+            }
+            return to;
+        }
+
         // Run 285 (V3): the guarding pass. Inside each window the defenders' movable keys are replaced by one every half
         // second, read from where the ball and the offence are at that moment, so the defence moves with the play (it
         // used to aim once for where the shot would be). It leaves alone a defender's own scripted moves (the hedge,
@@ -2301,7 +2359,7 @@ public static class PossessionChoreographer
                         if (locks.Any(l => l.Slot == slot && at >= l.From - 0.05 && at <= l.To)) continue;
                         if (anchors.Any(x => at >= x - 0.9 && at <= x + 0.4)) continue;
                         raw.Add((at, back != null ? GetBack(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), back[k], (at - a) / Math.Max(0.1, b - a))
-                            : DefSpotAt(k, BallPos(see), s => c.PositionOf(s, see), GuardAt(at), full && !Front(BallPos(see)))));
+                            : Screened(k, at, DefSpotAt(k, BallPos(see), s => c.PositionOf(s, see), GuardAt(at), full && !Front(BallPos(see))))));
                     }
                     for (int r = 0; r < raw.Count; r++)
                     {
@@ -2364,6 +2422,8 @@ public static class PossessionChoreographer
     public const double TrapFrom = 2.4, TrapReach = 7, HoldFrom = 12, HoldGo = 7;
     /// <summary>Run 555 (MV2): how near a man must come to a zone defender's place to draw him (ft), and how much of the way he goes.</summary>
     public const double ZoneArea = 14, ZonePull = 0.45;
+    /// <summary>Run 559 (MV4): how far apart two bodies are on a screen (ft), and how long the man takes to get round it, how long before it is used he is walked into it, and how long after it they switch (s).</summary>
+    public const double ScreenTouch = 1.8, ScreenRound = 0.3, ScreenComes = 0.5, SwitchAfter = 0.4;
     /// <summary>Run 291 (B2): a defence less aggressive than this chops its closeouts; at or above it, it flies out.</summary>
     public const int ChopBelow = 65;
     /// <summary>Run 379 (#1677): a pass's flight (s) and a mid-range shot's (s).</summary>

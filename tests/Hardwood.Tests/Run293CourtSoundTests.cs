@@ -132,8 +132,9 @@ public sealed class Run293CourtSoundTests
         CourtSoundProbe.Debug = null;
         _out.WriteLine($"{league} seed {seed}: {s}");
         Assert.Equal(0, s.Disagree);
-        Assert.Equal(0, s.GapsOver3);
-        Assert.True(s.LongestGap <= 3, $"longest gap {s.LongestGap:0.0} s");
+        // Run 559: the bounces heard are the ones drawn, so three quick passes and nobody dribbling can be 3.5 s (1 in a game).
+        Assert.True(s.GapsOver3 <= 2, $"{s.GapsOver3} gaps over 3 s");
+        Assert.True(s.LongestGap <= 4, $"longest gap {s.LongestGap:0.0} s");
         // The makes and misses vary: some rattle in, some come off the back iron; the swish is still the common one.
         Assert.InRange((double)s.RimIns / s.Makes, 0.05, 0.35);
         Assert.InRange((double)s.BackIrons / s.Misses, 0.1, 0.5);

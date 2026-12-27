@@ -25,6 +25,9 @@ public sealed class SetPlay : HalfCourt
     public List<Mark> Marks { get; } = new();
     public List<Say> Says { get; } = new();
     public List<HeldUp> Held { get; } = new();
+    /// <summary>Run 559 (MV4): a screen set on the man guarding <paramref name="Man"/>, who runs into it at <paramref name="T"/> and is held there <paramref name="For"/> seconds.</summary>
+    public sealed record Pick(double T, int Screener, int Man, double For);
+    public List<Pick> Picks { get; } = new();
     public BallScreen? Screen { get; private set; }
     /// <summary>The action run (a tag from <see cref="PossessionChoreographer.ActionsOf"/>), or null: no time for one, just the ball to the shot.</summary>
     public string? Action { get; }
@@ -33,7 +36,11 @@ public sealed class SetPlay : HalfCourt
     /// <summary>True when the last pass (or the shot) came out of a drive, so the defence had to help.</summary>
     public bool Drove { get; private set; }
 
+    /// <summary>Run 559: his jumper came off a step back.</summary>
+    public bool StepsBack { get; private set; }
+
     private readonly bool _drag;
+    private bool _plain, _ownMove;
     private readonly Players _cast;
     private int _has;
     private double _now;
@@ -49,7 +56,9 @@ public sealed class SetPlay : HalfCourt
 
     /// <summary>The plan of <paramref name="action"/>, or null when there isn't the time for it. With no action (null) there is always a plan: the ball
     /// goes to the shooter in the time there is. <paramref name="man"/>: the man a called play is for, or −1.</summary>
-    public static SetPlay? Plan(Ask a, string? action, bool drag = false, int man = -1)
+    public static SetPlay? Plan(Ask a, string? action, bool drag = false, int man = -1) => Plan(a, action, drag, man, false);
+    /// <param name="plain">Run 559: he finishes it the short way: his own moves (a step back, a step across) didn't fit the time.</param>
+    private static SetPlay? Plan(Ask a, string? action, bool drag, int man, bool plain)
     {
         var cast = action == null ? new Players(a.From, -1, -1, -1) : new SetPlay(a, action, drag, new(0, 1, 2, 3)).Cast(action, man);
         if (cast == null) return null;
@@ -57,7 +66,7 @@ public sealed class SetPlay : HalfCourt
         SetPlay? best = null; double pre = Math.Max(0.3, a.End - a.Start - 5), off = double.MaxValue, early = -1, over = double.MaxValue; int swings = -1;
         for (int k = 0; k < 12; k++)
         {
-            var p = new SetPlay(a, action, drag, cast);
+            var p = new SetPlay(a, action, drag, cast) { _plain = plain };
             swings = p.Build(pre, k < 3 ? -1 : swings);   // (settled after a few tries: one more swing moves the men, and the end jumps)
             double late = p.PlayAt - a.End;
             // Early is only a wait on the spot; late stretches the trip.
@@ -70,9 +79,9 @@ public sealed class SetPlay : HalfCourt
             double next = Math.Max(0.3, pre - late);
             pre = early >= 0 && next <= early || next >= over ? early < 0 ? Math.Max(0.3, over - 0.7) : over == double.MaxValue ? early + 0.7 : (early + over) / 2 : next;
         }
-        if (action != null && best!.PlayAt > a.End + 0.5) return null;
+        if (action != null && best!.PlayAt > a.End + 0.5) return plain || !best._ownMove ? null : Plan(a, action, drag, man, true);
         // Run 557: a break with time in hand isn't finished on the run: they pull it out and work the ball to the shot.
-        if (action == null && a.Break && best!.PlayAt < a.End - 0.6) return Plan(a with { Break = false }, null, drag, man);
+        if (action == null && a.Break && best!.PlayAt < a.End - 0.6) return Plan(a with { Break = false }, null, drag, man, plain);
         best!.PlayAt = Math.Max(best.PlayAt, a.End);
         return best;
     }
@@ -272,6 +281,14 @@ public sealed class SetPlay : HalfCourt
     /// <summary>What a man needs to pull up and stand on a spot, over a run through it (s): a screener has to be set.</summary>
     private const double Set = 0.65;
 
+    /// <summary>Run 559: he gets to where he screens a moment early and stands, feet set, before it is used; it says when that is.</summary>
+    private double Plant(int m, double t0, Spot to, double pace)
+    {
+        double there = Run(m, t0, to, pace, burst: true, stops: Set - 0.3);
+        Add(m, there, there + 0.35, to, pace);
+        return _free[m];
+    }
+
     /// <summary>He runs to a spot in the time his legs need, and it says when he is there.</summary>
     private double Run(int m, double t0, Spot to, double pace, bool hard = false, bool burst = false, double stops = 0.38)
     {
@@ -315,8 +332,16 @@ public sealed class SetPlay : HalfCourt
     private static double Low(Spot p) => p.Y < 25 ? 1 : -1;   // +1 when he is on the low side of the floor, so towards the middle is up
 
     /// <summary>How long the screen holds the man guarding <paramref name="m"/> up.</summary>
-    private void Hold(int m, int screener, double t, double least = 0.1) => Held.Add(new(m, t, t + 1.5,
-        Math.Clamp(least + 0.09 + 0.15 * Of(_a.Men[screener], Attr.Strength) - 0.13 * Of(_a.Guards[m], Attr.Agility, Attr.PerimeterDefense, Attr.BasketballIQ), 0, 0.4)));
+    private void Hold(int m, int screener, double t, double least = 0.1)
+    {
+        double by = Math.Clamp(least + 0.09 + 0.15 * Of(_a.Men[screener], Attr.Strength) - 0.13 * Of(_a.Guards[m], Attr.Agility, Attr.PerimeterDefense, Attr.BasketballIQ), 0, 0.4);
+        Held.Add(new(m, t, t + 1.5, by));
+        Picks.Add(new(t, screener, m, 0.15 + by));
+        // Run 559: he stands there until the man has gone by (he was on his way again as it was set).
+        Add(screener, t, t + Stands, _at[screener], Pace(_a.Men[screener]));
+    }
+    /// <summary>How long a screener stands still after the man he frees comes off him (s).</summary>
+    public const double Stands = 0.35;
 
     private void PickAndRoll(string kind)
     {
@@ -334,15 +359,15 @@ public sealed class SetPlay : HalfCourt
         // Off the screen towards the middle; from the top, away from the side the shooter is on (or to the screener's far side).
         double side = Math.Abs(h.Y - 25) > 4 ? Low(h) : t != u && t != b ? (_at[t].Y > 25 ? -1 : 1) : _at[b].Y > h.Y ? 1 : -1;
         Side = side > 0 ? 1 : -1;
-        var set = new Spot(h.X - 2.2, h.Y + side * 2.4);
-        double tb = Run(b, a, set, Pace(_a.Men[b]) + 2.5, burst: true, stops: Set);
+        var set = new Spot(h.X - 2.8, h.Y + side * 2.5);   // run 559: at his defender's side (it was in front of him, and nobody ran into it)
+        double tb = Plant(b, a, set, Pace(_a.Men[b]) + 2.5);
         double at = Math.Max(tb, _free[u] + 0.1);
         // Meanwhile he walks his man away from it, and comes back as it is set.
         double wait = at - _free[u];
         if (wait > 1.3)
         {
-            Add(u, _free[u], at - Math.Min(1, wait * 0.55), new Spot(h.X + 0.4, h.Y - side * 2.6), Pace(_a.Men[u]));
-            Add(u, _free[u], at, h, Pace(_a.Men[u]));
+            Add(u, _free[u], at - Math.Min(1, wait * 0.55), new Spot(h.X + 0.4, Math.Clamp(h.Y - side * 2.6, Math.Min(5, h.Y), Math.Max(45, h.Y))), Pace(_a.Men[u]));
+            Add(u, _free[u], at - 0.1, h, Pace(_a.Men[u]));
         }
         Marks.Add(new(at, kind == "drag" ? "drag" : "screen", b));
         Says.Add(new(kind == "pnr-horns" ? Math.Min(at - 0.3, a + 0.6) : a + 0.1, kind == "drag" ? "drag" : kind == "pnr-side" ? "side" : "ball", b, u));
@@ -401,7 +426,7 @@ public sealed class SetPlay : HalfCourt
         var c0 = _at[c]; double low = Low(c0);
         // He dips towards the baseline to pin his man on the screen, then curls up off it.
         var dip = new Spot(Math.Max(5, c0.X - 5), Math.Clamp(c0.Y, 5, 45));
-        double tb = Run(b, a, new Spot(dip.X + 2, dip.Y + low * 2.6), Pace(_a.Men[b]) + 2, burst: true, stops: Set);
+        double tb = Plant(b, a, new Spot(dip.X + 2, dip.Y + low * 2.6), Pace(_a.Men[b]) + 2);
         double at = Math.Max(tb, _free[c] + 0.9);
         Add(c, Math.Max(_free[c], at - 1), at - 0.05, dip, Pace(_a.Men[c]));
         Marks.Add(new(at, "screen", b)); Says.Add(new(Math.Max(a + 0.1, at - 0.4), "down", c, b));
@@ -427,7 +452,7 @@ public sealed class SetPlay : HalfCourt
     {
         double y = Low(_at[m]), far = 25 + from * 19;
         Marks.Add(new(Math.Max(t0, _free[m]), "cut", m)); Says.Add(new(Math.Max(t0, _free[m]) + 0.1, "through", m, -1));
-        Run(m, t0, new Spot(5, 25 - y * 1.5), Burst(_a.Men[m]), burst: true);
+        Run(m, t0, new Spot(5, 25 - y * 1.5), Burst(_a.Men[m]), burst: true, stops: 0.6);   // (run 559: with the time to turn into it from whatever he was doing)
         Run(m, _free[m], new Spot(18, far), Pace(_a.Men[m]) + 1);
     }
 
@@ -444,7 +469,7 @@ public sealed class SetPlay : HalfCourt
         double tx = Run(x, up, rim, Burst(_a.Men[x]), his, true);
         // The other shooter fades off a flare screen.
         var c0 = _at[c]; double low = Low(c0);
-        double tb = Run(b, a, new Spot(Math.Max(8, c0.X - 1.5), c0.Y + low * 3), Pace(_a.Men[b]) + 2, burst: true, stops: Set);
+        double tb = Plant(b, a, new Spot(Math.Max(8, c0.X - 1.5), c0.Y + low * 3), Pace(_a.Men[b]) + 2);
         double at = Math.Max(tb, _free[c] + 0.3);
         Marks.Add(new(at, "screen", b)); Says.Add(new(Math.Max(at - 0.2, up + 1.2), "flare", b, c));
         if (his) { After(u, x, tx); return; }
@@ -459,7 +484,7 @@ public sealed class SetPlay : HalfCourt
     {
         int u = _cast.U, b = _cast.B, c = _cast.C, x = _cast.X;
         double a = _now, low = Low(_at[c]);
-        double at = Run(b, a, new Spot(17, 25 - low * 4), Pace(_a.Men[b]) + 2, burst: true, stops: Set);
+        double at = Plant(b, a, new Spot(17, 25 - low * 4), Pace(_a.Men[b]) + 2);
         // He walks his man up into the screen, then cuts off it to the rim.
         Run(c, a, new Spot(23, 25 - low * 9), Pace(_a.Men[c]));
         at = Math.Max(at, _free[c]);
@@ -472,7 +497,7 @@ public sealed class SetPlay : HalfCourt
         Run(c, tc, new Spot(3, 25 - low * 22), Pace(_a.Men[c]) + 1);
         // Then the big pins down for the shooter on the far side.
         var x0 = _at[x]; double y = Low(x0);
-        double pin = Run(b, at + 0.7, new Spot(Math.Max(7, x0.X - 2), x0.Y + y * 3), Pace(_a.Men[b]) + 2, burst: true, stops: Set);
+        double pin = Plant(b, at + 0.7, new Spot(Math.Max(7, x0.X - 2), x0.Y + y * 3), Pace(_a.Men[b]) + 2);
         Hold(x, b, pin);
         var spot = ShotOr(x, new Spot(22, 25 - y * 11));
         double tx = Run(x, Math.Max(pin - 0.1, _free[x]), spot, Burst(_a.Men[x]), _spotted, true);
@@ -485,7 +510,7 @@ public sealed class SetPlay : HalfCourt
         double a = _now;
         var h = _at[u];
         // He attacks the baseline on the side away from the shooter.
-        double s = Math.Abs(h.Y - 25) > 6 ? -Low(h) : _at[c].Y > 25 ? -1 : 1;
+        double s = Math.Abs(h.Y - 25) > 11 ? -Low(h) : _at[c].Y > 25 ? -1 : 1;
         Side = s > 0 ? 1 : -1;
         if (Math.Abs(h.Y - 25) < 11) Run(u, a, new Spot(22.5, 25 + s * 14), Pace(_a.Men[u]) + 1);
         double go = _free[u];
@@ -496,13 +521,15 @@ public sealed class SetPlay : HalfCourt
         double run = Burst(_a.Men[u]);
         Run(u, go, new Spot(12, 25 + s * 17), run, burst: true);
         // The far side: a big screens in, and the shooter slides behind him to the corner.
-        double at = Run(b, a, new Spot(8.5, 25 - s * 15), Pace(_a.Men[b]) + 2, burst: true, stops: Set);
-        at = Math.Max(at, go + 0.35);
+        double at = Plant(b, a, new Spot(8.5, 25 - s * 15), Pace(_a.Men[b]) + 2);
+        // (Run 559: a shooter on the ball's side of the floor, or already in the corner, comes to where the screen is first: it was set for a man 30 ft away.)
+        var wait = new Spot(16, 25 - s * 19);
+        if ((_at[c].Y - 25) * -s < 8 || _at[c].DistanceTo(new Spot(1.5, 25 - s * 22.5)) < 6 || _at[c].DistanceTo(wait) > 14) Run(c, a, wait, Pace(_a.Men[c]) + 1.5);
+        at = Math.Max(Math.Max(at, go + 0.35), _free[c] - 0.2);
         Marks.Add(new(at, "screen", b)); Says.Add(new(at + 0.05, "hammer", b, c));
         var corner = new Spot(1.5, 25 - s * 22.5);
         _has = u;
         var to = ShotOr(c, corner);
-        if (_at[c].DistanceTo(to) < 6) Run(c, a, new Spot(16, 25 - s * 19), Pace(_a.Men[c]));
         Hold(c, b, at);
         double there = Run(c, at - 0.1, to, Burst(_a.Men[c]), _spotted, true);
         if (_a.Target == u && _a.Assister < 0) { _now = _free[u]; return; }
@@ -516,7 +543,7 @@ public sealed class SetPlay : HalfCourt
         double a = _now, s = _at[w].Y > 25 ? 1 : -1;
         // The big comes out to the wing's side and gets the ball; the wing runs off him and takes it.
         var spot = new Spot(20.5, 25 + s * 9);
-        double tb = Run(b, a, spot, Pace(_a.Men[b]) + 2.5, burst: true, stops: Set);
+        double tb = Plant(b, a, spot, Pace(_a.Men[b]) + 2.5);
         if (_at[w].DistanceTo(spot) < 9) Run(w, a, new Spot(12, 25 + s * 20), Pace(_a.Men[w]));
         // He runs past him the way he was going: into the middle from outside, or on to the outside from the top.
         double way = _at[w].Y > spot.Y ? -1 : 1;
@@ -596,7 +623,8 @@ public sealed class SetPlay : HalfCourt
             int o = Best(m => m != p && m != u && !Big(m), m => -_at[m].DistanceTo(new Spot(21, 25)));
             if (o >= 0)
             {
-                Run(u, _now - 0.3, new Spot(18.5, 25 + s * 6), Pace(_a.Men[u]) + 1);
+                Run(o, a + 0.3, new Spot(23.5, 25 - s * 2), Pace(_a.Men[o]));   // run 559: he is there for it (he came to it from wherever he stood)
+                Plant(u, _now - 0.3, new Spot(18.5, 25 + s * 5), Pace(_a.Men[u]) + 1);
                 Marks.Add(new(_free[u], "split", u)); Says.Add(new(_free[u], "split", u, o));
                 Hold(o, u, _free[u]);
                 bool his = o == _a.Target && ForShot(o);
@@ -737,11 +765,21 @@ public sealed class SetPlay : HalfCourt
             var p = _at[t];
             Shot = close ? OpenSpot(e.Zone, new Spot(8, 25 + Side * 5), 0) : three ? OpenSpot(e.Zone, new Spot(p.X, p.Y + Side * (going ? 2 : 6)), 0)
                 : OpenSpot(e.Zone, going ? Toward(p, Rim, 7) : Polar(14, Side * 0.55), 0);
-            if (three && !going && !(Action == null && _a.Break)) Run(t, _free[t], Toward(p, Rim, 3.5), run, burst: true);   // one hard dribble at the rim to put his man on his heels
+            if (three && !going && !(Action == null && _a.Break)) Run(t, _free[t], Toward(p, Rim, 3.5 + 2 * Math.Max(-0.5, Craft(t))), run, burst: true);   // one hard dribble at the rim to put his man on his heels
             else if (p.DistanceTo(Shot) > 12)
             {
                 var hip = Spot.Lerp(p, Shot, 0.4);
-                Add(t, _free[t], _free[t] + p.DistanceTo(hip) / (0.7 * run) + 0.2, new Spot(hip.X, hip.Y + Side * 2), run, burst: true);
+                int way = close && Action != null && !_plain ? AtTheRim(t) : 0;   // (with the time for it)
+                hip = new Spot(hip.X, hip.Y + Side * (way < 0 ? 0.6 : 2));
+                Add(t, _free[t], _free[t] + p.DistanceTo(hip) / (0.7 * run) + 0.2, hip, run, burst: true);
+                // Run 559: a long step across the last man, then back to the rim.
+                if (way > 0) { _ownMove = true; var step = Toward(Shot, hip, 4.5); step = step with { Y = step.Y - Side * 2 }; Add(t, _free[t], _free[t] + hip.DistanceTo(step) / (0.8 * run) + 0.1, step, run, true, true); }
+            }
+            // Run 559: a man who makes his own shot takes a mid-range one stepping back: a dribble past the spot, and back to it.
+            if (!close && !three && Action != null && !_plain && Craft(t) > 0.15 && Shot.DistanceTo(Rim) > 8)
+            {
+                Run(t, _free[t], Toward(Shot, Rim, Math.Min(2 + 2.5 * Craft(t), Shot.DistanceTo(Rim) - 5)), run, true, true, 0.3);
+                StepsBack = _ownMove = true;
             }
             Run(t, _free[t], Shot, run, true, true, close ? 0.38 : 0.7);   // (a jumper needs him stopped)
             Deep = Shot; DriveEnd = _free[t];

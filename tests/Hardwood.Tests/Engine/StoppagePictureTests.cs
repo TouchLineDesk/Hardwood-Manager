@@ -35,7 +35,8 @@ public sealed class StoppagePictureTests
         Assert.True(after.ClockBeforeCatch < 0.01, $"the clock ran {after.ClockBeforeCatch:0.00} s before an inbound was caught");
         Assert.True(after.InbounderOffLine < 2.5, $"an inbounder passed from {after.InbounderOffLine:0.0} ft inside the line");
         // The ball no longer jumps into a man's hands at the seam.
-        Assert.True(before.SeamBallJumpMax > 10, $"before, the ball jumped {before.SeamBallJumpMax:0} ft at most");
+        // (Run 559: nor for a caller who doesn't ask for the stoppages: it is thrown to him.)
+        Assert.True(before.SeamBallJumpMax < 1, $"without them it jumped {before.SeamBallJumpMax:0} ft");
         Assert.True(after.SeamBallJumpMax < 1, $"the ball jumped {after.SeamBallJumpMax:0.0} ft at a dead-ball seam");
         // Both fives reach their huddles.
         Assert.Equal(after.Timeouts, after.Huddles);

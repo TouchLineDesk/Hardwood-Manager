@@ -59,7 +59,8 @@ public class Run149ChoreographyTests
         Assert.Contains(c.Actions, x => x.Tag is "roll" or "pop" && x.Slot == screen.Slot);
         // At the screen the screener stands next to the ball handler.
         var f = c.Sample(screen.T);
-        Assert.True(f.Players[screen.Slot].DistanceTo(f.Players[0]) < 4.5, $"screener {f.Players[screen.Slot]} handler {f.Players[0]}");
+        Assert.True(f.Players[screen.Slot].DistanceTo(f.Players[0]) < 7,   // run 559: 4.5 before it was set on his defender, a step further in
+             $"screener {f.Players[screen.Slot]} handler {f.Players[0]}");
         Assert.Contains(c.Lines, l => l.Text.Contains("ball screen") || l.Text.Contains("up to screen") || l.Text.Contains("sets the screen") || l.Text.Contains("up for the screen") || l.Text.Contains("side screen"));   // run 351: the call is varied
     }
 
