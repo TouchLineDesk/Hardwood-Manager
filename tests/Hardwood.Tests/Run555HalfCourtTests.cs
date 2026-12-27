@@ -207,4 +207,23 @@ public class Run555HalfCourtTests
         _out.WriteLine($"{plays} plays, {horns} horns, {apart} without a big at each elbow");
         Assert.True(plays > 200 && horns > 10 && apart == 0);
     }
+
+    /// <summary>Review (run 555): with time on the clock, an isolation waits until the others are out of the way, and he sizes his man up.</summary>
+    [Fact]
+    public void An_isolation_waits_for_the_floor_to_clear()
+    {
+        int n = 0, early = 0; double size = 0;
+        Games(new[] { 3, 5, 7 }, c =>
+        {
+            if (c.Play is not SetPlay { Action: { } a } p || !a.StartsWith("iso", StringComparison.Ordinal) || p.Made.End - p.Made.Start < 9 || p.DriveAt < 0) return;
+            double clear = p.Marks.First(m => m.Tag == "clear-out").T;
+            // Each of the three who clear out: his first run after the call.
+            int passer = p.Passes.LastOrDefault(x => x.To == p.User && x.T <= p.DriveAt)?.From ?? -1;
+            double gone = p.Moves.Where(m => m.Man != p.User && m.Man != passer && m.T0 >= clear - 0.25).GroupBy(m => m.Man).Select(g => g.First().T1).DefaultIfEmpty(0).Max();
+            n++; size += p.DriveAt - clear;
+            if (p.DriveAt < gone - 0.45) early++;
+        });
+        _out.WriteLine($"{n} isolations, {early} before the floor was clear; he goes {size / n:0.0} s after the call");
+        Assert.True(n >= 10 && early == 0 && size / n > 2.5, $"{early} of {n} early, {size / n:0.0} s");
+    }
 }

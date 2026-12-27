@@ -559,7 +559,7 @@ public sealed class SetPlay : HalfCourt
         if (from >= 0) { Give(i, Math.Max(a + 0.2, ti - 0.4)); Run(from, _now + 0.1, new Spot(20, 25 + weak * 15), Pace(_a.Men[from])); }
         // He sizes his man up: longer the more moves he has.
         // (With little time left he goes as soon as he has it, before everybody is out of the way.)
-        bool quick = _a.End - a < 6;
+        bool quick = _a.End - _a.Start < 7;
         double size = (1.5 + 0.6 * Of(_a.Men[i], Attr.ShotCreation, Attr.BallHandling)) * (quick ? 0.5 : 1), go = Math.Max(_now + size, Math.Max(ti, quick ? 0 : cleared - 0.4) + 0.5);
         Probe(i, Math.Max(_now, _free[i]), go, -1);
         _has = i; _now = go;
