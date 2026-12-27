@@ -78,7 +78,9 @@ public sealed partial class GameSession
         string first = p.Playoffs.Length == 0 ? "the title" : $"the {p.Playoffs[0].Name.ToLowerInvariant()}";
         // A club can be past the round being played (a direct seed during the play-in, a group winner during the eighth-finals).
         bool waiting = !table && !s.Series.Any(x => !x.Complete && (x.HighId == us || x.LowId == us));
-        string means = waiting ? "through, and waiting for the next round" : !table ? $"still in it ({(IsPlayIn(s.Stage) ? "the play-in" : $"the {Single(s.Stage)}{(s.Stage.EndsWith("finals", StringComparison.OrdinalIgnoreCase) ? "s" : "")}")})"
+        // The 7 v 8 loser waits too, but for one more play-in game.
+        bool oneMore = waiting && s.Stage == GameWorld.PlayInStage && s.Series.Any(x => x.Round == GameWorld.PlayInHigh && x.LoserId == us);
+        string means = oneMore ? $"one more game, for {Ordinal(go)} place" : waiting ? "through, and waiting for the next round" : !table ? $"still in it ({(IsPlayIn(s.Stage) ? "the play-in" : $"the {Single(s.Stage)}{(s.Stage.EndsWith("finals", StringComparison.OrdinalIgnoreCase) ? "s" : "")}")})"
             : s.Grouped ? LeagueBook.GroupZone(p, place) switch { LeagueBook.QuarterZone => "on course for the quarter-finals", LeagueBook.EighthZone => "in the eighth-finals places", "Playoffs" => $"in {first} places", _ => "outside the places that go on" }
             : p.PlayIn ? place <= go - 2 ? $"on course for {first}" : place <= go + 2 ? "in the play-in places" : "outside the play-in places"
             : place <= go ? $"in {first} places" : "outside the places that go on";

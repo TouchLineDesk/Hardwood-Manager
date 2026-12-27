@@ -270,7 +270,7 @@ public sealed partial class RotationViewModel : PageViewModel
     public string ModeLine => Automatic ? "Your assistant picks before every game, around injuries and tired legs. Change anything and it's yours."
         : "It stays as you set it all season, until you change it.";
     public string ModeButton => Automatic ? "Set it myself" : "Back to automatic";
-    public string ModeTip => Automatic ? "Take the five and minutes below as your own: they stay the same from game to game until you change them"
+    public string ModeTip => Automatic ? "Take your assistant's usual five and minutes as your own, hurt men in their places: they stay the same from game to game until you change them"
         : "Your assistant picks the five and the minutes before every game again";
 
     private void ModeChanged()
@@ -288,7 +288,7 @@ public sealed partial class RotationViewModel : PageViewModel
         Refresh();
         Session.SaveNow();
         Shell.RefreshHeader();
-        Status = mine ? "" : "Automatic again: your assistant picks before every game.";
+        if (!mine) Status = "Automatic again: your assistant picks before every game.";
     }
 
     // ------------------------------------------------------------------ run 344: the Squad page's Rotation tab
