@@ -33,6 +33,10 @@ public sealed class PixelCourt : Control
     /// <summary>The day of the game, for the players' ages.</summary>
     public static readonly StyledProperty<DateOnly> OnProperty = AvaloniaProperty.Register<PixelCourt, DateOnly>(nameof(On), new DateOnly(2026, 11, 1));
 
+    /// <summary>Visual run V2: who is in the building and what they hold up.</summary>
+    public static readonly StyledProperty<ArenaNight?> NightProperty = AvaloniaProperty.Register<PixelCourt, ArenaNight?>(nameof(Night));
+    public ArenaNight? Night { get => GetValue(NightProperty); set => SetValue(NightProperty, value); }
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -47,7 +51,7 @@ public sealed class PixelCourt : Control
 
     static PixelCourt()
     {
-        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty);
+        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty);
         ClipToBoundsProperty.OverrideDefaultValue<PixelCourt>(true);
     }
 
@@ -61,7 +65,7 @@ public sealed class PixelCourt : Control
     public Rect Shown { get; private set; }
     public double Scale { get; private set; } = 1;
 
-    private ArenaDress? _dress; private string _key = ""; private int _tones = -1;
+    private ArenaDress? _dress; private ArenaNight? _night; private string _key = ""; private int _tones = -1;
     private WriteableBitmap? _bmp;
     private double _camX = double.NaN, _camY; private double _camAt; private Choreography? _camTrip; private double _camTime;
 
@@ -118,10 +122,11 @@ public sealed class PixelCourt : Control
     private PixelMatch Ready()
     {
         string key = $"{Markings}|{HomeKit}|{HomeTrim}|{AwayKit}|{AwayTrim}|{On}|{Numbers?.Count}";
-        if (Match != null && key == _key && ReferenceEquals(_dress, Dress) && _tones == PixelTones.Version) return Match;
+        bool same = Match != null && key == _key && ReferenceEquals(_dress, Dress) && ReferenceEquals(_night, Night);
+        if (Match != null && same && _tones == PixelTones.Version) return Match;
         var d = Dress ?? new ArenaDress("#1D3FA3", "#F0A33A", "#F4F1EA", "HOME", "HOME", "", null, "", false);
-        var arena = Match != null && key == _key && ReferenceEquals(_dress, Dress) ? Match.Arena : new PixelArena(House(d, Markings, U(HomeKit), U(AwayKit)));
-        (_key, _dress, _tones) = (key, Dress, PixelTones.Version);
+        var arena = same ? Match!.Arena : new PixelArena(House(d, Markings, U(HomeKit), U(AwayKit), Night));
+        (_key, _dress, _night, _tones) = (key, Dress, Night, PixelTones.Version);
         var on = On; var numbers = Numbers;
         return Match = new PixelMatch(arena, PixelKit.Of(U(HomeKit), U(HomeTrim)), PixelKit.Of(U(AwayKit), U(AwayTrim)),
             p => PlayerLook.Of(p, on, PixelTones.For(p)), p => numbers != null && numbers.TryGetValue(p, out int n) ? n : 0);
@@ -130,7 +135,7 @@ public sealed class PixelCourt : Control
     private static uint U(Color c) => PixelCanvas.Rgb(c.R, c.G, c.B);
 
     /// <summary>The same floor the disc view paints (its wood, lanes, names and mark), as the pixel building needs it.</summary>
-    public static PixelHouse House(ArenaDress d, CourtMarkings lines, uint homeKit, uint awayKit)
+    public static PixelHouse House(ArenaDress d, CourtMarkings lines, uint homeKit, uint awayKit, ArenaNight? night = null)
     {
         uint paint = PixelCanvas.Hex(d.Paint), trim = PixelCanvas.Hex(d.Trim), letters = PixelCanvas.Hex(d.Lettering);
         var cs = d.Court; var show = d.Broadcast is { DressesFloor: true } pk ? pk : null;
@@ -153,12 +158,12 @@ public sealed class PixelCourt : Control
         int seed = 17; foreach (char c in d.LeftBaseline + d.RightBaseline + d.TableText) seed = unchecked(seed * 31 + c) & 0xFFFFF;
         return new PixelHouse(apron, trim, letters, wood, inner, lane, PixelCanvas.Hex(d.CrowdColour), d.AwayCrowdColour is { } a ? PixelCanvas.Hex(a) : null, d.Crowd,
             show?.LeftBaseline ?? d.LeftBaseline, show?.RightBaseline ?? d.RightBaseline, show?.SideBottom ?? d.Sideline, d.TableText, d.CrestTeam?.Abbreviation ?? "HSN",
-            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed);
+            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed, night);
     }
 
     // ---- the camera
     /// <summary>How much of the picture each view needs, at least (art pixels): the ball's end of the floor with the front row round it, or the floor and both hoops.</summary>
-    public static readonly Size FollowRoom = new(430, 280), WholeRoom = new(700, 296);
+    public static readonly Size FollowRoom = new(430, 280), WholeRoom = new(764, 310);
     /// <summary>The top of what both show when there is just room: the front row of fans, the benches, the floor and the first heads this side of it.</summary>
     private const double Middle = 208;
 
@@ -195,7 +200,7 @@ public sealed class PixelCourt : Control
 
     // ---- to the screen
     private int[] _ix = Array.Empty<int>(), _tx = Array.Empty<int>(); private int[] _lineA = Array.Empty<int>(), _lineB = Array.Empty<int>(), _out = Array.Empty<int>();
-    private const int Night = unchecked((int)0xFF0B0914);
+    private const int Dusk = unchecked((int)0xFF0B0914);
 
     /// <summary>Copies the part shown to the screen's pixels. Each of the picture's pixels stays a hard-edged square; at a scale that isn't whole, only the screen pixel on the seam between two is mixed, so every square looks
     /// the same size.</summary>
@@ -225,13 +230,13 @@ public sealed class PixelCourt : Control
     }
     private void Across(PixelCanvas pic, int y, int[] line)
     {
-        if (y < 0 || y >= pic.H) { Array.Fill(line, Night); return; }
+        if (y < 0 || y >= pic.H) { Array.Fill(line, Dusk); return; }
         var px = pic.Px; int row = y * pic.W;
         for (int x = 0; x < line.Length; x++)
         {
             int i = _ix[x], t = _tx[x];
-            int a = (uint)i < (uint)pic.W ? (int)px[row + i] : Night;
-            line[x] = t == 0 ? a : Blend(a, (uint)(i + 1) < (uint)pic.W ? (int)px[row + i + 1] : Night, t);
+            int a = (uint)i < (uint)pic.W ? (int)px[row + i] : Dusk;
+            line[x] = t == 0 ? a : Blend(a, (uint)(i + 1) < (uint)pic.W ? (int)px[row + i + 1] : Dusk, t);
         }
     }
     private static int Blend(int a, int b, int t)

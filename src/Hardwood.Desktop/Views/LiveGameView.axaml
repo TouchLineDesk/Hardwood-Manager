@@ -289,7 +289,7 @@
         <!-- Visual run V1: the same frame in pixels, when chosen (Filters, or Settings). -->
         <c:PixelCourt x:Name="PixelMatch" IsVisible="{Binding PixelView}" Frame="{Binding MatchFrame}" Dress="{Binding FloorDress}" Markings="{Binding Markings}"
                       HomeKit="{Binding HomeKit}" HomeTrim="{Binding HomeKitTrim}" AwayKit="{Binding AwayKit}" AwayTrim="{Binding AwayKitTrim}"
-                      Numbers="{Binding Numbers}" Marks="{Binding Marks}" Whole="{Binding PixelWhole}" On="{Binding PixelDay}"/>
+                      Numbers="{Binding Numbers}" Marks="{Binding Marks}" Whole="{Binding PixelWhole}" On="{Binding PixelDay}" Night="{Binding PixelNight}"/>
         <Button x:Name="PixelCamera" Classes="edge" CornerRadius="6" IsVisible="{Binding PixelView}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,10,0" Content="{Binding PixelCameraLabel}" Command="{Binding TogglePixelCameraCommand}" ToolTip.Tip="Change between the camera that follows the ball and the whole court"/>
         <!-- Run 542: a folded panel leaves its tab in the stands, clear of the floor. -->
         <LayoutTransformControl x:Name="RailTab" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding RailFolded}">
