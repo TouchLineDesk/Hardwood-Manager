@@ -148,7 +148,8 @@ public class Run337NationalNightTests
     {
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
         var s = GameSession.NewGame(2026, league.Teams.First(t => t.Abbreviation == "SAS").Id, null);
-        while (s.Today < new DateOnly(2026, 11, 10)) s.AdvanceDay();
+        // (Run 561: kept fit. On the new results he was hurt that day, and the line said so, rightly.)
+        while (s.Today < new DateOnly(2026, 11, 10)) { s.AdvanceDay(); foreach (var p in s.HumanTeam.Roster) p.Injury = null; }
         var mine = s.HumanTeam.Roster.Select(p => p.Id).ToHashSet();
         var summer = NationalTeams.Ranked(s).SelectMany(t => t.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => (x.Player, t.Nation.Code))).ToList();
         Assert.NotEmpty(summer); // Wembanyama is in France's summer twelve

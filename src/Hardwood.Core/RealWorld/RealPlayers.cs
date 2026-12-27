@@ -393,7 +393,7 @@ public static class RealPlayers
     /// seeds 31, 77 and 2026, because the leaders came out short (role and teammates take some of every passer's assists).</summary>
     public const double AssistsForTwenty = 9.5, PassingCurve = 0.55;
     /// <summary>Run 551: blocks per 36 that earn a 20, and the curve below it (the engine picks the blocker by the rating
-    /// squared, times position and height, which are left out: they already favour centres far more than real blocks do).</summary>
+    /// to the power <c>EngineConfig.BlockRatingPower</c>; run 561 dropped the position and height it was multiplied by).</summary>
     public const double BlocksForTwenty = 3.5, BlockCurve = 0.55;
     /// <summary>Run 551: the scale of the two rebounding ratings, set so the leaders land near their real averages and the
     /// team totals stay where they were (seeds 31, 77, 2026).</summary>

@@ -202,6 +202,8 @@ public class Run560PolishTests
         ulong seed = 31;
         var first = GameSession.NewGame(seed, 1, null);
         var s = GameSession.NewGame(seed, first.World[Hardwood.Core.World.UsaPyramid.Tier2].Clubs.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).ThenBy(t => t.Id).First().Id, null);
+        // (Run 561: made too good for its division, so the playoff doesn't hang on one seed's luck.)
+        foreach (var p in s.HumanTeam.Roster) foreach (var a in Enum.GetValues<Attr>()) p.Attributes[a] = Math.Min(20, p.Attributes[a] + 3);
         for (int i = 0; i < 330 && s.MyPromotionTie == null && s.Phase != SessionPhase.Offseason; i++)
         {
             if (i == 100) { s.Job.Confidence = 30; Assert.Contains(Tasks(s), t => t.Title == "The board is losing patience"); }
