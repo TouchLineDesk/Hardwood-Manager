@@ -73,7 +73,7 @@ public sealed record ChoreoAction(double T, string Tag, int Slot);
 
 /// <summary>Everything the choreographer needs for one possession. Presentation only: it is built from what the engine
 /// already decided and read-only state, so nothing here can change a result.</summary>
-/// <param name="Index">The possession's number in the game .</param>
+/// <param name="Index">The possession's number in the game.</param>
 /// <param name="Seed">The game's seed.</param>
 /// <param name="Events">The engine's plays for this possession, in order.</param>
 /// <param name="StartClock">The game clock when the possession began (seconds left in the period).</param>
@@ -952,13 +952,14 @@ public static class PossessionChoreographer
         {
             var areas = Enumerable.Range(0, 5).Select(z => ZoneSpot(z, ball, true, null)).ToArray();
             var free = new List<int> { 0, 1, 2, 3, 4 }; var men = new List<int> { 0, 1, 2, 3, 4 };
-            while (true)
+            for (int n = 0; n < 5; n++)
             {
                 int bm = -1, bz = -1; double near = double.MaxValue;
                 foreach (int m in men) foreach (int z in free) if (at(offBase + m).DistanceTo(areas[z]) is var d && d < near - 1e-9) { near = d; bm = m; bz = z; }
                 if (bm == man) return bz;
                 men.Remove(bm); free.Remove(bz);
             }
+            return man;
         }
         // Run 285 (V3): a zone moves as one: it slides towards the ball's side and sinks when the ball goes below the
         // free-throw line, and the man whose area the ball is in steps up to it.
@@ -1817,6 +1818,8 @@ public static class PossessionChoreographer
                 string? justRan = (homeOff ? input.HomeRan : input.AwayRan)?.LastOrDefault().Action;
                 foreach (string a in called is CalledPlay.PostUp or CalledPlay.OffScreen ? new[] { action } : ActionsOf(set).OrderBy(a => a == action ? 0 : a == justRan ? 2 : 1).ToArray())
                 {
+                    // Horns is called with a big at each elbow, so not when they haven't got there (a push).
+                    if (a == "pnr-horns" && new[] { 19.0, 31.0 }.Any(y => ask.At.Min(p => p.DistanceTo(new Spot(17, y))) > 5)) continue;
                     // A drive and kick straight from the break comes off an early drag screen instead.
                     HalfCourt? p = a == "drive-kick" && !transition ? DriveKick.Plan(ask) : SetPlay.Plan(ask, a, drag: a == "drive-kick", man: man);
                     if (p == null) continue;
@@ -1835,7 +1838,7 @@ public static class PossessionChoreographer
             if (p is DriveKick && man == p.Driver)
                 late += (0.12 + 0.3 * Math.Max(0, p.Beat)) * Math.Clamp((at - p.DriveAt) / 0.5, 0, 1) * Math.Clamp((p.DriveEnd + 0.9 - at) / 0.6, 0, 1);
             if (p is SetPlay sp)
-                late += sp.Held.Where(h => h.Man == man).Select(h => h.By * Math.Clamp((at - h.From) / 0.5, 0, 1) * Math.Clamp((h.To - at) / 0.6, 0, 1)).DefaultIfEmpty(0).Max();
+                late += sp.Held.Where(h => GuardAt(h.From)[k] == h.Man).Select(h => h.By * Math.Clamp((at - h.From) / 0.5, 0, 1) * Math.Clamp((h.To - at) / 0.6, 0, 1)).DefaultIfEmpty(0).Max();
             return late;
         }
 
@@ -1850,7 +1853,7 @@ public static class PossessionChoreographer
             c.Play ??= d;
             if (d is DriveKick dk) c.Plan = dk;
             string? run = sp == null ? "drive-kick" : sp.Action;
-            string who = N(players[driver]);
+            string who = N(players[sp != null && run != null ? offBase + sp.User : driver]);   // (the man it is run for; a set's driver is whoever made the last pass)
             if (run != null)
             {
                 bool drag = sp != null && run == "drive-kick";

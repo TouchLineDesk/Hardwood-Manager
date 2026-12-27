@@ -184,4 +184,27 @@ public class Run555HalfCourtTests
         _out.WriteLine(st.ToString());
         Assert.True(st.DefStanding < 0.38, $"standing {st.DefStanding:P0}");   // 50% for the 2-3 before run 555
     }
+
+    /// <summary>Review (run 555): the commentary says only what the picture shows: nothing of a play after its shot, horns with a big at each elbow,
+    /// and the floor is spaced for the man who has it or gets it, not for whoever ends up passing.</summary>
+    [Fact]
+    public void What_is_said_is_what_is_drawn()
+    {
+        int plays = 0, horns = 0, apart = 0;
+        foreach (var scheme in new[] { DefensiveScheme.Man, DefensiveScheme.Zone23 })
+            Games(new[] { 3, 5 }, c =>
+            {
+                if (c.Play is not SetPlay { Action: { } action } p) return;
+                plays++;
+                double end = c.Moments.Min(m => m.T);
+                foreach (var l in c.Lines.Where(l => new[] { "screen", "backdoor", "Back cut", "split the post", "clear out", "posts up" }.Any(l.Text.Contains)))
+                    Assert.True(l.T < end, $"{action}: \"{l.Text}\" at {l.T:0.0}, the play was over at {end:0.0}");
+                if (action != "pnr-horns") return;
+                horns++;
+                double t = c.Actions.First(a => a.Tag == action).T;
+                if (new[] { 19.0, 31.0 }.Any(y => Enumerable.Range(c.HomeOffense ? 0 : 5, 5).Min(m => c.PositionOf(m, t).DistanceTo(new Spot(c.HomeOffense ? PossessionChoreographer.RimRight - 17 : PossessionChoreographer.RimLeft + 17, y))) > 7)) apart++;
+            }, scheme);
+        _out.WriteLine($"{plays} plays, {horns} horns, {apart} without a big at each elbow");
+        Assert.True(plays > 200 && horns > 10 && apart == 0);
+    }
 }

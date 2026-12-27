@@ -211,7 +211,8 @@ public static class Motion
                     double ux = dx / Math.Max(d, 1e-6), uy = dy / Math.Max(d, 1e-6);
                     // Run 304 (note A): with defenders now standing on their men, a man running for his spot was held off it
                     // by the man guarding him (a stall of a second): the one with less right of way gives way.
-                    double pi = priority[i] == priority[j] ? push : priority[i] > priority[j] ? 0.5 * push : 1.5 * push, pj = 2 * push - pi;
+                    // Run 555: a man running for a key the play needs isn't moved at all by the side that yields (the shooter was leant off his spot).
+                    double pi = yields >= 0 && i / 5 != j / 5 && Math.Max(priority[i], priority[j]) == 2 ? priority[i] == 2 ? 0 : 2 * push : priority[i] == priority[j] ? push : priority[i] > priority[j] ? 0.5 * push : 1.5 * push, pj = 2 * push - pi;
                     pos[i] = Floor(new Spot(pos[i].X - ux * pi, pos[i].Y - uy * pi));
                     pos[j] = Floor(new Spot(pos[j].X + ux * pj, pos[j].Y + uy * pj));
                 }

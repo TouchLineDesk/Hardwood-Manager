@@ -226,6 +226,8 @@ public sealed class SetPlay : HalfCourt
         bool post = Action is "post-entry" or "high-low" or "post-split";
         if (post && u != _a.From) _stay.Add(u);
         if (swings < 0) swings = Swings(pre, starts, post);
+        // (Nobody whips it round faster than a man can catch it, look and throw.)
+        while (swings > (_a.From == starts ? 0 : 1) && pre / (swings + 1) < 1.1) swings--;
         if (starts != target && target != u) Side = _at[target].Y > 25 ? 1 : -1;
         Driver = starts;
         BuildUp(Route(_a.From, starts, swings, target), pre, _a.Start + pre, null);
@@ -247,8 +249,13 @@ public sealed class SetPlay : HalfCourt
         }
         Others(from, _now, false, 0);
         PlayOut();
+        // Review (run 555): what the play didn't get to isn't marked or said (the far-side screen of a drive that ended in the driver's own shot).
+        Marks.RemoveAll(m => m.T > PlayAt - TooLate); Says.RemoveAll(l => l.T > PlayAt - TooLate);
         return swings;
     }
+
+    /// <summary>How long before the engine's play something must happen to be marked or said (s).</summary>
+    public const double TooLate = 0.3;
 
     /// <summary>How many passes swing it before the action, by the time there is and how much the side moves the ball. (A post trip has none: the
     /// first pass is the one to the block.)</summary>
@@ -318,6 +325,8 @@ public sealed class SetPlay : HalfCourt
             double Room(double y) => Enumerable.Range(0, 5).Where(m => m != u && m != b).Min(m => _at[m].DistanceTo(new Spot(22, y))) - 0.4 * Math.Abs(_at[b].Y - y);
             Run(u, a, new Spot(24, Room(14.5) >= Room(35.5) ? 14.5 : 35.5), Pace(_a.Men[u]));
         }
+        // A man who got it inside steps out to where a ball screen is set.
+        else if (_at[u].DistanceTo(Rim) < 19) Run(u, a, new Spot(23.5, Math.Clamp(_at[u].Y, 13, 37)), Pace(_a.Men[u]));
         var h = _at[u];
         // Off the screen towards the middle; from the top, away from the side the shooter is on (or to the screener's far side).
         double side = Math.Abs(h.Y - 25) > 4 ? Low(h) : t != u && t != b ? (_at[t].Y > 25 ? -1 : 1) : _at[b].Y > h.Y ? 1 : -1;
@@ -549,7 +558,9 @@ public sealed class SetPlay : HalfCourt
         Side = weak > 0 ? 1 : -1;
         if (from >= 0) { Give(i, Math.Max(a + 0.2, ti - 0.4)); Run(from, _now + 0.1, new Spot(20, 25 + weak * 15), Pace(_a.Men[from])); }
         // He sizes his man up: longer the more moves he has.
-        double size = 1.5 + 0.6 * Of(_a.Men[i], Attr.ShotCreation, Attr.BallHandling), go = Math.Max(_now + size, Math.Max(ti, cleared - 0.4) + 0.5);
+        // (With little time left he goes as soon as he has it, before everybody is out of the way.)
+        bool quick = _a.End - a < 6;
+        double size = (1.5 + 0.6 * Of(_a.Men[i], Attr.ShotCreation, Attr.BallHandling)) * (quick ? 0.5 : 1), go = Math.Max(_now + size, Math.Max(ti, quick ? 0 : cleared - 0.4) + 0.5);
         Probe(i, Math.Max(_now, _free[i]), go, -1);
         _has = i; _now = go;
         ChooseSide(_a.Target != i ? _a.Target : -1);
