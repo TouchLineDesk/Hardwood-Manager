@@ -15,7 +15,7 @@ public sealed partial class GameSession
         FoldRivalries(); // W5 (run 246): once per season; a no-op when the offseason already counted it
         NewWindow();
         MarkSeasonStart();
-        AgreedFees.Clear(); IncomingBids.Clear(); BidsWindowShut(); // the summer window shuts
+        AgreedFees.Clear(); StarBidsLapsed(_ => true); BidsWindowShut(); // the summer window shuts
         Phase = SessionPhase.Preseason;
         World.EndSummer(League.Season, _sim, League.FreeAgents); // normally already run at the end of free agency
         // D81: the plan set for this season is in force (an older save loaded mid-summer may not have rolled it in), and changes

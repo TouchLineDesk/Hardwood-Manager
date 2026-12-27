@@ -144,7 +144,7 @@ public sealed partial class StaffViewModel
         var s = Session; var plan = s.HumanTeam.Training;
         var week = plan.Sessions();
         var monday = s.Today.AddDays(-(((int)s.Today.DayOfWeek + 6) % 7));
-        var games = s.Employed ? s.MyGames().Where(g => g.Date >= monday.AddDays(-1) && g.Date <= monday.AddDays(7)).ToList() : new();
+        var games = s.Employed ? s.MyGames().Concat(s.SeriesGamesAhead()).Where(g => g.Date >= monday.AddDays(-1) && g.Date <= monday.AddDays(7)).ToList() : new();
         var cells = new List<WeekCell>();
         var days = new List<WeekDay>();
         for (int d = 0; d < PracticeWeek.Days; d++)

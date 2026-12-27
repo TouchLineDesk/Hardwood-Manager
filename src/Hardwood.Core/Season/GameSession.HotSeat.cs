@@ -104,7 +104,7 @@ public sealed partial class GameSession
                 if (rec.Games < SeatGames) continue;
                 int target = Board.SetExpectations(ctx, t, League.Season).TargetWins;
                 double ahead = Season.HotSeat.WinsAhead(rec.Wins, rec.Losses, ctx.SeasonGames, target);
-                list.Add(Seat(t, rec.Wins, rec.Losses, target, ahead, ctx.SeasonGames, Board.SeasonSackChance(ctx, t, target, ahead), 0, ""));
+                list.Add(Seat(t, rec.Wins, rec.Losses, target, ahead, ctx.SeasonGames, WonATitle(t) ? 0 : Board.SeasonSackChance(ctx, t, target, ahead), 0, ""));
             }
         }
         return list;

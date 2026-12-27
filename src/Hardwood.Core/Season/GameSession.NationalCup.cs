@@ -68,7 +68,7 @@ public sealed partial class GameSession
             if (FindTeam(t.Other(us.Id)) is not { } opp) continue;
             yield return new MyGame(t.Date, opp, home, NationalCup.Name, NationalCup.Rounds[t.Round],
                 t.Played ? (home ? t.HomePoints : t.AwayPoints) : null, t.Played ? (home ? t.AwayPoints : t.HomePoints) : null, t.Result)
-                { Group = NationalCup.Name };
+                { Group = NationalCup.Name, NotCoached = us == HumanTeam && t.Played && t.Result == null && (t.Date <= Job.HiredOn || !Job.Employed) };   // H886 (run 558): as your league's games
         }
     }
 
@@ -408,8 +408,9 @@ public sealed partial class GameSession
             var weeks = Enumerable.Range(NationalCup.NbaRound, NationalCup.Final - NationalCup.NbaRound + 1)
                 .Select(r => $"{NationalCup.Rounds[r]} {NationalCup.Nominal(cup.Season, r):MMM d}");
             Post($"The {NationalCup.Name} begins", NationalCupFormat(cup) +
-                $"\n\nThe NBA's schedule keeps the Wednesday to Friday of each of its cup weeks free of league games, so a club in the cup " +
-                $"never plays the night before or after its tie: {string.Join(", ", weeks)}.", "League");
+                // H881 (run 558): the calendar frees all three days in the Round of 64's week only, and a tie can be a day off these dates.
+                $"\n\nThe NBA's schedule keeps these nights free of league games, and moves any game that would fall the night before or after " +
+                $"a club's tie: {string.Join(", ", weeks)}. A tie against a lower-division club is played on that week's Thursday.", "League");
             return;
         }
         if (round == 0) { PostWorld($"The {NationalCup.Name} begins", NationalCupFormat(cup)); return; }

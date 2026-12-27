@@ -10,6 +10,9 @@ public sealed class IncomingBid
     public int FromTeamId { get; set; }
     public long Fee { get; set; }
     public DateOnly Expires { get; set; }
+    /// <summary>K100 (run 558): a star bid he wants to take, and what they'd pay him a year. Older saves load with neither.</summary>
+    public bool WantsToGo { get; set; }
+    public long WageThere { get; set; }
 }
 
 /// <summary>Where one of your bids stands (Danny, #447: "i cant tell who ive given bids to and for how much").</summary>
@@ -335,9 +338,10 @@ public sealed partial class GameSession
             return $"{p.Name} couldn't agree terms with {buyer.FullName} and stays.";
         }
         var d = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, renewal: false);
+        bool promised = MovePromise(p) != null;
         CompleteTransfer(p, HumanTeam, buyer, bid.Fee, d.Wage, d.Years);
         SaveNow();
-        return $"{p.Name} joins {buyer.FullName} for ${bid.Fee / 1e6:F2}M.";
+        return $"{p.Name} joins {buyer.FullName} for ${bid.Fee / 1e6:F2}M." + (promised ? " You kept your word to him, and the others noticed." : "");
     }
 
     /// <summary>
@@ -352,12 +356,15 @@ public sealed partial class GameSession
             : $"You can't sell now: you'd have {have - 1} of the {min} players your league needs. Sign a player first, then accept.";
     }
 
-    public void RejectBid(IncomingBid bid)
+    /// <summary>Turn a bid down. Returns what it led to with a man who wanted to go (K100, run 558), or null.</summary>
+    public string? RejectBid(IncomingBid bid)
     {
         IncomingBids.Remove(bid);
         if (FindTeam(bid.FromTeamId) is { } t && HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId) is { } p)
             Post($"Bid rejected: {p.Name}", $"You turned down a ${(bid.Fee / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M bid from {t.FullName} for {p.Name}.", "Transactions");
+        string? after = bid.Expires >= Today ? MoveDenied(bid, ignored: false) : null;
         SaveNow();
+        return after;
     }
 
     /// <summary>Move a player between clubs: fee paid, new contract, rosters updated, news posted.</summary>
@@ -365,7 +372,7 @@ public sealed partial class GameSession
     {
         int oldRank = 1 + from.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);   // run 521: deadline day's take
         from.Roster.Remove(p);
-        if (from == HumanTeam) PushManGone(p);   // H728 (run 532)
+        if (from == HumanTeam) { PushManGone(p); MoveKept(p); }   // H728 (run 532); K100 (run 558)
         p.Contract = League.Teams.Contains(to) ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
                                                  : GameWorld.ContractAt(p, wage, years, Today, ContractStart);
         p.TeamId = to.Id;
@@ -457,7 +464,8 @@ public sealed partial class GameSession
     /// </summary>
     private void DailyTransfers()
     {
-        IncomingBids.RemoveAll(b => b.Expires < Today);
+        StarBidsLapsed(b => b.Expires < Today);
+        DeniedMovesDay();
         if (!WindowOpen)
         {
             if (AgreedFees.Count > 0 || IncomingBids.Count > 0)

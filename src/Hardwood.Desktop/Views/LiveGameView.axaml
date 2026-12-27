@@ -314,7 +314,7 @@
         </Border>
         <v:ReplayWipe x:Name="CourtWipe"/>
         <!-- Run 543: the quick controls' choices, over the court while one is open; the game plays on behind it. -->
-        <Border x:Name="QuickCard" IsVisible="{Binding QuickOpen}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="14,10" MaxWidth="780" Background="#F7141920" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="12,8,6,6">
+        <Border x:Name="QuickCard" IsVisible="{Binding QuickOpen}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="14,4" MaxWidth="780" Background="#F7141920" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="12,6,6,4">
           <DockPanel>
             <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,0,6,6">
               <Button x:Name="QuickBackButton" Classes="lv" Content="‹ Back" Command="{Binding QuickBackCommand}" IsVisible="{Binding CanQuickBack}" Margin="0,0,10,0"/>
@@ -322,10 +322,13 @@
               <CheckBox x:Name="ExplainBox" Grid.Column="2" Content="Explain" IsChecked="{Binding Explain}" FontSize="12" Margin="10,0" ToolTip.Tip="Say what each choice does and why. Good or Poor is against leaving things as they are, for the next few minutes"/>
               <Button x:Name="QuickClose" Grid.Column="3" Classes="lv" Content="Close" Command="{Binding CloseQuickCommand}" ToolTip.Tip="Leave things as they are (Esc)"/>
             </Grid>
-            <StackPanel DockPanel.Dock="Bottom" IsVisible="{Binding HasSince}" Margin="0,2,8,4">
-              <TextBlock Text="IS IT WORKING?" Classes="cap"/>
-              <ItemsControl x:Name="QuickSince" ItemsSource="{Binding SinceRows}" ItemTemplate="{StaticResource SinceLine}"/>
-            </StackPanel>
+            <!-- H819 (run 558): it steps aside when the choices need its room; the Tactics tab has the same counts. -->
+            <Border x:Name="QuickSinceBox" DockPanel.Dock="Bottom">
+              <StackPanel IsVisible="{Binding HasSince}" Margin="0,2,8,4">
+                <TextBlock Text="IS IT WORKING?" Classes="cap"/>
+                <ItemsControl x:Name="QuickSince" ItemsSource="{Binding SinceRows}" ItemTemplate="{StaticResource SinceLine}"/>
+              </StackPanel>
+            </Border>
             <TextBlock x:Name="QuickNoteText" DockPanel.Dock="Top" Text="{Binding QuickNote}" IsVisible="{Binding HasQuickNote}" Foreground="#F0C56A" FontSize="12.5" TextWrapping="Wrap" Margin="0,0,8,6"/>
             <ScrollViewer x:Name="QuickPage" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl x:Name="QuickList" ItemsSource="{Binding QuickRows}" ItemTemplate="{StaticResource QuickButton}">

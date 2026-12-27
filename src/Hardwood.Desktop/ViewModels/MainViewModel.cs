@@ -955,7 +955,8 @@ public sealed partial class MainViewModel : ViewModelBase
     private static string RoundName(string round)
     {
         var r = round.StartsWith("East ") || round.StartsWith("West ") ? round[5..] : round;
-        return r.ToLower();
+        // H874 (run 558): "West Finals" lost its conference here, so a club beaten in them was "out in the finals".
+        return r == "Finals" && r != round ? "conference finals" : r.ToLower();
     }
 
     /// <summary>The top bar's last-save line and its hover text (D74 B).</summary>

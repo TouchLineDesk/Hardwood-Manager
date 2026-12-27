@@ -217,7 +217,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         HasViewTabs = s is { Employed: true, InCollege: true } && s.World.College != null;
         ViewTabs = HasViewTabs ? ViewTab.Schedule(Shell, year: false) : Array.Empty<ViewTab>();
         Games.Clear();
-        _all = s.NeverCoached ? new() : s.MyGames();   // H785 (run 540): the club he only looked at isn't his
+        _all = s.NeverCoached ? new() : s.MyGames().Concat(s.SeriesGamesAhead()).ToList();   // H785 (run 540): the club he only looked at isn't his
         bool between = !s.Employed && !s.NeverCoached;
         if (between) _all = _all.Where(g => g.Played).ToList();   // H829 (run 548): his old club's games to come aren't his next games
         _h2h = s.HeadToHeads(_all);

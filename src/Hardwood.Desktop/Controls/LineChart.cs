@@ -63,11 +63,17 @@ public sealed class LineChart : Control
         var labels = XLabels;
         if (labels != null)
         {
-            int step = Math.Max(1, labels.Length / 8);
-            for (int i = 0; i < labels.Length && i < n; i += step)
+            // H884 (run 558): the labels that say something, about eight of them, and none drawn over the one before.
+            var said = Enumerable.Range(0, Math.Min(labels.Length, n)).Where(i => labels[i].Length > 0).ToList();
+            double lastRight = double.NegativeInfinity;
+            for (int k = 0, step = Math.Max(1, said.Count / 8); k < said.Count; k += step)
             {
+                int i = said[k];
                 var t = new FormattedText(labels[i], System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, 10, muted);
-                ctx.DrawText(t, new Point(Math.Clamp(X(i) - t.Width / 2, 0, Math.Max(0, Bounds.Width - t.Width)), top + h + 6));
+                double at = Math.Clamp(X(i) - t.Width / 2, 0, Math.Max(0, Bounds.Width - t.Width));
+                if (at < lastRight + 8) continue;
+                lastRight = at + t.Width;
+                ctx.DrawText(t, new Point(at, top + h + 6));
             }
         }
         foreach (var s in series.OrderBy(s => s.Emphasis))

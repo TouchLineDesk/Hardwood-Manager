@@ -56,6 +56,7 @@ public partial class LiveGameView : UserControl
     public const double WhiteWords = 375, LeastSketch = 48, MostSketch = 200;
 
     private ViewModels.LiveGameViewModel? _vm;
+    private double _sinceHeight;   // H819 (run 558): how tall the counts were when last shown
 
     public LiveGameView()
     {
@@ -248,8 +249,15 @@ public partial class LiveGameView : UserControl
         if (!Equals(BreaksBox.Content, breaks)) BreaksBox.Content = breaks;
         // Run 545: as many of the bench as leave the assistant's line its room.
         if (_vm != null) _vm.BenchRoom = Math.Max(1, (int)((w - 28 - 14 - Math.Min(LeastTip, w * 0.47) - MoreWidth) / (ChipWidth + 4)));
-        double quick = Math.Max(160, courtH - 20);
+        double quick = Math.Max(160, courtH - 8);
         if (Math.Abs(QuickCard.MaxHeight - quick) > 1) QuickCard.MaxHeight = quick;
+        // H819 (run 558): at large text the counts hid half of the choices. They show only when both fit.
+        if (QuickSinceBox.IsVisible && QuickSinceBox.Bounds.Height > 0) _sinceHeight = QuickSinceBox.Bounds.Height;
+        if (_vm?.QuickOpen == true && QuickPage.Extent.Height > 0)
+        {
+            double others = QuickCard.Bounds.Height - QuickPage.Bounds.Height - (QuickSinceBox.IsVisible ? QuickSinceBox.Bounds.Height : 0);
+            Show(QuickSinceBox, others + QuickPage.Extent.Height + _sinceHeight <= quick + 1);
+        }
         Place(StatusBox, 0, oneRow ? 1 : 0, oneRow ? 1 : 3, new Avalonia.Thickness(oneRow ? 14 : 0, 0, oneRow ? 14 : 0, oneRow ? 0 : 5));
         Place(DockCalls, oneRow ? 0 : 1, 0, 1, default);
         Place(DockPlay, oneRow ? 0 : 1, 2, 1, default);

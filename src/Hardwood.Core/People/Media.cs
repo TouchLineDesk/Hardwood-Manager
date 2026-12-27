@@ -5,6 +5,8 @@ public sealed class DecisionOption
 {
     public string Label { get; set; } = "";
     public string Hint { get; set; } = "";
+    /// <summary>K100 (run 558): what the answer is, for a moment whose answers vary. Null elsewhere and in older saves.</summary>
+    public string? Key { get; set; }
 }
 
 /// <summary>
@@ -27,6 +29,8 @@ public sealed class PendingDecision
     /// <summary>The answer your assistant gives if the week runs out.</summary>
     public int SafeOption { get; set; }
     public List<int> PlayerIds { get; set; } = new();
+    /// <summary>K100 (run 558): the wage a raise would put him on. 0 elsewhere and in older saves.</summary>
+    public long Amount { get; set; }
     public int? Chosen { get; set; }
     public bool Auto { get; set; }
     public string? Outcome { get; set; }

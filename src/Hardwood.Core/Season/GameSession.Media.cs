@@ -161,7 +161,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Days before the same situation can come up again.</summary>
-    private static int RepeatDays(string topic) => topic switch { "mentor" => 300, "feud" or "late" or "dinner" => 90, "winning-streak" or "losing-streak" => 35, _ => 0 };
+    private static int RepeatDays(string topic) => topic switch { "mentor" => 300, "feud" or "late" or "dinner" => 90, "winning-streak" or "losing-streak" => 35, DeniedTopic => 120, _ => 0 };   // K100 (run 558): once a window
 
     private bool Fresh(string topic) => RepeatDays(topic) == 0 || !Media.LastTopic.TryGetValue(topic, out var last) || Today.DayNumber - last.DayNumber >= RepeatDays(topic);
 
@@ -386,6 +386,7 @@ public sealed partial class GameSession
         if (d == null || d.TeamId != HumanTeam.Id) return "That moment has passed.";
         if (!d.Open) return d.Outcome ?? "Already answered.";
         if (option < 0 || option >= d.Options.Count) return "Pick one of the answers.";
+        if (DeniedAnswerBlocked(d, option) is { } blocked) return blocked;
         Media.Answered++;
         Coach.SeasonAnswers++;
         return Resolve(d, option, auto: false);
@@ -464,6 +465,8 @@ public sealed partial class GameSession
                 Lift(P(0), 5, 42, "Mentoring the young players"); All(4, p => p.Age(Today) <= 23); Spirit(2, 28, "A veteran mentoring the kids");
                 notes.Add($"{P(0)?.LastName} has taken the young players under his wing."); break;
             case ("mentor", 1): Morale(P(0), -4); notes.Add("He understood, but he was disappointed."); break;
+
+            case (DeniedTopic, _): if (P(0) is { } denied) notes.Add(AnswerDenied(d, option, denied)); break;   // K100 (run 558)
 
             case ("dinner", 0): if (!InCollege) team.Money.Balance -= DinnerCost; Spirit(4, 28, "A team dinner"); notes.Add("A good night out."); break;
             case ("dinner", 1): Spirit(-1, 14, "No team dinner"); notes.Add("A few long faces."); break;

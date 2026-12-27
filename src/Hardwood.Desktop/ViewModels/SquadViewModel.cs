@@ -262,7 +262,7 @@ public sealed partial class SquadViewModel : PageViewModel
                 MainReason = worst.reason != null && worst.effect < 0 ? worst.reason : "",
                 Status = p.TradeRequested && !Session.InCollege ? "Wants to leave"
                     : loan != null ? (loan.PromisedMinutes > 0 ? $"On loan · {loan.PromisedMinutes:0} min" : "On loan")   // run 489
-                    : promise != null ? (promise.Kind == "trade" ? "Promised a move" : $"Promised {promise.TargetMpg:0} min")
+                    : promise != null ? (promise.Kind is "trade" or Hardwood.Core.People.Promise.Move ? "Promised a move" : $"Promised {promise.TargetMpg:0} min")
                     : Session.IsCaptain(p) ? "Captain" : "", // run 196
             });
         }
@@ -284,7 +284,8 @@ public sealed partial class SquadViewModel : PageViewModel
         PromisesText = Session.Promises.Count == 0 ? "No promises outstanding." : string.Join("\n", Session.Promises.Select(pr =>
         {
             var p = team.Roster.FirstOrDefault(x => x.Id == pr.PlayerId);
-            return p == null ? "" : pr.Kind == "trade" ? $"{p.Name}: sell him by {pr.Made.AddDays(30):MMM d}" : $"{p.Name}: about {pr.TargetMpg:0} minutes a game over his next {pr.Games} games";
+            return p == null ? "" : pr.Kind == "trade" ? $"{p.Name}: sell him by {pr.Made.AddDays(30):MMM d}"
+                : pr.Kind == Hardwood.Core.People.Promise.Move ? $"{p.Name}: let him go when a bigger club bids (until {pr.Until:MMM d})" : $"{p.Name}: about {pr.TargetMpg:0} minutes a game over his next {pr.Games} games";
         }).Where(x => x.Length > 0));
         var loanPromises = Session.MyLoans.Where(l => l.BorrowerId == team.Id && l.PromisedMinutes > 0)   // run 489
             .Select(l => team.Roster.FirstOrDefault(x => x.Id == l.PlayerId) is { } lp ? $"{lp.Name}: about {l.PromisedMinutes:0} minutes a game while he's here on loan" : "")
