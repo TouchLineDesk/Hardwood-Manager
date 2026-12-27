@@ -135,7 +135,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Commitments the coached program cares about become messages (to you, or a target going elsewhere).</summary>
-    private void PostCoachNews()
+    internal void PostCoachNews()
     {
         if (World.College is not { } c || c.CoachNews.Count == 0) return;
         // Recruiting news needs the trail; Selection Sunday (C4 part 1) comes to any college coach.
@@ -143,11 +143,23 @@ public sealed partial class GameSession
         // arrive together as one "Recruiting" message when there are no results that week (one message each was 15-20
         // messages per three seasons).
         foreach (var (title, body) in c.CoachNews)
+        {
+            // H888 (run 560): a waiting "he chose another school" goes once the same man has decided again: he flipped to you in the same
+            // week, and Monday still told you he was lost.
+            foreach (string decided in new[] { " flips to you", " commits to you", " picks ", " decommits" })
+                if (title.IndexOf(decided, StringComparison.Ordinal) is > 0 and var at)
+                {
+                    WeekRecruiting.RemoveAll(k => k.Contains($" {title[..at]} (No. ", StringComparison.Ordinal));
+                    // The world's digest may still hold his first choice too.
+                    if (decided == " flips to you") WorldDigest.RemoveAll(d => d.Title.Contains($"-star {title[..at]} commits to ", StringComparison.Ordinal) && !d.Title.EndsWith($" commits to {HumanTeam.FullName}", StringComparison.Ordinal));
+                    break;
+                }
             if (title.StartsWith("Selection Sunday")) { if (Employed && InCollege) Post(title, body, "League"); }
             else if (!TrailOpen) { }
             else if (title.Contains(" picks ")) WeekRecruiting.Add(body);
             else if (title.StartsWith("National Signing Day")) Post(title, SigningDayWithDigest(body), "Roster");
             else Post(title, body, "Roster");
+        }
         c.CoachNews.Clear();
     }
 }

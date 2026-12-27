@@ -84,7 +84,7 @@ public static class Assistant
     {
         var stage = StageFor(level, progress);
         int day = s.Today.DayNumber;
-        var tasks = Tasks(s, stage, progress).Where(t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).OrderBy(t => t.Priority).ToList();
+        var tasks = OneMoodCard(Tasks(s, stage, progress), t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).Where(t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).OrderBy(t => t.Priority).ToList();
         // H686 (run 512): what holds Continue is the panel's first card, with the reason. Before, "One thing needs you before we
         // play on" sat over "The board is losing patience" alone, and nothing said why Clarkson had to come out.
         if (rotationHolds && heldBy != null)
@@ -106,6 +106,38 @@ public static class Assistant
         }
         var (gameTitle, why) = LastGame(s);
         return new GuideAdvice(stage, Headline(s, tasks, rotationHolds, FirstWeek.Shows(s, progress)), tasks, title, tip, notes, gameTitle, why);
+    }
+
+    /// <summary>H687 (run 560): chemistry under this, or this many unhappy men, is a locker room in pieces.</summary>
+    public const double RoomLine = 40;
+    public const int RoomUnhappy = 5;
+
+    /// <summary>H687 (run 560): one card about the mood, not two: the room's while it shows, else the unhappy men's.</summary>
+    public static List<GuideTask> OneMoodCard(IEnumerable<GuideTask> tasks, Func<GuideTask, bool> shows)
+    {
+        var all = tasks.ToList();
+        if (all.Any(t => t.Key.StartsWith("room-", StringComparison.Ordinal) && shows(t))) all.RemoveAll(t => t.Key.StartsWith("morale-", StringComparison.Ordinal));
+        return all;
+    }
+
+    /// <summary>H687 (run 560): a locker room in pieces is a card with its reason ("Nothing urgent" sat over chemistry 36 and seven unhappy
+    /// men). A new month brings a dismissed one back. Null when the room holds, and once the season is over.</summary>
+    internal static GuideTask? RoomInPieces(GameSession s, Team team)
+    {
+        if (s.MyGamesDone || team.Roster.Count == 0) return null;
+        // The Squad page's count and Home's: an unhappy man reads under 50.
+        // K37 A: a man who has soured for the season has said his piece.
+        var low = team.Roster.Where(p => People.PeopleEngine.MoraleShown(p.Morale) < 50 && !s.CollegeCareerOver(p) && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today)).OrderBy(p => p.Morale).ThenBy(p => p.Id).ToList();
+        bool cold = team.Chemistry < RoomLine;
+        if (!cold && low.Count < RoomUnhappy) return null;
+        var worst = People.PeopleEngine.ChemistryFactors(team, s.InCollege).Where(f => f.effect <= -2).OrderBy(f => f.effect).Take(2)
+            .Select(f => People.PeopleEngine.LowerReason(f.reason, team)).ToList();
+        string who = low.Count == 0 ? "" : (low.Count > 2 ? $"{low[0].Name}, {low[1].Name} and {low.Count - 2} more" : Names(low)) + $" {(low.Count == 1 ? "is" : "are")} unhappy. ";
+        return new($"room-{s.Seed}-{team.Id}-{s.Today.Year}-{s.Today.Month}", 13,
+            cold ? $"The locker room is falling apart: chemistry {team.Chemistry:0}" : $"{low.Count} players are unhappy",
+            who + (worst.Count > 0 ? $"What hurts the room: {string.Join("; ", worst)}. " : "")
+            + (low.Count > 0 ? "Unhappy players play below themselves. Talk to them on the Squad page: it shows why, and a promise helps if you can keep it."
+                : "A room like that costs you on the floor. The Squad page shows each man's mood and what moves it."), "Squad");
     }
 
     /// <summary>H686 (run 512): the card for a hurt player left in the rotation you set (it holds Continue). Never dismissed.</summary>
@@ -137,6 +169,7 @@ public static class Assistant
         if (t.Key.StartsWith("staff-")) return $"remind:{t.Key}:{career}";   // H300 (run 375): once a season for each vacancy ("Hire an assistant coach" came back every phase)
         // K37's leftover (run 220): an unhappy player is named on at most two days per spell and phase ("Devante Summers is
         // unhappy" sat on the panel 23 times); the Squad page keeps his mood, and a new name starts a new reminder.
+        if (t.Key.StartsWith("room-")) return $"remind:{t.Key}";   // H687 (run 560): its key is the career's month
         if (t.Key.StartsWith("morale-")) return $"remind:{t.Key}:{career}-{s.Phase}";
         return null;
     }
@@ -250,12 +283,14 @@ public static class Assistant
         if (holding > 0) return holding == 1 ? "One thing needs you before we play on." : $"{holding} things need you before we play on.";
         // H575 (run 456): one voice on day one. While Home's first-week strip shows its steps, the assistant points to it rather
         // than saying "Ready to play on" beside three "To do" steps.
+        // H687 (run 560): the room's card goes quiet after two days a month, but it is never "nothing urgent".
+        string calm = RoomInPieces(s, s.HumanTeam) != null ? "Nothing holds the game, but the locker room needs work." : "Nothing urgent. We're good to play on.";
         if (firstWeek && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")))
             return "First week: set the steps on Home, or hand them to me. All optional.";
         if (GameNews(s, tasks) is { } news && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-"))) return news;
         return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
             : tasks.Any(t => t.Priority < 30) ? "Ready to play on. A couple of things when you have time."
-            : "Nothing urgent. We're good to play on.";
+            : calm;
     }
 
     public static IEnumerable<GuideTask> Tasks(GameSession s, GuideStage stage, GuideProgress progress)
@@ -402,6 +437,7 @@ public static class Assistant
             // K37 A (run 442): nor a player who has soured for the season (he said his piece; the inbox told you once).
             var unhappy = team.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p) && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today))
                 .OrderBy(p => p.Morale).ToList(); // H258: not a senior whose career is over
+            if (RoomInPieces(s, team) is { } room) yield return room;   // H687 (run 560): it stands in for the next card (OneMoodCard)
             if (unhappy.Count > 0)
                 yield return new($"morale-{string.Join('.', unhappy.Select(p => p.Id))}", 15, $"{Names(unhappy.Take(2))} {(unhappy.Count == 1 ? "is" : "are")} unhappy",
                     s.InCollege
@@ -426,7 +462,9 @@ public static class Assistant
         if (s.Job.Confidence >= BoardPatienceLine && s.Job.Current is { Achieved: null } && !s.HiredAfterSeason() && s.RelegatedTo() is { } down)
             yield return new($"relegated-{s.League.Season}", 14, $"Relegated: the owner's review will judge it",
                 $"The club goes down to {down} at the end of the summer. The owner reviews the season when it ends, and a coach who goes down can lose the job. {Goal(s)}", "Board");
-        if (s.Job.Confidence < BoardPatienceLine)
+        // H893 (run 560): not while a playoff can still meet the goal, or already has: a club that had just won its division read this a week
+        // before its promotion playoff, and four days later the owner was delighted.
+        if (s.Job.Confidence < BoardPatienceLine && !s.GoalStillAlive)
             yield return new($"board-{(int)s.Job.Confidence / 5}", 12, s.InCollege ? "The AD is losing patience" : "The board is losing patience",
                 $"Confidence is {s.Job.Confidence:F0}/100. {Goal(s)} Check the Board page for what else they want.", "Board");
 

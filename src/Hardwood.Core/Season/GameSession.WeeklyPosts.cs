@@ -1,3 +1,4 @@
+using Hardwood.Core.College;
 using Hardwood.Core.Engine;
 using Hardwood.Core.Generation;
 using Hardwood.Core.Model;
@@ -158,6 +159,35 @@ public sealed partial class GameSession
         return word.Length == 1 && char.IsUpper(word[0]) || Abbreviations.Contains(word);
     }
 
+    /// <summary>
+    /// H889 (run 560): the gym follows the season, and the results message says so the week it changes: the last ordinary home night's crowd has
+    /// a new word ("a big crowd") and is the season's best or worst so far. "" otherwise. Read from the season's games, so nothing is kept.
+    /// </summary>
+    internal string CollegeStands(int span)
+    {
+        if (!Employed || !InCollege || World.College is not { } c) return "";
+        var nights = c.GamesOf(HumanTeam.Id).Where(g => g.Played && g.HomeId == HumanTeam.Id && !g.IsNeutral() && CollegeWorld.IsRegularSeason(g) && !c.IsBigNight(g))
+            .Select(g => (g.Date, Opp: c.Program(g.AwayId), At: c.CrowdAt(g))).ToList();
+        // Review: every fresh night against the nights before it, the latest that changed the picture: a crowd that crossed the line on Tuesday
+        // and slipped back on Saturday was never told.
+        if (nights.Count < 2) return "";
+        double opened = nights[0].At.Fill;
+        // Another word than the opener's, and seats enough to be a story: 230 more isn't one. A losing record moves a gym less than a winning one.
+        bool Story(double fill) => CollegeWorld.CrowdWord(fill) != CollegeWorld.CrowdWord(opened) && Math.Round(fill - opened, 2) is >= 0.08 or <= -0.04;
+        for (int i = nights.Count - 1; i > 0; i--)
+        {
+            var (day, opp, at) = nights[i];
+            if (day <= Today.AddDays(-span) || day <= Job.HiredOn) break;
+            string word = CollegeWorld.CrowdWord(at.Fill);
+            if (day > Today || !Story(at.Fill) || nights.Take(i).Any(n => CollegeWorld.CrowdWord(n.At.Fill) == word && Story(n.At.Fill))) continue;
+            bool up = at.Fill > opened;
+            // The reason only when it is the record's (a ranking lost empties seats for a winning team too).
+            string why = up && MyRecord.Wins > MyRecord.Losses ? "Winning fills the gym, and recruits notice." : !up && MyRecord.Wins < MyRecord.Losses ? "Losing empties the gym, and recruits notice." : "Recruits notice.";
+            return $"In the stands: {at.Count:N0} for {opp?.TheFullName ?? "the visitors"} ({word}), {(up ? "up" : "down")} from {nights[0].At.Count:N0} on {nights[0].Date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}. {why}";
+        }
+        return "";
+    }
+
     public void MarkAllRead() { foreach (var m in Inbox) m.Read = true; }
 
     /// <summary>The regular-season results since the last results message, posted together every Monday (or every other, by setting).</summary>
@@ -202,6 +232,7 @@ public sealed partial class GameSession
         if (MilestoneSection() is { Length: > 0 } milestones) body += "\n\n" + milestones;
         if (VisitSection() is { Length: > 0 } visits) body += "\n\n" + visits; // K75 B (run 439)
         if (FanSection(twoWeeks ? 14 : 7) is { Length: > 0 } stands) body += "\n\n" + stands; // fan culture (run 455)
+        if (CollegeStands(twoWeeks ? 14 : 7) is { Length: > 0 } gym) body += "\n\n" + gym; // H889 (run 560)
         if (WeekRecruiting.Count > 0) body += "\n\n" + RecruitingLines();
         // H579 (review): the results message doesn't carry an "Around the world" of only high-school recruiting either.
         if (OnlyRecruitingForAPro()) { WorldDigest.Clear(); LastDigest = Today; }
@@ -243,7 +274,9 @@ public sealed partial class GameSession
     /// <param name="on">H402 (run 375): the day it happened, for news the summer's jump passes over (never after today).</param>
     public void Post(string title, string body, string category = "News", DateOnly? on = null)
     {
-        Inbox.Insert(0, new InboxMessage { Id = _nextMessageId++, Date = on is { } d && d < Today ? d : Today, Title = title, Body = body, Category = category });
+        // H765 (run 560): a story told late with its own day ("U19 World Cup · Jul 5", posted in October) goes among that day's messages, not on top.
+        int at = on is { } day && day < Today ? Inbox.FindIndex(m => m.Date <= day) : 0;
+        Inbox.Insert(at < 0 ? Inbox.Count : at, new InboxMessage { Id = _nextMessageId++, Date = on is { } d && d < Today ? d : Today, Title = title, Body = body, Category = category });
         if (Inbox.Count > 400) Inbox.RemoveRange(400, Inbox.Count - 400);
     }
 }

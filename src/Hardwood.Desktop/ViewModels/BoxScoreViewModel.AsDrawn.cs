@@ -181,6 +181,10 @@ public sealed partial class BoxScoreViewModel
                 int n = same.FindIndex(g => g.Date == _myGame.Date && g.Opponent == _myGame.Opponent) + 1;
                 bool season = _myGame.Group == ScheduleFilter.Regular || s.InCollege;
                 StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
+                // H895 (run 560): "SOCON TOURNAMENT · Regular season" over a knockout game.
+                if (s.InCollege && _myGame.Stage == "Regular season" && s.World.College is { } cw
+                    && cw.GamesOf(s.HumanTeam.Id).FirstOrDefault(g => g.Date == _myGame.Date && g.Event != null && (g.HomeId == _myGame.Opponent.Id || g.AwayId == _myGame.Opponent.Id)) is { } eg
+                    && cw.EventRound(eg) is { Length: > 0 } eventRound) StageLine = eventRound;
                 if (n == 1 && same.Count == 1 && s.InNabl && s.PlayoffSeries.Any(x => x.WinsNeeded > 1 && x.Games.Contains(Result))) StageLine += " · game 1";   // H442
                 if (IsLatestMine && s.KnockoutNext(Result) is { Short: "Champions" } title) StageLine = $"{title.Detail.ToUpperInvariant()} · {StageLine}";   // H458 (run 371)
                 if (s.HolidayOf(_myGame) is { } day) StageLine = $"{day.Name} · {StageLine}";   // run 358: the colours come with the word

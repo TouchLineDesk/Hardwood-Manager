@@ -186,9 +186,10 @@ public sealed partial class CollegeViewModel
         var me = Session.HumanTeam;
         int year = TrailYear;
         var board = c.BoardFor(year);
+        var fits = TrailView == "Best fits" ? c.BestFits(me, year, board, 60) : default;
         IEnumerable<(Player p, Recruit r)> rows = TrailView switch
         {
-            "Best fits" => c.Fits(me, year, board, 60),
+            "Best fits" => fits.Rows,
             _ => c.ClassOf(year).Select(p => (p, r: c.Recruits[p.Id])).Where(x => TrailView switch
             {
                 "My board" => x.r.CourtedBy == me.Id && (x.r.OnBoard || x.r.Offered) || x.r.CommittedTo == me.Id,
@@ -264,6 +265,7 @@ public sealed partial class CollegeViewModel
         TrailCardNote = TrailView == LeaningElsewhere ? OffersLeaningNote(c, me, year, board).Trim()
             : TrailRows.Count <= CollegeCards.CardCount ? $"{TrailRows.Count} prospects in \"{TrailView}\". Pick a card to recruit him."
             : $"The first {CollegeCards.CardCount} of {TrailRows.Count} in \"{TrailView}\". Pick a card to recruit him; the full table lists them all.";
+        if (TrailView == "Best fits" && CollegeWorld.BestFitsLine(fits.Willing, TrailRows.Count) is { Length: > 0 } fitsLine) TrailCardNote = $"{fitsLine} {TrailCardNote}";   // H276 (run 560)
         // H178 (run 164): the detail pane opens on the first card instead of an empty column.
         SelectedTrail = keep == null ? TrailCards.FirstOrDefault() : TrailRows.FirstOrDefault(x => x.Player == keep) ?? TrailCards.FirstOrDefault();
         FillTrailPanel();

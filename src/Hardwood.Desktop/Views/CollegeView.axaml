@@ -85,22 +85,23 @@
           <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding ConferenceNames}" SelectedItem="{Binding Conference}" MinWidth="260" Margin="0,0,0,6"/>
           <TextBlock x:Name="ConferenceStyle" DockPanel.Dock="Top" Text="{Binding ConferenceStyle}" Classes="muted" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,6"
                      IsVisible="{Binding ConferenceStyle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <DataGrid ItemsSource="{Binding ConferenceRows}" CanUserSortColumns="False">
+          <DataGrid ItemsSource="{Binding ConferenceRows}" CanUserSortColumns="False" RowHeight="NaN">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="56"/>
-              <DataGridTemplateColumn Header="" Width="44">
+              <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="44"/>
+              <DataGridTemplateColumn Header="" Width="36">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:RankRow"><c:TeamLogo Team="{Binding Team}" Width="24" Height="24" ShowText="False" Margin="4,0"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Program" Width="300">
+              <!-- H878 (run 560): the program gives up the width, so both records stay on screen at 130% text. -->
+              <DataGridTemplateColumn Header="Program" Width="*" MinWidth="140">
               <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate x:DataType="vm:RankRow"><c:TeamLink Team="{Binding Team}" Margin="4,0"/></DataTemplate>
+                <DataTemplate x:DataType="vm:RankRow"><c:TeamLink Wrap="True" Team="{Binding Team}" Margin="4,0" VerticalAlignment="Center"/></DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Conference" Binding="{Binding ConfRecord}" Width="110"/>
-              <DataGridTextColumn Header="Overall" Binding="{Binding Record}" Width="90"/>
-              <DataGridTextColumn Header="Rating" Binding="{Binding Rating}" Width="*"/>
+              <DataGridTextColumn Header="Conf" Binding="{Binding ConfRecord}" Width="74"/>
+              <DataGridTextColumn Header="Overall" Binding="{Binding Record}" Width="80"/>
+              <DataGridTextColumn Header="Rating" Binding="{Binding Rating}" Width="74"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

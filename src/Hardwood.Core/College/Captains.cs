@@ -53,9 +53,10 @@ public static class Captaincy
         + p.Attributes[Attr.Teamwork] * 0.5
         + p.CurrentAbility / 20.0;
 
-    /// <summary>The assistant's two captains for a roster, best first.</summary>
-    public static List<Player> Suggest(Team t, int seasonYear) =>
-        t.Roster.OrderByDescending(p => Standing(p, seasonYear)).ThenBy(p => p.Id).Take(Count).ToList();
+    /// <summary>The assistant's two captains for a roster, best first. H892 (run 560): with an <paramref name="opener"/>, nobody who is
+    /// academically ineligible for it, unless there is nobody else.</summary>
+    public static List<Player> Suggest(Team t, int seasonYear, DateOnly? opener = null) =>
+        t.Roster.OrderBy(p => opener is { } day && p.IsIneligible(day) ? 1 : 0).ThenByDescending(p => Standing(p, seasonYear)).ThenBy(p => p.Id).Take(Count).ToList();
 
     /// <summary>"Proud to captain the team" while he is one.</summary>
     public const string CaptainReason = "Proud to captain the team";
@@ -96,7 +97,7 @@ public sealed partial class CollegeWorld
         if (CaptainsDay is not { } day || date < day || Season.ChampionId != null || Captains.Any(c => c.Year == Season.Year)) { RefreshCaptainFlags(); return false; }
         foreach (var t in Programs)
         {
-            var pick = Captaincy.Suggest(t, Season.Year);
+            var pick = Captaincy.Suggest(t, Season.Year, day.AddDays(Captaincy.LeadDays));
             if (pick.Count == 0) continue;
             Captains.Add(new CaptainSeason { Year = Season.Year, TeamId = t.Id, PlayerIds = pick.Select(p => p.Id).ToList(), Names = pick.ToDictionary(p => p.Id, p => p.Name) });
         }

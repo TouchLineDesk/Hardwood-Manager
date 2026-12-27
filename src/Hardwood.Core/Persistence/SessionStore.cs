@@ -258,7 +258,7 @@ public static class SessionStore
         var inbox = new List<InboxMessage>();
         using (var cmd = conn.CreateCommand())
         {
-            cmd.CommandText = "SELECT id, date, title, body, category, read FROM inbox ORDER BY id DESC";
+            cmd.CommandText = "SELECT id, date, title, body, category, read FROM inbox ORDER BY date DESC, id DESC";
             using var r = cmd.ExecuteReader();
             while (r.Read())
                 inbox.Add(new InboxMessage { Id = r.GetInt32(0), Date = DateOnly.Parse(r.GetString(1)), Title = r.GetString(2), Body = r.GetString(3), Category = r.GetString(4), Read = r.GetInt32(5) == 1 });
