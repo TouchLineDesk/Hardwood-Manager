@@ -90,6 +90,16 @@ public class Run560PolishTests
         Play(16, i => i is not (3 or 9));
         var good = c.CrowdAt(next);
         Assert.Equal(before, c.CrowdAt(first));
+        // The week it changes, the results message says so, once.
+        var told = mine.Where(g => g.Played && g.HomeId == me.Id && !g.IsNeutral() && !c.IsBigNight(g)).Select(g => (g.Date, Fill: c.CrowdAt(g).Fill)).ToList();
+        s.Job.HiredOn = new DateOnly(2026, 10, 1);
+        var setToday = typeof(GameSession).GetProperty(nameof(GameSession.Today))!; var was = s.Today;
+        var lines = new List<string>();
+        for (var monday = new DateOnly(2026, 11, 9); monday <= mine[15].Date.AddDays(7); monday = monday.AddDays(7)) { setToday.SetValue(s, monday); if (s.CollegeStands(7) is { Length: > 0 } l) lines.Add($"{monday:MMM d}: {l}"); }
+        setToday.SetValue(s, was);
+        lines.ForEach(_out.WriteLine);
+        Assert.Contains(lines, l => l.Contains("(a big crowd), up from"));
+        Assert.True(lines.Count <= 2);
         Play(16, i => i is 3 or 9);
         var bad = c.CrowdAt(next);
         _out.WriteLine($"November {before}, 14-2 {good}, 2-14 {bad}");
@@ -118,7 +128,11 @@ public class Run560PolishTests
         var t = c.GamesOf(me.Id).Where(g => g.Stage == "Conference tournament").ToList();
         Assert.All(t, g => Assert.Matches("^(Final|Semifinal|Quarterfinal|Round \\d)$", c.EventRound(g)));
         _out.WriteLine(string.Join(", ", t.Select(g => $"{g.Event}: {c.EventRound(g)}")));
-        Assert.Equal("Final", c.EventRound(c.Season.Games.Last(g => g.Stage == "Conference tournament" && c.IsKnockoutFinal(g))));
+        foreach (var ev in c.Season.Games.Where(g => g.Stage == "Conference tournament").GroupBy(g => g.Event))   // the full fields of four and eight too
+        {
+            Assert.Equal("Final", c.EventRound(ev.MaxBy(g => g.Round)!));
+            Assert.Equal(2, ev.Count(g => c.EventRound(g) == "Semifinal"));
+        }
 
         var knockout = s.MyGames().Last(g => g.Group != ScheduleFilter.Regular && g.Competition.EndsWith("tournament") && g.Result != null);
         WithWindow(s, (w, vm) =>
@@ -207,7 +221,7 @@ public class Run560PolishTests
     public void A_locker_room_in_pieces_needs_you()
     {
         var s = College(31, "Wofford");
-        while (s.NextClubGame is not { } g || g.Date > s.Today.AddDays(3)) s.AdvanceDay();
+        while (s.Today < new DateOnly(2026, 11, 25)) s.AdvanceDay();   // past Home's first-week steps
         foreach (var p in s.HumanTeam.Roster) p.Morale = 70;
         s.HumanTeam.Chemistry = 60;
         Assert.DoesNotContain(Tasks(s), t => t.Key.StartsWith("room-"));
@@ -219,10 +233,32 @@ public class Run560PolishTests
         Assert.Equal("Squad", card.Page);
         Assert.Equal("The locker room is falling apart: chemistry 36", card.Title);
         Assert.Contains(" and 5 more are unhappy", card.Detail);
-        Assert.DoesNotContain(Tasks(s), t => t.Key.StartsWith("morale-"));   // one card about the mood, not two
-        Assert.DoesNotContain("Nothing urgent", Assistant.Advise(s, "Home", GuideLevel.Experienced, new GuideProgress()).Headline);
+        // One card about the mood, not two; two days a month, then the unhappy men's own card; never "nothing urgent".
+        var progress = new GuideProgress();
+        var today = s.Today;
+        for (int d = 0; d < 3; d++)
+        {
+            var advice = Assistant.Advise(s, "Home", GuideLevel.Experienced, progress);
+            Assert.Equal(d < 2, advice.Tasks.Any(t => t.Key.StartsWith("room-")));
+            Assert.Equal(d == 2, advice.Tasks.Any(t => t.Key.StartsWith("morale-")));
+            Assert.DoesNotContain("Nothing urgent", advice.Headline);
+            progress.NoteLastDay.Clear();   // the next day, without moving the season
+        }
+        var mood = s.HumanTeam.Roster.ToDictionary(p => p.Id, p => p.Morale);
+        foreach (var p in s.HumanTeam.Roster) p.Morale = 70;
+        Assert.DoesNotContain("unhappy", Assert.Single(Tasks(s), t => t.Key.StartsWith("room-")).Detail);
+        Assert.Equal("Nothing holds the game, but the locker room needs work.", Assistant.Advise(s, "Home", GuideLevel.StrategyOnly, Quiet(s)).Headline);
+        foreach (var p in s.HumanTeam.Roster) p.Morale = mood[p.Id];
         s.HumanTeam.Chemistry = 55;
         Assert.Equal("7 players are unhappy", Assert.Single(Tasks(s), t => t.Key.StartsWith("room-")).Title);
+    }
+
+    /// <summary>A coach who has dismissed every card there is today.</summary>
+    private static GuideProgress Quiet(GameSession s)
+    {
+        var g = new GuideProgress { SeasonsPlayed = 1 };
+        foreach (var t in Assistant.Tasks(s, GuideStage.Strategy, g).Where(t => t.Priority < 30)) g.Dismissed.Add(t.Key);
+        return g;
     }
 
     // ---- H276, H878

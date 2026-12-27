@@ -113,7 +113,7 @@ public sealed partial class GameSession
         if (!Employed || InCollege) return "";
         string bank = Franchise.Money(HumanTeam.Money.Balance);
         return SummerPromotion() is { } up ? $"You go up to {up} with {bank} in the bank. That and the new league's income pay next season's wages: what the owner took doesn't come back."
-            : RelegatedTo() is { } down ? $"You go down to {down} with {bank} in the bank, and that has to last until the club comes back up."
+            : RelegatedTo() is { } down ? $"You go down to {down} with {bank} in the bank. Down there a season brings in far less, so that is the cushion for the way back."
             : "";
     }
 

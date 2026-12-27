@@ -147,7 +147,13 @@ public sealed partial class GameSession
             // H888 (run 560): a waiting "he chose another school" goes once the same man has decided again: he flipped to you in the same
             // week, and Monday still told you he was lost.
             foreach (string decided in new[] { " flips to you", " commits to you", " picks ", " decommits" })
-                if (title.IndexOf(decided, StringComparison.Ordinal) is > 0 and var at) { WeekRecruiting.RemoveAll(k => k.Contains($" {title[..at]} (No. ", StringComparison.Ordinal)); break; }
+                if (title.IndexOf(decided, StringComparison.Ordinal) is > 0 and var at)
+                {
+                    WeekRecruiting.RemoveAll(k => k.Contains($" {title[..at]} (No. ", StringComparison.Ordinal));
+                    // The world's digest may still hold his first choice too.
+                    if (decided == " flips to you") WorldDigest.RemoveAll(d => d.Title.Contains($"-star {title[..at]} commits to ", StringComparison.Ordinal) && !d.Title.EndsWith($" commits to {HumanTeam.FullName}", StringComparison.Ordinal));
+                    break;
+                }
             if (title.StartsWith("Selection Sunday")) { if (Employed && InCollege) Post(title, body, "League"); }
             else if (!TrailOpen) { }
             else if (title.Contains(" picks ")) WeekRecruiting.Add(body);

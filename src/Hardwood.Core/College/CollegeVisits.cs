@@ -78,8 +78,10 @@ public sealed partial class CollegeWorld
     public string EventRound(CollegeGame g)
     {
         if (g.Event == null) return "";
-        if (g.Stage != "Conference tournament" || !Season.Brackets.TryGetValue(g.Event, out var b)) return g.Stage;
-        return (RoundsOf(b.Count) - 1 - g.Round) switch { 0 => "Final", 1 => "Semifinal", 2 => "Quarterfinal", _ => $"Round {g.Round + 1}" };
+        if (g.Stage != "Conference tournament") return g.Stage;
+        // A full field of four or eight keeps no bracket (AddBracket): its first round is every team in it.
+        int slots = Season.Brackets.TryGetValue(g.Event, out var b) ? b.Count : 2 * Season.Games.Count(x => x.Event == g.Event && x.Round == 0);
+        return (RoundsOf(slots) - 1 - g.Round) switch { 0 => "Final", 1 => "Semifinal", 2 => "Quarterfinal", _ => $"Round {g.Round + 1}" };
     }
 
     public const double WinningCrowd = 0.2, LosingCrowd = 0.08;

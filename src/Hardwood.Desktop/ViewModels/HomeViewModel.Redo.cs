@@ -271,7 +271,7 @@ public sealed partial class HomeViewModel
         }
         // 2. The assistant's list (minus its first-steps tour and the questions, which are above).
         var progress = AppSettings.Current.GuideProgress;
-        var all = Hardwood.Core.Guide.Assistant.Tasks(s, Hardwood.Core.Guide.GuideStage.Experienced, progress)
+        var all = Hardwood.Core.Guide.Assistant.OneMoodCard(Hardwood.Core.Guide.Assistant.Tasks(s, Hardwood.Core.Guide.GuideStage.Experienced, progress), t => !progress.Dismissed.Contains(t.Key))
             .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !(callUp && t.Key.StartsWith("callup-")) && !progress.Dismissed.Contains(t.Key)).OrderBy(t => t.Priority).ToList();
         foreach (var t in all.Skip(5)) seen.Add(t.Key);   // review (run 343): pushed out of the top five is not "Done"
         foreach (var t in all.Take(5))

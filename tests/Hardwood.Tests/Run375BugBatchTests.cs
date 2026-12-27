@@ -182,6 +182,8 @@ public class Run375BugBatchTests
         s.Post("Later", "", "World", s.Today.AddDays(3));
         Assert.Equal(s.Today, s.Inbox[0].Date);
         s.Post("Earlier", "", "World", s.Today.AddDays(-30));
-        Assert.Equal(s.Today.AddDays(-30), s.Inbox[0].Date);
+        // H765 (run 560): among that day's messages, not on top of today's.
+        Assert.Equal("Later", s.Inbox[0].Title);
+        Assert.Equal(s.Today.AddDays(-30), Assert.Single(s.Inbox, m => m.Title == "Earlier").Date);
     }
 }

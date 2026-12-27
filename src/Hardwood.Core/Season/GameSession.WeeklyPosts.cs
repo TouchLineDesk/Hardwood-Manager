@@ -168,16 +168,23 @@ public sealed partial class GameSession
         if (!Employed || !InCollege || World.College is not { } c) return "";
         var nights = c.GamesOf(HumanTeam.Id).Where(g => g.Played && g.HomeId == HumanTeam.Id && !g.IsNeutral() && CollegeWorld.IsRegularSeason(g) && !c.IsBigNight(g))
             .Select(g => (g.Date, Opp: c.Program(g.AwayId), At: c.CrowdAt(g))).ToList();
-        var fresh = nights.Where(n => n.Date > Today.AddDays(-span) && n.Date <= Today && n.Date > Job.HiredOn).ToList();
-        if (fresh.Count == 0 || nights.Count == fresh.Count) return "";
-        var last = fresh[^1];
-        var before = nights.Take(nights.Count - fresh.Count).ToList();
-        string word = CollegeWorld.CrowdWord(last.At.Fill);
-        if (before.Any(n => CollegeWorld.CrowdWord(n.At.Fill) == word)) return "";
-        bool up = last.At.Fill > before.Max(n => n.At.Fill);
-        if (!up && last.At.Fill >= before.Min(n => n.At.Fill)) return "";
-        return $"In the stands: {last.At.Count:N0} for {last.Opp?.TheFullName ?? "the visitors"} ({word}), {(up ? "up" : "down")} from {before[0].At.Count:N0} for the first home game. "
-            + (up ? "Winning fills the gym, and recruits notice." : "Losing empties the gym, and recruits notice.");
+        // Review: every fresh night against the nights before it, the latest that changed the picture: a crowd that crossed the line on Tuesday
+        // and slipped back on Saturday was never told.
+        for (int i = nights.Count - 1; i > 0; i--)
+        {
+            var (day, opp, at) = nights[i];
+            if (day <= Today.AddDays(-span) || day <= Job.HiredOn) break;
+            var before = nights.Take(i).ToList();
+            string word = CollegeWorld.CrowdWord(at.Fill);
+            if (day > Today || before.Any(n => CollegeWorld.CrowdWord(n.At.Fill) == word)) continue;
+            if (Math.Abs(at.Fill - before[0].At.Fill) < 0.08) continue;   // 230 more seats is not a story
+            bool up = at.Fill > before.Max(n => n.At.Fill);
+            if (!up && at.Fill >= before.Min(n => n.At.Fill)) continue;
+            // The reason only when it is the record's (a ranking lost empties seats for a winning team too).
+            string why = up && MyRecord.Wins > MyRecord.Losses ? "Winning fills the gym, and recruits notice." : !up && MyRecord.Wins < MyRecord.Losses ? "Losing empties the gym, and recruits notice." : "Recruits notice.";
+            return $"In the stands: {at.Count:N0} for {opp?.TheFullName ?? "the visitors"} ({word}), {(up ? "up" : "down")} from {before[0].At.Count:N0} on {before[0].Date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}. {why}";
+        }
+        return "";
     }
 
     public void MarkAllRead() { foreach (var m in Inbox) m.Read = true; }
