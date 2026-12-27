@@ -86,6 +86,23 @@ public class VisualRun1Tests
         Assert.Null(PixelTones.FromPhoto(blue));
     }
 
+    [Fact]
+    public void The_jersey_on_a_card_covers_his_shoulders()
+    {
+        // From the neck out to the strap's edge, the first pixel under the outline is shirt, whatever his build.
+        foreach (int kg in new[] { 72, 90, 110, 135 })
+        {
+            var look = PlayerLook.Of(40118, Ethnicity.African, 25, 200, kg); var kit = PixelKit.Of(0xFFE03A3E, 0xFFC1D32F);
+            var p = PixelPortrait.Draw(look, kit, "3");
+            var skin = new[] { 0, 1 }.SelectMany(_ => new[] { PixelHead.SkinOf(look), PixelCanvas.Lit(PixelHead.SkinOf(look), 0.2), PixelCanvas.Shade(PixelHead.SkinOf(look), 0.8), PixelCanvas.Shade(PixelHead.SkinOf(look), 0.6) }).ToHashSet();
+            foreach (int side in new[] { -1, 1 }) for (int d = 13; d <= 23; d++)
+            {
+                int x = (int)Math.Round(37.5 + side * d), y = 60; while (y < 92 && (p.Get(x, y) == 0 || p.Get(x, y) == PixelHead.Ink)) y++;
+                Assert.False(skin.Contains(p.Get(x, y)), $"skin at {x},{y} ({kg} kg)");
+            }
+        }
+    }
+
     /// <summary>The sample sheet for the pixel player cards (PVC): twelve invented men over the tiers, ages, builds and tones, and today's card. Saved with HW_SCREENSHOT_DIR.</summary>
     [Fact]
     public void The_sample_sheet_of_pixel_cards_is_twelve_different_men()
@@ -93,7 +110,7 @@ public class VisualRun1Tests
         var teams = RealWorldData.NewWorld(2026, 2026).League.Teams;
         var men = new (string First, string Last, string Pos, Ethnicity Group, int Age, int Cm, int Kg, int Ca, int Pa, string Club, int No, int Id)[]
         {
-            ("Marcus", "Tolliver", "PG", Ethnicity.African, 22, 185, 82, 78, 168, "ATL", 3, 40118), ("Luka", "Perkovac", "SF", Ethnicity.YugoGreek, 27, 203, 104, 152, 158, "DAL", 41, 40231), ("Dante", "Whitlock", "C", Ethnicity.African, 33, 213, 122, 131, 131, "BOS", 50, 40307), ("Erik", "Sundqvall", "PF", Ethnicity.Scandinavian, 24, 208, 103, 112, 146, "MIN", 14, 40452),
+            ("Marcus", "Tolliver", "PG", Ethnicity.African, 22, 185, 82, 78, 168, "ATL", 3, 40118), ("Stipe", "Perkovac", "SF", Ethnicity.YugoGreek, 27, 203, 104, 152, 158, "DAL", 41, 40231), ("Dante", "Whitlock", "C", Ethnicity.African, 33, 213, 122, 131, 131, "BOS", 50, 40307), ("Erik", "Sundqvall", "PF", Ethnicity.Scandinavian, 24, 208, 103, 112, 146, "MIN", 14, 40452),
             ("Jaylen", "Broussard", "SG", Ethnicity.African, 19, 196, 86, 95, 188, "NOP", 1, 40519), ("Thiago", "Valadares", "PG", Ethnicity.SouthAmerican, 29, 190, 88, 141, 143, "MIA", 11, 40677), ("Kenji", "Morimura", "SG", Ethnicity.Asian, 25, 193, 87, 104, 120, "GSW", 8, 40713), ("Isaiah", "Okonjo", "C", Ethnicity.African, 26, 216, 118, 176, 181, "PHI", 44, 40866),
             ("Will", "Hartsough", "PF", Ethnicity.Caucasian, 36, 206, 112, 121, 121, "DEN", 33, 40902), ("Rashad", "Pemberton", "SF", Ethnicity.African, 30, 201, 102, 189, 189, "LAL", 24, 41027), ("Yusuf", "Karadeniz", "C", Ethnicity.MENA, 21, 211, 109, 87, 155, "OKC", 21, 41133), ("Devin", "Castellane", "PG", Ethnicity.African, 38, 183, 81, 127, 127, "CHI", 5, 41288),
         };

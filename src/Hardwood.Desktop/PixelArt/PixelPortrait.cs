@@ -117,17 +117,18 @@ public static class PixelPortrait
         if (l.Undershirt) { uint under = l.SleeveInk == 1 ? Hex("#ECE9F0") : l.SleeveInk == 2 ? kit.Trim : Hex("#24202E"); for (int y = 64; y < H; y++) for (int x = 0; x < W; x++) if (Math.Abs(x - Cx) > 11 - (y - 64) * 0.3 && c.Get(x, y) != 0 && y > 64 + (Math.Abs(x - Cx) < 14 ? 2 : 0)) c.Set(x, y, x > Cx + 20 ? Shade(under) : under); }
         else if (l.Ink > 0)
             foreach (int s in l.Ink == 2 ? new[] { -1, 1 } : new[] { 1 })
-                for (int y = 74; y < H; y++) for (int i = 0; i < 9; i++) { int x = R(Cx + s * (24 + i)); if (c.Get(x, y) != 0 && Noise(i / 2, y / 3, l.Extras + 5) < 46 && (i + y) % 5 != 0) c.Set(x, y, Mix(c.Get(x, y), Hex("#1C2438"), l.Tone > 5 ? 0.5 : 0.42)); }
+                for (int y = 74; y < H; y++) for (int i = 0; i < 9; i++) { int x = R(Cx + s * (26 + i)); if (c.Get(x, y) != 0 && Noise(i / 2, y / 3, l.Extras + 5) < 46 && (i + y) % 5 != 0) c.Set(x, y, Mix(c.Get(x, y), Hex("#1C2438"), l.Tone > 5 ? 0.5 : 0.42)); }
         // The collarbones, then the shirt: straps, armholes, a round neck with the club's trim.
-        c.Line(Cx - 15, 69, Cx - 5, 71, dark); c.Line(Cx + 5, 71, Cx + 15, 69, dark);
-        for (int y = 64; y < H; y++) for (int x = 0; x < W; x++)
+        c.Line(Cx - 7, 67, Cx - 2, 69, dark); c.Line(Cx + 2, 69, Cx + 7, 67, dark);
+        // (Danny, Dec 27: the straps lie on the shoulders. They start at the shoulder's own edge, so no skin shows between it and the shirt, and reach out to the arm.)
+        for (int y = 61; y < H; y++) for (int x = 0; x < W; x++)
         {
-            double dx = Math.Abs(x - Cx), scoop = 9.5 * Math.Sqrt(Math.Max(0, 1 - Math.Pow((y - 63) / 11.0, 2))), arm = y < 80 ? 21.5 - Math.Sin(Math.Clamp((y - 64) / 16.0, 0, 1) * Math.PI) * 2.4 + (y - 64) * 0.12 : 23.4 + (y - 80) * 0.25;
-            double top = 65.5 + (dx - 8) * 0.24;
-            if (dx < scoop || dx > arm || y < top) continue;
-            bool edge = dx < scoop + 2 && y < 77 || dx > arm - 1.8 || y is 74 or 75 && dx < 5;
-            double nx = (x - Cx) / 24;
-            c.Set(x, y, edge ? (nx > 0.5 ? Shade(kit.Trim) : kit.Trim) : nx > 0.72 ? shDD : nx > 0.36 || (x + y * 2) % 23 == 0 && y > 82 ? shD : nx < -0.5 && nx > -0.72 ? shL : sh);
+            double dx = Math.Abs(x - Cx), scoop = y < 63 ? 11 : 9.5 * Math.Sqrt(Math.Max(0, 1 - Math.Pow((y - 63) / 11.0, 2))) + Math.Max(0, 65 - y) * 0.7, wideTop = 26.5 + l.Build * 2.5;
+            double arm = y < 82 ? wideTop - Math.Sin(Math.Clamp((y - 66) / 16.0, 0, 1) * Math.PI * 0.62) * 4.2 : wideTop - 3.9 + (y - 82) * 0.12;
+            if (dx < scoop || dx > arm || c.Get(x, y) == 0) continue;
+            bool edge = dx < scoop + 2 && y < 77 || dx > arm - 1.9 || y is 74 or 75 && dx < 5;
+            double nx = (x - Cx) / 27; bool top = c.Get(x, y - 1) == 0;
+            c.Set(x, y, edge ? (nx > 0.5 ? Shade(kit.Trim) : kit.Trim) : nx > 0.72 ? shDD : nx > 0.36 || (x + y * 2) % 23 == 0 && y > 82 ? shD : top || nx < -0.5 && nx > -0.72 ? shL : sh);
         }
         int k = 2, w = PixelFont.Width(number, true, k), nx0 = R(Cx) - w / 2, ny = 78;
         for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) PixelFont.Draw(c, number, nx0 + a, ny + b, shDD, true, k);
