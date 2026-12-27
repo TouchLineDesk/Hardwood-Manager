@@ -1907,7 +1907,7 @@ public static class PossessionChoreographer
             // (A period's first line, and the notes before it, get their own beat.)
             double early = input.How == PossessionStart.PeriodStart ? Math.Max(lead + Math.Min(4, D * 0.3), lead + NoteTime * (said.Count + 1)) : stopped ? t + Math.Min(3, D * 0.25) : input.How == PossessionStart.DeadBall ? lead + Math.Min(7, D * 0.4) : 0;
             return UpFloor.Plan(ask, new UpFloor.Trip(kind, mine, screened ? mine[0] : new Spot(26, 25), Math.Max(t + 0.8, ends - Math.Clamp((called != null ? 0.5 : 0.3) * D, 1.5, called != null ? 6 : 4)), early, paceK,
-                kind == UpFloor.Kind.Hold ? ends - HoldGo : -1, hurried || called != null ? 4 : input.How != PossessionStart.AfterStop || stopped ? 0 : input.AfterSteal ? 4 : 2, called != null || input.How != PossessionStart.AfterStop || stopped, press && aggression >= 45, five.Select(m => c.TopSpeed[m] / Motion.Run).ToArray()));
+                kind == UpFloor.Kind.Hold ? ends - HoldGo : -1, hurried || called != null ? 4 : input.How != PossessionStart.AfterStop || stopped ? 0 : input.AfterSteal ? 6 : 3.5, called != null || input.How != PossessionStart.AfterStop || stopped, press && aggression >= 45, five.Select(m => c.TopSpeed[m] / Motion.Run).ToArray()));
         }
 
         // Run 555 (MV2): the plan of a half-court play: the action called, else another of its family there is time for, else no action.

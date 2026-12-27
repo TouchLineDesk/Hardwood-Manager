@@ -104,7 +104,7 @@ public sealed class UpFloor : HalfCourt
         int h = _a.From;
         if (_t.Keeps) return;
         int to = Best(m => m != h && _at[m].DistanceTo(_at[h]) < 34, m => Handles(m) - 0.012 * _at[m].DistanceTo(_at[h]));
-        if (to < 0 || Handles(to) < Handles(h) + (Big(h) ? 0.15 : 0.6)) return;
+        if (to < 0 || !Big(h) && _at[h].X < 60 || Handles(to) < Handles(h) + (Big(h) ? 0.15 : 0.6)) return;   // (already on his way: he keeps it)
         double at = _a.Start + 0.3, fly = Math.Clamp(_at[h].DistanceTo(_at[to]) / 38, 0.4, 0.85);
         // He takes it a few steps up the floor, on the run.
         var take = new Spot(_at[to].X - 6, _at[to].Y + (25 - _at[to].Y) * 0.15);
@@ -121,17 +121,20 @@ public sealed class UpFloor : HalfCourt
 
     /// <summary>He runs a way through some places without stopping until the last, in the time his pace takes; it says when he is there.
     /// (In legs of a second and a bit: a longer one is a place to stop at.)</summary>
-    private double Way(int m, double t0, double pace, params ReadOnlySpan<Spot> through)
+    private double Way(int m, double t0, double pace, params ReadOnlySpan<Spot> through) => Way(m, t0, pace, false, through);
+    /// <param name="on">He runs on from the last of them into his next move.</param>
+    private double Way(int m, double t0, double pace, bool on, params ReadOnlySpan<Spot> through)
     {
         t0 = Math.Max(t0, _free[m]);
-        double t = t0 + 0.25;   // his first step
+        bool going = t0 <= _free[m] + 0.01 && Moves.Count > 0 && Moves.FindLast(x => x.Man == m) is { Carry: true };
+        double t = t0 + (going ? 0 : 0.25);   // his first step
         for (int i = 0; i < through.Length; i++)
         {
             var from = _at[m]; double d = from.DistanceTo(through[i]), time = d / (0.92 * pace);
             int legs = Math.Max(1, (int)Math.Ceiling(time / 1.25));
             for (int l = 1; l <= legs; l++)
             {
-                bool last = i == through.Length - 1 && l == legs;
+                bool last = !on && i == through.Length - 1 && l == legs;
                 double t1 = t + time / legs + (last ? 0.25 : 0);
                 Go(m, _free[m], t1, Spot.Lerp(from, through[i], l / (double)legs), pace, !last);
                 t = t1;
@@ -166,14 +169,14 @@ public sealed class UpFloor : HalfCourt
         var at = _at[h]; double start = Math.Max(_a.Start, _free[h]);
         Side = Open(h);
         var top = _t.Kind == Kind.Hold ? new Spot(31, _t.Top.Y) : _t.Top;
+        back = Math.Min(back, Math.Max(12, Push(p)) * Legs(h));
         // From his own half he comes up a side of it, then in to the top.
-        var half = new Spot(46, Math.Clamp(at.Y + (25 + Side * 7 - at.Y) * 0.7, 10, 40));
-        bool far = at.X > 52;
+        var half = new Spot(_t.Quick > 0 ? 38 : 43, Math.Clamp(at.Y + (25 + Side * 7 - at.Y) * 0.7, 10, 40));
+        bool far = at.X > half.X + 6;
         double needs = far ? at.DistanceTo(half) / (0.92 * back) + half.DistanceTo(top) / (0.92 * front) + 0.5 : at.DistanceTo(top) / (0.92 * front) + 0.5;
         double can = Math.Max(0.6, _t.Latest - start), hurry = needs > can ? Math.Min(1.9, needs / can) : 1;
         back = Math.Min(Push(p), back * hurry); front = Math.Min(Push(p), front * hurry);
-        if (far) Way(h, start, back, half);
-        if (far) Moves[^1] = Moves[^1] with { Carry = true };
+        if (far) Way(h, start, back, true, half);
         double there = Way(h, start, front, top);
         Arrive = Math.Max(there, _t.Earliest);
         if (_t.Kind == Kind.Hold) Arrive = Math.Max(there, _t.Hold);
@@ -332,8 +335,7 @@ public sealed class UpFloor : HalfCourt
         }
         double can = Math.Max(1, _t.Latest - start), needs = (Length(at, way.ToArray()) + 32) / (0.92 * pace) + 0.6;
         if (needs > can) pace = Math.Min(Push(p) + 1, pace * needs / can);
-        double there = Way(h, start, pace, way.ToArray());
-        Moves[^1] = Moves[^1] with { Carry = true };
+        double there = Way(h, start, pace, true, way.ToArray());
         int r = Best(m => m != h, m => Of(_a.Men[m], Attr.Passing, Attr.Decisions, Attr.CourtVision) - 0.03 * _at[m].DistanceTo(new Spot(52, 25)));
         // The man who comes back to the middle for him.
         var middle = new Spot(50, 25 - Side * 3);
@@ -350,8 +352,7 @@ public sealed class UpFloor : HalfCourt
             // Out of the trap he goes by on the inside and gets it back.
             var again = new Spot(40, 25 + Side * 4);
             Go(h, there, there + 0.35, new Spot(54.5, _at[h].Y - Side * 1.5), pace);
-            Way(h, _free[h], Push(p), again);
-            Moves[^1] = Moves[^1] with { Carry = true };
+            Way(h, _free[h], Push(p), true, again);
             Go(r, _free[r], there + fly + 0.6, new Spot(47, 25 - Side * 4), Pace(_a.Men[r]));
             Passes.Add(new Pass(Math.Max(there + fly + 0.7, _free[h] - fly), fly, r, h));
             Way(h, _free[h], 10 + _t.Pace, _t.Top);
