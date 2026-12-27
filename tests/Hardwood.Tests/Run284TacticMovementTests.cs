@@ -103,8 +103,8 @@ public class Run284TacticMovementTests
             // A set squeezed into a few seconds can leave the screener arriving late (V1 draws him where he really is);
             // the shape is checked when the screen had time to be set (1.5 s after the set began).
             if (screen.T - pnr.Actions.First(x => x.Tag == pnr.SetAction).T >= 1.5)
-            // Within a body or two (his defender is in there too: markers keep 2.3 ft apart).
-            Assert.True(f.Players[screen.Slot].DistanceTo(f.Players[0]) < 6, $"{pnr.SetAction} (trip {i}): screener {f.Players[screen.Slot]} handler {f.Players[0]} at {screen.T:0.0}; keys " + string.Join(" ", pnr.Tracks[screen.Slot].Select(k => $"{k.T:0.0}:({k.P.X:0},{k.P.Y:0})")));
+            // Within a body or two (his defender is in there too: markers keep 2.3 ft apart. Run 559: 7 ft, was 6: it is set on the defender, a step further in).
+            Assert.True(f.Players[screen.Slot].DistanceTo(f.Players[0]) < 7, $"{pnr.SetAction} (trip {i}): screener {f.Players[screen.Slot]} handler {f.Players[0]} at {screen.T:0.0}; keys " + string.Join(" ", pnr.Tracks[screen.Slot].Select(k => $"{k.T:0.0}:({k.P.X:0},{k.P.Y:0})")));
 
             var motion = BuildSet(OffensiveSystem.Motion, i);
             var cut = Assert.Single(motion.Actions, x => x.Tag == "cut");

@@ -59,7 +59,7 @@ public static class DriveKickProbe
         Dictionary<Player, Spot>? spots = null;
         Dictionary<Player, (double X, double Y)>? vel = null;
         var next = PossessionStart.PeriodStart;
-        Player? ballWith = null; bool steal = false; int index = 0; Spot? dead = null;
+        Player? ballWith = null; bool steal = false; int index = 0; Spot? dead = null; double deadZ = 0;
         List<RanPlay> homeRan = new(), awayRan = new();   // run 555: as the live page keeps them
         while (!live.Complete)
         {
@@ -80,11 +80,11 @@ public static class DriveKickProbe
                 HomeAggression = h.Tactic.DefensiveAggression, AwayAggression = a.Tactic.DefensiveAggression,
                 HomePress = h.Tactic.FullCourtPress, AwayPress = a.Tactic.FullCourtPress, HomeGlass = h.Tactic.CrashGlass, AwayGlass = a.Tactic.CrashGlass,
                 // Run 557: the dead balls played out, as the live page draws them.
-                ShowStoppages = stoppages, Timeout = stoppages && r.Timeouts.Count + r.MediaTimeouts.Count > stops, DeadBallAt = stoppages ? dead : null,
+                ShowStoppages = stoppages, Timeout = stoppages && r.Timeouts.Count + r.MediaTimeouts.Count > stops, DeadBallAt = stoppages ? dead : null, DeadBallZ = deadZ,
             });
             each(c);
             if (c.Ran is { } ran) (c.HomeOffense ? homeRan : awayRan).Add(ran);
-            spots = c.FinalSpots(); vel = c.FinalVelocities(); next = c.Next; ballWith = c.EndHolder; steal = c.EndedOnSteal; dead = c.Sample(c.Length).Ball;
+            spots = c.FinalSpots(); vel = c.FinalVelocities(); next = c.Next; ballWith = c.EndHolder; steal = c.EndedOnSteal; (dead, deadZ) = c.Sample(c.Length) is var end1 ? (end1.Ball, end1.BallZ) : default;
         }
         return r;
     }
@@ -167,6 +167,16 @@ public class Run553ExportTests
     {
         if (Environment.GetEnvironmentVariable("HW_DK_OUT") is not { Length: > 0 } file) return;
         var g = (Environment.GetEnvironmentVariable("HW_DK_GAME") ?? "DEN,OKC,3").Split(',');
+        // Run 559: HW_DK_GAME=level,n,seed: the n-th of the level check's games (0-1 the NBA, 2-3 college, 4-5 tier 5).
+        if (g[0] == "level")
+        {
+            var (level, lh, la, rules) = LiveBallProbe.Levels().ElementAt(int.Parse(g[1], CultureInfo.InvariantCulture));
+            var lt = Environment.GetEnvironmentVariable("HW_DK_TIMES") is { Length: > 0 } ltf ? System.IO.File.ReadLines(ltf).Select(l => l.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray()).ToDictionary(x => (int)x[0], x => (x[1], x[2])) : null;
+            var lsb = new StringBuilder($"G|{level}|{lh.Name}|{la.Name}\n");
+            DriveKickProbe.Play(lh, la, rules, ulong.Parse(g[2], CultureInfo.InvariantCulture), c => Write(c, lsb, lt), stoppages: true);
+            System.IO.File.WriteAllText(file, lsb.ToString());
+            return;
+        }
         var s = Hardwood.Core.Season.GameSession.NewGame(2026, 1, savePath: null);
         Team T(string a) => s.League.Teams.First(t => t.Abbreviation == a);
         Dictionary<int, (double, double)>? times = Environment.GetEnvironmentVariable("HW_DK_TIMES") is { Length: > 0 } tf

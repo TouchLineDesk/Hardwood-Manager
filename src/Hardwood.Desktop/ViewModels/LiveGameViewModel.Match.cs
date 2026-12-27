@@ -30,6 +30,7 @@ public sealed partial class LiveGameViewModel
     private PossessionStart _nextStart = PossessionStart.PeriodStart;
     /// <summary>Run 414 (D91 C part 2): where the ball was as the last possession on screen ended (null: none played yet).</summary>
     private Spot? _deadAt;
+    private double _deadZ;   // run 559
     private bool _afterSteal;   // run 379: the last trip ended on a steal
     private readonly Stopwatch _sw = new();
     private TimeSpan _lastFrame;
@@ -411,7 +412,7 @@ public sealed partial class LiveGameViewModel
         // D91 C part 2 (run 414): the dead ball before this trip is played out on the court (a timeout's huddle, the
         // walk back and the inbound from where the ball went dead, the clock stopped until the catch).
         bool timeout = r.Timeouts.Count > timeoutsBefore || r.MediaTimeouts.Count > mediaBefore;
-        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls) with { ShowStoppages = true, Timeout = timeout, DeadBallAt = _deadAt, Called = _ranPlay });
+        _script = PossessionChoreographer.Build(Input(events, start, end, true, notes, calls) with { ShowStoppages = true, Timeout = timeout, DeadBallAt = _deadAt, DeadBallZ = _deadZ, Called = _ranPlay });
         // The log gets this possession's calls when it has played out (after its plays), not before.
         _logCalls = _pendingCalls.ToList();
         // Review (run 152): a possession that ends a period or the game has no next possession to say its calls, so
@@ -476,7 +477,7 @@ public sealed partial class LiveGameViewModel
         if (_script.Ran is { } ran) (_script.HomeOffense ? _homeRan : _awayRan).Add(ran);   // run 555
         _ballWith = _script.EndHolder; _afterSteal = _script.EndedOnSteal;
         _nextStart = _script.Next;
-        _deadAt = _script.Length > 0 ? _script.Sample(_script.Length).Ball : null;   // run 414 (review): where the ball went dead
+        (_deadAt, _deadZ) = _script.Length > 0 && _script.Sample(_script.Length) is var last ? ((Spot?)last.Ball, last.BallZ) : (null, 0.0);   // run 414 (review): where the ball went dead
         KeepShots(_script); _playsShown = _live.Result.Plays.Count;   // run 542
         bool periodEnded = _scriptEndsPeriod, homeTrip = _script.HomeOffense;
         if (periodEnded) _velocities = null;   // run 290 review: a new period starts everyone still

@@ -95,6 +95,18 @@ public abstract class HalfCourt
     protected double Work(int m) => Of(_a.Men[m], Attr.OffBallMovement, Attr.OffBallMovement, Attr.WorkRate);
     protected double React(int m) => 0.22 - 0.12 * Of(_a.Men[m], Attr.BasketballIQ, Attr.OffBallMovement);
 
+    // Run 559 (MV4): a man's own way of playing, from his abilities: how he makes room for a jumper, gets by a man at the rim, or goes through him.
+    /// <summary>He makes his own shot: the higher, the further he steps back from his man for a jumper (from about 0.15 up).</summary>
+    protected double Craft(int m) => Of(_a.Men[m], Attr.ShotCreation, Attr.ShotCreation, Attr.Agility);
+    /// <summary>+1: he goes round the last man with a long step across him; −1: straight through him.</summary>
+    protected int AtTheRim(int m)
+    {
+        double round = Of(_a.Men[m], Attr.Agility, Attr.Layup, Attr.BallHandling), through = Of(_a.Men[m], Attr.Strength, Attr.Dunk);
+        return round > 0.25 && round > through + 0.1 ? 1 : through > 0.25 && through > round + 0.1 ? -1 : 0;
+    }
+    /// <summary>How much better he is than the five he plays with, −1 to 1: a side works the ball through its best man.</summary>
+    protected double Star(int m) => Math.Clamp((_a.Men[m].Overall - _a.Men.Average(p => (double)p.Overall)) / 3, -1, 1);
+
     protected int Best(Func<int, bool> who, Func<int, double> score) =>
         Enumerable.Range(0, 5).Where(who).OrderByDescending(score).ThenBy(m => m).DefaultIfEmpty(-1).First();
 
@@ -105,6 +117,9 @@ public abstract class HalfCourt
     /// <summary>Men who hold a formation or a job (a big at the elbow, the man on the block): they only shift on the spot.</summary>
     protected readonly HashSet<int> _stay = new();
 
+    /// <summary>Run 559: how much a swing leans to the best man on the floor.</summary>
+    public const double StarShare = 1.2;
+
     /// <summary>The swings that take the ball from one man to another: each to the nearest good passer in range.</summary>
     protected List<int> Route(int from, int to, int swings, int shooter)
     {
@@ -113,7 +128,8 @@ public abstract class HalfCourt
         {
             int last = route[^1];
             int x = Best(m => m != last && m != to && !(route.Count > 1 && m == route[^2]) && !_stay.Contains(m),
-                m => -0.12 * Math.Abs(_at[m].DistanceTo(_at[last]) - 15) + 0.6 * Of(_a.Men[m], Attr.Passing, Attr.CourtVision) - (Big(m) ? 1.5 : 0) - (m == shooter ? 0.4 : 0));
+                m => -0.12 * Math.Abs(_at[m].DistanceTo(_at[last]) - 15) + 0.6 * Of(_a.Men[m], Attr.Passing, Attr.CourtVision) + StarShare * Star(m)
+                    - (Big(m) ? Math.Clamp(1.5 - 2.5 * Of(_a.Men[m], Attr.Passing, Attr.CourtVision), 0.2, 1.5) : 0) - (m == shooter ? 0.4 : 0));   // (run 559: a big who passes like a guard is played through)
             if (x < 0) break;
             route.Add(x);
         }
@@ -126,11 +142,14 @@ public abstract class HalfCourt
     protected void BuildUp(List<int> route, double before, double until, Action? last)
     {
         const double fly = PossessionChoreographer.PassTime;
-        double hold = before / route.Count;
+        // (Run 559: the best man on the floor keeps it longer than the rest.)
+        double sum = route.Sum(Keeps), start = _a.Start;
+        double Keeps(int m) => 1 + 0.5 * Math.Max(-0.4, Star(m));
         for (int i = 0; i < route.Count; i++)
         {
             int has = route[i];
-            double a = _a.Start + hold * i, b = a + hold;
+            double hold = before * Keeps(has) / sum, a = start, b = a + hold;
+            start = b;
             bool lastHold = i == route.Count - 1;
             int next = lastHold ? -1 : route[i + 1];
             double got = i == 0 ? a : a + fly;
@@ -198,7 +217,7 @@ public abstract class HalfCourt
         double dir = next >= 0 ? Math.Sign(_at[next].Y - home.Y) * (_at[next].DistanceTo(home) > 15 ? 1 : -1) : -Side;
         if (dir == 0) dir = 1;
         if (home.X < 9 && Math.Abs(home.Y - 25) > 15) deep = -deep;   // run 557: in a corner he works up out of it (he backed over the baseline)
-        int n = Math.Max(1, (int)Math.Round((t1 - t0) / 0.8));
+        int n = Math.Max(1, (int)Math.Round((t1 - t0) / (0.85 - 0.2 * hands)));   // run 559: the better his handle, the quicker he goes from side to side
         double pace = Pace(_a.Men[m]);
         for (int i = 0; i < n; i++)
         {

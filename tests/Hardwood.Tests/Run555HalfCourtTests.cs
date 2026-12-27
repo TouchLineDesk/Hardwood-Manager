@@ -57,7 +57,7 @@ public class Run555HalfCourtTests
     {
         string dir = AppContext.BaseDirectory;
         while (dir.Length > 3 && !Directory.Exists(Path.Combine(dir, "src", "Hardwood.Core"))) dir = Path.GetDirectoryName(dir)!;
-        foreach (string f in new[] { "PossessionChoreographer", "HalfCourt", "SetPlay", "DriveKick", "UpFloor", "Motion" })
+        foreach (string f in new[] { "PossessionChoreographer", "HalfCourt", "SetPlay", "DriveKick", "UpFloor", "Motion", "BallPath" })
         {
             string text = File.ReadAllText(Path.Combine(dir, "src", "Hardwood.Core", "Presentation", f + ".cs"));
             foreach (string dice in new[] { "new Random", "new Rng", "NextDouble", ".Next(", "Random " }) Assert.DoesNotContain(dice, text.Replace("drawn at random", ""));
@@ -68,6 +68,7 @@ public class Run555HalfCourtTests
             if (n++ % 5 != 0) return;
             var again = PossessionChoreographer.Build(c.Input);
             for (int i = 0; i < 10; i++) Assert.Equal(c.Paths![i], again.Paths![i]);
+            for (double t = 0; t < c.Length; t += 0.5) Assert.Equal((c.Sample(t).Ball, c.Sample(t).BallZ), (again.Sample(t).Ball, again.Sample(t).BallZ));
         });
     }
 
@@ -143,7 +144,7 @@ public class Run555HalfCourtTests
     {
         var attrs = new[] { Attr.Speed, Attr.Acceleration, Attr.Agility, Attr.BallHandling, Attr.PickAndRollHandler };
         double fast8 = 0, fast19 = 0, near8 = 0, near19 = 0; int n = 0, deep = 0;
-        Games(new[] { 3, 5, 7, 11, 14 }, c =>
+        Games(new[] { 3, 5, 7, 11, 14, 1, 2, 4, 6, 8 }, c =>
         {
             if (c.Play is not SetPlay { Screen: { } sc } p || p.Made.Target == sc.Screener || c.SetAction?.StartsWith("pnr", StringComparison.Ordinal) != true) return;
             int slot = (c.HomeOffense ? 0 : 5) + sc.User; var man = c.Players[slot];

@@ -96,11 +96,14 @@ public sealed class DriveKick : HalfCourt
         Deep = End is Finish.Own or Finish.PullUp ? Shot : End == Finish.Lost ? Polar(12.5, Side * 0.45) : Polar(9.5 - 3.5 * Beat, Side * 0.6);
         if (End == Finish.PullUp && three)
             // One hard dribble at the rim to put his man on his heels, then back behind the line.
-            Add(Driver, DriveAt, DriveAt + drive * 0.45, Toward(p, Rim, 3.5), burst, burst: true);
+            Add(Driver, DriveAt, DriveAt + drive * 0.45, Toward(p, Rim, 3.2 + 1.2 * Math.Max(-0.5, Craft(Driver))), burst, burst: true);
         else
         {
             var hip = Spot.Lerp(p, Deep, 0.4);
-            Add(Driver, DriveAt, DriveAt + drive * 0.5, new Spot(hip.X, hip.Y + Side * 2.2), burst, burst: true);
+            int way = End == Finish.Own ? AtTheRim(Driver) : 0;
+            Add(Driver, DriveAt, DriveAt + drive * 0.5, hip = new Spot(hip.X, hip.Y + Side * (way < 0 ? 0.7 : 2.2)), burst, burst: true);
+            // Run 559: a long step across the last man, then back to the rim.
+            if (way > 0) { var step = Toward(Deep, hip, 4.5); Add(Driver, _free[Driver], DriveAt + drive * 0.78, step with { Y = step.Y - Side * 2 }, burst, burst: true); }
         }
         Add(Driver, _free[Driver], DriveEnd, Deep, burst, End is Finish.Own or Finish.PullUp, true);
 
