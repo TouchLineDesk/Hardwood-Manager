@@ -48,7 +48,7 @@ public class LayoutCheckTests
     private static IEnumerable<(string name, Action<MainViewModel> open)> Pages(MainViewModel vm, LiveGameViewModel? live = null, StudioShowViewModel? studio = null)
     {
         if (studio != null) yield return ("Studio show", v => { v.CurrentPage = studio; });
-        if (live != null) yield return ("Live game", v => { v.CurrentPage = live; live.Sheet = -1; live.Refresh(); live.ShowBreakCard(final: false); });
+        if (live != null) yield return ("Live game", v => { v.CurrentPage = live; live.PixelView = false; live.Sheet = -1; live.Refresh(); live.ShowBreakCard(final: false); });
         // Run 355: one right panel (four tabs), and sheets over the court.
         if (live != null) yield return ("Live stats", v => { v.CurrentPage = live; live.HideBreakCommand.Execute(null); live.Sheet = -1; live.Open("stats"); live.Refresh(); });
         if (live != null) yield return ("Live subs", v => { v.CurrentPage = live; live.Open("subs"); live.PickersOpen = true; live.Refresh(); });
@@ -62,6 +62,7 @@ public class LayoutCheckTests
         if (live != null) yield return ("Live shouts", v => { v.CurrentPage = live; live.Fold("panel"); live.Refresh(); });
         if (live != null) yield return ("Live broadcast", v => { v.CurrentPage = live; live.SetView("tv"); live.Refresh(); });
         if (live != null) yield return ("Live full court", v => { v.CurrentPage = live; live.SetView("court"); live.Refresh(); });
+        if (live != null) yield return ("Live pixel", v => { v.CurrentPage = live; live.PixelView = true; live.SetView("mine"); live.Refresh(); });   // visual run V1 (the first live page puts the discs back)
         foreach (var nav in vm.Nav.ToList())
             // The page keeps its view between visits (run 72): each size checks the tiles here and the table below.
             yield return (nav.Name, v =>

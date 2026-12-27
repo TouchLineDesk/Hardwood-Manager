@@ -74,6 +74,12 @@ public partial class LiveGameView : UserControl
             if (Match.PlayerAt(e.GetPosition(Match)) is { } p) _vm.PickOnCourt(p); else _vm.CloseQuickCommand.Execute(null);
             e.Handled = true; Focus();
         };
+        PixelMatch.PointerPressed += (_, e) =>   // visual run V1: the same on the pixel court
+        {
+            if (_vm == null || !e.GetCurrentPoint(PixelMatch).Properties.IsLeftButtonPressed) return;
+            if (PixelMatch.PlayerAt(e.GetPosition(PixelMatch)) is { } p) _vm.PickOnCourt(p); else _vm.CloseQuickCommand.Execute(null);
+            e.Handled = true; Focus();
+        };
         // The pressed choice goes away with the card: the page keeps the keys.
         Whiteboard.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));
         QuickList.AddHandler(Button.ClickEvent, (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(() => Focus()));

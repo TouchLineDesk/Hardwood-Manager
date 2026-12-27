@@ -227,6 +227,12 @@
           <Button x:Name="FiltersButton" Classes="lv view" Content="Filters" ToolTip.Tip="Choose what the court draws">
             <Button.Flyout>
               <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel>
+                <TextBlock Text="MATCH VIEW" Classes="cap"/>
+                <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,2,0,6">
+                  <RadioButton x:Name="DiscChoice" GroupName="MatchPicture" IsChecked="{Binding DiscView}" Content="Discs"/>
+                  <RadioButton x:Name="PixelChoice" GroupName="MatchPicture" IsChecked="{Binding PixelView}" Content="Pixel (preview)"/>
+                </StackPanel>
                 <ItemsControl x:Name="FilterList" ItemsSource="{Binding Filters}" Width="300">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:CourtFilterRow">
@@ -239,6 +245,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </StackPanel>
               </Flyout>
             </Button.Flyout>
           </Button>
@@ -277,7 +284,12 @@
         <c:MatchCourt x:Name="Match" Frame="{Binding MatchFrame}" Dress="{Binding FloorDress}" Markings="{Binding Markings}"
                       HomeKit="{Binding HomeKit}" HomeTrim="{Binding HomeKitTrim}" AwayKit="{Binding AwayKit}" AwayTrim="{Binding AwayKitTrim}"
                       Numbers="{Binding Numbers}" Energy="{Binding CourtEnergy}"
-                      Marks="{Binding Marks}" Shots="{Binding CourtShots}"/>
+                      Marks="{Binding Marks}" Shots="{Binding CourtShots}" IsVisible="{Binding DiscView}"/>
+        <!-- Visual run V1: the same frame in pixels, when chosen (Filters, or Settings). -->
+        <c:PixelCourt x:Name="PixelMatch" IsVisible="{Binding PixelView}" Frame="{Binding MatchFrame}" Dress="{Binding FloorDress}" Markings="{Binding Markings}"
+                      HomeKit="{Binding HomeKit}" HomeTrim="{Binding HomeKitTrim}" AwayKit="{Binding AwayKit}" AwayTrim="{Binding AwayKitTrim}"
+                      Numbers="{Binding Numbers}" Marks="{Binding Marks}" Whole="{Binding PixelWhole}" On="{Binding PixelDay}"/>
+        <Button x:Name="PixelCamera" Classes="edge" CornerRadius="6" IsVisible="{Binding PixelView}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,10,0" Content="{Binding PixelCameraLabel}" Command="{Binding TogglePixelCameraCommand}" ToolTip.Tip="Change between the camera that follows the ball and the whole court"/>
         <!-- Run 542: a folded panel leaves its tab in the stands, clear of the floor. -->
         <LayoutTransformControl x:Name="RailTab" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding RailFolded}">
           <LayoutTransformControl.LayoutTransform><RotateTransform Angle="-90"/></LayoutTransformControl.LayoutTransform>
