@@ -109,11 +109,12 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
         };
     }
 
-    /// <summary>A college campus game's crowd: a long tradition and a big house fill it; a ranked visitor or a rival adds.</summary>
-    public static double CampusCrowd(double tradition, int capacity, bool bigGame)
+    /// <summary>A college campus game's crowd: a long tradition and a big house fill it; a ranked visitor or a rival adds, and so does
+    /// the season (H889, run 560: <see cref="CollegeWorld.SeasonCrowd"/>).</summary>
+    public static double CampusCrowd(double tradition, int capacity, bool bigGame, double season = 0)
     {
         double t = Math.Clamp((tradition - 20) / 70, 0, 1), c = Math.Clamp((capacity - 4000) / 14000.0, 0, 1);
-        return Math.Round(Math.Clamp(0.45 + 0.35 * t + 0.1 * c + (bigGame ? 0.2 : 0), 0.35, 1.0), 2);
+        return Math.Round(Math.Clamp(0.45 + 0.35 * t + 0.1 * c + (bigGame ? 0.2 : 0) + season, 0.35, 1.0), 2);
     }
 
     public const string MadnessPaint = "#123A7A", MadnessTrim = "#E8EEF8";
@@ -182,9 +183,8 @@ public sealed record ArenaDress(string Paint, string Trim, string Lettering, str
         double crowd = 0.8;
         if (world != null)
         {
-            double tradition = world.Tradition.TryGetValue(home.Id, out var tr) ? tr : world.Prestige.GetValueOrDefault(home.Id, 40);
-            bool big = away != null && (world.RivalryOf(home.Id, away.Id) != null || world.Rank(away.Id) is <= 25);
-            crowd = CampusCrowd(tradition, home.ArenaCapacity, big);
+            // H889 (run 560): the visit's crowd and the picture's are one number.
+            crowd = world.CampusFill(home, away?.Id ?? 0, game);
         }
         string school = home.City.ToUpperInvariant();
         // C1 (run 297): the school's own floor (its record, or one made from its colours), whose baselines are the floor's.

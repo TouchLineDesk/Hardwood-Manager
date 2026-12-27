@@ -302,7 +302,7 @@ public sealed partial class GameSession
                         $"{older.Name} and {younger.Name} had words at practice and it carried into the film session.",
                         $"A hard screen in a scrimmage, and {older.Name} and {younger.Name} had to be pulled apart.",
                         $"{younger.Name} wanted the ball at the end of practice, {older.Name} told him to earn it, and they haven't spoken since.",
-                        $"{older.Name} called out {younger.Name}'s effort in front of everyone. {younger.LastName} didn't take it quietly."), 0, new()
+                        $"{older.Name} called out {younger.Name}'s effort in front of everyone. {younger.LastName} didn't take it quietly.") + LastClash(older, younger), 0, new()
                     {
                         O("Sit them down together", "Both calm down; spirit up for three weeks (more with good man-management)"),
                         O($"Back {older.LastName}", $"{older.LastName} is pleased, {younger.LastName} is not"),
@@ -315,11 +315,11 @@ public sealed partial class GameSession
             {
                 var late = HumanTeam.Roster.Where(p => p.Hidden.Professionalism <= 7).OrderBy(p => p.Hidden.Professionalism).FirstOrDefault();
                 if (late == null) return null;
-                var d = Locker("late", $"{late.LastName} late again",
+                var d = Locker("late", $"{late.LastName} late for practice",
                     Worded("late",
-                        $"{late.Name} turned up late for practice for the second time this month. The others noticed.",
+                        $"{late.Name} turned up late for practice this week. The others noticed.",
                         $"The bus was held ten minutes for {late.Name} this morning. Nobody on it said much.",
-                        $"{late.Name} missed the start of film again, coffee in hand. A few of the others looked your way.",
+                        $"{late.Name} missed the start of film, coffee in hand. A few of the others looked your way.",
                         $"{late.Name} slept through the morning shootaround. His teammates covered for him; the staff didn't."), 1, new()
                     {
                         O("Fine him", $"{late.LastName} sulks; the locker room respects it (spirit up)"),
@@ -366,6 +366,22 @@ public sealed partial class GameSession
         foreach (var make in options.OrderBy(_ => _rng.NextDouble()))
             if (make() is { } d && Fresh(d.Topic)) return d;
         return null;
+    }
+
+    /// <summary>H837 (run 560): what became of the last quarrel, when the same two clash again: when it was, and what you did about it.
+    /// Read from the moments the game keeps; empty when there was none.</summary>
+    internal string LastClash(Player a, Player b)
+    {
+        var last = Media.Decisions.Where(d => d.Topic == "feud" && !d.Open && d.TeamId == HumanTeam.Id && d.PlayerIds.Contains(a.Id) && d.PlayerIds.Contains(b.Id)).MaxBy(d => d.Id);
+        if (last?.Chosen is not { } did) return "";
+        string when = last.Created.ToString(last.Created.Year == Today.Year ? "MMMM" : "MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
+        string backed = HumanTeam.Roster.FirstOrDefault(p => p.Id == last.PlayerIds[0])?.LastName ?? a.LastName;
+        return $" It isn't their first: in {when} " + did switch
+        {
+            0 => $"{(last.Auto ? "your assistant" : "you")} sat them down together, and it held until now.",
+            1 => $"{(last.Auto ? "your assistant" : "you")} backed {backed}, and the other man hasn't forgotten.",
+            _ => $"{(last.Auto ? "your assistant" : "you")} left them to sort it out, and they never did.",
+        };
     }
 
     /// <summary>H837 (run 552): the same moment in other words each time it comes up (<see cref="People.MediaDesk.Told"/> counts them), from a

@@ -270,6 +270,11 @@ public static class PeopleEngine
         return f;
     }
 
+    /// <summary>A chemistry reason inside a sentence: "unhappy players", but a player's or a captain's name keeps its capital.</summary>
+    internal static string LowerReason(string reason, Team team) =>
+        reason.Length == 0 || reason.StartsWith("Captain", StringComparison.Ordinal) || team.Roster.Any(p => reason.StartsWith(p.Name, StringComparison.Ordinal))
+            ? reason : char.ToLowerInvariant(reason[0]) + reason[1..];
+
     /// <summary>
     /// The weekly update for every team in a league: chemistry, then each player's morale, trade requests and
     /// promises. Events concern the human team only (AI teams just live with it).

@@ -382,6 +382,26 @@ public sealed partial class CollegeWorld
         return targets;
     }
 
+    /// <summary>
+    /// H276 (run 560): <see cref="Fits"/> for the coach's own screens: the men who'd pick you today (or would with an offer) first, best ranked
+    /// first, then the long shots he could still win. "Best fits" opened on five men in six who had said no.
+    /// </summary>
+    public (List<(Player p, Recruit r)> Rows, int Willing) BestFits(Team me, int cls, ClassBoard board, int want)
+    {
+        var ranks = PrestigeRanks();
+        // The board's own place ("NO OFFER · COULD BE 1ST"); among the first, the men who lean to you before any offer lead.
+        int Order(Player p, Recruit r) => Standing(me, p, r, board, ranks).Place != 1 ? 2
+            : SaysNo(me, p, r, board, LeaningTo(p, r, board), ranks).StartsWith("Says no", StringComparison.Ordinal) ? 1 : 0;
+        var all = Fits(me, cls, board, want * 2).Select(x => (x.p, x.r, order: Order(x.p, x.r))).ToList();
+        return (all.OrderBy(x => x.order).Take(want).Select(x => (x.p, x.r)).ToList(), Math.Min(want, all.Count(x => x.order < 2)));
+    }
+
+    /// <summary>What the order of "Best fits" means today, for the line above the list.</summary>
+    public static string BestFitsLine(int willing, int shown) => shown == 0 ? ""
+        : willing == 0 ? "Long shots only: nobody here would pick you today. Calls and visits move them."
+        : willing >= shown ? "Everyone here would pick you today, once he has your offer."
+        : $"The first {(willing == 1 ? "man" : willing)} would pick you today, once {(willing == 1 ? "he has" : "they have")} your offer. The rest are long shots.";
+
     /// <summary>Interest a handed-back commitment keeps with you: he had picked your program, so he still leans your way.</summary>
     public const double HandedBackInterest = 40;
 

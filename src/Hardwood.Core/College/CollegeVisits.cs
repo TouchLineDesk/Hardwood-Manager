@@ -37,14 +37,53 @@ public sealed partial class CollegeWorld
     /// ranked visitor) as the arena's dressing reads it. Before tip-off the visitor's rank is today's; after, the rank it had then.</summary>
     public (double Fill, int Count) CrowdAt(CollegeGame g)
     {
-        var home = Program(g.HomeId);
-        double tradition = Tradition.TryGetValue(g.HomeId, out var tr) ? tr : Prestige.GetValueOrDefault(g.HomeId, 40);
-        int? visitorRank = g.Played ? g.AwayRank : Rank(g.AwayId);
-        bool big = RivalryOf(g.HomeId, g.AwayId) != null || visitorRank is <= 25;
-        int seats = Math.Max(2000, home?.ArenaCapacity ?? 0);
-        double fill = ArenaDress.CampusCrowd(tradition, seats, big);
+        int seats = Math.Max(2000, Program(g.HomeId)?.ArenaCapacity ?? 0);
+        double fill = Program(g.HomeId) is { } home ? CampusFill(home, g.AwayId, g) : ArenaDress.CampusCrowd(40, seats, false);
         return (fill, (int)Math.Round(seats * fill / 10.0) * 10);
     }
+
+    /// <summary>A rival or a ranked visitor: the nights that draw whatever the season.</summary>
+    public bool IsBigNight(CollegeGame g) => RivalryOf(g.HomeId, g.AwayId) != null || (g.Played ? g.AwayRank : Rank(g.AwayId)) is <= 25;
+
+    /// <summary>How full a program's gym is: tradition, seats, a big night, and how the season is going. <paramref name="g"/> is the game
+    /// (null: an ordinary night now); a played one is read as it stood at tip-off.</summary>
+    public double CampusFill(Team home, int awayId, CollegeGame? g = null)
+    {
+        double tradition = Tradition.TryGetValue(home.Id, out var tr) ? tr : Prestige.GetValueOrDefault(home.Id, 40);
+        bool big = g != null ? IsBigNight(g) : awayId != 0 && (RivalryOf(home.Id, awayId) != null || Rank(awayId) is <= 25);
+        int? rank = g is { Played: true } ? g.HomeRank : Rank(home.Id);
+        return ArenaDress.CampusCrowd(tradition, Math.Max(2000, home.ArenaCapacity), big, SeasonCrowd(home.Id, rank, g is { Played: true } ? g.Date : null));
+    }
+
+    /// <summary>
+    /// H889 (run 560; a 27-7 Murray State drew the same 7,360 from November to March): what the season adds to an ordinary crowd, as a
+    /// share of the seats. The record so far, up to <see cref="WinningCrowd"/> for a team winning 85% and down to <see cref="LosingCrowd"/>
+    /// for one winning 15%, counting in full after <see cref="CrowdGames"/> games, and a place in the Top 25. Nothing is drawn or saved.
+    /// </summary>
+    public double SeasonCrowd(int programId, int? rank, DateOnly? before = null)
+    {
+        int played = 0, won = 0;
+        foreach (var g in Season.Games)
+        {
+            if (!g.Played || g.HomeId != programId && g.AwayId != programId || before is { } day && g.Date >= day) continue;
+            played++;
+            if (g.WinnerId == programId) won++;
+        }
+        double form = played == 0 ? 0 : Math.Clamp(((double)won / played - 0.5) / 0.35, -1, 1) * Math.Min(1, played / (double)CrowdGames);
+        return form * (form > 0 ? WinningCrowd : LosingCrowd) + (rank is <= 10 ? 0.1 : rank is <= 25 ? 0.06 : 0);
+    }
+
+    /// <summary>H895 (run 560): the round of a conference tournament game ("Quarterfinal", "Round 2"), or an event game's kind ("Invitational");
+    /// "" for a game that isn't an event's.</summary>
+    public string EventRound(CollegeGame g)
+    {
+        if (g.Event == null) return "";
+        if (g.Stage != "Conference tournament" || !Season.Brackets.TryGetValue(g.Event, out var b)) return g.Stage;
+        return (RoundsOf(b.Count) - 1 - g.Round) switch { 0 => "Final", 1 => "Semifinal", 2 => "Quarterfinal", _ => $"Round {g.Round + 1}" };
+    }
+
+    public const double WinningCrowd = 0.2, LosingCrowd = 0.08;
+    public const int CrowdGames = 12;
 
     /// <summary>The coached program's coming home games a senior could visit for: on campus, not yet played, after today, in his
     /// recruiting window (from <see cref="CommitmentsOpen"/> to before <see cref="SigningDay"/>), with a guest place left.</summary>
@@ -111,6 +150,7 @@ public sealed partial class CollegeWorld
             // H835 (run 550): "interest 37 → 62. It didn't help much." compared the game with a weekend on campus, which nobody can see.
             string cost = margin <= 0 ? "the defeat" : "the quiet gym";
             string verdict = lift < 1 && r.Interest - before >= 10 ? $"The visit went well; {cost} cost it {(lift >= 0.8 ? "a little" : "a good part")}."
+                : lift < 1 && r.Interest > before ? $"The visit helped, but {cost} cost it {(lift >= 0.8 ? "a little" : "a good part")}."   // run 560: "interest 12 → 21. It hurt the visit."
                 : lift >= 1.25 ? "It sold the visit." : lift >= 1.0 ? "It went well." : lift >= 0.8 ? "It didn't help much." : "It hurt the visit.";
             r.VisitNote = $"{who} watched you {result} in front of {CrowdWord(fill)} of {count:N0}: interest {before:0} → {r.Interest:0}. {verdict}";
         }

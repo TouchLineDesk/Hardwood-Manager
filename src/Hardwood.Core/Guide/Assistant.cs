@@ -108,6 +108,28 @@ public static class Assistant
         return new GuideAdvice(stage, Headline(s, tasks, rotationHolds, FirstWeek.Shows(s, progress)), tasks, title, tip, notes, gameTitle, why);
     }
 
+    /// <summary>H687 (run 560): chemistry under this, or this many unhappy men, is a locker room in pieces.</summary>
+    public const double RoomLine = 40;
+    public const int RoomUnhappy = 5;
+
+    /// <summary>H687 (run 560): a locker room in pieces is a card with its reason ("Nothing urgent" sat over chemistry 36 and seven unhappy
+    /// men). A new month brings a dismissed one back. Null when the room holds, and once the season is over.</summary>
+    internal static GuideTask? RoomInPieces(GameSession s, Team team)
+    {
+        if (s.MyGamesDone || team.Roster.Count == 0) return null;
+        // The Squad page's count and Home's: an unhappy man reads under 50.
+        var low = team.Roster.Where(p => People.PeopleEngine.MoraleShown(p.Morale) < 50 && !s.CollegeCareerOver(p)).OrderBy(p => p.Morale).ThenBy(p => p.Id).ToList();
+        bool cold = team.Chemistry < RoomLine;
+        if (!cold && low.Count < RoomUnhappy) return null;
+        var worst = People.PeopleEngine.ChemistryFactors(team, s.InCollege).Where(f => f.effect <= -2).OrderBy(f => f.effect).Take(2)
+            .Select(f => People.PeopleEngine.LowerReason(f.reason, team)).ToList();
+        string who = low.Count == 0 ? "" : (low.Count > 2 ? $"{low[0].Name}, {low[1].Name} and {low.Count - 2} more" : Names(low)) + $" {(low.Count == 1 ? "is" : "are")} unhappy. ";
+        return new($"room-{s.Seed}-{team.Id}-{s.Today.Year}-{s.Today.Month}", 13,
+            cold ? $"The locker room is falling apart: chemistry {team.Chemistry:0}" : $"{low.Count} players are unhappy",
+            who + (worst.Count > 0 ? $"What hurts the room: {string.Join("; ", worst)}. " : "")
+            + "Unhappy players play below themselves. Talk to them on the Squad page: it shows why, and a promise helps if you can keep it.", "Squad");
+    }
+
     /// <summary>H686 (run 512): the card for a hurt player left in the rotation you set (it holds Continue). Never dismissed.</summary>
     public static GuideTask HoldCard(GameSession s, Player p)
     {
@@ -402,7 +424,8 @@ public static class Assistant
             // K37 A (run 442): nor a player who has soured for the season (he said his piece; the inbox told you once).
             var unhappy = team.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p) && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today))
                 .OrderBy(p => p.Morale).ToList(); // H258: not a senior whose career is over
-            if (unhappy.Count > 0)
+            if (RoomInPieces(s, team) is { } room) yield return room;   // H687 (run 560): it names the unhappiest, so it stands in for their card
+            else if (unhappy.Count > 0)
                 yield return new($"morale-{string.Join('.', unhappy.Select(p => p.Id))}", 15, $"{Names(unhappy.Take(2))} {(unhappy.Count == 1 ? "is" : "are")} unhappy",
                     s.InCollege
                         // K9 (run 165): a college player can't leave, so the mood stays in the room.
@@ -426,7 +449,9 @@ public static class Assistant
         if (s.Job.Confidence >= BoardPatienceLine && s.Job.Current is { Achieved: null } && !s.HiredAfterSeason() && s.RelegatedTo() is { } down)
             yield return new($"relegated-{s.League.Season}", 14, $"Relegated: the owner's review will judge it",
                 $"The club goes down to {down} at the end of the summer. The owner reviews the season when it ends, and a coach who goes down can lose the job. {Goal(s)}", "Board");
-        if (s.Job.Confidence < BoardPatienceLine)
+        // H893 (run 560): not while a playoff can still meet the goal, or already has: a club that had just won its division read this a week
+        // before its promotion playoff, and four days later the owner was delighted.
+        if (s.Job.Confidence < BoardPatienceLine && s.PromotionStillOn == null && !s.PlayoffsMeetGoal && !(s.StillInPlayoffs && s.Job.Current is { Survive: false, PromotionGoal: false }))
             yield return new($"board-{(int)s.Job.Confidence / 5}", 12, s.InCollege ? "The AD is losing patience" : "The board is losing patience",
                 $"Confidence is {s.Job.Confidence:F0}/100. {Goal(s)} Check the Board page for what else they want.", "Board");
 

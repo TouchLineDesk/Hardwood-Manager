@@ -90,6 +90,8 @@ public sealed partial class GameSession
         if (f.LastNews.Count > 0) lines.Add(string.Join("\n", f.LastNews.Select(n => n.StartsWith("Approved: ") ? "Your general manager approved " + n["Approved: ".Length..] : n)));
         lines.Add(books != "" ? $"The owner keeps {Franchise.Money(Franchise.Reserve(HumanTeam))} in reserve before funding a project."
             : $"Running costs this season: {Franchise.Money(f.LastUpkeep)}. Bank: {Franchise.Money(HumanTeam.Money.Balance)}; the owner keeps {Franchise.Money(Franchise.Reserve(HumanTeam))} in reserve.");
+        // H751 (run 560): the owner's money goes out on the finished season's books. A club that changes league that summer hears what it starts on.
+        if (f.LastDistribution > 0 && MoveWithBank() is { Length: > 0 } move) lines.Add(move);
         if (f.YouDecide)
         {
             if (f.Proposals.Count > 0)
@@ -100,6 +102,19 @@ public sealed partial class GameSession
                 : "No proposals this summer: the owner has nothing above the reserve to put into facilities.");
         }
         Post(books != "" ? "The summer's books and the facilities" : "Facilities: the summer meeting", string.Join("\n\n", lines), "Board");
+    }
+
+    /// <summary>H751 (run 560): "You go up to the NBA with $29.3M in the bank ...", in the summer a club changes league; empty otherwise.</summary>
+    internal string MoveWithBank()
+    {
+        // As MyPromotion reads it, without its day's cache: this is asked while the summer is still opening.
+        string? SummerPromotion() => !ShowsLastSeason && GoingUp() && HumanLeague is { } c
+            && !(c.Key == Hardwood.Core.World.UsaPyramid.Tier2 && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: false }) ? TierNameAbove(c) : null;
+        if (!Employed || InCollege) return "";
+        string bank = Franchise.Money(HumanTeam.Money.Balance);
+        return SummerPromotion() is { } up ? $"You go up to {up} with {bank} in the bank. That and the new league's income pay next season's wages: what the owner took doesn't come back."
+            : RelegatedTo() is { } down ? $"You go down to {down} with {bank} in the bank, and that has to last until the club comes back up."
+            : "";
     }
 
     /// <summary>

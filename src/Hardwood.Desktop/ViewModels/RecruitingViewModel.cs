@@ -108,6 +108,8 @@ public sealed partial class RecruitingViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<RecruitFilter> _filters = Array.Empty<RecruitFilter>();
     public ObservableCollection<RecruitBoardRow> Board { get; } = new();
     [ObservableProperty] private string _boardNote = "";
+    /// <summary>H276 (run 560): what the order of "Best fits" means, above the list.</summary>
+    [ObservableProperty] private string _fitsNote = "";
 
     // The prospect on the right.
     [ObservableProperty] private Player? _picked;
@@ -199,7 +201,8 @@ public sealed partial class RecruitingViewModel : PageViewModel
         var board = c.BoardFor(Year);
         var ranks = c.PrestigeRanks();
 
-        IEnumerable<(Player p, Recruit r)> rows = View == "Best fits" ? c.Fits(me, Year, board, MaxRows)
+        var fits = View == "Best fits" ? c.BestFits(me, Year, board, MaxRows) : default;
+        IEnumerable<(Player p, Recruit r)> rows = View == "Best fits" ? fits.Rows
             : c.ClassOf(Year).Select(p => (p, r: c.Recruits[p.Id])).Where(x => View switch
             {
                 "My board" => x.r.CourtedBy == me.Id && (x.r.OnBoard || x.r.Offered) || x.r.CommittedTo == me.Id,
@@ -221,7 +224,8 @@ public sealed partial class RecruitingViewModel : PageViewModel
             "Committed" => $"Nobody in the Class of {Year} has committed to you yet. A prospect can only commit once you've offered.",
             _ => $"No prospects in \"{View}\" for the Class of {Year}.",
         };
-        BoardNote = Board.Count >= MaxRows ? $"The first {MaxRows} by rank." : "";
+        FitsNote = View == "Best fits" ? CollegeWorld.BestFitsLine(fits.Willing, Board.Count) : "";   // H276 (run 560)
+        BoardNote = View != "Best fits" && Board.Count >= MaxRows ? $"The first {MaxRows} by rank." : "";
 
         FillTiles(c, me, board, today);
         FillHeadline(c, me, board, ranks, today);

@@ -889,7 +889,7 @@ public sealed partial class BoardViewModel : PageViewModel
         HasFacilities = s.HasFacilities;
         if (!HasFacilities) return;
         var t = s.HumanTeam; var f = s.MyFacilities; var m = t.Money;
-        string M(long v) => Hardwood.Core.Season.Franchise.Money(v);
+        string M(long v) => v == 0 ? "$0" : Hardwood.Core.Season.Franchise.Money(v);   // H896 (run 560): "$0.0M" on a small club's tiles
         long reserve = Hardwood.Core.Season.Franchise.Reserve(t), budget = s.FacilityBudget;
         FacilityChips = new List<Hardwood.Desktop.Controls.Chip>
         {
