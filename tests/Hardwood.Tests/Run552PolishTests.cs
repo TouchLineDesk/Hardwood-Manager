@@ -160,7 +160,15 @@ public class Run552PolishTests
         (s.Job.Current!.Goal, s.Job.Current.Survive, s.Job.Current.PromoteNote) = (SeasonGoal.Title, false, null);
         Assert.True(s.PlayoffsMeetGoal); Assert.Equal("Going up", s.PlayoffsPlace);
         int us = s.HumanTeam.Id;
-        foreach (var f in comp.Season.Fixtures.Where(f => f.Played && f.WinnerId == us && f.Stage == CompetitionSeason.RegularSeason).Take(21).ToList()) (f.HomePts, f.AwayPts) = (f.AwayPts, f.HomePts);
+        // Run 558: only as many as a losing record takes, and wins over his own division last: the seeded table moved (an ignored star bid now
+        // costs a mood), and 21 defeats handed to his rivals could leave him last, so relegated, which isn't the case this is about.
+        _out.WriteLine($"{s.MyRecord.Wins}-{s.MyRecord.Losses}; {s.Media.Decisions.Count(d => d.Topic == GameSession.DeniedTopic)} star told no");
+        bool Rival(Fixture f) => s.World.FixtureTeam(f.HomeId == us ? f.AwayId : f.HomeId)?.Division == s.HumanTeam.Division;
+        foreach (var f in comp.Season.Fixtures.Where(f => f.Played && f.WinnerId == us && f.Stage == CompetitionSeason.RegularSeason).OrderBy(Rival).ToList())
+        {
+            if (s.MyRecord.Wins < s.MyRecord.Losses) break;
+            (f.HomePts, f.AwayPts) = (f.AwayPts, f.HomePts);
+        }
         int wins = s.MyRecord.Wins;
         Assert.True(wins < s.MyRecord.Losses, $"{wins}-{s.MyRecord.Losses}");
         var e = s.Job.Current!;
