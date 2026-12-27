@@ -814,7 +814,7 @@ public static class Assistant
         ["Roster"] = ("Everyone on the team. CA is current ability, PA potential. Click a player for his full page: attributes, contract, history.",
                       "Sort by CA to see the real pecking order; watch contract years for who to extend or sell."),
         ["Rotation"] = ("Who starts and how many minutes each player plays. Leave it on automatic to let your assistant choose, or set it yourself. Five spots share the minutes: 240 in a 48-minute game, 200 in a 40-minute one.",
-                        "Starters around 30-34 minutes, an 8-9 man rotation, and real minutes for prospects you want to grow."),
+                        "Starters around two thirds of the game, an 8-9 man rotation, and real minutes for prospects you want to grow."),
         ["Tactics"] = ("How we play, in five steps: offence, defence, matchups, roles and game day. More stars mean your players suit it better.",
                        "Match the system to your best two players, then set the pace and how many threes you want."),
         ["Squad"] = ("Morale (how happy each player is) and chemistry (how well they play together). Talk to players here; promises raise morale but must be kept.",

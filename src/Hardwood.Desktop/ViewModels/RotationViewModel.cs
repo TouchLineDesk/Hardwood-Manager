@@ -35,7 +35,7 @@ public sealed partial class RotationRow : ObservableObject
     public Avalonia.Media.IBrush TagFg => !Healthy ? White : Doubtful ? SoftAmber : TagInk;
     /// <summary>Run 344: the note beside his minutes (Tiring past 34, an injured player left in, a restless man with none).</summary>
     public string Note => !Healthy && IsStarter ? (AwayWith != null ? "Away starter" : "Injured starter") : !Healthy && Minutes > 0 ? (AwayWith != null ? "Away: set 0" : "Injured: set 0") : !Healthy ? (AwayWith != null ? $"With {AwayWith}" : "Resting")
-        : Tired.Length > 0 && Minutes > 0 ? Tired : Minutes > 34 ? "Tiring" : Minutes == 0 && Restless ? "Wants minutes" : "";
+        : Tired.Length > 0 && Minutes > 0 ? Tired : Minutes > TiringFrom ? "Tiring" : Minutes == 0 && Restless ? "Wants minutes" : "";
     public Avalonia.Media.IBrush NoteBrush => !Healthy && (IsStarter || Minutes > 0) ? SoftRed : !Healthy ? Muted : SoftAmber;
     public string BenchTag => !Healthy ? (AwayWith != null ? "AWAY" : "INJ") : Minutes > 0 ? $"{Minutes:0}'" : "";
     /// <summary>Run 344: the minutes list's tag: his spot (PG…C) for a starter, B off the bench, nothing out of the rotation.</summary>
@@ -64,7 +64,7 @@ public sealed partial class RotationRow : ObservableObject
             : $"{Name} is out: {Player.Injury?.Name}. He can't start until he's back.")
         : (TiredTip.Length > 0 ? TiredTip + " " : "") + "Pick him to start: at the spot you picked on the court, or at his own position. He takes the starter's minutes.";
     /// <summary>Run 344 (the mock-up's bars): green, amber past 34 minutes, red for an injured player with minutes.</summary>
-    public Avalonia.Media.IBrush BarBrush => !Healthy ? (Minutes > 0 ? Bad : Bench) : Minutes > 34 ? AmberBrush : GreenBar;
+    public Avalonia.Media.IBrush BarBrush => !Healthy ? (Minutes > 0 ? Bad : Bench) : Minutes > TiringFrom ? AmberBrush : GreenBar;
     private static readonly Avalonia.Media.IBrush Bad = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F85149"));
     private static readonly Avalonia.Media.IBrush Bench = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#6E7C8F"));
     public string Role => IsStarter ? "Starter" : Minutes > 0 ? "Bench" : "Out of the rotation";
@@ -73,6 +73,8 @@ public sealed partial class RotationRow : ObservableObject
     /// <summary>Run 344: a player's minutes run 0–48 (the mock-up), in steps of two.</summary>
     public const double MaxMinutes = 48;
     /// <summary>K102 (run 562): the most one man can play in a game on this page: 48, or 40 where a game is 40 minutes.</summary>
+    /// <summary>The minutes past which a man tires: 34 of a 48-minute game, the same share of a shorter one.</summary>
+    public double TiringFrom => 34 * Most / MaxMinutes;
     public double Most => Owner?.GameLength ?? MaxMinutes;
     [RelayCommand] private void Less() => Minutes = Math.Max(0, Minutes - 2);
     /// <summary>Review (run 344): an injured player's minutes can still come down to 0 (the hold asks for that); only + needs him fit.</summary>
@@ -266,7 +268,7 @@ public sealed partial class RotationViewModel : PageViewModel
     public bool ShowMode => Working;
     public string ModeTitle => Automatic ? "AUTOMATIC" : "YOUR ROTATION";
     public string ModeLine => Automatic ? "Your assistant picks before every game, around injuries and tired legs. Change anything and it's yours."
-        : "It stays as you set it until you change it.";
+        : "It stays as you set it all season, until you change it.";
     public string ModeButton => Automatic ? "Set it myself" : "Back to automatic";
     public string ModeTip => Automatic ? "Take the five and minutes below as your own: they stay the same from game to game until you change them"
         : "Your assistant picks the five and the minutes before every game again";
@@ -282,7 +284,7 @@ public sealed partial class RotationViewModel : PageViewModel
     {
         if (!Working) return;
         bool mine = Automatic;
-        Shell.ActiveTeam.DepthChart = mine ? Copy(_chart) : null;
+        Shell.ActiveTeam.DepthChart = mine ? Suggest(Shell.ActiveTeam) : null;   // H397: the whole roster's, so a man out for two days isn't benched for good
         Refresh();
         Session.SaveNow();
         Shell.RefreshHeader();
@@ -312,6 +314,7 @@ public sealed partial class RotationViewModel : PageViewModel
         if (!Working) return;
         Shell.ActiveTeam.DepthChart = _resetAuto == true || _resetTo == null ? null : Copy(_resetTo);
         Refresh();
+        Session.SaveNow();
         Status = "Back to the rotation you opened the tab with.";
     }
 
@@ -446,7 +449,6 @@ public sealed partial class RotationViewModel : PageViewModel
     public bool StartersChanged()
     {
         if (_loading || !Working) return false;
-        var chart = EditChart();
         var ids = Starters.Select(s => s.Selected?.Id).ToList();
         if (ids.Any(id => id == null) || ids.Distinct().Count() < 5)
         {
@@ -455,6 +457,7 @@ public sealed partial class RotationViewModel : PageViewModel
             RebuildDepth();
             return false;
         }
+        var chart = EditChart();   // run 562 review: only a valid five makes the rotation yours
         chart.Starters = ids.Select(id => id!.Value).ToList();
         foreach (var row in Rows) row.IsStarter = chart.Starters.Contains(row.Player.Id);
         Status = "";
@@ -520,6 +523,7 @@ public sealed partial class RotationViewModel : PageViewModel
         team.DepthChart = Suggest(team, SuggestDate(Session, team));   // run 344: for the next game (the button names its day)
         bool same = ChartKey(team.DepthChart) == before;
         Refresh();
+        Session.SaveNow();
         // Bug list H2: say what happened, and say so when the suggestion was already in place.
         if (Status.Length == 0)
             Status = same ? "Already the assistant's rotation: the same starters and minutes. Nothing changed."

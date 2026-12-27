@@ -75,7 +75,7 @@ public class Run562RotationKnockoutTests
             {
                 string path = Path.Combine(dir, name + ".hwsave");
                 var s = abroad ? Panathinaikos(path) : GameSession.NewGame(31, 1, path);
-                WithWindow(s, (_, vm) =>   // both open a page: opening the game itself saves, and a save restarts the streams
+                WithWindow(s, (win, vm) =>   // both open a page: opening the game itself saves, and a save restarts the streams
                 {
                     vm.Navigate("Standings");
                     if (!look) return;
@@ -83,6 +83,8 @@ public class Run562RotationKnockoutTests
                     {
                         vm.Navigate("Rotation");
                         Assert.IsType<RotationViewModel>(vm.CurrentPage).View = view;
+                        Settle(win);
+                        Assert.Null(s.HumanTeam.DepthChart);
                         vm.Navigate("Home");
                     }
                 });
@@ -127,6 +129,10 @@ public class Run562RotationKnockoutTests
                 Shot(win, $"rotation-mine-{w:0}-{scale:0.0}");
                 rot.SwitchMode();
                 Assert.Null(s.HumanTeam.DepthChart);
+                // A five that isn't five men doesn't take it off automatic.
+                rot.Starters[0].Selected = rot.Starters[1].Selected; Settle(win);
+                Assert.Null(s.HumanTeam.DepthChart);
+                rot.Refresh();
                 // The first change makes it yours, too.
                 rot.Rows[0].LessCommand.Execute(null); Settle(win);
                 Assert.NotNull(s.HumanTeam.DepthChart);
@@ -192,6 +198,21 @@ public class Run562RotationKnockoutTests
             _out.WriteLine($"{note.Head} | {note.Sub}");
             Assert.EndsWith(GameSession.OneGameWord(one, won).ToLowerInvariant(), note.Head);
         });
+    }
+
+    /// <summary>Every round and cup, as the session itself words it.</summary>
+    [Fact]
+    public void Each_competition_words_its_own_rounds()
+    {
+        var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static;
+        OneGame Make(string method, params object?[] args) => (OneGame)typeof(GameSession).GetMethod(method, flags)!.Invoke(null, args)!;
+        string Tip(OneGame g) => GameSession.OneGameTipLine(g);
+        Assert.Equal("EuroLeague play-in, one game: the winner takes 7th place and a place in the playoffs; the loser gets one more game, for 8th place.", Tip(Make("PlayIn", "EuroLeague", 1, 7, 8, "place", " of the EuroLeague")));
+        Assert.Equal("EuroLeague play-in, one game: the winner takes 8th place, the last in the playoffs; the loser is out of the EuroLeague.", Tip(Make("PlayIn", "EuroLeague", 3, 7, 8, "place", " of the EuroLeague")));
+        Assert.Equal("NBA play-in, one game: the winner takes the 7th seed and a place in the playoffs; the loser gets one more game, for the 8th seed.", Tip(Make("PlayIn", "NBA", 1, 7, 8, "seed", "")));
+        Assert.Equal("NBA Cup quarter-final, one game: the winner goes to the semi-final; the loser is out of the NBA Cup.", Tip(Make("CupGame", "NBA Cup", "quarter-final", "semi-final")));
+        Assert.Equal("The National Cup final, one game: the winner lifts the cup.", Tip(Make("CupGame", "National Cup", "final", null)));
+        Assert.Equal("EuroCup eighth-final, one game: the winner goes to the quarter-finals; the loser is out of the EuroCup.", Tip(Make("Through", "EuroCup", "eighth-final", "quarter-final", " of the EuroCup", true)));
     }
 
     [Fact]
@@ -268,6 +289,12 @@ public class Run562RotationKnockoutTests
         _out.WriteLine(week.Title);
         Assert.Contains($" in the {euro.Name})", week.Title);
         Assert.Contains($" in the {s.HumanLeagueName}, ", week.Title);
+        WithWindow(s, (win, vm) =>
+        {
+            vm.Navigate("Inbox"); Settle(win);
+            var tile = Assert.IsType<InboxViewModel>(vm.CurrentPage).Items.First(x => x.Week != null).Week!;
+            Assert.Equal($"{s.MyRecord.Wins}-{s.MyRecord.Losses}", tile.SeasonRecord);
+        });
     }
 
     // ---- K104
@@ -303,6 +330,7 @@ public class Run562RotationKnockoutTests
         var talk = Assert.Single(s.OpenDecisions, d => d.Topic == GameSession.DeniedTopic);
         _out.WriteLine(talk.Text);
         Assert.Equal(man.Id, talk.PlayerIds[0]);
+        Assert.DoesNotContain(talk.Options, o => o.Hint.Contains("go up"));   // no promotion in Greece
     }
 
     // ---- words and widths

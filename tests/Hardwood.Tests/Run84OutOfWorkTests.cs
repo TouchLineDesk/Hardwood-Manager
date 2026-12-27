@@ -44,7 +44,7 @@ public class Run84OutOfWorkTests
             vm.Navigate("Home"); Settle();
             Assert.True(Assert.IsType<HomeViewModel>(vm.CurrentPage).Coaching);
             vm.Navigate("Rotation"); Settle();
-            Assert.IsType<RotationViewModel>(vm.CurrentPage);
+            Assert.IsType<RotationViewModel>(vm.CurrentPage).SwitchMode();   // run 562 (K102): a look no longer writes one
             Assert.NotNull(s.HumanTeam.DepthChart);
             vm.Navigate("Staff & Training"); Settle();
             var staff = Assert.IsType<StaffViewModel>(vm.CurrentPage);

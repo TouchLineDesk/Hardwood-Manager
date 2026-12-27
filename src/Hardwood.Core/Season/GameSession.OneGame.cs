@@ -60,7 +60,7 @@ public sealed partial class GameSession
     /// <summary>The play-in's three games: 1 = the one with two lives, 2 = the way to the last game, 3 = the last game.</summary>
     private static OneGameAtTip PlayIn(string name, int game, int high, int last, string word, string out_)
     {
-        string h = $"{Ordinal(high)} {word}", l = $"{Ordinal(last)} {word}";
+        string the = word == "seed" ? "the " : "", h = $"{the}{Ordinal(high)} {word}", l = $"{the}{Ordinal(last)} {word}";
         return game switch
         {
             1 => new(name, "play-in", $"takes {h} and a place in the playoffs", $"take {h} and a place in the playoffs", $"{h} and the playoffs",

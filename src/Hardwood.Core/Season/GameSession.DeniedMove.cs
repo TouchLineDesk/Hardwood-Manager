@@ -1,5 +1,6 @@
 using Hardwood.Core.Model;
 using Hardwood.Core.People;
+using Hardwood.Core.World;
 
 namespace Hardwood.Core.Season;
 
@@ -80,7 +81,7 @@ public sealed partial class GameSession
         if (raise > 0)
             options.Add(new() { Key = AnswerRaise, Label = $"Give him a raise to {Budgets.Money(raise)}", Hint = $"His mood lifts. It costs {Budgets.Money(raise - wage)} a year more until his deal ends" });
         double dip = DeniedDip(p);
-        options.Add(new() { Key = AnswerNo, Label = "\"We need you here\"", Hint = $"His mood drops by {dip:0} and stays down {(january ? "into the summer" : "until February")}, unless we go up" });
+        options.Add(new() { Key = AnswerNo, Label = "\"We need you here\"", Hint = $"His mood drops by {dip:0} and stays down {(january ? "into the summer" : "until February")}{(HumanLeague is { } hl && UsaPyramid.IsPyramid(hl.Key) ? ", unless we go up" : "")}" });
 
         long more = Math.Max(0, bid.WageThere - wage);
         string text = Worded(DeniedTopic,

@@ -538,7 +538,7 @@ public sealed partial class GameSession
             // A neutral-site game is "vs" even when you're the listed home side.
             string Where(MyGame g) => g.Neutral ? "vs" : g.Home ? "home to" : "at";
             line = result
-                + (next == null ? KnockoutNext(r) is { } ko ? $" {ko.Line}" : (counts ? " That's the last game on the schedule for now." : "")
+                + (next == null ? one != null ? "" : KnockoutNext(r) is { } ko ? $" {ko.Line}" : (counts ? " That's the last game on the schedule for now." : "")
                    : $" Next up: {(next.Neutral ? $"{next.Opponent.FullName} on a neutral floor" : next.Home ? $"{next.Opponent.FullName} at home" : $"at {next.Opponent.FullName}")}, {next.Date:ddd MMM d}.");
             if (next != null)
             {

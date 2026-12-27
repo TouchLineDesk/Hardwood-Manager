@@ -54,11 +54,15 @@ public sealed partial class GameSession
         if (!BiggerClubsCall || ScaleOf(buyer) < myScale * StarBids.BiggerBy || p.Contract is not { } c) return ("", "");
         bool summer = Phase == SessionPhase.Offseason;
         bid.WageThere = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, false, floor: FloorAt(p, buyer)).Wage;
-        bid.WantsToGo = StarBids.WantsToGo(c.Salary, bid.WageThere);
+        // Only one of your best three, or a man you promised a move, brings it to your door: a bench man's bid must not use up the
+        // window's one talk before your star's.
+        bool wants = StarBids.WantsToGo(c.Salary, bid.WageThere);
+        bid.WantsToGo = wants && (MovePromise(p) != null
+            || HumanTeam.Roster.OrderByDescending(x => x.CurrentAbility).ThenBy(x => x.Id).Take(StarBids.Considered).Contains(p));
         long saved = summer ? c.Salary : (long)(c.Salary * ShareOfSeasonLeft()) / 10_000 * 10_000;
         string? place = summer || MyRecord.Games == 0 || MyRank <= 0 ? null : $"we're {Ordinal(MyRank)} in the {HumanLeagueName}";
         return ($" They'd pay him about {Budgets.Money(bid.WageThere)} a year (he's on {Budgets.Money(c.Salary)} with you). "
-                + (bid.WantsToGo ? WantsToGoLine(p) : "He'd listen, but he's settled here."),
+                + (bid.WantsToGo ? WantsToGoLine(p) : wants ? "He'd like the move, but he won't make a fuss about it." : "He'd listen, but he's settled here."),
             $"\n\nYour assistant: \"Selling funds two signings at about {Budgets.Money(StarBids.EachOfTwo(bid.Fee, saved))} each, or keep him{(place == null ? " for next season" : $": {place}")}.\"");
     }
 
