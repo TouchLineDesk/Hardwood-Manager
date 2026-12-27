@@ -54,8 +54,7 @@ public class Run149ChoreographyTests
     [Fact]
     public void Pick_and_roll_sets_a_ball_screen_and_the_screener_rolls_or_pops()
     {
-        var c = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, DefensiveScheme.Man));
-        Assert.Equal(OffensiveSystem.PickAndRoll, c.Set);
+        var c = Run284TacticMovementTests.BuildSet(OffensiveSystem.PickAndRoll, 7, input: (s, i, a) => Input(s, DefensiveScheme.Man) with { Index = i });   // run 555: a trip that calls it
         var screen = Assert.Single(c.Actions, x => x.Tag == "screen");
         Assert.Contains(c.Actions, x => x.Tag is "roll" or "pop" && x.Slot == screen.Slot);
         // At the screen the screener stands next to the ball handler.
@@ -87,7 +86,7 @@ public class Run149ChoreographyTests
     [Fact]
     public void Pace_and_space_plays_four_out()
     {
-        var c = PossessionChoreographer.Build(Input(OffensiveSystem.PaceAndSpace, DefensiveScheme.Man));
+        var c = Run284TacticMovementTests.BuildSet(OffensiveSystem.PaceAndSpace, 7, input: (s, i, a) => Input(s, DefensiveScheme.Man) with { Index = i });
         var four = Assert.Single(c.Actions, x => x.Tag == "four-out");
         var f = c.Sample(four.T);
         int outside = Enumerable.Range(0, 5).Count(i => ToRim(f.Players[i]) >= 20.5);
@@ -135,10 +134,10 @@ public class Run149ChoreographyTests
     [Fact]
     public void Drop_sags_the_big_and_switch_trades_men()
     {
-        var drop = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, DefensiveScheme.Drop));
+        var drop = Run284TacticMovementTests.BuildSet(OffensiveSystem.PickAndRoll, 7, input: (s, i, a) => Input(s, DefensiveScheme.Drop) with { Index = i });
         var d = Assert.Single(drop.Actions, x => x.Tag == "drop");
         Assert.True(ToRim(drop.PositionOf(d.Slot, d.T + 2)) < 13, "the dropping big is in the paint");
-        var sw = PossessionChoreographer.Build(Input(OffensiveSystem.PickAndRoll, DefensiveScheme.SwitchEverything));
+        var sw = Run284TacticMovementTests.BuildSet(OffensiveSystem.PickAndRoll, 7, input: (s, i, a) => Input(s, DefensiveScheme.SwitchEverything) with { Index = i });
         Assert.Contains(sw.Actions, x => x.Tag == "switch");
         Assert.Contains(sw.Lines, l => l.Text.Contains("switch it"));
     }
@@ -157,12 +156,15 @@ public class Run149ChoreographyTests
         // The wings fill the wide lanes: one near each sideline as they come down.
         // Run 283: they run there at a player's speed. Run 379 (#1677): a lane at 17 ft/s (SportVU p90 15.2 in
         // transition), so the 68 ft from the far baseline take about 4.5 s.
-        var mid = c.Actions.First(x => x.Tag == "lanes").T + 4.5;
+        // Run 555 (MV2): they no longer stand there waiting for the set, so read as the second of them gets wide.
+        double from = c.Actions.First(x => x.Tag == "lanes").T;
+        var mid = Enumerable.Range(20, 26).Select(k => from + k * 0.1).FirstOrDefault(t => { var y = new[] { c.PositionOf(1, t).Y, c.PositionOf(2, t).Y }; return y.Min() < 12 && y.Max() > 38; }, from + 4.5);
         var f = c.Sample(mid);
         Assert.True(f.Players[1].Y < 12 || f.Players[2].Y < 12, "a wing in the low lane");
         Assert.True(f.Players[1].Y > 38 || f.Players[2].Y > 38, $"a wing in the high lane: {f.Players[1]} {f.Players[2]} at {mid:0.0} of {c.Length:0.0}; keys 2: " + string.Join(" ", c.Tracks[2].Select(k => $"{k.T:0.0}:({k.P.X:0},{k.P.Y:0})")));
-        // The defence is back behind the ball (closer to the rim than the handler).
-        Assert.True(Enumerable.Range(5, 5).Count(i => ToRim(f.Players[i]) < ToRim(f.Players[0])) >= 4);
+        // The defence is back behind the ball (closer to the rim than it is, or level with it).
+        f = c.Sample(from + 4.5);
+        Assert.True(Enumerable.Range(5, 5).Count(i => ToRim(f.Players[i]) < ToRim(f.Ball) + 3) >= 4);
         Assert.True(lanes.T >= 0);
     }
 

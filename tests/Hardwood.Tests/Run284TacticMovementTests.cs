@@ -70,9 +70,11 @@ public class Run284TacticMovementTests
         var own = PossessionChoreographer.ActionsOf(system);
         var seen = new List<string?>();
         var sets = new List<OffensiveSystem>();
+        var ran = new[] { new List<RanPlay>(), new List<RanPlay>() };
         for (int i = 0; i < 200; i++)
         {
-            var c = PossessionChoreographer.Build(Input(system, index: i, assisted: i % 2 == 0));
+            var c = PossessionChoreographer.Build(Input(system, index: i, assisted: i % 2 == 0) with { HomeRan = ran[i % 2].ToList() });
+            ran[i % 2].Add(c.Ran!.Value);   // run 555: each side's plays so far, as the live page keeps them
             Assert.NotNull(c.SetAction);
             Assert.Contains(c.SetAction, PossessionChoreographer.ActionsOf(c.Set));
             Assert.Contains(c.Actions, x => x.Tag == c.SetAction);
