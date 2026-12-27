@@ -52,19 +52,19 @@ public static class DriveKickProbe
     }
 
     /// <summary>Plays a game the way the live page does, one trip at a time.</summary>
-    public static GameResult Play(Team h, Team a, Rules rules, ulong seed, Action<Choreography> each, OffensiveSystem? system = null)
+    public static GameResult Play(Team h, Team a, Rules rules, ulong seed, Action<Choreography> each, OffensiveSystem? system = null, bool stoppages = false)
     {
         var live = new GameSimulator().StartLive(h, a, rules, seed, new DateOnly(2026, 11, 5));
         var r = live.Result;
         Dictionary<Player, Spot>? spots = null;
         Dictionary<Player, (double X, double Y)>? vel = null;
         var next = PossessionStart.PeriodStart;
-        Player? ballWith = null; bool steal = false; int index = 0;
+        Player? ballWith = null; bool steal = false; int index = 0; Spot? dead = null;
         List<RanPlay> homeRan = new(), awayRan = new();   // run 555: as the live page keeps them
         while (!live.Complete)
         {
             int before = r.Plays.Count; double elapsed = r.Elapsed;
-            int hs = live.HomeScore, aws = live.AwayScore;
+            int hs = live.HomeScore, aws = live.AwayScore, stops = r.Timeouts.Count + r.MediaTimeouts.Count;
             live.Step();
             var events = r.Plays.Skip(before).ToList();
             double end = events.Count > 0 && events[^1].Kind == PlayKind.PeriodEnd ? events[^1].Clock : live.Clock;
@@ -78,10 +78,13 @@ public static class DriveKickProbe
                 HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace, HomeThrees = h.Tactic.ThreePointEmphasis, AwayThrees = a.Tactic.ThreePointEmphasis,
                 HomeRan = homeRan.ToList(), AwayRan = awayRan.ToList(), HomeDouble = h.Tactic.DoubleStar, AwayDouble = a.Tactic.DoubleStar,
                 HomeAggression = h.Tactic.DefensiveAggression, AwayAggression = a.Tactic.DefensiveAggression,
+                HomePress = h.Tactic.FullCourtPress, AwayPress = a.Tactic.FullCourtPress, HomeGlass = h.Tactic.CrashGlass, AwayGlass = a.Tactic.CrashGlass,
+                // Run 557: the dead balls played out, as the live page draws them.
+                ShowStoppages = stoppages, Timeout = stoppages && r.Timeouts.Count + r.MediaTimeouts.Count > stops, DeadBallAt = stoppages ? dead : null,
             });
             each(c);
             if (c.Ran is { } ran) (c.HomeOffense ? homeRan : awayRan).Add(ran);
-            spots = c.FinalSpots(); vel = c.FinalVelocities(); next = c.Next; ballWith = c.EndHolder; steal = c.EndedOnSteal;
+            spots = c.FinalSpots(); vel = c.FinalVelocities(); next = c.Next; ballWith = c.EndHolder; steal = c.EndedOnSteal; dead = c.Sample(c.Length).Ball;
         }
         return r;
     }

@@ -57,7 +57,7 @@ public class Run555HalfCourtTests
     {
         string dir = AppContext.BaseDirectory;
         while (dir.Length > 3 && !Directory.Exists(Path.Combine(dir, "src", "Hardwood.Core"))) dir = Path.GetDirectoryName(dir)!;
-        foreach (string f in new[] { "PossessionChoreographer", "HalfCourt", "SetPlay", "DriveKick", "Motion" })
+        foreach (string f in new[] { "PossessionChoreographer", "HalfCourt", "SetPlay", "DriveKick", "UpFloor", "Motion" })
         {
             string text = File.ReadAllText(Path.Combine(dir, "src", "Hardwood.Core", "Presentation", f + ".cs"));
             foreach (string dice in new[] { "new Random", "new Rng", "NextDouble", ".Next(", "Random " }) Assert.DoesNotContain(dice, text.Replace("drawn at random", ""));

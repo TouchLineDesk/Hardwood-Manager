@@ -792,6 +792,8 @@ public static class PossessionChoreographer
         var windows = new List<(double A, double B, bool Full)>();
         // Run 304 (note A): the transition's get-back, guarded (see `GetBack`).
         var backs = new List<(double A, double B, Spot[] Back)>();
+        // Run 557 (MV3): the trip up the floor as planned (see UpFloor), and who comes to trap the ball against a press.
+        UpFloor? up = null; int trapper = -1;
         double guardingAt = -1;   // run 553: the moment the guarding pass is drawing
         var locks = new List<(int Slot, double From, double To)>();
         void Shade(int slot, double t0, double t1, Spot to, double cap = 0)
@@ -875,8 +877,8 @@ public static class PossessionChoreographer
         Spot DefSpotAt(int k, Spot ball, Func<int, Spot> at, int[] g, bool fullCourt)
         {
             // M3: the double comes from the defender nearest their best scorer (not his own man's).
-            // Run 553 (review): the double lets go as a drive and kick goes at the rim, and he gets back to his own man.
-            if (doubling && k == helper && star >= 0 && !fullCourt && !(PlayAt(guardingAt) is { DriveAt: >= 0 } going && guardingAt >= going.DriveAt - 0.3))
+            // Run 553 (review): the double lets go as a drive and kick goes at the rim, and he gets back to his own man (run 557: as the driver sets up).
+            if (doubling && k == helper && star >= 0 && !fullCourt && !(PlayAt(guardingAt) is { DriveAt: >= 0 } going && guardingAt >= going.DriveAt - 0.9))
             {
                 var sp = at(star);
                 return Spot.Lerp(sp, rim, 0.12).Clamp() with { Y = Math.Clamp(sp.Y + (sp.Y < 25 ? 2.2 : -2.2), 0.8, 49.2) };
@@ -900,7 +902,10 @@ public static class PossessionChoreographer
             else
             {
                 bool weak = (man.Y - 25) * (ball.Y - 25) < 0 && Math.Abs(man.Y - 25) > 6 || man.DistanceTo(ball) > 30;
-                if (fullCourt) s = Spot.Lerp(man, ball, 0.15);   // the press denies the next pass
+                if (fullCourt && k == trapper && up is { ReleaseAt: >= 0 } tr && guardingAt >= tr.ReleaseAt - TrapFrom && guardingAt <= tr.ReleaseAt + 0.5)
+                    // Run 557: the trap: he leaves his man and jumps the ball from the middle, so it has nowhere to go but the sideline.
+                    s = new Spot(ball.X + o * -1.5, ball.Y + (ball.Y < 25 ? 3 : -3));
+                else if (fullCourt) s = Spot.Lerp(man, ball, 0.15);   // the press denies the next pass
                 else if (weak)
                 {
                     // Help side. Run 379 (SportVU: 9.1 ft off, 7.9 inside his man): about 8 ft inside him towards the
@@ -939,6 +944,14 @@ public static class PossessionChoreographer
             var man = at(offBase + g[k]);
             if (man.DistanceTo(ball) < 3.5)
                 return Toward(man, rim, Math.Min(StopBall, man.DistanceTo(rim) * 0.5)).Clamp();
+            // Run 557: while the man who has the ball's own man is behind the play, the nearest one back stops it (not the last man, who has the rim).
+            int own = Enumerable.Range(0, 5).OrderBy(d => at(offBase + g[d]).DistanceTo(ball)).ThenBy(d => d).First();
+            double ballOut = ball.DistanceTo(rim);
+            if (at(defBase + own).DistanceTo(rim) > ballOut + 2)
+            {
+                var goal = Enumerable.Range(0, 5).Where(d => d != own && at(defBase + d).DistanceTo(rim) < ballOut).OrderBy(d => at(defBase + d).DistanceTo(ball)).ThenBy(d => d).ToList();
+                if (goal.Count > 1 && goal[0] == k) return Toward(ball, rim, Math.Min(StopBall + 2, ballOut * 0.5)).Clamp();
+            }
             double w = Math.Clamp((u - 0.5) / 0.5, 0, 1);
             if (w <= 0) return back;
             // His tactic's spot, but never further from the rim than the ball (nobody guards a man behind the play).
@@ -1135,21 +1148,34 @@ public static class PossessionChoreographer
             // The other three walk out to the floor (spread across it, in the half they will attack), the defence to its
             // men as the ball comes in.
             var outSpots = new[] { S(30, 8), S(30, 42), S(22, 18), S(22, 32) };
+            // Run 557 (MV3): the shooter of a period's last play comes to his spot off a screen instead of standing on it: up from the block for a
+            // jumper, in from the wing for a shot inside. The strongest man left sets it.
+            Spot lastFrom = lastSpot; int lastScreen = -1;
+            if (lastSet && !direct && D >= 3)
+            {
+                double side = lastSpot.Y < 25 ? -1 : 1;
+                var comes = firstBall!.Zone is ShotZone.Rim or ShotZone.ShortMid ? S(22, 25 + side * 13) : S(5, 25 + side * 5);
+                lastFrom = Toward(lastSpot, comes, Math.Min(14, lastSpot.DistanceTo(comes)));
+                lastScreen = Enumerable.Range(offBase, 5).Where(s => s != handler && s != inbr && s != lastShooter).OrderByDescending(s => HalfCourt.Of(players[s], Attr.Strength) + 0.3 * (int)players[s].PrimaryPosition).ThenBy(s => s).First();
+            }
             double ready0 = Math.Max(tIn, tH);
             foreach (int k in Enumerable.Range(offBase, 5).Where(s => s != handler && s != inbr))
             {
                 var sp = outSpots.OrderBy(q => q.DistanceTo(cur[k])).ThenBy(q => q.Y).First();
-                if (lastSet && k == lastShooter) sp = lastSpot;
+                if (lastSet && k == lastShooter) sp = lastFrom;
+                else if (k == lastScreen) sp = Spot.Lerp(lastFrom, lastSpot, 0.45) is var way ? new Spot(way.X, way.Y + (way.Y < 25 ? 2.6 : -2.6)).Clamp() : way;
                 else outSpots = outSpots.Where(q => q != sp).ToArray();
                 double tk = t + 0.3 + cur[k].DistanceTo(sp) / pace;
                 Go(k, t, tk, sp, hard: false, cap: pace);
                 ready0 = Math.Max(ready0, tk - (lastSet && k == lastShooter ? 0 : 0.8));   // the pass goes in as the last of them gets near his spot
             }
+            double backAt = t;
             for (int k = 0; k < 5; k++)
             {
                 var sp = DefSpotAt(k, take, s => cur[s], guard, false);
                 double tk = t + 0.3 + cur[defBase + k].DistanceTo(sp) / pace;
                 Go(defBase + k, t, tk, sp, hard: false, cap: pace);
+                backAt = Math.Max(backAt, tk);
                 ready0 = Math.Max(ready0, tk - 0.8);   // review: the ball goes in once the defence is nearly back too
             }
             // The ball: where it went dead until the inbounder is nearly there, then over to him; he holds it, then passes in.
@@ -1164,6 +1190,26 @@ public static class PossessionChoreographer
             double fly = lastSet ? Math.Clamp(from.DistanceTo(take) / LongPass, 0.6, 1.6) : 0.6;
             c.Ball.Add(new BallSegment(passAt, passAt + fly, BallMode.Pass, inbr, handler, from, default, fly > 0.8 ? 0.5 : 0.2));
             c.Inbounder = inbr; c.InboundFrom = from;
+            // Run 557 (MV3): nobody stands and waits for it. The man it is for steps away and comes back to it, two of the others change places as it goes
+            // in, and the defence goes with them.
+            if (!lastSet && passAt - 1.7 > Math.Max(tH, t))
+            {
+                var step = Toward(take, S(30, 25), 6.5);
+                Go(handler, passAt - 1.7, passAt - 0.8, step, hard: false);
+                Go(handler, passAt - 0.8, passAt + fly - 0.05, take, hard: false, cap: Motion.Push);
+                var two = Enumerable.Range(offBase, 5).Where(s => s != handler && s != inbr && c.Tracks[s][^1].T < passAt - 0.6).OrderByDescending(s => HalfCourt.Of(players[s], Attr.OffBallMovement, Attr.WorkRate)).ThenBy(s => s).Take(2).ToArray();
+                if (two.Length == 2)
+                {
+                    var (a, b) = (cur[two[0]], cur[two[1]]);
+                    Go(two[0], passAt - 0.7, passAt + 1.1, b, hard: false);
+                    Go(two[1], passAt - 0.4, passAt + 1.4, a, hard: false);
+                }
+            }
+            if (passAt - backAt > 0.6)
+            {
+                for (int k = 0; k < 5; k++) Shade(defBase + k, backAt, passAt + fly, DefSpotAt(k, take, s => cur[s], guard, false));
+                windows.Add((backAt, passAt + fly, false));
+            }
             Act(passAt, baselineIn ? "baseline-in" : "side-in", inbr);
             t = passAt + fly;
             c.InboundCaught = t;
@@ -1180,41 +1226,42 @@ public static class PossessionChoreographer
         if (input.Calls.Count > 0) Act(sayAt, "call", -1);
 
         // 1. The start: an inbound after a make, a push after a stop, or a walk up.
-        bool slow = paceK <= -SlowPace, fast = paceK >= SlowPace;
-        // Run 379 (#1677, SportVU 2015-16): whether this side runs is a rate, not a rule. At pace 100 a side runs after
-        // about 1 in 4 defensive rebounds and 2 in 5 steals and almost never after a make; a fast side (104+) about 40% /
-        // 55% / 15%, a walk-up side (94 or slower) 10% / 20% / 0%. The draw is the trip's own (seed and number), so the
-        // shared stream doesn't move.
+        // Run 557 (MV3; run 379 had a rate and a hash): whether this side runs has reasons: how soon its chance comes, how it got the ball, how fast it
+        // plays, whose legs are better and who is ahead of the ball (UpFloor.Runs). Run 414: after a timeout or an inbound nobody runs;
+        // nor on a trip the coach has called a play for.
         double paceNow = (homeOff ? input.HomePace : input.AwayPace) + Engine.Tactics.PaceShift(system);
-        bool runs = Mix(input.Seed ^ 0x379_0000UL ^ (ulong)(input.Index * 0x9E37 + 5)) % 10_000 / 10_000.0 < RunRate(input.How, input.AfterSteal, paceNow);
-        slow = !runs && input.How == PossessionStart.AfterStop; fast = runs && input.How == PossessionStart.AfterMake;
-        // Run 414: after a timeout or an inbound nobody runs: the ball comes in and is walked up.
-        if (stopped) { slow = input.How == PossessionStart.AfterStop; fast = false; }
+        double ballOut0 = cur[handler].DistanceTo(rim);
+        bool runs = !stopped && !lastTrip && firstBall != null && called == null && UpFloor.Runs(input.How, input.AfterSteal, D, paceNow, five.Select(m => players[m]).ToList(), Enumerable.Range(defBase, 5).Select(d => players[d]).ToList(),
+            five.Count(m => m != handler && cur[m].DistanceTo(rim) < ballOut0 - 2) - Enumerable.Range(defBase, 5).Count(d => cur[d].DistanceTo(rim) < ballOut0));
+        bool slow = !runs && input.How == PossessionStart.AfterStop, fast = runs && input.How == PossessionStart.AfterMake;
         if (firstBall != null)
         {
             if (input.How == PossessionStart.AfterMake && D > 3 && !stopped)
             {
                 // The inbounder steps out under the basket the other side just scored on.
                 var inbAt = new Spot(homeOff ? 1.0 : 93.0, 22);
-                var takeAt = new Spot(homeOff ? 8 : 86, 18);
-                // Run 285 (V3): the nearest man takes it out (it was always the centre, wherever he stood), and the
-                // inbound waits until he and the ball-handler can be there at a run (it was 0.6 s, from anywhere).
-                int inb = Enumerable.Range(offBase, 5).Where(s => s != handler).OrderBy(s => cur[s].DistanceTo(inbAt)).ThenBy(s => s).First();
-                // Run 292 (B3, the push): a fast side's taker is already there (he headed for the baseline as the shot
-                // went in) and gets it in at once, a short, quick pass the handler takes on the run up the floor.
-                bool quick = fast && D > 8;
-                double tIn = Math.Clamp(Motion.TimeFor(cur[inb], inbAt), quick ? 0.35 : 0.6, 2.0), tH = Math.Clamp(Motion.TimeFor(cur[handler], takeAt), quick ? 0.5 : 0.7, 2.4);
-                double fly = quick ? 0.4 : 0.6;
+                // Run 557: a big takes it out if one is about as near (the guards are wanted up the floor), and the man who brings it up comes back
+                // for it on the side he is on, from as far up as a pass can reach him: he catches it on the move.
+                int inb = Enumerable.Range(offBase, 5).Where(s => s != handler).OrderBy(s => cur[s].DistanceTo(inbAt) - (players[s].PrimaryPosition >= Position.PF ? 6 : 0)).ThenBy(s => s).First();
+                bool quick = fast;
+                bool pressed = homeOff ? input.AwayPress : input.HomePress;
+                double tIn = Math.Clamp(Motion.TimeFor(cur[inb], inbAt), quick ? 0.35 : 0.6, 2.0);
+                double reachUp = Math.Clamp(Math.Abs(cur[handler].X - inbAt.X) - 6, 7, pressed ? 13 : 24);   // (pressed: he has to come and get it)
+                var takeAt = new Spot(inbAt.X - o * reachUp, 25 + Math.Clamp(cur[handler].Y - 25, -11, 11)).Clamp();
+                double tH = Math.Clamp(Motion.TimeFor(cur[handler], takeAt), quick ? 0.5 : 0.7, 2.4);
+                double fly = Math.Clamp(inbAt.DistanceTo(takeAt) / 36, 0.4, 0.8);
                 double passAt = t + Math.Max(tIn, tH - (fly - 0.15));
-                if (quick) takeAt = new Spot(takeAt.X + o * -3, takeAt.Y);   // he meets it a step further up (−o points up the floor)
                 Go(inb, t, t + tIn, inbAt);
                 Go(handler, t, passAt + fly - 0.15, takeAt);
                 c.Ball.Add(new BallSegment(0, t + tIn, BallMode.Loose, -1, -1, new Spot(homeOff ? 5.25 : 88.75, 25), inbAt, 0.4));
                 if (passAt > t + tIn) c.Ball.Add(new BallSegment(t + tIn, passAt, BallMode.Held, inb, -1, default, default, 0));
                 c.Ball.Add(new BallSegment(passAt, passAt + fly, BallMode.Pass, inb, handler, inbAt, default, 0.2));
                 t = passAt + fly;
-                if (quick) pushOn.Add(handler);
+                pushOn.Add(handler);
             }
+            // Run 557 (MV3): the trip up the floor, planned.
+            if (D > 0.5 && !lastTrip) up = PlanUp();
+            string bringer2 = N(players[up == null ? handler : offBase + up.Carrier]);
             // K93: the last seconds are said as such, as they set up (or as the ball goes up the floor).
             // With the clock as the bug shows it; left out when the benches' lines would push it onto the shot (review).
             if (lastTrip)
@@ -1228,91 +1275,99 @@ public static class PossessionChoreographer
                 // K25 (run 174): the same walk-up said three ways (by the possession's number, never the random stream),
                 // one with the score, so the bar doesn't read the same line every trip.
                 // Review (run 284): a fast side pushes after a make too.
-                PossessionStart.AfterMake when fast && D > 8 => Vary(input.Index, $"{N(players[handler])} gets it in and goes, {offName} pushing",
+                PossessionStart.AfterMake when fast => Vary(input.Index, $"{bringer2} gets it in and goes, {offName} pushing",
                     $"Quick inbound, {offName} push it up"),
-                PossessionStart.AfterStop when !slow => Vary(input.Index, $"{N(players[handler])} pushes it up the floor for {offName}",
-                    $"{N(players[handler])} pushes the pace", $"{N(players[handler])} out in front, {offName} running"),
+                PossessionStart.AfterStop when !slow => Vary(input.Index, $"{bringer2} pushes it up the floor for {offName}",
+                    $"{bringer2} pushes the pace", $"{bringer2} out in front, {offName} running"),
                 // K32 (run 186): the opening possession is the tip; later periods say which one.
                 PossessionStart.PeriodStart => firstBall?.Period is 1 or null ? $"{offName} win the tip"
                     : firstBall.Period > input.Periods ? $"{offName} have the ball to start overtime"
                     : $"{offName} have the ball to start the {(input.Periods == 2 ? "second half" : PeriodWord(firstBall.Period))}",
                 // Run 194: against a full-court press the walk-up is the press beaten (or not: a steal follows in the events).
-                _ when (homeOff ? input.AwayPress : input.HomePress) => Vary(input.Index, $"{offName} get it in against the press, {N(players[handler])} with it",
-                    $"{N(players[handler])} breaks the pressure in the backcourt", $"{offName} handle the press. {ScoreLine(input, input.StartHomeScore, input.StartAwayScore)}",
-                    $"{N(players[defBase + (handler - offBase + 5) % 5])} picks {N(players[handler])} up full court",
-                    $"{N(players[handler])} beats {N(players[defBase + (handler - offBase + 5) % 5])} up the floor against the press"),
-                _ => Vary(input.Index, $"{N(players[handler])} brings it up for {offName}",
-                    $"{N(players[handler])} walks it up. {ScoreLine(input, input.StartHomeScore, input.StartAwayScore)}",
-                    $"{offName} in the half court, {N(players[handler])} with it"),
+                _ when (homeOff ? input.AwayPress : input.HomePress) => Vary(input.Index, $"{offName} get it in against the press, {bringer2} with it",
+                    $"{bringer2} breaks the pressure in the backcourt", $"{offName} handle the press. {ScoreLine(input, input.StartHomeScore, input.StartAwayScore)}",
+                    $"{N(players[DefOf(offBase + (up?.Carrier ?? 0))])} picks {bringer2} up full court",
+                    $"{bringer2} beats {N(players[DefOf(offBase + (up?.Carrier ?? 0))])} up the floor against the press"),
+                _ => Vary(input.Index, $"{bringer2} brings it up for {offName}",
+                    $"{bringer2} walks it up. {ScoreLine(input, input.StartHomeScore, input.StartAwayScore)}",
+                    $"{offName} in the half court, {bringer2} with it"),
             }, false));
         }
 
-        // How the build-up is split: bring it up, then the set (its signature, then a pass or two), then the play.
-        // Run 284 (V2, #1362): the team's pace decides whether it runs. A slow side walks it up even after a stop; a fast
-        // side pushes after a make too, once the ball is in.
-        bool transition = input.How == PossessionStart.AfterStop && !slow || input.How == PossessionStart.AfterMake && fast && D > 8;
-        if (input.How == PossessionStart.AfterStop && slow) Act(t, "walk-up", handler);
-        // K32 (run 186): a period's first trip doesn't stand still for 8 s: the walk-up is a transition's length.
-        double walk = transition ? Math.Min(4, D * 0.3) * (1 - 0.25 * paceK)
-            : input.How == PossessionStart.PeriodStart ? Math.Min(4, D * 0.3) : Math.Min(7, D * 0.4);
-        walk = Math.Max(walk + lead, t);
-        // Review (run 186): with notes said first (changes at a break), the period-start line still gets its own beat.
-        if (input.How == PossessionStart.PeriodStart) walk = Math.Max(walk, lead + NoteTime * (said.Count + 1));
-        var spots = OffSpots();
-        if (firstBall != null && D > 0.5 && !lastTrip)
+        // Bring it up (UpFloor), then the set (its signature, then a pass or two), then the play.
+        bool transition = runs;
+        if (slow) Act(t, "walk-up", handler);
+        if (up != null)
         {
-            double bring = Math.Max(walk, t + 0.5);
-            // Run 285 (V3): the bring-up takes the time the ball-handler needs to get there at a dribble (it was set by the
-            // clock alone, so he could arrive 20 ft late), as long as the set keeps a moment.
-            // Run 379: at the pace he brings it (a walk-up about 9 ft/s, a push about 15).
-            double Bring(Spot from) => from.DistanceTo(S(26, 25)) / (transition ? Motion.Push : Motion.WalkUp) + 0.6;
-            bring = Math.Max(bring, Math.Min(t + Math.Max(Bring(cur[handler]), Bring(cur[offBase])), Math.Max(walk, lead + D - 1.5)));
-            if (transition && bring - t > 1.2)
+            double began = t;
+            foreach (var mv in up.Moves)
             {
-                // Transition: the wings fill the wide lanes and the big runs to the rim, while the defence sprints back.
-                double mid = t + (bring - t) * 0.6;
-                mid = Math.Max(mid, Math.Min(t + Motion.TimeFor(cur[offBase], S(30, 25)) * 0.8, bring - 0.4));
-                var lanes = new[] { S(27, 25), S(9, 3.5), S(9, 46.5), S(24, 34), S(6, 26) };
-                for (int k = 0; k < 5; k++)
+                int s = offBase + mv.Man;
+                // The man who caught it on the run carries straight on.
+                bool onIt = pushOn.Contains(s) && c.Tracks[s].Count > 1 && c.Tracks[s][^1].T <= began + 0.01;
+                if (onIt) c.CarryKeys.Add((s, c.Tracks[s][^1].T));
+                Go(s, onIt ? Math.Min(mv.T0, c.Tracks[s][^1].T) : mv.T0, mv.T1, new Spot(bx + o * mv.To.X, mv.To.Y), hard: false, cap: mv.Cap);
+                double kt = c.Tracks[s][^1].T;
+                c.KeyQuick[(s, kt)] = HalfCourt.FirstStep(players[s], up.How == UpFloor.Kind.Break);
+                if (mv.Carry) c.CarryKeys.Add((s, kt));
+            }
+            // The ball: with the man who has it, and what passes there are on the way.
+            int has = handler;
+            foreach (var up1 in up.Passes)
+            {
+                if (up1.T > LastEnd(c)) c.Ball.Add(new BallSegment(LastEnd(c), up1.T, BallMode.Held, has, -1, default, default, 0));
+                double at = Math.Max(up1.T, LastEnd(c));
+                c.Ball.Add(new BallSegment(at, at + up1.Fly, BallMode.Pass, has, offBase + up1.To, default, default, 0.25));
+                has = offBase + up1.To;
+            }
+            handler = has;
+            double bring = Math.Max(up.Arrive, LastEnd(c) + 0.05);
+            c.Ball.Add(new BallSegment(LastEnd(c), bring, BallMode.Held, handler, -1, default, default, 0));
+            Spot F(Spot p) => new Spot(bx + o * p.X, p.Y).Clamp();
+            if (up.How == UpFloor.Kind.Break)
+            {
+                // The get-back, guarded (run 304, `GetBack`). Run 557: the first man back has the rim, and the others get between it and their own men,
+                // each at his own speed.
+                var back = new Spot[5];
+                int own = Array.IndexOf(guard, handler - offBase);
+                var order = Enumerable.Range(0, 5).Where(k => k != own).OrderBy(k => cur[defBase + k].DistanceTo(rim) / UpFloor.Lane(players[defBase + k])).ThenBy(k => k).ToList();
+                foreach (int k in Enumerable.Range(0, 5))
                 {
-                    // Run 292 (B3): the man who caught it on the run carries straight on (no stop where he caught it).
-                    if (k == 0 && pushOn.Contains(offBase)) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
-                    if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, mid, S(30, 25), cap: Motion.Push);
-                    else Drift(offBase + k, t, mid, lanes[k], Motion.Lane);
+                    var his = F(up.EndOf(guard[k]));
+                    back[k] = k == own ? S(16, 25) : k == order[0] ? S(5, 25) : Toward(rim, his, Math.Min(11, his.DistanceTo(rim) * 0.55));
+                    Shade(defBase + k, began, bring, back[k], UpFloor.Lane(players[defBase + k]));
                 }
-                var back = new[] { S(16, 25), S(10, 12), S(10, 38), S(6, 19), S(4, 27) };
-                // Run 304 (Danny's note A): the get-back is guarded too (`GetBack`): the man on the ball stops it in front
-                // of the rim, the others sprint to the back spots and then find their men as the break slows, instead of
-                // all five running to fixed spots while the ball comes up the floor unguarded.
-                for (int k = 0; k < 5; k++) Shade(defBase + k, t, mid, back[k], Motion.Lane);
-                // Review (run 304): after a make the half-court window already guards the push from the inbound (the
-                // defence picks up as it comes: the ball stopped on 77% of those frames), so only a break after a stop
-                // gets the get-back window.
-                if (input.How != PossessionStart.AfterMake) backs.Add((t + 0.2, mid, back));
-                Act(t, "lanes", -1); Act(t, "get-back", -1);
+                backs.Add((input.How == PossessionStart.AfterMake ? lead + 0.2 : began + 0.1, bring, back));
+                Act(began, "lanes", -1); Act(began, "get-back", -1);
+                for (int m = 0; m < 5; m++) if (up.Job[m] != "ball") Act(began, up.Job[m], offBase + m);
                 c.Pushed = true;
                 // K25 (run 174): the push line already says they're running; only a fast side's break gets a second line.
-                if (paceK > 0.2 && input.How != PossessionStart.AfterMake) c.Lines.Add(new(said.Count > 0 ? Math.Max(t + 0.3, lead + NoteTime * said.Count + 1.2) : t + 0.3, $"{offName} run, and {defName} scramble back", false));
-                t = mid;
+                if (paceK > 0.2 && input.How != PossessionStart.AfterMake) c.Lines.Add(new(said.Count > 0 ? Math.Max(began + 0.3, lead + NoteTime * said.Count + 1.2) : began + 0.3, $"{offName} run, and {defName} scramble back", false));
             }
-            for (int k = 0; k < 5; k++)
+            else
             {
-                var to = k == 0 ? called == CalledPlay.BallScreen && calledMan != offBase ? spots[0] : S(26, 25) : spots[k];
-                // Review (run 292): a quick inbound caught on the run carries on here too when there's no break.
-                if (k == 0 && pushOn.Contains(offBase) && c.Tracks[offBase][^1].T < t) c.CarryKeys.Add((offBase, c.Tracks[offBase][^1].T));
-                if (k == 0) Go(offBase, pushOn.Contains(offBase) ? Math.Min(t, c.Tracks[offBase][^1].T) : t, bring, to, cap: transition ? Motion.Push : Motion.WalkUp);
-                else Drift(offBase + k, t, bring, to, transition || !Front(cur[offBase + k]) ? Motion.Lane : 0);
+                // Run 285 (V3): the defence picks the ball up as it comes (a pressing side full court, the rest in the half court), drawn by the guarding pass.
+                bool press = homeOff ? input.AwayPress : input.HomePress;
+                if (press && up.ReleaseAt >= 0)
+                {
+                    trapper = Enumerable.Range(0, 5).Where(k => guard[k] != up.Carrier && guard[k] != up.Release).OrderBy(k => cur[defBase + k].DistanceTo(S(54, 25 + up.Side * 11))).ThenBy(k => k).First();
+                    Act(up.ReleaseAt, "trap", defBase + trapper);
+                    if (up.ReleaseAt > began + 2.2)
+                        c.Lines.Add(new(up.ReleaseAt + 0.2, up.Release >= 0 ? Vary(input.Index, $"Trapped, {bringerOf(up)} finds {N(players[offBase + up.Release])} in the middle", $"{N(players[defBase + trapper])} jumps him, out to {N(players[offBase + up.Release])}")
+                            : Vary(input.Index, $"{bringerOf(up)} splits the trap", $"{bringerOf(up)} dribbles through two of them"), false));
+                }
+                for (int k = 0; k < 5; k++) Shade(defBase + k, began, bring + 0.3, DefSpotAt(k, cur[handler], s => cur[s], guard, false), UpFloor.Lane(players[defBase + k]));
+                // After a make the side that scored gets back (or picks up, pressing) while the ball is taken out.
+                windows.Add((input.How == PossessionStart.AfterMake ? lead + 0.2 : began + 0.2, bring + 0.3, press));
+                if (press) Act(began, "press", DefOf(handler));
+                if (up.How == UpFloor.Kind.Hold)
+                {
+                    Act(began, "hold", handler);
+                    double says = Math.Max(began + 2.5, sayAt + NoteTime * (said.Count + 1));
+                    if (says < bring - 1.5) c.Lines.Add(new(says, Vary(input.Index, $"{offName} hold for the last shot", $"{N(players[handler])} lets the clock run down"), false));
+                }
             }
-            // Ball with the handler from wherever it was.
-            if (c.Ball.Count == 0) c.Ball.Add(new BallSegment(0, bring, BallMode.Held, handler, -1, default, default, 0));
-            else c.Ball.Add(new BallSegment(LastEnd(c), bring, BallMode.Held, handler, -1, default, default, 0));
-            // Run 285 (V3): the defence picks the ball up as it comes (a pressing side full court, the rest in the half
-            // court), drawn by the guarding pass.
-            bool press = (homeOff ? input.AwayPress : input.HomePress) && !transition;
-            for (int k = 0; k < 5; k++) Shade(defBase + k, t, bring + 0.3, DefSpotAt(k, cur[handler], s => cur[s], guard, press));
-            // After a make the side that scored gets back (or picks up, pressing) while the ball is taken out.
-            windows.Add((input.How == PossessionStart.AfterMake ? lead + 0.2 : t + 0.2, bring + 0.3, press));
-            if (press) Act(t, "press", DefOf(handler));
+            string bringerOf(UpFloor u) => N(players[offBase + u.Carrier]);
             // M3: what the levers did to the shape, for tests (the spots above already show it), as the walk-up ends.
             if (threes >= 70) Act(bring, "spread", -1); else if (threes <= 30) Act(bring, "attack-paint", -1);
             if (aggression >= 70) Act(bring, "pressure", DefOf(handler)); else if (aggression <= 30) Act(bring, "pack-paint", -1);
@@ -1385,11 +1440,34 @@ public static class PossessionChoreographer
                     }
                     double shootAt = Math.Max(setStart + D, got + 0.25);
                     if (cur[target].DistanceTo(spot) > 1) shootAt = Math.Max(shootAt, setStart + (lastSet ? cur[target].DistanceTo(spot) / Motion.Drive : Motion.TimeFor(cur[target], spot)));
-                    Go(target, setStart, shootAt - 0.05, spot);
+                    // Run 557 (MV3): with time on the clock he works his man out there and goes late, instead of standing on his spot until the horn.
+                    double drive = cur[target].DistanceTo(spot) / 14 + 0.55, works = shootAt - drive - Math.Max(got, setStart);
+                    if (works > 0.8)
+                    {
+                        var h0 = cur[target].DistanceTo(rim) < 20 && spot.DistanceTo(rim) > 20 ? spot : cur[target];
+                        double wide = 3.5 + 1.5 * HalfCourt.Of(players[target], Attr.BallHandling), from0 = Math.Max(got, setStart); int n = Math.Max(1, (int)Math.Round(works / 0.8));
+                        for (int x = 0; x < n; x++)
+                            Go(target, from0 + works * x / n, from0 + works * (x + 1) / n, new Spot(h0.X, h0.Y + ((n - x) % 2 == 0 ? wide : -wide) * (h0.Y < 25 ? 1 : -1)), hard: false);
+                        Go(target, shootAt - drive, shootAt - 0.05, spot);
+                    }
+                    else Go(target, setStart, shootAt - 0.05, spot);
                     foreach (int k in Enumerable.Range(offBase, 5)) if (k != target && !lastSet) Drift(k, setStart, shootAt + 0.5, Toward(cur[k], S(12, cur[k].Y), 14), Motion.Lane);
                     var met = new HashSet<int>();
                     if (!c.Heave) Meet(e, target, spot, assister, passedAt, flies, -1, setStart, shootAt, met);
-                    if (!lastSet) for (int k = 0; k < 5; k++) if (!met.Contains(defBase + k)) Shade(defBase + k, setStart, shootAt, DefSpot(k, cur[target]), Motion.Lane);
+                    if (lastSet && shootAt - setStart > 1.6)
+                    {
+                        // Run 557 (MV3): the others give him room: the screener rolls away from him, the man who took it out steps in on the far side, and the
+                        // rest clear out to the arc.
+                        double far = spot.Y < 25 ? 1 : -1; int n = 0;
+                        foreach (int k in Enumerable.Range(offBase, 5).Where(k => k != target && k != has))
+                        {
+                            bool rolls = Math.Min(cur[k].DistanceTo(rim), 40) < 21 && k != c.Inbounder;
+                            var to = rolls ? S(4, 25 + far * 4) : n++ == 0 ? S(4, 25 + far * 21) : S(22, 25 + far * 14);
+                            Drift(k, setStart + (rolls ? 1.0 : 0.2), Math.Max(shootAt, setStart + 1.8), to, Motion.Push);
+                        }
+                    }
+                    for (int k = 0; k < 5; k++) if (!met.Contains(defBase + k)) Shade(defBase + k, setStart, shootAt, DefSpot(k, cur[target]), lastSet ? 0 : Motion.Lane);
+                    if (lastSet) windows.Add((setStart + 0.05, shootAt - 0.05, false));
                     c.Ball.Add(new BallSegment(LastEnd(c), shootAt, BallMode.Held, target, -1, default, default, 0));
                     c.ClockPoints.Add((shootAt, evClock));
                     clockNow = evClock;
@@ -1757,6 +1835,9 @@ public static class PossessionChoreographer
         {
             double far = o;   // towards the other end of the floor (o points from this basket out to midcourt)
             double runTo = t + Epilogue + 1.4;
+            // Run 557 (MV3): from the moment it happened (the ball secured, stolen or through the net), not once the outlet has been thrown, and each man at
+            // his own speed: getting back is a sprint, how hard says his work rate.
+            double turnAt = c.Moments.Where(m => m.E.Kind is PlayKind.Steal or PlayKind.DefensiveRebound || m.E.Made).Select(m => m.T + 0.1).DefaultIfEmpty(t).Last();
             bool made = c.Next == PossessionStart.AfterMake, turned = false;
             bool pressBack = made && (homeOff ? input.HomePress : input.AwayPress);
             var baseline = new Spot(bx > 47 ? 92.5 : 1.5, 22);
@@ -1783,8 +1864,8 @@ public static class PossessionChoreographer
                 if (wonIt && k == taker) to = Toward(cur[k], baseline, Math.Min(cur[k].DistanceTo(baseline), 12));
                 else if (wonIt) to = new Spot(cur[k].X + far * (made ? 9 : 15), 25 + (cur[k].Y - 25) * (made ? 0.9 : 1.15));
                 else if (pressBack) to = new Spot(cur[k].X + far * 4, cur[k].Y);
-                else to = new Spot(cur[k].X + far * 16, 25 + (cur[k].Y - 25) * 0.7);
-                Go(k, t, runTo, to.Clamp(), hard: false);
+                else to = new Spot(cur[k].X + far * (made ? 18 : 24) * (1 + 0.25 * HalfCourt.Of(players[k], Attr.WorkRate, Attr.Speed)), 25 + (cur[k].Y - 25) * 0.7);
+                Go(k, Math.Max(turnAt, Math.Min(t, c.Tracks[k][^1].T)), runTo, to.Clamp(), hard: false, cap: UpFloor.Lane(players[k]));
                 turned = true;
             }
             if (turned) Act(t, "turn", -1);
@@ -1807,6 +1888,27 @@ public static class PossessionChoreographer
         var sorted = c.Lines.OrderBy(l => l.T).ToList();
         c.Lines.Clear(); c.Lines.AddRange(sorted);
         return c;
+
+        // Run 557 (MV3): how the ball comes up the floor: a break, against a press, holding for the period's last shot, or a walk.
+        UpFloor PlanUp()
+        {
+            var spots = OffSpots();
+            var e = firstBall!;
+            double ends = lead + D + ExtraBefore(c);
+            // A period's last trip, with the shot clock off: they hold it and go late (not a side more than a basket down at the end of the game).
+            bool lastOne = e.Kind == PlayKind.Shot && e.Clock < 4 && input.StartClock <= input.ShotClock.Full + 2 && EndsThePeriod(ev, firstAt) && (e.Period < input.Periods || offMargin >= -2);
+            bool press = homeOff ? input.AwayPress : input.HomePress;
+            var kind = runs ? UpFloor.Kind.Break : lastOne && D > HoldFrom ? UpFloor.Kind.Hold : press && !stopped && !Front(cur[handler]) ? UpFloor.Kind.Press : UpFloor.Kind.Walk;
+            bool screened = called == CalledPlay.BallScreen && calledMan != offBase;   // run 547: the man it is for starts up top
+            var at = five.Select(m => cur[m]).ToArray();
+            var ask = Asks(e, handler, ShooterOf(e, handler), AssisterOf(e), t, ends, m => at[m - offBase]);
+            Spot In(Spot p) => new((p.X - bx) * o, p.Y);
+            var mine = spots.Select(In).ToArray();
+            // (A period's first line, and the notes before it, get their own beat.)
+            double early = input.How == PossessionStart.PeriodStart ? Math.Max(lead + Math.Min(4, D * 0.3), lead + NoteTime * (said.Count + 1)) : stopped ? t + Math.Min(3, D * 0.25) : input.How == PossessionStart.DeadBall ? lead + Math.Min(7, D * 0.4) : 0;
+            return UpFloor.Plan(ask, new UpFloor.Trip(kind, mine, screened ? mine[0] : new Spot(26, 25), Math.Max(t + 0.8, ends - Math.Clamp((called != null ? 0.5 : 0.3) * D, 1.5, called != null ? 6 : 4)), early, paceK,
+                kind == UpFloor.Kind.Hold ? ends - HoldGo : -1, hurried || called != null ? 4 : input.How != PossessionStart.AfterStop || stopped ? 0 : input.AfterSteal ? 4 : 2, called != null || input.How != PossessionStart.AfterStop || stopped, press && aggression >= 45, five.Select(m => c.TopSpeed[m] / Motion.Run).ToArray()));
+        }
 
         // Run 555 (MV2): the plan of a half-court play: the action called, else another of its family there is time for, else no action.
         HalfCourt PlanTrip(HalfCourt.Ask ask, bool sets)
@@ -2179,11 +2281,11 @@ public static class PossessionChoreographer
                     {
                         // Run 553 (MV1): in a half-court play he sees it a beat late.
                         guardingAt = at;
-                        double see = back == null && PlayAt(at) is { } p ? Math.Max(a, at - Behind(k, at, p)) : at;
+                        double see = back == null && PlayAt(at) is { } p ? Math.Max(a, at - Behind(k, at, p)) : back == null ? Math.Max(a, at - HalfCourt.Late(players[slot])) : at;
                         if (locks.Any(l => l.Slot == slot && at >= l.From - 0.05 && at <= l.To)) continue;
                         if (anchors.Any(x => at >= x - 0.9 && at <= x + 0.4)) continue;
                         raw.Add((at, back != null ? GetBack(k, BallPos(at), s => c.PositionOf(s, at), GuardAt(at), back[k], (at - a) / Math.Max(0.1, b - a))
-                            : DefSpotAt(k, BallPos(see), s => c.PositionOf(s, see), GuardAt(at), full)));
+                            : DefSpotAt(k, BallPos(see), s => c.PositionOf(s, see), GuardAt(at), full && !Front(BallPos(see)))));
                     }
                     for (int r = 0; r < raw.Count; r++)
                     {
@@ -2195,6 +2297,9 @@ public static class PossessionChoreographer
                         var key = (raw[r].T, new Spot(x / w, y / w).Clamp());
                         keys.Add(key);
                         follow.Add(key);
+                        // Run 557 (MV3): getting back, and picking the ball up as it comes, at his own speed.
+                        if (back != null) c.KeyCaps[(slot, key.T)] = UpFloor.Lane(players[slot]);
+                        else if (PlayAt(key.T) == null) c.KeyCaps[(slot, key.T)] = Motion.FollowRun + 2.5 * HalfCourt.Of(players[slot], Attr.Speed, Attr.WorkRate);
                     }
                 }
                 var clean = new List<(double T, Spot P)>();
@@ -2218,7 +2323,8 @@ public static class PossessionChoreographer
 
     /// <summary>Run 379 (#1677; SportVU 2015-16 and NBA.com 2025-26): how often a side at <paramref name="pace"/>
     /// (possessions a 48, its system's lean included) runs after a defensive rebound, a steal or a make: at 100 about 25% /
-    /// 40% / 0%; at 104 or faster 40% / 55% / 15%; at 94 or slower 10% / 20% / 0%; linear between.</summary>
+    /// 40% / 0%; at 104 or faster 40% / 55% / 15%; at 94 or slower 10% / 20% / 0%; linear between. Run 557: a check on <see cref="UpFloor.Runs"/>,
+    /// no longer a rate to draw from.</summary>
     public static double RunRate(PossessionStart how, bool steal, double pace)
     {
         (double Slow, double Mid, double Fast) r = how switch
@@ -2237,6 +2343,9 @@ public static class PossessionChoreographer
     public const double GuardStep = 0.1, GuardBlend = 0.3;
     /// <summary>Run 304 (note A): how far in front of the ball the man stopping it on a break stands (ft).</summary>
     public const double StopBall = 4.5;
+    /// <summary>Run 557 (MV3): how long before the trap the second man leaves for it (s); a period's last trip is held when there is more than this left,
+    /// and the last play starts this long before its shot (s).</summary>
+    public const double TrapFrom = 2.2, HoldFrom = 12, HoldGo = 7;
     /// <summary>Run 555 (MV2): how near a man must come to a zone defender's place to draw him (ft), and how much of the way he goes.</summary>
     public const double ZoneArea = 14, ZonePull = 0.45;
     /// <summary>Run 291 (B2): a defence less aggressive than this chops its closeouts; at or above it, it flies out.</summary>

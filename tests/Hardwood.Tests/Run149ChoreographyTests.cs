@@ -149,8 +149,9 @@ public class Run149ChoreographyTests
         var input = Input(OffensiveSystem.PickAndRoll, DefensiveScheme.Man, PossessionStart.AfterStop);
         // Start from the other end, as after a defensive rebound.
         var start = input.Start!.ToDictionary(kv => kv.Key, kv => new Spot(12, kv.Value.Y));
-        // Run 379 (#1677): a side runs after a stop at a rate set by its pace: a fast side's trip that runs.
-        var c = Enumerable.Range(0, 60).Select(i => PossessionChoreographer.Build(input with { Start = start, Index = i, HomePace = 108 })).First(x => x.Pushed);
+        // Run 557 (MV3): a side runs when its chance comes early: here the shot is seven seconds away.
+        var c = PossessionChoreographer.Build(input with { Start = start, HomePace = 108, StartClock = 507 });
+        Assert.True(c.Pushed);
         var lanes = Assert.Single(c.Actions, x => x.Tag == "lanes");
         Assert.Contains(c.Actions, x => x.Tag == "get-back");
         // The wings fill the wide lanes: one near each sideline as they come down.
@@ -176,8 +177,9 @@ public class Run149ChoreographyTests
         var tiredOne = input.Home[3];
         var tired = PossessionChoreographer.Build(input with { EnergyOf = p => p == tiredOne ? 0.3 : 1.0 });
         int slot = Array.IndexOf(tired.Players, tiredOne);
-        // The same walk-up: the tired one reaches his spot later.
-        double Arrive(Choreography c) => c.Tracks[slot][1].T;
+        // The same walk-up: the tired one reaches his spot later. (Run 557: read from where he is, not from his keys: his way there has several.)
+        var spot = fresh.PositionOf(slot, fresh.Play!.Made.Start);
+        double Arrive(Choreography c) => Enumerable.Range(0, 200).Select(k => k * 0.05).First(t => c.PositionOf(slot, t).DistanceTo(spot) < 4);
         Assert.True(Arrive(tired) > Arrive(fresh) + 0.3, $"tired {Arrive(tired):0.00}, fresh {Arrive(fresh):0.00}");
         // Nothing the engine decided moves: the shot leaves at the same moment from the same zone.
         Assert.Equal(fresh.Ball.First(b => b.Mode == BallMode.Shot).T0, tired.Ball.First(b => b.Mode == BallMode.Shot).T0, 6);
@@ -212,11 +214,11 @@ public class Run149ChoreographyTests
         var (h, _) = Teams();
         var five = input.Home.ToList();
         five[1] = h.Roster.Except(input.Home).First();
-        var c = PossessionChoreographer.Build(input with { Home = five });
+        var c = PossessionChoreographer.Build(input with { Home = five, StartClock = 506 });   // run 557: a shot six seconds away, so they run
         Assert.Contains(c.Actions, x => x.Tag == "sub");
         Assert.Contains(c.Actions, x => x.Tag == "lanes");
         // The clock runs from the start: no stopped-clock scene before a push.
-        Assert.True(c.ClockAt(1.0) < 516);
+        Assert.True(c.ClockAt(1.0) < 506);
         Assert.Contains(c.Lines, l => l.Text.StartsWith("Substitution") && l.T > 0);
     }
 

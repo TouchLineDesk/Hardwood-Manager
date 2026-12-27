@@ -111,8 +111,11 @@ public class Run174MatchVoiceTests
         var (h, a) = Teams();
         var hf = Five(h); var af = Five(a);
         var ev = new List<PlayEvent> { new(1, 1000, PlayKind.Shot, true, hf[3], null, ShotZone.Rim, true, 2, 0) };
-        var c = PossessionChoreographer.Build(Input(ev, hf, af, 1010, 1000, PossessionStart.AfterStop) with { BallWith = hf[2] });
-        Assert.Contains(c.Lines, l => l.Text.StartsWith($"{hf[2].LastName} pushes it up the floor"));
+        var c = PossessionChoreographer.Build(Input(ev, hf, af, 1005, 1000, PossessionStart.AfterStop) with { BallWith = hf[2] });
+        // Run 557 (MV3): he has it first, and the line is about the man who brings it up: him, or a better handler he gives it to at once.
+        Assert.Equal(hf[2], c.Players[c.Ball[0].Holder]);
+        var up = c.Ball.TakeWhile(b => b.T0 < c.Play!.Made.Start - 0.01).Last(b => b.Mode == BallMode.Held);
+        Assert.Contains(c.Lines, l => l.Text.StartsWith($"{c.Players[up.Holder].LastName} pushes it up the floor"));
         // A defensive rebound and outlet: the possession ends with the outlet's target holding the ball.
         var reb = new List<PlayEvent>
         {
