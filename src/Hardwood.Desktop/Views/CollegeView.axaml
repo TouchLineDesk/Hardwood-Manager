@@ -1022,22 +1022,22 @@
           </StackPanel>
           <DataGrid ItemsSource="{Binding ClassRanks}" CanUserSortColumns="False" RowHeight="NaN">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="56"/>
+              <DataGridTextColumn Header="#" Binding="{Binding Rank}" Width="48"/>
               <DataGridTemplateColumn Header="" Width="44">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:ClassRankRow"><c:TeamLogo Team="{Binding Team}" Width="24" Height="24" ShowText="False" Margin="4,0"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTemplateColumn Header="Program" Width="*" MinWidth="170">
+              <DataGridTemplateColumn Header="Program" Width="*" MinWidth="150">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:ClassRankRow"><c:TeamLink Wrap="True" Team="{Binding Team}" Margin="4,0" VerticalAlignment="Center"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
+              <DataGridTextColumn Header="Points" Binding="{Binding Points}" Width="78"/>
               <DataGridTextColumn Header="Conf" Binding="{Binding Conference}" Width="70"/>
               <DataGridTextColumn Header="Signed" Binding="{Binding Commits}" Width="76"/>
               <DataGridTextColumn Header="5-star" Binding="{Binding FiveStars}" Width="70"/>
               <DataGridTextColumn Header="4-star" Binding="{Binding FourStars}" Width="70"/>
-              <DataGridTextColumn Header="Points" Binding="{Binding Points}" Width="84"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

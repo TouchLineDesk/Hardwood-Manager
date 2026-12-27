@@ -29,13 +29,13 @@ public sealed partial class GameSession
         return HumanTeam.Roster.Where(p => stars.Contains(p.Id) && p.IsHurt(game.AddDays(StarOutDays - 1))).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
     }
 
-    /// <summary>A man hurt longer ago than this is no news by the playoffs: the side has long played without him.</summary>
-    public const int StarNewsDays = 45;
+    /// <summary>A man hurt before this day is no news by the playoffs: the side has long played without him.</summary>
+    private DateOnly StarNewsFrom => new(League.Season + 1, 3, 1);
 
     /// <summary>The stars you have lately lost, while your club is in its playoffs, a play-in or a promotion playoff; empty otherwise.</summary>
     public IReadOnlyList<Player> PlayoffStarsOut => Phase != SessionPhase.Offseason && !MyGamesDone && NextClubGame is { } g
         && (StillInPlayoffs || MyPromotionTie != null || MyLeagueSeries != null || Employed && InNabl && Phase == SessionPhase.Postseason && HumanSeries is { Complete: false })
-        ? StarsHurt(g.Date).Where(p => p.Injury!.Occurred >= Today.AddDays(-StarNewsDays)).ToList() : Array.Empty<Player>();
+        ? StarsHurt(g.Date).Where(p => p.Injury!.Occurred >= StarNewsFrom).ToList() : Array.Empty<Player>();
 
     /// <summary>"out until May 15", or "out for the rest of the season" when he won't be back before the summer.</summary>
     public string OutWords(Player p) => p.Injury is not { } i ? ""
