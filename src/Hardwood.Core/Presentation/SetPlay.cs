@@ -200,7 +200,7 @@ public sealed class SetPlay : HalfCourt
                 return new(u, b, c, x);
             }
             case "post-entry" or "high-low" or "post-split":
-                u = man >= 0 ? man : Big(t) && h < 0 && !(e.Kind == PlayKind.Shot && e.Zone.IsThree()) ? t : h >= 0 && Big(h) ? h : Best(m => m != _a.From || Big(m), m => Post(m) + (_a.Roles[m] == Role.PostScorer ? 1 : 0) + 0.3 * (int)_a.Men[m].PrimaryPosition);
+                u = man >= 0 ? man : (Big(t) || Hub(t)) && h < 0 && !(e.Kind == PlayKind.Shot && e.Zone.IsThree()) ? t : h >= 0 && (Big(h) || Hub(h)) ? h : Best(m => m != _a.From || Big(m), m => Post(m) + (_a.Roles[m] == Role.PostScorer || Hub(m) ? 1 : 0) + 0.3 * (int)_a.Men[m].PrimaryPosition);
                 b = Rest(m => Feeds(m), u);   // he throws it in
                 c = Rest(m => Screens(m) + (m == h ? 1 : 0), u, b);
                 break;
@@ -210,7 +210,7 @@ public sealed class SetPlay : HalfCourt
                 b = Rest(Screens, u, c);
                 return new(u, b, c, Rest(Work, u, b, c));
             case "handoff":
-                b = h >= 0 && Big(h) ? h : Rest(m => Screens(m) - (m == t && !Big(t) ? 2 : 0), !Big(t) ? t : -1);
+                b = h >= 0 && (Big(h) || Hub(h)) ? h : Rest(m => Screens(m) - (m == t && !Big(t) ? 2 : 0), !Big(t) ? t : -1);
                 x = h >= 0 && h != b && !Big(h) ? h : !Big(t) ? t : Rest(Attack, b);
                 u = Rest(Feeds, b, x);
                 return new(u, b, Rest(Shoots, u, b, x), x);

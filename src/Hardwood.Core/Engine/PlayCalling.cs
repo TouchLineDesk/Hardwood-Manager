@@ -97,6 +97,14 @@ public static class PlayCalling
     /// <summary>What the defence takes back because it sees the play coming, in shot logit (never above 0).</summary>
     public static double Seen(double read, EngineConfig cfg) => -cfg.CallLoadLogit - cfg.CallReadLogit * read;
 
+    /// <summary>D99 (run 563): a play run through a big man who passes like a guard (<see cref="Unicorns"/>). When they take it away from him he finds
+    /// the man they left, so it isn't a broken play.</summary>
+    public static bool FindsTheOpenMan(Player man, Tactic tactic) => Unicorns.Playing(man, tactic.RoleOf(man)) == UnicornGift.Passer;
+    /// <summary>The shot somebody else has to make when they took the play away, in shot logit.</summary>
+    public static double Broken(Player man, Tactic tactic, EngineConfig cfg) => FindsTheOpenMan(man, tactic) ? 0 : -cfg.CallBrokenLogit;
+    /// <summary>How much likelier than usual the pass to that shot is his.</summary>
+    public const double OutletPull = 5;
+
     /// <summary>How often he is set up by a pass, beside the usual for the shot.</summary>
     public static double AssistFactor(CalledPlay p) => p switch { CalledPlay.BallScreen => 0.6, CalledPlay.OffScreen => 1.15, CalledPlay.Isolation => 0.35, _ => 1.0 };
 

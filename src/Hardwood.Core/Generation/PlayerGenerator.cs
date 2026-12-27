@@ -27,6 +27,9 @@ public sealed class PlayerGenerator
 
     public int NextId => _nextId;
 
+    /// <summary>D99 (run 563): a few made-up players are born with a gift (<see cref="Unicorns"/>). Off for a real player, whose ratings come from what he does.</summary>
+    public bool Gifts { get; set; } = true;
+
     /// <summary>Names already in use (D18, run 35). When set, a new player never takes one of them, and his own is added.</summary>
     public NameBook? Names { get; set; }
 
@@ -130,6 +133,7 @@ public sealed class PlayerGenerator
         };
 
         FillAttributes(player, ca, age);
+        if (Gifts) Unicorns.Give(player, Heritages.StreamFor(_rng.Seed ^ 0x554E49434F524EUL, id));   // D99 (run 563)
         FillHidden(player);
         FillTendencies(player);
         return player;

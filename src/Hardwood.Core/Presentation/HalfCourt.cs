@@ -89,6 +89,8 @@ public abstract class HalfCourt
 
     protected bool Big(int m) => _a.Roles[m] is Role.PostScorer or Role.RimRunner or Role.RimProtector
         || _a.Men[m].PrimaryPosition >= Position.PF && _a.Men[m].Attributes[Attr.ThreePoint] <= 9;
+    /// <summary>D99 (run 563): a big man who passes like a guard and is used for it (<see cref="Unicorns"/>): the ball goes in to him and comes out of his hands.</summary>
+    protected bool Hub(int m) => Unicorns.Playing(_a.Men[m], _a.Roles[m]) == UnicornGift.Passer;
     /// <summary>How good he is at attacking his man off the dribble, against the man guarding him.</summary>
     protected double Attack(int m) => Of(_a.Men[m], Attr.BallHandling, Attr.ShotCreation, Attr.Acceleration, Attr.Layup) - (Big(m) ? 0.6 : 0)
         - 0.5 * Of(_a.Guards[m], Attr.PerimeterDefense, Attr.Agility);

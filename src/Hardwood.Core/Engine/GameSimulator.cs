@@ -1122,7 +1122,7 @@ public sealed class GameSimulator
 
                 // 3. Shot
                 _callHis = _call != null && _rng.Chance(PlayCalling.Carry(read, _cfg));
-                _callLogit = _call == null ? 0 : !_callHis ? -_cfg.CallBrokenLogit
+                _callLogit = _call == null ? 0 : !_callHis ? PlayCalling.Broken(_call.Man, off.Tac, _cfg)
                     : PlayCalling.Skill(_call.Man, _call.Play, off.OnCourt, _cfg) + PlayCalling.Seen(read, _cfg)
                       + PlayCalling.Against(_call.Play, off.Tac.System, def.Tac.Scheme, _cfg, _rules.OneAndOne);
                 if (_call != null) { callShot = true; callGot = _callHis; }
@@ -1429,6 +1429,7 @@ public sealed class GameSimulator
             // #1350 (run 405): the first shot after a defensive rebound is more open against a side that sent men to the glass,
             // less open against one that got back.
             contest -= _cfg.GlassBackEdge * _breakNow;
+            contest -= Unicorns.Edge(off.OnCourt, off.Tac, shooter, _cfg);   // D99 (run 563)
             // Doubling the star: he faces two defenders; whoever he finds is open.
             if (def.Tac.DoubleStar && _offStar != null && off.OnCourt.Contains(_offStar))
                 contest += shooter == _offStar ? _cfg.DoubleStarContest : -_cfg.DoubleStarOpenLook;
@@ -1541,7 +1542,8 @@ public sealed class GameSimulator
             {
                 var others = off.OnCourt.Where(p => p != shooter).ToArray();
                 var w = others.Select(p => Math.Pow(p.Attributes[Attr.Passing] * 0.6 + p.Attributes[Attr.CourtVision] * 0.4, 2.2) * (0.6 + p.Tendencies.PassFirst / 100.0)
-                                             * Roles.Info(off.Tac.RoleOf(p)).Playmaking).ToArray();
+                                             * Roles.Info(off.Tac.RoleOf(p)).Playmaking
+                                             * (_call != null && !_callHis && p == _call.Man && PlayCalling.FindsTheOpenMan(p, off.Tac) ? PlayCalling.OutletPull : 1)).ToArray();
                 var passer = others[_rng.WeightedIndex(w)];
                 off.Line(passer).Assists++;
                 return passer;

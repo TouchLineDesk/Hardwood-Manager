@@ -96,13 +96,18 @@ public static class Roles
 
     public static RoleInfo Info(Role r) => All[(int)r];
 
+    /// <summary>The weighted average (1-20) of what a role asks for, behind <see cref="Stars"/>.</summary>
+    public static double Score(Player p, Role r)
+    {
+        double sum = 0, w = 0;
+        foreach (var (a, wt) in Info(r).Suits) { sum += p.Attributes[a] * wt; w += wt; }
+        return sum / w;
+    }
+
     /// <summary>How well a player fits a role: 0 to 5 stars in half steps (a weighted average of the role's attributes).</summary>
     public static double Stars(Player p, Role r)
     {
-        var info = Info(r);
-        double sum = 0, w = 0;
-        foreach (var (a, wt) in info.Suits) { sum += p.Attributes[a] * wt; w += wt; }
-        double avg = sum / w; // 1-20
+        double avg = Score(p, r); // 1-20
         return Math.Clamp(Math.Round((avg - 6) / 2.4 * 2) / 2, 0, 5);
     }
 
@@ -144,10 +149,17 @@ public static class Roles
         _ => r is Role.RimProtector or Role.RimRunner or Role.PostScorer or Role.StretchBig or Role.GlueGuy,
     };
 
+    /// <summary>D99 (run 563): the same for one man: his position's usual roles, and the one his gift opens (<see cref="Unicorns"/>).</summary>
+    public static bool Natural(Player p, Role r) => Natural(p.PrimaryPosition, r) || Unicorns.RoleOf(p) == r;
+
+    /// <summary>The role a player plays when his coach hasn't picked one: his gift's, for the few who have one (<see cref="Unicorns"/>, D99), else
+    /// the usual one that suits him best.</summary>
+    public static Role Best(Player p) => Unicorns.RoleOf(p) ?? BestUsual(p);
+
     /// <summary>The best natural role for a player's primary position. H105 (run 112): on a tie, the role that gives him
     /// more shots. Gilgeous-Alexander's attributes are all near 20, so every role tied at 5 stars and the first in the
     /// list (Floor General, 0.85 usage) won: 19 ppg while role players on thin teams led the league.</summary>
-    public static Role Best(Player p)
+    public static Role BestUsual(Player p)
     {
         var natural = Ranked(p).Where(x => Natural(p.PrimaryPosition, x.role)).ToList();
         if (natural.Count == 0) return Role.GlueGuy;

@@ -72,7 +72,7 @@ public sealed partial class PlayerViewModel
     private void FillDrawn(Player p, double k, CareerTotals? career)
     {
         var s = Session;
-        Traits = CollectorCard.Badges(p, k);
+        Traits = Unicorns.Of(p) is { } gift ? CollectorCard.Badges(p, k).Prepend(Unicorns.Label(gift)).ToList() : CollectorCard.Badges(p, k);   // D99 (run 563)
         Groups = Enum.GetValues<AttrGroup>().Select(g => new CardGroup(g == AttrGroup.Defense ? "DEFENCE" : g.ToString().ToUpperInvariant(),
             AttrInfo.All.Where(a => AttrInfo.GroupOf(a) == g).Select(a =>
             {

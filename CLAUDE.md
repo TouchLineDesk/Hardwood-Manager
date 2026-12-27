@@ -22,6 +22,7 @@ More detail: `docs/phase1-map.md` (the engine and the session; its line counts a
 |---|---|
 | One game, possession by possession | `Engine/GameSimulator.cs`; every tunable in `Engine/EngineConfig.cs` |
 | Tactics, coaching, rotations | `Engine/Tactics.cs`, `CoachAi.cs`, `Lineups.cs`, `Timeouts.cs`, `Tiredness.cs`, `InjuryEngine.cs` |
+| Rare players (a centre who passes like a guard) | `Model/Unicorns.cs`: who has a gift, the role it gives, what it is worth; roles are in `Model/Tactics.cs` |
 | Commentary | `Engine/PlayByPlay.cs`, `Presentation/GameCalls.cs`, `Presentation/CrunchCalls.cs` |
 | The 2D match | `Presentation/PossessionChoreographer.cs` makes the movement (`UpFloor.cs` up the floor, `SetPlay.cs` and `DriveKick.cs` the half court, `BallPath.cs` the ball, drawn from its segments and heard from the same bounces); `Desktop/Controls/MatchCourt.cs` draws it |
 | A career | `Season/GameSession.cs` and its partials, `Season/GameSession.<Topic>.cs` |

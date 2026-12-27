@@ -93,11 +93,14 @@ public static class PlanRows
         if (!top.Contains(now)) top[^1] = now;
         var picks = (open ? all : top).Select(c => b(c.Name, c == now, () => set(c), Roles.Info(c.Role).Summary, c.Stars)).ToList();
         picks.Add(new Choice(open ? "Fewer" : "More…", false, toggle, open ? "Show his three likeliest roles" : "Show every role"));
-        return new ChoiceRow(p.Name, picks, Sub: sub, Player: p);
+        // D99 (run 563): what makes him different, and whether he is being used for it.
+        string line = Unicorns.Of(p) is not { } g ? "" : Unicorns.Playing(p, now.Role) != null ? $"He {Unicorns.Words(g)}. {Unicorns.Does(g)}"
+            : $"He {Unicorns.Words(g)}, and this role doesn't use it. {Roles.Info(best).Name} does.";
+        return new ChoiceRow(p.Name, picks, line, Sub: sub, Player: p);
     }
 
     public static List<RoleChoice> RoleChoices(Player p) => Roles.All.Select(i => new RoleChoice { Role = i.Role, Stars = Roles.Stars(p, i.Role) })
-        .OrderByDescending(c => Roles.Natural(p.PrimaryPosition, c.Role)).ThenByDescending(c => c.Stars).ToList();
+        .OrderByDescending(c => Roles.Natural(p, c.Role)).ThenByDescending(c => c.Stars).ToList();
 
     /// <summary>One play: less, normal or more of it.</summary>
     public static ChoiceRow Play(PlanButton b, string name, string sub, int step, string tip, Action<int> set) =>
