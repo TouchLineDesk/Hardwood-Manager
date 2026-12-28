@@ -95,7 +95,7 @@ public static class CardRenderer
     }
 
     /// <summary>Render a card <paramref name="width"/> wide and 1.5x as tall (drawn at twice the size, then scaled down).</summary>
-    /// <param name="art">Visual run V1 (the pixel cards' sample sheet): draws the man instead of <paramref name="face"/>. The game doesn't pass one yet.</param>
+    /// <param name="art">Draws the man instead of <paramref name="face"/> (the sample sheets). The game's pixel cards are <see cref="PixelCards"/>, from the same parts.</param>
     public static SKImage Render(PortraitCard card, SKBitmap face, int width = 256, bool potBadge = true, Action<SKCanvas>? art = null)
     {
         int height = (int)Math.Round(width * UH / UW);
@@ -153,21 +153,31 @@ public static class CardRenderer
     }
 
     /// <summary>The card's outline: angled corners at the top right and bottom left (14% across, 9% down).</summary>
-    private static SKPath Outline(SKRect r) => Poly(r, (0, 0), (.86f, 0), (1, .09f), (1, 1), (.14f, 1), (0, .91f));
+    internal static SKPath Outline(SKRect r) => Poly(r, (0, 0), (.86f, 0), (1, .09f), (1, 1), (.14f, 1), (0, .91f));
 
     // ------------------------------------------------------------------------------------------
     private static void Draw(SKCanvas c, PortraitCard card, SKBitmap face, bool potBadge = true, Action<SKCanvas>? art = null)
     {
-        var (bs, bc) = Fonts.Value;
-        var ct = PortraitTiers.Body(card.CurrentAbility);
-        var m = MaterialFor(ct.Name);
-        var card0 = new SKRect(0, 0, UW, UH);
-        SKColor edge = Hex(m.Edge);
-
-        using var outline = Outline(card0);
+        using var outline = Outline(new SKRect(0, 0, UW, UH));
         c.Save();
         c.ClipPath(outline, SKClipOperation.Intersect, true);
+        Back(c, card.CurrentAbility);
+        if (art != null) art(c);
+        else if (card.Photo != null) PhotoArt(c, face);
+        else
+        {
+            UpperBody(c, face, card.Jersey, Fonts.Value.bs);
+            Face(c, face);
+        }
+        Front(c, card, potBadge);
+        c.Restore();
+    }
 
+    /// <summary>The card behind the man: his tier's metal or foil, its tint, the sheen and the light behind the head.</summary>
+    internal static void Back(SKCanvas c, int currentAbility)
+    {
+        var m = MaterialFor(PortraitTiers.Body(currentAbility).Name);
+        var card0 = new SKRect(0, 0, UW, UH);
         Body(c, m, card0);
 
         // .tint: transparent down to 30%, then the tier's tint at the foot.
@@ -189,15 +199,13 @@ public static class CardRenderer
             p.Shader = SKShader.CreateRadialGradient(ctr, UW * .6f, new[] { White(.28f), White(0) }, new[] { 0f, .70f }, SKShaderTileMode.Clamp);
             c.DrawRect(card0, p);
         }
+    }
 
-        if (art != null) art(c);
-        else if (card.Photo != null) PhotoArt(c, face);
-        else
-        {
-            UpperBody(c, face, card.Jersey, bs);
-            Face(c, face);
-        }
-
+    /// <summary>The card in front of the man: the frame, the badge, the draft stamp, the crest and the name plate.</summary>
+    internal static void Front(SKCanvas c, PortraitCard card, bool potBadge)
+    {
+        var (bs, bc) = Fonts.Value;
+        SKColor edge = Hex(MaterialFor(PortraitTiers.Body(card.CurrentAbility).Name).Edge);
         // .frame: an inner outline in the tier's edge colour.
         using (var frame = Outline(new SKRect(7, 7, UW - 7, UH - 7)))
         using (var p = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Stroke, StrokeWidth = 2, Color = edge.WithAlpha(A(.75f)) })
@@ -216,7 +224,6 @@ public static class CardRenderer
             c.Restore();
         }
         Plate(c, card, edge, bs, bc);
-        c.Restore();
     }
 
     private static void Body(SKCanvas c, Material m, SKRect r)

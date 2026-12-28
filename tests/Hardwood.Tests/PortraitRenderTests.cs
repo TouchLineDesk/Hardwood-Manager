@@ -28,6 +28,7 @@ public class PortraitRenderTests
         var save = Path.Combine(dir, "career.hwsave");
         Assert.Equal(Path.Combine(dir, "career-portraits"), Portraits.FolderFor(save));
         Directory.CreateDirectory(Portraits.FolderFor(save));
+        Hardwood.Desktop.AppSettings.Use(new Hardwood.Desktop.AppSettings { PixelCards = false });   // the card with a face: visual run V4 made pixel players the default
         try
         {
             // A solid magenta 256x256 "portrait", so it is easy to find in the rendered card.
@@ -59,6 +60,7 @@ public class PortraitRenderTests
         }
         finally
         {
+            Hardwood.Desktop.AppSettings.Use(null);
             Portraits.UseSave(null);
             Directory.Delete(dir, recursive: true);
         }

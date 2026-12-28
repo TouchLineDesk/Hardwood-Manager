@@ -181,7 +181,8 @@ public sealed class PlayerCard : Control
 
         // His photo (your pack's photo in his jersey, else the drawn face and jersey), bottom-centred in the photo area.
         double ps = Math.Min(w * 0.86, photoH * 0.92);
-        PlayerCardDraw.Avatar(ctx, p, Team, new Rect(x0 + (w - ps) / 2, y0 + photoH - ps, ps, ps));
+        if (AppSettings.Current.PixelCards) PixelFace.DrawArt(ctx, p, Team, photo);   // visual run V4: the pixel man on his tier fills the photo area
+        else PlayerCardDraw.Avatar(ctx, p, Team, new Rect(x0 + (w - ps) / 2, y0 + photoH - ps, ps, ps));
         // A fade into the card at the photo's foot.
         ctx.DrawRectangle(new LinearGradientBrush
         {

@@ -58,6 +58,9 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
     public int Sock => Bits(21, 3);
     private int Bits(int from, int n) => (int)((Extras >> from) % (uint)n);
 
+    /// <summary>Visual run V4: changes when his picture would, in steps a person could see (his gray by tenths), so his card is not drawn again on every birthday.</summary>
+    public string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Tone}.{Hair}.{(int)Cut}.{(int)Beard}.{Gray:0.0}.{Build:0.0}.{Dye}{(DyedTips ? "t" : "")}");
+
     private static uint Hash(int id, int salt)
     {
         unchecked
@@ -133,7 +136,7 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
         return new PlayerLook(skin, hair, cut, beard, gray, Math.Clamp((bmi - 21.5) / 7, 0, 1), inches, Hash(id, 9), Hash(id, 11))
         {
             Dye = dyed ? Pick(Unit(id, 12), (0, 0.42), (1, 0.18), (2, 0.14), (3, 0.08), (4, 0.10), (5, 0.08)) : -1,
-            DyedTips = dyed && Unit(id, 13) < 0.5,
+            DyedTips = dyed && (Unit(id, 13) < 0.5 || cut == HairCut.Puff),   // (V4: a whole platinum puff looked like a cook's hat)
         };
     }
 }

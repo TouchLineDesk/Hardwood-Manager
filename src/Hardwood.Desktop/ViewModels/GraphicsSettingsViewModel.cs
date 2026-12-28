@@ -169,9 +169,9 @@ public sealed partial class GraphicsSettingsViewModel : ViewModelBase
         if (Core.Portraits.FaceLibrary.LooksLikePack(FaceFolder))
         {
             int folders = Enum.GetValues<Ethnicity>().Count(e => Directory.Exists(Path.Combine(FaceFolder, EthnicityInfo.FolderName(e))));
-            FaceFolderStatus = $"Face pack found ({folders} of {Enum.GetValues<Ethnicity>().Length} ethnicity folders). Player cards are drawn automatically as you play.";
+            FaceFolderStatus = $"Face pack found ({folders} of {Enum.GetValues<Ethnicity>().Length} ethnicity folders). " + (PixelCards ? "Used for skin tones, and for the cards when you choose Real faces." : "Player cards are drawn automatically as you play.");
         }
-        else FaceFolderStatus = "No face pack here. Players keep the drawn avatar until you point this at your FMNEWGANv2 folder.";
+        else FaceFolderStatus = PixelCards ? "No face pack here. Pixel players don't need one; Real faces do." : "No face pack here. Players keep the drawn avatar until you point this at your FMNEWGANv2 folder.";
         FacesDrawn();
     }
 

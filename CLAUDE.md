@@ -35,6 +35,7 @@ More detail: `docs/phase1-map.md` (the engine and the session; its line counts a
 | People, morale, media | `People/PeopleEngine.cs`, `People/Media.cs`, `Season/StudioShow.cs` |
 | The assistant | `Guide/Assistant.cs` |
 | Saves | `Persistence/` |
+| Player cards | `Core/Portraits/PlayerLook.cs` (what a man looks like, in the match and on his card), `Desktop/Portraits/PixelCards.cs` and `PortraitService*.cs` (tests set `PortraitService.Off`), `CardRenderer.cs` for the card round him |
 
 Read-only boards (`Season/FinalsShow.cs`, `HotSeat.cs`, `MilestoneChase.cs` ...) are records built from a session. The page's view model turns them into text and colours.
 

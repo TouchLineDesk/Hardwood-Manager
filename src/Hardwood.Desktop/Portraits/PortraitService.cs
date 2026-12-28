@@ -15,9 +15,10 @@ namespace Hardwood.Desktop.Portraits;
 /// draft stamp, or a new card design;</item>
 /// <item>draws on a background thread and writes <c>&lt;save&gt;-portraits\&lt;id&gt;.png</c>, so the game never waits.</item>
 /// </list>
+/// The pixel cards (the default since visual run V4) are the other half, <c>PortraitService.Pixels.cs</c>.
 /// Call <see cref="Request"/> on the UI thread whenever the game state may have changed; it is cheap when nothing did.
 /// </summary>
-public sealed class PortraitService
+public sealed partial class PortraitService
 {
     public static PortraitService Instance { get; } = new();
 
@@ -34,13 +35,14 @@ public sealed class PortraitService
     public Task Current { get; private set; } = Task.CompletedTask;
 
     /// <summary>Forget the scanned face pack, e.g. after the folder setting changes.</summary>
-    public void ResetLibrary() { _library = null; _libraryRoot = null; }
+    public void ResetLibrary() { _library = null; _libraryRoot = null; _badRoot = null; }
 
     public void Request(GameSession? session)
     {
         if (session?.Save?.Path is not { } savePath) { SetStatus(""); return; }
         var settings = AppSettings.Current;
-        if (!settings.AutoPortraits) { SetStatus(""); return; }
+        if (Off || !settings.AutoPortraits) { SetStatus(""); return; }
+        if (settings.PixelCards) { RequestPixels(session, savePath, settings.FaceFolder); return; }
         if (!FaceLibrary.LooksLikePack(settings.FaceFolder)) { SetStatus("Portraits: face pack not found"); return; }
         if (_running) { _again = true; return; }
         _running = true;
@@ -80,9 +82,7 @@ public sealed class PortraitService
         var prospects = session.Phase == SessionPhase.Offseason ? session.Offseason?.Prospects : null;
         var world = session.World;
         var college = world.College?.Programs ?? new List<Core.Model.Team>();
-        var shown = league.Teams.SelectMany(t => t.Roster).Concat(league.FreeAgents).Concat(prospects ?? new List<Player>()).Concat(world.Players)
-            .Concat(college.SelectMany(t => t.Roster)).ToList();
-        lib.AssignMissing(shown.Concat(league.Retired), shown);
+        AssignFaces(session, lib);
         var cards = PortraitCard.For(league, prospects, world.Clubs.Concat(college), Graphics.LogoPackService.FileFor,
             jerseys: AppSettings.Current.CardJerseys, photoOf: Graphics.GraphicsPackService.PhotoFor);
         // Your own squad first, then your league, then everyone else: a new world has ~13,000 cards to draw, and at a
@@ -98,8 +98,18 @@ public sealed class PortraitService
             Controls.Portraits.Invalidate(p.ids);
             if (p.total > 0) SetStatus(p.done < p.total ? $"Portraits: drawing {p.done}/{p.total}" : "");
         });
-        var (drawn, failed) = await Task.Run(() => RenderChanged(cards, folder, lib, progress));
+        var (drawn, failed) = await Task.Run(() => RenderChanged(cards, folder, lib, progress, () => AppSettings.Current.PixelCards));
         SetStatus(failed > 0 ? $"Portraits: {failed} face file{(failed == 1 ? "" : "s")} missing" : "");
+    }
+
+    /// <summary>UI thread: a face for everyone who shows a portrait and has none. The pixel cards do it too, for the skin tones: else choosing Real faces once would give every man a face, and another skin when he is drawn in pixels again.</summary>
+    private static void AssignFaces(GameSession session, FaceLibrary lib)
+    {
+        var league = session.League; var world = session.World;
+        var prospects = session.Phase == SessionPhase.Offseason ? session.Offseason?.Prospects : null;
+        var shown = league.Teams.SelectMany(t => t.Roster).Concat(league.FreeAgents).Concat(prospects ?? new List<Player>()).Concat(world.Players)
+            .Concat((world.College?.Programs ?? new List<Core.Model.Team>()).SelectMany(t => t.Roster)).ToList();
+        lib.AssignMissing(shown.Concat(league.Retired), shown);
     }
 
     /// <summary>
@@ -107,7 +117,7 @@ public sealed class PortraitService
     /// Returns the number drawn and the number that failed (face file missing or unreadable).
     /// </summary>
     public static (int drawn, int failed) RenderChanged(IReadOnlyList<PortraitCard> cards, string folder, FaceLibrary lib,
-                                                        IProgress<(int done, int total, int[] ids)>? progress = null)
+                                                        IProgress<(int done, int total, int[] ids)>? progress = null, Func<bool>? stop = null)
     {
         Directory.CreateDirectory(folder);
         var statePath = Path.Combine(folder, StateFile);
@@ -120,6 +130,7 @@ public sealed class PortraitService
         var batch = new List<int>();
         foreach (var card in todo)
         {
+            if (batch.Count == 0 && stop?.Invoke() == true) break;   // (visual run V4: pixel players were chosen meanwhile)
             try
             {
                 var face = card.Photo is { } photo && File.Exists(photo) ? photo : lib.FullPath(card.FaceFile);
