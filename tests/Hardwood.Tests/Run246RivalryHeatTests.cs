@@ -170,7 +170,8 @@ public class Run246RivalryHeatTests
             // star-left heat is only for clubs still in your league).
             var rivalNow = back.FindTeam(rival.Id)!;
             _out.WriteLine($"star still there: {rivalNow.Roster.Any(p => p.Id == star.Id)} · {back.RivalryHeatLine(rivalNow)}");
-            if (back.League.Teams.Contains(rivalNow) && rivalNow.Roster.Any(p => p.Id == star.Id))
+            // Run 565: and so may your own club (on this seed it lost the promotion playoff).
+            if (back.League.Teams.Contains(back.HumanTeam) && back.League.Teams.Contains(rivalNow) && rivalNow.Roster.Any(p => p.Id == star.Id))
             {
                 Assert.Equal(before + RivalryRules.StarLeft, rv.Heat, 3);
                 Assert.Equal($"summer {back.League.Season}: {star.Name}, one of your best players, left for them", rv.Latest!.Line);

@@ -122,7 +122,7 @@ public sealed class DevelopmentEngine
         return new DevelopmentReport(p, age, oldCa, newCa, oldPa, p.PotentialAbility, mpg);
     }
 
-    /// <summary>D100 (run 565, review): a real star's shot habit was set beside the engine's star bonus, so it is low (Murray 58). As he declines the
+    /// <summary>D100 (run 565, review): a real star's shot habit was set beside the engine's star bonus, so it is often low. As he declines the
     /// bonus goes; the habit takes back what the bonus loses, up to the usual 100, or he would end up shooting less than an ordinary man of his ratings.</summary>
     internal static void KeepShots(Player p, int oldCa)
     {

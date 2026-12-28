@@ -94,7 +94,8 @@ public class SessionTests
             Assert.All(grads, p => Assert.Equal(Hardwood.Core.College.CollegeWorld.GraduateAge, p.Age(loaded.Offseason.Date))); // pro at 22 (decision #75; D80 A)
 
             // Sign free agents through talks until the roster is full or the budget runs out.
-            foreach (var fa in loaded.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).Take(40).ToList())
+            // (Run 565: all of them, was the best 40: on this seed Boston can go down, and the best won't sign for a lower club.)
+            foreach (var fa in loaded.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).ToList())
             {
                 if (loaded.HumanTeam.Roster.Count >= 15) break;
                 var ask = loaded.DemandOf(fa);

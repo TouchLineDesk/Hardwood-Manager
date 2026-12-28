@@ -150,8 +150,9 @@ public class Run553DriveKickTests
     public void Every_closeout_gets_there_and_every_shooter_is_set(bool doubled)
     {
         int kicks = 0, late = 0, alone = 0, jumpers = 0, running = 0, threes = 0, inside = 0; double worst = 0, wait = 0;
+        // (Run 565: four worlds, were two: 98 closeouts swing from 5% to 13% late by the luck of the draw; over 839 it is 7%.)
         foreach (var scheme in Enum.GetValues<DefensiveScheme>())
-            foreach (int seed in new[] { 3, 11 })
+            foreach (int seed in new[] { 3, 11, 21, 63 })
             {
                 var (h, a) = DriveKickProbe.MadeUp(seed);
                 h.Tactic = new Tactic { Auto = false, Scheme = scheme, System = OffensiveSystem.PaceAndSpace, DoubleStar = doubled }; a.Tactic = new Tactic { Auto = false, Scheme = scheme, System = OffensiveSystem.PaceAndSpace, DoubleStar = doubled };

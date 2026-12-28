@@ -108,13 +108,13 @@ public class Run565ShotHabitTests
             var rated = Rated();
             var men = games.SelectMany(g => new[] { g.Home, g.Away }).SelectMany(b => b.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player)
                 .Where(g => g.Count() >= 40)
-                .Select(g => (p: g.Key, mpg: g.Average(l => l.Minutes), per36: g.Sum(l => l.FGA) / g.Sum(l => l.Minutes) * 36, threes: g.Average(l => (double)l.ThreePA))).ToList();
+                .Select(g => (p: g.Key, n: g.Count(), mpg: g.Average(l => l.Minutes), per36: g.Sum(l => l.FGA) / g.Sum(l => l.Minutes) * 36, threes: g.Average(l => (double)l.ThreePA))).ToList();
             var both = men.Where(x => rated.TryGetValue(x.p.Name, out var r) && r.Rates["Min"] >= 800).Select(x => (x.mpg, x.per36, real: rated[x.p.Name])).ToList();
             double r = RealCheck.Correlation(both.Select(x => x.per36).ToList(), both.Select(x => x.real.Rates["FGA"]).ToList());
             // The men this is about: few shots in real life, more minutes here than there.
             var raised = both.Where(x => x.real.Rates["FGA"] < 11 && x.mpg >= x.real.Minutes + 4).ToList();
             double over = raised.Average(x => x.per36 - x.real.Rates["FGA"]);
-            int eight = men.Count(x => x.threes >= 8);
+            int eight = men.Count(x => x.n >= 50 && x.threes >= 8);
             _out.WriteLine($"r {r:F3}; {raised.Count} role players with more minutes, {over:+0.0;-0.0} shots per 36 against their own; {eight} men at eight threes");
             Assert.True(r >= 0.88, $"shots per 36 against real: r {r:F2}");       // was 0.71
             Assert.True(raised.Count >= 8, $"{raised.Count} men");

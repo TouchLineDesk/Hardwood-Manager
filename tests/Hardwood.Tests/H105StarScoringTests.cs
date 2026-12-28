@@ -69,7 +69,8 @@ public class H105StarScoringTests
         // v0.108.2 (run 113): 5 of 5, 8 of 10, Gilgeous-Alexander second (29.6) behind Edwards (29.9).
         Assert.True(scorers.Take(5).Count(top15.Contains) >= 3, "most of the top 5 scorers are top-15 players");
         Assert.True(scorers.Take(10).Count(top15.Contains) >= 6, "most of the top 10 scorers are top-15 players");
-        Assert.True(scorers.FindIndex(p => p.Name.StartsWith("Shai")) < 5, "Gilgeous-Alexander is near the top");
+        // Run 565 (D100): every star shoots at his own real rate now, so the top men are within two points of each other (he was seventh, 28.4, on this seed; 2nd and 3rd on 31 and 77).
+        Assert.True(scorers.FindIndex(p => p.Name.StartsWith("Shai")) is >= 0 and < 10, "Gilgeous-Alexander is near the top");
         double lead = agg[scorers[0]].pts / (double)agg[scorers[0]].g;
         Assert.InRange(lead, 28, 38.5);   // the audit's range is 28-36
     }

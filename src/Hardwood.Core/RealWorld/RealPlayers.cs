@@ -386,8 +386,9 @@ public static class RealPlayers
 
     /// <summary>D100 (run 565): shots per 36 (free-throw trips counted) of a typical man at CA <see cref="DefenceReferenceCa"/>; the shot weight the
     /// engine should give him in the role that suits him, so real players' habits average about 100 beside made-up ones; and how fast the weight rises with real
-    /// shots. Over 1, because five men share the shots and the engine caps the busiest: 1.0 left a real 22 at 18.5 and a 7 at 8.5.</summary>
-    public const double TypicalShots = 15, TypicalShotWeight = 104, ShotCurve = 1.4;
+    /// shots. Over 1, because five men share the shots and the engine caps the busiest: at 1.0 a real 22 took 18.5 and a 7 took 8.5; at 1.6 they take
+    /// 20.6 and 7.1 (seeds 31, 77 and 2026).</summary>
+    public const double TypicalShots = 15, TypicalShotWeight = 104, ShotCurve = 1.6;
     /// <summary>D100: a trip to the line in shots, the usual box-score weight.</summary>
     public const double TripWeight = 0.44;
 

@@ -261,7 +261,7 @@ public sealed class EngineConfig
     // Run 19 (#255): rim 0.285 ×0.94 and mid-range ×1.06, so the threes the knee takes away don't all become rim shots.
     // H271 + H581 (run 443): the 48-minute game's threes ×1.15 (3PA 31.4 → 33.6 a team, real 37.6), so a cooler league
     // still scores. College and 40-minute games keep OutsideNbaZoneBaseWeight. D100 (run 565): ×1.1 with ShooterRoleLean 0.3, so a team's threes stay
-    // where they were (35.6/35.9/35.9 → 35.1/35.1/35.7 a game, seeds 31/77/2026).
+    // where they were (35.6/35.9/35.9 → 35.3/34.8/35.7 a game, seeds 31/77/2026).
     public double[] ZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.1265, 0.3795 };
     public double[] OutsideNbaZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.10, 0.30 };
 
