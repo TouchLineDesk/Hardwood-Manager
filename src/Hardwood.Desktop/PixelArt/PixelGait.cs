@@ -43,14 +43,26 @@ public sealed class PixelGait
     public static Gait Of(double speed, double along) =>
         speed < 0.9 ? Gait.Stand : along < -0.5 && speed < 15 ? Gait.Back : Math.Abs(along) < 0.55 && speed < 13 ? speed < 1.6 ? Gait.Walk : Gait.Slide : speed < 5.5 ? Gait.Walk : speed < 10 ? Gait.Jog : speed < 15 ? Gait.Run : Gait.Sprint;
 
+    /// <summary>How long a stretch of time his feet are worked out in at once (s): a fast game's long frames are walked through in parts, or a foot would be left a frame's run behind him.</summary>
+    public const double Part = 1 / 30.0;
+
     /// <summary>One frame. (x, y) is his spot on the picture; the velocity and the push are in feet a second (and a second again); he faces (fx, fy).</summary>
     public void Step(double x, double y, double vx, double vy, double ax, double ay, double fx, double fy, double wide, bool guard, bool air, double dt)
     {
-        double px = PixelArena.FootX, py = PixelArena.FootY, dx = x - _x, dy = y - _y;
+        double dx = x - _x, dy = y - _y;
         if (_known && dt <= 0 && dx == 0 && dy == 0) return;   // paused
         // (A man who is suddenly elsewhere, by a skip or a new trip, is stood there: no stride gets him to it.)
         if (!_known || Far(dx, dy) > 12 + 200 * dt) { _known = true; _x = x; _y = y; Speed = Math.Sqrt(vx * vx + vy * vy); for (int i = 0; i < 2; i++) Put(ref _f[i], x, y, Home(i, fx, fy, wide)); (dx, dy) = (0, 0); Lean = Bend = 0; }
-        (_x, _y) = (x, y);
+        int parts = (int)Math.Ceiling(dt / Part - 1e-6);
+        // (Over a long frame his speed is what took him from the last spot to this one, not what it happens to be now.)
+        if (parts > 1) (vx, vy) = (dx / PixelArena.FootX / dt, dy / PixelArena.FootY / dt);
+        if (parts > 1 && !air) { double x0 = _x, y0 = _y; for (int i = 1; i <= parts; i++) Go(x0 + dx * i / parts, y0 + dy * i / parts, dx / parts, dy / parts, vx, vy, ax, ay, fx, fy, wide, guard, air, dt / parts); for (int i = 0; i < 2; i++) if (Far(_f[i].OffX, _f[i].OffY) > 13) Put(ref _f[i], x, y, Home(i, fx, fy, wide)); }
+        else Go(x, y, dx, dy, vx, vy, ax, ay, fx, fy, wide, guard, air, dt);
+    }
+
+    private void Go(double x, double y, double dx, double dy, double vx, double vy, double ax, double ay, double fx, double fy, double wide, bool guard, bool air, double dt)
+    {
+        double px = PixelArena.FootX, py = PixelArena.FootY; (_x, _y) = (x, y);
         double ran = Math.Sqrt(dx * dx / (px * px) + dy * dy / (py * py)), v = Math.Sqrt(vx * vx + vy * vy), k = 1 - Math.Exp(-dt / 0.05);
         Speed += (v - Speed) * k;
         double ux = v > 0.3 ? vx / v : 0, uy = v > 0.3 ? vy / v : 0;

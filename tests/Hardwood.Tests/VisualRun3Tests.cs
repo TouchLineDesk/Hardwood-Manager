@@ -69,7 +69,7 @@ public class VisualRun3Tests
     [Fact]
     public void Feet_stay_where_they_are_put_and_nobody_flickers()
     {
-        PixelMatch? m = null; int trip = 0, frames = 0, flips = 0, blinks = 0, turns = 0, changes = 0, pops = 0, stretched = 0; double secs = 0, ran = 0, slid = 0, worst = 0, reach = 0;
+        PixelMatch? m = null; int trip = 0, frames = 0, swings = 0, against = 0, flips = 0, blinks = 0, turns = 0, changes = 0, pops = 0, stretched = 0; double secs = 0, ran = 0, slid = 0, worst = 0, reach = 0;
         var side = new int[10]; var before = new int[10]; var turned = new double[10]; var act = new Act[10]; var acted = new double[10]; var gaits = new int[7];
         var foot = new (double X, double Y, bool Down)[20]; var hands = new (double X, double Y)[20]; var feet = new (double X, double Y)[10];
         MovementProbe.Play(3, c =>
@@ -93,6 +93,9 @@ public class VisualRun3Tests
                     if (!first) ran += Math.Sqrt(Math.Pow((m.Feet[i].X - feet[i].X) / PixelArena.FootX, 2) + Math.Pow((m.Feet[i].Y - feet[i].Y) / PixelArena.FootY, 2));
                     feet[i] = m.Feet[i];
                     var (l, r) = m.HandsOf(c.Players[i]);
+                    // Running, his arms go against his legs: the hand on a side is back (or low) while the foot on it is forward.
+                    if (p.Act == Act.Idle && g.Kind is Gait.Walk or Gait.Jog or Gait.Run or Gait.Sprint && g.Speed > 5 && Math.Abs(g.Swing) > 0.6)
+                    { double hand = s < 2 ? (r.X - l.X) * Math.Sign(p.FaceX) : r.Y - l.Y; if (Math.Abs(hand) > 1.5) { swings++; if (hand * g.Swing < 0) against++; } }
                     foreach (var (k, h) in new[] { (0, l), (1, r) })
                     {
                         double d = Math.Sqrt(Math.Pow(h.X - hands[i * 2 + k].X, 2) + Math.Pow(h.Y - hands[i * 2 + k].Y, 2)); hands[i * 2 + k] = h;
@@ -110,8 +113,10 @@ public class VisualRun3Tests
         _out.WriteLine("time: " + string.Join(", ", Enum.GetValues<Gait>().Select(k => $"{k} {100.0 * gaits[(int)k] / (frames * 10):0.0}%")));
         Assert.True(slid < ran * 0.01, $"{slid:0.0} ft slid of {ran:0}");
         Assert.True(flips / man < 3 && blinks / man < 1, $"{flips / man:0.00} turns undone, {blinks / man:0.00} blinks a man a minute");
-        Assert.True(stretched < frames / 50, $"{stretched} stretched legs of {frames} frames");
-        Assert.True(pops < frames / 20, $"{pops} jumping hands of {frames} frames");
+        _out.WriteLine($"arms against the legs in {against} of {swings} strides jumped at");
+        Assert.True(swings > 500 && against > swings * 0.85, $"{against} of {swings}");
+        Assert.Equal(0, stretched);
+        Assert.True(pops < 30, $"{pops} jumping hands of {frames} frames");
         Assert.All(gaits, n => Assert.True(n > 0));
     }
 
@@ -135,19 +140,32 @@ public class VisualRun3Tests
         Assert.True(at.Item1.Down && at.Item2.Down && Math.Abs(at.Item1.X) < 4 && Math.Abs(at.Item2.X) < 4); Assert.Equal(at, (s.At(0), s.At(1)));
     }
 
+    /// <summary>Paused, the picture stands still however often it is drawn, with men walking off too; at 8 and 16 times the speed nobody's foot is left behind him.</summary>
     [Fact]
     public void A_paused_game_stands_still_and_every_speed_draws()
     {
-        int n = 0;
+        int n = 0, stills = 0, walkers = 0; double furthest = 0; PixelMatch? m = null;
         MovementProbe.Play(4, c =>
         {
-            if (n++ is not (5 or 20)) return;
-            var m = Match(c); double t = 0;
-            for (; t < c.Length * 0.6; t += 1 / 30.0) m.Draw(c.Sample(t));
-            var one = m.Draw(c.Sample(t)).Px.ToArray(); Assert.Equal(one, m.Draw(c.Sample(t)).Px.ToArray());
-            foreach (double step in new[] { 0.13, 0.5, 3 }) for (t = 0; t < c.Length; t += step) { var f = c.Sample(t); m.Draw(f); for (int i = 0; i < 10; i++) Assert.Equal(PixelArena.Sx(f.Players[i].X), m.Feet[i].X, 6); }
-        });
-        Assert.True(n > 20);
+            bool off = c.Leaving.Count > 0 && walkers < 3; if (n++ % 25 != 5 && !off) return;
+            m ??= Match(c); if (off) walkers++;
+            for (double t = 0; t < Math.Min(c.Length, 12); t += 1 / 30.0)
+            {
+                var one = m.Draw(c.Sample(t)); if ((int)(t * 30) % 17 != 0) continue;
+                var px = one.Px.ToArray(); Assert.True(px.AsSpan().SequenceEqual(m.Draw(c.Sample(t)).Px), $"trip {n} at {t:0.00}"); stills++;
+            }
+            foreach (double step in new[] { 0.133, 0.267, 3 }) for (double t = 0; t < c.Length; t += step)
+            {
+                var f = c.Sample(t); m.Draw(f);
+                for (int i = 0; i < 10; i++)
+                {
+                    Assert.Equal(PixelArena.Sx(f.Players[i].X), m.Feet[i].X, 6);
+                    for (int k = 0; k < 2; k++) { var (x, y, _, _) = m.Poses[i].Gait!.At(k); furthest = Math.Max(furthest, Math.Sqrt(x * x + y * y)); }
+                }
+            }
+        }, stoppages: true);
+        _out.WriteLine($"{stills} stills, {walkers} trips with men walking off; furthest foot at 8x and 16x {furthest:0.0} px");
+        Assert.True(stills > 50 && walkers > 0); Assert.True(furthest < 14.5, $"{furthest:0.0}");
     }
 
     [Fact]
@@ -157,13 +175,16 @@ public class VisualRun3Tests
         MovementProbe.Play(3, c =>
         {
             m ??= Match(c); if (trip++ % 3 != 0) return;
+            // A pass is thrown as the ball leaves him, the man taking it out of the net included.
+            foreach (var b in new PixelBeats(c).All.Where(b => b.Act == Act.Pass && !c.Ball.Any(s => s.Mode == BallMode.Pass && s.T0 == b.At)))
+                Assert.True(c.Drawn!.At(b.At - 0.021).Holder == b.Slot && c.Drawn.At(b.At + 0.001).Holder != b.Slot, $"a pass by {b.Slot} at {b.At:0.00}");
             foreach (var s in c.Ball.Where(b => b is { Mode: BallMode.Pass, Holder: >= 0, To: >= 0 } && b.T1 < c.Length && b.T1 - b.T0 > 0.2))
             {
                 // The man it goes to has his hands out for it as it arrives.
                 for (double t = s.T1 - 0.15; t < s.T1 - 0.04; t += 0.05) m.Draw(c.Sample(t));
                 if (m.Acts[s.To] == Act.Catch) catches++; looks++;
             }
-            for (double t = 0; t < c.Length; t += 0.25) { m.Draw(c.Sample(t)); foreach (var a in m.Acts) { if (a == Act.Reach) steals++; if (a == Act.Contest) contests++; if (a == Act.Seal) seals++; if (a == Act.Ready) ready++; } }
+            for (double t = 0; t < c.Length; t += 0.25) { m.Draw(c.Sample(t)); if (m.Acts.Contains(Act.Seal)) Assert.True(c.Sample(t).Holder < 0); foreach (var a in m.Acts) { if (a == Act.Reach) steals++; if (a == Act.Contest) contests++; if (a == Act.Seal) seals++; if (a == Act.Ready) ready++; } }
         }, stoppages: true);
         _out.WriteLine($"{catches} of {looks} passes caught with the hands out; seen: reaching for a steal {steals}, a hand up {contests}, holding ground inside {seals}, set at a free throw {ready}");
         Assert.True(catches > looks * 0.8, $"{catches} of {looks}");

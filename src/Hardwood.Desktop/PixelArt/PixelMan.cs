@@ -198,15 +198,16 @@ public sealed class PixelMan
         double pump = g == null || air ? 0 : g.Kind switch { Gait.Jog => 0.6, Gait.Run => 0.9, Gait.Sprint => 1.2, _ => 0 };
         (double X, double Y) L, Rt;                        // his left and right on the picture
         double ex = half + 2;                              // elbows out from the body, as he runs
-        if (side) { L = (-swing * 6 * dir + lean, top + 6 - Math.Abs(swing) * 2.5); Rt = (swing * 6 * dir + lean, top + 6 - Math.Abs(swing) * 2.5); }
-        else { L = (-ex - 1, top + 6 - Math.Max(0, swing) * 4 + run); Rt = (ex, top + 6 - Math.Max(0, -swing) * 4 + run); }
+        double arm = g != null ? -swing : swing;            // (his arms go against his legs)
+        if (side) { L = (-arm * 6 * dir + lean, top + 6 - Math.Abs(swing) * 2.5); Rt = (arm * 6 * dir + lean, top + 6 - Math.Abs(swing) * 2.5); }
+        else { L = (-ex - 1, top + 6 - Math.Max(0, arm) * 4 + run); Rt = (ex, top + 6 - Math.Max(0, -arm) * 4 + run); }
         if (pump > 0)
         {
             // Running: elbows bent, the fists going from the hip to the chest against his legs.
             if (side) { Rt = (lean + dir * (1.5 - swing * 5.5), top + 4.5 + Math.Min(0, swing) * 3.5 + Math.Max(0, swing) * 0.5); L = (lean + dir * (1.5 + swing * 5.5), top + 4.5 - Math.Max(0, swing) * 3.5 - Math.Min(0, swing) * 0.5); }
-            else { L = (-ex, top + 5 - swing * 3 * pump); Rt = (ex - 1, top + 5 + swing * 3 * pump); }
+            else { L = (-ex, top + 5 + swing * 3 * pump); Rt = (ex - 1, top + 5 - swing * 3 * pump); }
         }
-        else if (g is { Kind: Gait.Back }) { L = side ? (lean + dir * 4, top + 5 - swing) : (-ex - 2, top + 4 - swing); Rt = side ? (lean + dir * 3, top + 4 + swing) : (ex + 1, top + 4 + swing); }
+        else if (g is { Kind: Gait.Back }) { L = side ? (lean + dir * 4, top + 5 + swing) : (-ex - 2, top + 4 - swing); Rt = side ? (lean + dir * 3, top + 4 - swing) : (ex + 1, top + 4 + swing); }
         var ball = p.Ball; bool up = false;
         switch (a)
         {

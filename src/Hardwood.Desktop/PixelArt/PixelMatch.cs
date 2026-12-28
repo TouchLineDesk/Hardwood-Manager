@@ -13,7 +13,7 @@ namespace Hardwood.Desktop.PixelArt;
 /// </summary>
 public sealed class PixelMatch
 {
-    private sealed class Man { public required PixelMan Art; public double Stride, Turned = -9; public double Fx, Fy = 1, Ex, Ey = 1, Glanced = -9, Bumped = -9, Hit, Rock, Guarded = -9, Wanted, Held; public int Want = -1; public Act Was; public Spot? Left; public bool Known, Watches, Half; public readonly PixelGait Gait = new(); }
+    private sealed class Man { public double Vx, Vy; public required PixelMan Art; public double Stride, Turned = -9; public double Fx, Fy = 1, Ex, Ey = 1, Glanced = -9, Bumped = -9, Hit, Rock, Guarded = -9, Wanted, Held; public int Want = -1; public Act Was; public Spot? Left; public bool Known, Watches, Half; public readonly PixelGait Gait = new(); }
 
     private readonly Dictionary<Player, Man> _men = new();
     private readonly PixelArena _arena;
@@ -135,10 +135,11 @@ public sealed class PixelMatch
             else
             {
                 var x = f.Exits[what - 40]; var m = Of(x.Who, x.Home);
-                double ex = PixelArena.Sx(x.At.X), ey = PixelArena.Sy(x.At.Y); var (vx, vy) = m.Left is { } l && dt > 0 ? ((x.At.X - l.X) / dt, (x.At.Y - l.Y) / dt) : (0, 0); m.Left = x.At;
-                bool across = Math.Abs(vx) > Math.Abs(vy);
-                m.Gait.Step(ex, ey, vx, vy, 0, 0, across ? Math.Sign(vx) : 0, across ? 0 : -1, 1.4, false, false, dt);
-                m.Art.Draw(to, ex, ey, new Pose(Act.Idle, 0, 0, 0, 0, across ? Math.Sign(vx) : 0, across ? 0 : -1, Gait: m.Gait), Clock);
+                double ex = PixelArena.Sx(x.At.X), ey = PixelArena.Sy(x.At.Y); 
+                if (dt > 0) { (m.Vx, m.Vy) = m.Left is { } l ? ((x.At.X - l.X) / dt, (x.At.Y - l.Y) / dt) : (0, 0); m.Left = x.At; }
+                bool across = Math.Abs(m.Vx) > Math.Abs(m.Vy); double way = across ? Math.Sign(m.Vx) : 0, up = across ? 0 : -1;
+                m.Gait.Step(ex, ey, m.Vx, m.Vy, 0, 0, way, up, 1.4, false, false, dt);
+                m.Art.Draw(to, ex, ey, new Pose(Act.Idle, 0, 0, 0, 0, way, up, Gait: m.Gait), Clock);
             }
         }
         BallAt = (ball.X, ball.Y - bz);
@@ -197,7 +198,7 @@ public sealed class PixelMatch
         if (eyes.X * m.Fx + eyes.Y * m.Fy < -0.25) eyes = (m.Fx, m.Fy);
         int saw = SideOf(m.Ex, m.Ey), sees = Turned(saw, eyes.X, eyes.Y);
         if (first || sees == saw || Clock - m.Glanced > 0.22) { if (sees != saw) m.Glanced = Clock; (m.Ex, m.Ey) = first ? eyes : Shown(sees, eyes.X, eyes.Y); }
-        if (m.Ex * m.Fx + m.Ey * m.Fy < -0.75) (m.Ex, m.Ey) = (m.Fx, m.Fy);
+        if (m.Ex * m.Fx + m.Ey * m.Fy < -0.75) (m.Ex, m.Ey, m.Glanced) = (m.Fx, m.Fy, Clock);
 
         Act act = Act.Idle; double when = 0, air = 0; var hands = ball;
         bool defends = i < 5 != f.HomeOffense && f.Script is { } c && t < c.DefenceUntil;
@@ -208,7 +209,7 @@ public sealed class PixelMatch
         }
         else if (i == f.Holder) { act = _beats?.Dribbles(i, t) == true ? Act.Dribble : Act.Hold; when = (f.Ball.Y - at.Y) * PixelArena.FootY; }
         else if (f.HandsUp.Length > i && f.HandsUp[i]) act = Act.Contest;
-        else if (_beats?.Boxing(t) == true && speed < 7 && at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 15 && Nearest(f, i) < 5) act = Act.Seal;
+        else if (f.Holder < 0 && _beats?.Boxing(t) == true && speed < 7 && at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 15 && Nearest(f, i) < 5) act = Act.Seal;
         else if (_beats?.AtTheLine(i, t) == true && speed < 2) act = at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 17 ? Act.Ready : f.Who[i].Id % 3 == 0 ? Act.Rest : Act.Idle;
         else
         {
@@ -218,7 +219,7 @@ public sealed class PixelMatch
             else if (speed < 1.2 && f.Who[i].Id % 5 < 2 && _beats?.Dead(t) == true && !_beats.Stops(t)) act = Act.Rest;
         }
         // (What he does between two of the game's moments isn't changed for less than a blink.)
-        if (m.Was is Act.Idle or Act.Guard or Act.Contest or Act.Seal or Act.Rest or Act.Ready && beat == null && i != f.Holder && Clock - m.Held < 0.2) act = m.Was;
+        if (m.Was is Act.Idle or Act.Guard or Act.Contest or Act.Rest or Act.Ready && beat == null && i != f.Holder && Clock - m.Held < 0.2) act = m.Was;
         if (act != m.Was) (m.Was, m.Held) = (act, Clock);
         // His feet: the simulation's own speed and change of speed at this moment.
         double vx = 0, vy = 0, px = 0, py = 0;

@@ -24,8 +24,9 @@ public sealed class PixelBeats
             if (s.Holder < 0) continue;
             if (s.Mode == BallMode.Pass) 
             {
-                // (A pass that needs longer in the air is drawn leaving his hands sooner than its segment says: read when it does.)
-                double t0 = s.T0; if (c.Drawn is { } d0) while (t0 > s.T0 - 0.8 && t0 > 0 && d0.At(t0 - 0.02).Holder != s.Holder) t0 -= 0.02;
+                // (A pass that needs longer in the air is drawn leaving his hands sooner than its segment says: read when it does.
+                // It counts only if he had it: a man who picks it up and throws it in at once never holds it.)
+                double t0 = s.T0, let = t0; if (c.Drawn is { } d0) { while (let > s.T0 - 0.8 && let > 0.02 && d0.At(let - 0.02).Holder != s.Holder) let -= 0.02; if (let > 0.02 && d0.At(let - 0.02).Holder == s.Holder) t0 = let; }
                 _all.Add(new(s.Holder, Act.Pass, t0 - 0.14, t0 + 0.3, t0, s.T1, 0, With: s.To));
                 if (s.To >= 0) _all.Add(new(s.To, Act.Catch, Math.Max(t0, s.T1 - 0.34), s.T1 + 0.1, s.T1, s.T1, 0, With: s.Holder));
                 continue;
@@ -62,7 +63,7 @@ public sealed class PixelBeats
                 for (int k = 0; k < 5; k++) { int o = r < 5 ? 5 + k : k; double d = c.PositionOf(o, got).DistanceTo(at); if (d < near) (best, near) = (o, d); }
                 if (best >= 0) _all.Add(new(best, Act.Rebound, got - 0.22, got + 0.3, got + 0.04, got, 6));
             }
-        foreach (var a in c.Actions) if (a.Tag == "box-out") _boxOut = Math.Min(_boxOut, a.T);
+        foreach (var a in c.Actions) if (a.Tag == "box-out") _boxOuts.Add(a.T);
         foreach (var s in c.Ball) if (s.FreeThrow) _line.Add((s.T0, s.Holder));
         foreach (var a in c.Actions) if (a.Tag == "screen" && a.Slot >= 0) _all.Add(new(a.Slot, Act.Screen, a.T - 0.1, a.T + 0.7, a.T, a.T, 0));
     }
@@ -104,9 +105,9 @@ public sealed class PixelBeats
         return b.Leap * (b.Act == Act.Dunk ? Math.Pow(h, 0.7) : h);
     }
 
-    private double _boxOut = double.MaxValue; private readonly List<(double T, int By)> _line = new();
-    /// <summary>Visual run V3: a shot is up and nobody has the ball yet: the men inside hold their ground with their arms out.</summary>
-    public bool Boxing(double t) => t >= _boxOut - 0.1 && t < _boxOut + 1.6;
+    private readonly List<double> _boxOuts = new(); private readonly List<(double T, int By)> _line = new();
+    /// <summary>Visual run V3: a shot is up (the ball is still nobody's if the frame has no holder): the men inside hold their ground with their arms out.</summary>
+    public bool Boxing(double t) { foreach (double b in _boxOuts) if (t >= b - 0.1 && t < b + 1.6) return true; return false; }
     /// <summary>A free throw is about to be taken, and not by him.</summary>
     public bool AtTheLine(int slot, double t) { foreach (var (s, by) in _line) if (by != slot && t > s - 2.5 && t < s + 0.15) return true; return false; }
     /// <summary>The clock is stopped.</summary>
