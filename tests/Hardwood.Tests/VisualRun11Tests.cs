@@ -94,7 +94,24 @@ public class VisualRun11Tests
                 }
             }
         }
-        _out.WriteLine($"{ins} throw-ins, {posts} frames of posting up, {frames} in all; the ball moved at most {worst:0.0} px in a sixtieth of a second in them, {usual:0.0} beside them"); Assert.True(ins > 5 && posts > 60); Assert.True(worst < 14, $"{worst:0.0}");
+        _out.WriteLine($"{ins} throw-ins, {posts} frames of posting up, {frames} in all; the ball moved at most {worst:0.0} px in a sixtieth of a second in them, {usual:0.0} beside them"); Assert.True(ins > 5 && posts > 60); Assert.True(worst < 14 && usual < 14, $"{worst:0.0} {usual:0.0}");
+    }
+
+    /// <summary>A paused picture drawn again is the same picture, in every move and at the points on the basket, in a view just opened as in one that has been running.</summary>
+    [Fact]
+    public void A_moment_drawn_twice_is_the_same_picture()
+    {
+        var arena = Arena(); var running = Match(arena); var counts = new Dictionary<Act, int>(); int looked = 0;
+        foreach (var c in Games()) foreach (var x in new PixelBeats(c).All.Where(x => x.Act is Act.Inbound or Act.Post or Act.Call or Act.Chin or Act.Scoop))
+        {
+            if (counts.GetValueOrDefault(x.Act) >= 5) continue; counts[x.Act] = counts.GetValueOrDefault(x.Act) + 1; double next = x.From;
+            for (double t = Math.Max(0, x.From - 0.2); t < Math.Min(c.Length, Math.Max(x.To, x.End)); t += 1 / 30.0)
+            {
+                var f = c.Sample(t); running.Draw(f); if (t < next) continue; next += 0.08; looked++;
+                foreach (var m in new[] { running, Match(arena) }) { m.Draw(f); var at = m.BallAt; var px = m.Frame.Px.ToArray(); m.Draw(f); Assert.Equal(at, m.BallAt); Assert.True(px.AsSpan().SequenceEqual(m.Frame.Px), $"{x.Act} at {t - x.At:0.00}, {(m == running ? "running" : "just opened")}"); }
+            }
+        }
+        _out.WriteLine($"{looked} moments"); Assert.Equal(5, counts.Count);
     }
 
     /// <summary>H946: "+2" goes up over the names, not on them.</summary>
@@ -123,7 +140,7 @@ public class VisualRun11Tests
     public void The_baselines_names_stand_clear_of_the_arms(string left, string right, bool lowLeft, bool lowRight)
     {
         var a = Arena(left, right); Assert.Equal((lowLeft, lowRight), a.NamesLow);
-        // No lettering from under the arm to the top of the floor, and none past the bottom of it.
+        // No lettering from under the arm to the top of the floor.
         foreach (bool r in new[] { false, true }) if (r ? lowRight : lowLeft) for (int x = r ? PixelArena.X0 + PixelArena.CourtW + 6 : PixelArena.X0 - PixelArena.ApronX + 6; x < (r ? PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX - 6 : PixelArena.X0 - 6); x++)
             for (int y = PixelArena.Y0 + 4; y < PixelArena.Y0 + PixelArena.CourtH / 2 - PixelArena.UnderArm; y++) Assert.True(PixelCanvas.Luma(a.Still.Get(x, y)) < 0.6, $"{x},{y}");
     }

@@ -303,7 +303,7 @@ public sealed partial class PixelMatch
             var m = men[f.Holder]; var at = f.Players[f.Holder]; double fx = PixelArena.Sx(at.X), fy = PixelArena.Sy(at.Y);
             double air = _beats?.Of(f.Holder, t) is { } b ? PixelBeats.Air(b, t) : 0, h = Lift(f.BallZ, m.Art.WaistAt, m.Art.ReachAt + 2) + air;
             // Visual run V11: over his head for a throw-in; on the far side of him from the man he is backing in.
-            if (_beats?.Of(f.Holder, t) is { Act: Act.Inbound } inb) { double over = PixelMoves.Over(inb, t); h += (m.Art.ReachAt + 1 - h) * over; if (PixelMan.IsSide(m.Fx, m.Fy)) x += Math.Sign(m.Fx) * 7 * over; }   // (a little in front of him, so his arms show)
+            if (_beats?.Of(f.Holder, t) is { Act: Act.Inbound } inb) { double over = PixelMoves.Over(inb, t); h += (m.Art.ReachAt + 1 - h) * over; x += Ahead(f, inb) * over; }   // (a little in front of him, so his arms show)
             else if (_beats?.Of(f.Holder, t) is { Act: Act.Post } post)
             {
                 double rx = (f.Holder < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft) - at.X, ry = 25 - at.Y, far = Math.Max(0.5, Math.Sqrt(rx * rx + ry * ry)), way = ((f.Ball.X - at.X) * rx + (f.Ball.Y - at.Y) * ry) / far;
@@ -328,9 +328,12 @@ public sealed partial class PixelMatch
                     return ((x, y), high, 1);
                 }
         double high0 = Lift(f.BallZ, 13, PixelArena.Rim + 3);
-        if (_beats?.ThrowIn is { } thrown && t > thrown.At && t < thrown.End) { double over = PixelMoves.Over(thrown, t); var by = men[thrown.Slot]; high0 += Math.Max(0, by.Art.ReachAt + 1 - high0) * over; if (PixelMan.IsSide(by.Fx, by.Fy)) x += Math.Sign(by.Fx) * 7 * over; }
+        if (_beats?.ThrowIn is { } thrown && t > thrown.At && t < thrown.End) { double over = PixelMoves.Over(thrown, t); var by = men[thrown.Slot]; high0 += Math.Max(0, by.Art.ReachAt + 1 - high0) * over; x += Ahead(f, thrown) * over; }
         return ((x, y), high0, 1);
     }
+
+    /// <summary>Visual run V11: how far across the picture a throw-in is held in front of him, towards the man it is for. (From the frame alone, not the way he is drawn facing, so a paused picture drawn again is the same.)</summary>
+    private static double Ahead(ChoreoFrame f, PixelBeats.Beat b) => b.With < 0 ? 0 : 7 * Towards(f.Players[b.Slot], f.Players[b.With]).X;
 
     private static readonly uint Orange = Hex("#E8752A"), OrangeD = Hex("#A84A18"), OrangeL = Hex("#FFB25E");
     private static void Leather(PixelCanvas c, double x, double y, double t)
@@ -439,16 +442,16 @@ public sealed partial class PixelMatch
     public int Popped { get; private set; }
     /// <summary>Where the last frame's words over the play are (tests read them).</summary>
     public List<(int X, int Y, int W, int H)> PopAt { get; } = new();
-    private (string Key, int Up) _lifted = ("", 0);
+    private readonly Dictionary<string, int> _lifted = new();
     private void Pops(PixelCanvas c, ChoreoFrame f)
     {
         void Word(string key, string s, double x, double y, uint col, int k)
         {
             int w = PixelFont.Width(s, true, k), h = PixelFont.Height(true, k), X = R(x) - w / 2, Y = R(y);
             // Visual run V11 (H946): over the names, not on them: it goes up as far as it must, and doesn't come down again.
-            if (_lifted.Key != key) _lifted = (key, 0); int lift = _lifted.Up;
+            int lift = _lifted.GetValueOrDefault(key);
             for (bool on = true; on && lift < 60;) { on = false; foreach (var n in Marks.Names) if (X - 2 < n.X + n.W && n.X < X + w + 2 && Y - lift - 2 < n.Y + n.H && n.Y < Y - lift + h + 3) { lift = Y - (n.Y - h - 4); on = true; } }
-            _lifted = (key, lift); Y -= lift; PopAt.Add((X, Y, w, h));
+            if (_lifted.Count > 12) _lifted.Clear(); _lifted[key] = lift; Y -= lift; PopAt.Add((X, Y, w, h));
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 2; dy++) PixelFont.Draw(c, s, X + dx, Y + dy, PixelHead.Ink, true, k);
             PixelFont.Draw(c, s, X, Y, col, true, k);
         }
