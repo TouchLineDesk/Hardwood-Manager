@@ -223,6 +223,37 @@ public class Run564PolishTests
         _out.WriteLine($"{close} of {pairs} pairs shared a colour");
     }
 
+    /// <summary>The final and the half between two red clubs: the away half is its second colour (pictures with HW_SCREENSHOT_DIR).</summary>
+    [AvaloniaFact]
+    public void The_boards_of_two_red_clubs_show_two_sides()
+    {
+        bool motion = GameNightBoard.Motion; GameNightBoard.Motion = false;
+        try
+        {
+            var s = Nba(31, "HOU");
+            Team home = s.HumanTeam, away = s.League.Teams.First(t => t.Abbreviation == "TOR");
+            var r = new Hardwood.Core.Engine.GameSimulator().Simulate(home, away, Rules.Nba, 5);
+            var numbers = new Dictionary<Player, int>();
+            foreach (var (name, board) in new[] { ("final", GameNightViewModel.FinalBoard(s, r, home, numbers)), ("half", GameNightViewModel.HalftimeBoard(r)),
+                ("tape", GameNightViewModel.Pregame(s, r, home, home.Roster.Take(5).ToList(), away.Roster.Take(5).ToList(), numbers)) })
+            {
+                Assert.NotEqual(((ISolidColorBrush)board.Home.Fill).Color, ((ISolidColorBrush)board.Away.Fill).Color);
+                Assert.False(GameNightViewModel.Alike(((ISolidColorBrush)board.Home.Fill).Color, ((ISolidColorBrush)board.Away.Fill).Color));
+                var w = new Avalonia.Controls.Window { Width = 1280, Height = 720, Content = new GameNightBoard { DataContext = board } };
+                w.Show();
+                for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); }
+                Assert.Empty(LayoutCheck.Scan(w));
+                if (Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } dir)
+                {
+                    Directory.CreateDirectory(dir); w.CaptureRenderedFrame()?.Dispose();
+                    using var f = w.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run564-{name}.png"));
+                }
+                w.Close();
+            }
+        }
+        finally { GameNightBoard.Motion = motion; }
+    }
+
     // ---- H906, H907
 
     [AvaloniaFact]
@@ -244,14 +275,22 @@ public class Run564PolishTests
         foreach (var r in page.Coming) _out.WriteLine($"{r}");
         Assert.Equal("On now", page.Coming[0].Tag);
         Assert.Single(page.Coming, r => r.Tag == "Next");
+    }
 
-        // H916: the program's schedule gives the whole season's record, then the conference's own.
+    // ---- H916
+
+    [AvaloniaFact]
+    public void A_programs_schedule_gives_the_season_then_the_conference()
+    {
+        var c = RealWorldData.NewWorld(9, 2026, GameSession.DefaultFullSim).Item2.College!;
+        var s = GameSession.NewGame(9, c.Programs.First(p => p.FullName.StartsWith("William & Mary")).Id, null);
+        while (s.Today < new DateOnly(2027, 1, 25)) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
+        var vm = new MainViewModel(); vm.AttachSession(s);
         var sched = new ScheduleViewModel(vm); sched.Refresh();
         _out.WriteLine(sched.Summary);
         var all = s.MyRecord;
-        Assert.StartsWith($"Season: {all.Wins}-{all.Losses} · {s.HumanLeagueName}: ", sched.Summary);
         var conf = s.MyGames().Where(g => g.Played && ScheduleFilter.Matches(g, ScheduleFilter.Conference)).ToList();
-        Assert.InRange(conf.Count, 10, all.Games - 5);
-        Assert.Contains($"{s.HumanLeagueName}: {conf.Count(g => g.Won)}-{conf.Count(g => !g.Won)} ", sched.Summary);
+        Assert.InRange(conf.Count, 3, all.Games - 5);
+        Assert.StartsWith($"Season: {all.Wins}-{all.Losses} · {s.HumanLeagueName}: {conf.Count(g => g.Won)}-{conf.Count(g => !g.Won)} · home ", sched.Summary);
     }
 }
