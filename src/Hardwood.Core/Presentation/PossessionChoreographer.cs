@@ -150,6 +150,10 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// went dead (<see cref="DeadBallAt"/>) with the game clock stopped until the catch. False (tests built before run 414,
     /// old callers): the trip starts as it did.</summary>
     public bool ShowStoppages { get; init; }
+    /// <summary>Visual run V7: the picture has its benches and scorer's table along the far sideline (the pixel view), so the huddles, the subs and the walk off go there, the home side to the right of the table. False: the near sideline, the home side to the left.</summary>
+    public bool FarBenches { get; init; }
+    /// <summary>A place by the benches, given for the near sideline with the home side to the left: turned half round when the benches are the pixel view's.</summary>
+    public Spot ByBench(Spot near) => FarBenches ? new Spot(94 - near.X, 50 - near.Y) : near;
     /// <summary>Run 414: a timeout (a coach's or a media timeout) was taken at the dead ball before this possession.</summary>
     public bool Timeout { get; init; }
     /// <summary>Run 414: where the ball was when the last possession ended (the inbound is taken from the nearest line).
@@ -497,7 +501,7 @@ public sealed class Choreography
         if (Leaving.Count > 0 && t < ExitTime)
         {
             double u = ExitTime <= 0 ? 1 : t / ExitTime;
-            exits = Leaving.Select(l => new ExitingPlayer(l.Who, l.Home, Spot.Lerp(l.From, PossessionChoreographer.ScorersTable, Ease(u)))).ToList();
+            exits = Leaving.Select(l => new ExitingPlayer(l.Who, l.Home, Spot.Lerp(l.From, Input.ByBench(PossessionChoreographer.ScorersTable), Ease(u)))).ToList();
         }
         Flash? shot = null, stop = null;
         foreach (var x in Flashes)
@@ -829,7 +833,7 @@ public static class PossessionChoreographer
         for (int i = 0; i < 10; i++)
         {
             if (input.Start != null && input.Start.TryGetValue(players[i], out var at)) cur[i] = at;
-            else if (input.Start != null) { cur[i] = ScorersTable; entering.Add(i); }   // a sub walks on
+            else if (input.Start != null) { cur[i] = input.ByBench(ScorersTable); entering.Add(i); }   // a sub walks on
             else cur[i] = TipSpot(i, homeOff);
             c.Tracks[i].Add((0, cur[i]));
         }
@@ -1111,7 +1115,7 @@ public static class PossessionChoreographer
             bool deadBall = input.How != PossessionStart.AfterStop;
             lead = deadBall ? SubTime : 0;
             c.ExitTime = SubTime;
-            if (deadBall) foreach (var i in entering) Drift(i, 0, lead, new Spot(47 + (i < 5 ? -3 : 3), 46));
+            if (deadBall) foreach (var i in entering) Drift(i, 0, lead, input.ByBench(new Spot(47 + (i < 5 ? -3 : 3), 46)));
             foreach (var i in entering) Act(0, "sub", i);
             // One line for both benches (the bar shows one line at a time).
             var parts = new List<string>();
@@ -1149,7 +1153,7 @@ public static class PossessionChoreographer
                 {
                     var hub = new Spot(47 + (k < 5 ? -12 : 12), 44.0);
                     double ang = Math.PI * (0.15 + 0.175 * (k % 5));   // an arc open to the bench
-                    var at = new Spot(hub.X + HuddleRadius * Math.Cos(ang) * (k < 5 ? 1 : -1), hub.Y - HuddleRadius * Math.Sin(ang) + HuddleRadius * 0.6);
+                    var at = input.ByBench(new Spot(hub.X + HuddleRadius * Math.Cos(ang) * (k < 5 ? 1 : -1), hub.Y - HuddleRadius * Math.Sin(ang) + HuddleRadius * 0.6));
                     double tk = t + 0.3 + cur[k].DistanceTo(at) / StoppageJog;
                     Go(k, t, tk, at, hard: false, cap: StoppageJog);
                     reach = Math.Max(reach, tk);
@@ -1178,7 +1182,7 @@ public static class PossessionChoreographer
                 }
                 else from = new Spot(Math.Clamp(d0.X, 4, 90), d0.Y < 25 ? 0.8 : 49.2);
             }
-            else from = new Spot(own + (homeOff ? 28 : -28), 0.8);
+            else from = new Spot(own + (homeOff ? 28 : -28), input.FarBenches ? 49.2 : 0.8);
             // The catch: about 9 ft in from the line, towards the middle of the floor.
             double dx = 47 - from.X, dy = 25 - from.Y, dl = Math.Max(0.1, Math.Sqrt(dx * dx + dy * dy));
             var take = new Spot(from.X + dx / dl * 9, from.Y + dy / dl * 9).Clamp();
@@ -1973,7 +1977,7 @@ public static class PossessionChoreographer
                         : c.Ball[^1] is { Mode: BallMode.Pass, To: >= 0 } hp && hp.T1 <= t + 0.01 ? hp.To : -1;
                     c.Ball.Add(new BallSegment(t, t + PeriodEndTime, BallMode.Loose, hornHolder, -1, BallAt(c, t), new Spot(47, 25), 0.2));
                     // M2: both fives head for their benches, in front of the scorer's table.
-                    for (int k = 0; k < 10; k++) Drift(k, t, t + PeriodEndTime, BenchSpot(k));
+                    for (int k = 0; k < 10; k++) Drift(k, t, t + PeriodEndTime, input.ByBench(BenchSpot(k)));
                     Act(t, "to-bench", -1);
                     t += PeriodEndTime;
                     c.Next = PossessionStart.PeriodStart;

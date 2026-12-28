@@ -54,6 +54,12 @@ public static class PixelHead
             if (view == HeadView.Side) { c.Rect(4, 12, 6, 1, strap); c.Frame(10, 11, 5, 4, strap); }
             else { c.Rect(3, 12, 12, 1, strap); c.Frame(4 + look, 11, 4, 4, strap); c.Frame(10 + look, 11, 4, 4, strap); }
         }
+        if (l.Glasses && view != HeadView.Back)
+        {
+            uint rim = Luma(skin) < 0.35 ? Hex("#C9CDDC") : Hex("#24202E");
+            if (view == HeadView.Side) { c.Rect(7, 12, 3, 1, rim); c.Frame(10, 11, 5, 4, rim); }
+            else { c.Frame(4 + look, 11, 4, 4, rim); c.Frame(10 + look, 11, 4, 4, rim); c.Rect(8 + look, 12, 2, 1, rim); }
+        }
         if (band != 0 && l.Cut is not (HairCut.SideSweep or HairCut.Messy or HairCut.Curtains))
         {
             int y = 9;
@@ -76,6 +82,8 @@ public static class PixelHead
             c.Rect(pupil, 12, 1, 2, Ink);
         }
         c.Rect(8 + o, 14, 2, 1, dark);
+        // Visual run V7: a man whose hair has turned has lines under his eyes, as on his card.
+        if (l.Gray > 0.25) { c.Rect(5 + o, 14, 2, 1, Mix(skin, dark, 0.6)); c.Rect(11 + o, 14, 2, 1, Mix(skin, dark, 0.8)); }
         uint lip = Mix(Mul(skin, 0.52), Hex("#6A1E28"), 0.25), beard = Mix(hair, skin, 0.08);
         switch (l.Beard)
         {

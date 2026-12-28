@@ -231,7 +231,7 @@
                 <TextBlock Text="MATCH VIEW" Classes="cap"/>
                 <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,2,0,6">
                   <RadioButton x:Name="DiscChoice" GroupName="MatchPicture" IsChecked="{Binding DiscView, Mode=OneWay}" Command="{Binding ChoosePictureCommand}" CommandParameter="discs" Content="Discs"/>
-                  <RadioButton x:Name="PixelChoice" GroupName="MatchPicture" IsChecked="{Binding PixelView, Mode=OneWay}" Command="{Binding ChoosePictureCommand}" CommandParameter="pixel" Content="Pixel (preview)"/>
+                  <RadioButton x:Name="PixelChoice" GroupName="MatchPicture" IsChecked="{Binding PixelView, Mode=OneWay}" Command="{Binding ChoosePictureCommand}" CommandParameter="pixel" Content="Pixel (preview)" ToolTip.Tip="A light round a man: four field goals or more in a row. It shows what he has done; it doesn't change his next shot."/>
                 </StackPanel>
                 <ItemsControl x:Name="FilterList" ItemsSource="{Binding Filters}" Width="300">
                   <ItemsControl.ItemTemplate>
@@ -288,7 +288,7 @@
         <!-- Visual run V1: the same frame in pixels, when chosen (Filters, or Settings). -->
         <c:PixelCourt x:Name="PixelMatch" IsVisible="{Binding PixelView}" Frame="{Binding MatchFrame}" Dress="{Binding FloorDress}" Markings="{Binding Markings}"
                       HomeKit="{Binding HomeKit}" HomeTrim="{Binding HomeKitTrim}" AwayKit="{Binding AwayKit}" AwayTrim="{Binding AwayKitTrim}"
-                      Numbers="{Binding Numbers}" Marks="{Binding Marks}" Energy="{Binding CourtEnergy}" Shots="{Binding CourtShots}" Pace="{Binding PixelPace}" Whole="{Binding PixelWhole}" On="{Binding PixelDay}" Night="{Binding PixelNight}"/>
+                      Numbers="{Binding Numbers}" Marks="{Binding Marks}" Energy="{Binding CourtEnergy}" Shots="{Binding CourtShots}" Pace="{Binding PixelPace}" Whole="{Binding PixelWhole}" On="{Binding PixelDay}" Night="{Binding PixelNight}" People="{Binding PixelPeople}"/>
         <Button x:Name="PixelCamera" Classes="edge" CornerRadius="6" IsVisible="{Binding PixelView}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,10,10" Content="{Binding PixelCameraLabel}" Command="{Binding TogglePixelCameraCommand}" ToolTip.Tip="Change between the camera that follows the ball and the whole court"/>
         <!-- Run 542: a folded panel leaves its tab in the stands, clear of the floor. -->
         <LayoutTransformControl x:Name="RailTab" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="{Binding RailFolded}">

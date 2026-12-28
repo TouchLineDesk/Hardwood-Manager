@@ -79,6 +79,29 @@
           </StackPanel>
         </Border>
         <StackPanel Spacing="12">
+          <!-- Visual run V7: you on the sideline of the pixel match. -->
+          <Border x:Name="LookPanel" Classes="recruitCard" Padding="12">
+            <StackPanel Spacing="8">
+              <TextBlock Text="YOUR LOOK ON THE SIDELINE" Classes="drawnHead" ToolTip.Tip="The coach in front of your bench in the pixel match. A picture only: it changes nothing in the game."/>
+              <Grid ColumnDefinitions="Auto,*">
+                <Border CornerRadius="6" ClipToBounds="True" BorderBrush="{Binding Ring}" BorderThickness="1" VerticalAlignment="Top" Margin="0,0,12,0"><c:CoachPreview x:Name="LookPicture" Look="{Binding Look}" Club="{Binding LookClub}" Trim="{Binding LookTrim}"/></Border>
+                <ItemsControl Grid.Column="1" x:Name="LookRowsList" ItemsSource="{Binding LookRows}">
+                  <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:LookRow">
+                    <StackPanel Margin="0,0,0,4">
+                      <TextBlock Text="{Binding Label}" Classes="muted" FontSize="10"/>
+                      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                        <Button Content="‹" Command="{Binding Back}" Padding="8,1" FontSize="13" ToolTip.Tip="{Binding BackTip}" AutomationProperties.Name="{Binding BackTip}"/>
+                        <Border Grid.Column="1" Width="12" Height="12" CornerRadius="3" Background="{Binding Swatch}" BorderBrush="#5A6272" BorderThickness="1" Margin="8,0,0,0" IsVisible="{Binding HasSwatch}" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Value}" FontSize="12" FontWeight="Bold" Margin="8,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                        <Button Grid.Column="3" Content="›" Command="{Binding Next}" Padding="8,1" FontSize="13" ToolTip.Tip="{Binding NextTip}" AutomationProperties.Name="{Binding NextTip}"/>
+                      </Grid>
+                    </StackPanel>
+                  </DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+              <Button x:Name="ForgetLookButton" Content="Back to the first look" Command="{Binding ForgetLookCommand}" IsVisible="{Binding LookChosen}" HorizontalAlignment="Left" FontSize="11"/>
+            </StackPanel>
+          </Border>
           <Border x:Name="GrowthPanel" Classes="recruitCard" BorderBrush="#5A4520" Padding="12">
             <StackPanel Spacing="8">
               <TextBlock Text="{Binding GrowthTitle}" Classes="drawnHead" Foreground="#F0C56A"/>

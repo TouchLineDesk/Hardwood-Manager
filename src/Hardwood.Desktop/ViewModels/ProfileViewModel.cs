@@ -17,7 +17,7 @@ public sealed class ProfileAttrRow
 /// Run 278 (Danny's Dec 1 note `-coach-profile`): "not sure why rival coaches and your coaching career is in the board tab.
 /// should be a separate profile tab for the user coach with this and any other personal record keeping data." The Profile
 /// page is you: who you are, your reputation, your coaching attributes, the jobs you've held, your honours, your college
-/// career book and coaching tree, and the rival coaches you face. It reads only; nothing here writes the save.
+/// career book and coaching tree, and the rival coaches you face. It reads only, your look on the sideline apart (visual run V7).
 /// </summary>
 public sealed partial class ProfileViewModel : PageViewModel
 {

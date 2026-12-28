@@ -45,6 +45,10 @@ public sealed class PixelCourt : Control
     public IReadOnlyList<CourtShot>? Shots { get => GetValue(ShotsProperty); set => SetValue(ShotsProperty, value); }
     public double Pace { get => GetValue(PaceProperty); set => SetValue(PaceProperty, value); }
 
+    /// <summary>Visual run V7: who is captain, hot, hurt, and has been on.</summary>
+    public static readonly StyledProperty<CourtPeople?> PeopleProperty = AvaloniaProperty.Register<PixelCourt, CourtPeople?>(nameof(People));
+    public CourtPeople? People { get => GetValue(PeopleProperty); set => SetValue(PeopleProperty, value); }
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -59,7 +63,7 @@ public sealed class PixelCourt : Control
 
     static PixelCourt()
     {
-        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty, EnergyProperty, ShotsProperty);
+        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty, EnergyProperty, ShotsProperty, PeopleProperty);
         ClipToBoundsProperty.OverrideDefaultValue<PixelCourt>(true);
     }
 
@@ -86,7 +90,7 @@ public sealed class PixelCourt : Control
             var match = Ready();
             double dpi = Dpi();
             var size = new PixelSize(Math.Max(1, (int)Math.Round(Bounds.Width * dpi)), Math.Max(1, (int)Math.Round(Bounds.Height * dpi)));
-            var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace;
+            var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace; match.People = People ?? CourtPeople.None;
             (marks.Show, marks.Energy, marks.Shots, marks.Letters, marks.HolderOnly) = (Marks, Energy, Shots, PixelMarks.LettersFor(scale, dpi), scale / dpi < NamesFrom);
             var pic = match.Draw(f);
             if (_bmp == null || _bmp.PixelSize != size) { _bmp?.Dispose(); _bmp = new WriteableBitmap(size, new Vector(96 * dpi, 96 * dpi), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque); }
