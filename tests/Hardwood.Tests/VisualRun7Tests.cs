@@ -147,8 +147,10 @@ public class VisualRun7Tests
     public void After_the_last_horn_a_hurt_man_is_helped_off_and_not_before()
     {
         var m = Match(); Choreography? last = null; MovementProbe.Play(3, c => { if (c.HornAt != null) last = c; }); var end = last!; double horn = end.HornAt!.Value; var pics = new List<PixelCanvas>();
-        m.People = new CourtPeople { Hurt = new Dictionary<Player, Knock> { [end.Players[1]] = Knock.Leg, [end.Players[7]] = Knock.Arm } };
+        m.People = new CourtPeople { End = end.Input.Events[^1], Hurt = new Dictionary<Player, Knock> { [end.Players[1]] = Knock.Leg, [end.Players[7]] = Knock.Arm } };
         for (double t = 0; t < horn; t += 0.1) { m.Draw(end.Sample(t)); Assert.True(m.Helping == 0 && !m.Poses[1].Limps); }
+        // Another period's horn isn't the last (the rest of the game was simulated from there).
+        var now = m.People; m.People = now with { End = end.Input.Events[^1] with { Period = 9 } }; m.Draw(end.Sample(horn + 0.5)); Assert.Equal(0, m.Helping); m.People = now;
         int over = 0; for (double t = horn, n = 0; t < horn + 6; t += 1 / 30.0, n++) { m.Draw(end.Sample(Math.Min(t, end.Length)) with { Time = t }); if (t > horn) { Assert.Equal(2, m.Helping); Assert.True(m.Poses[1].Limps || m.Acts[1] is not (Act.Idle or Act.Hips or Act.Rest)); if (m.Poses[1].Over != 0) over++; } if ((int)n % 15 == 0) pics.Add(Cut(m.Frame, m.Feet[1].X, m.Feet[1].Y - 16, 90, 60)); }
         Sheet("hurt", pics, 6, 3); Assert.True(over > 30, $"{over}");
         Assert.Equal((Knock.Leg, Knock.Arm, Knock.Other, Knock.Leg), (CourtPeople.Of("High ankle sprain"), CourtPeople.Of("Broken hand"), CourtPeople.Of("Concussion"), CourtPeople.Of("Stress fracture (foot)")));
@@ -160,11 +162,11 @@ public class VisualRun7Tests
         var l = RealWorldData.NewWorld(2026, 2026).League; var (h, a) = (l.Teams[0], l.Teams[1]); PixelBench B() => new(Match().Arena, PixelKit.Of(0xFF007A33, 0xFFBA9653), PixelKit.Of(0xFFF2F4F8, 0xFF00538C), p => PlayerLook.Of(p, Day), p => p.Id % 55);
         Choreography? any = null; MovementProbe.Play(3, c => any ??= c); var five = h.Roster.Take(5).ToList(); var other = a.Roster.Take(5).ToList();
         var script = PossessionChoreographer.Build(any!.Input with { Home = five, Away = other, Start = null, Events = Array.Empty<PlayEvent>(), RoleOf = null, EnergyOf = p => p.Id % 2 == 0 ? 0.6 : 1, Dressed = h.Roster.Concat(a.Roster).ToList(), HomeDressed = h.Roster.ToHashSet() });
-        var f = script.Sample(0.1); var been = h.Roster.Take(9).ToHashSet(); var b = B(); var c = new PixelCanvas(PixelArena.W, PixelArena.H); var none = new double[2];
-        c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f, CourtPeople.None, been, none, false, 10); Assert.Equal(0, b.Leaping); Assert.Equal(0, b.Slumped); Assert.True(b.WarmTops > 5 && b.Towels > 0); var pics = new List<PixelCanvas> { Cut(c, PixelArena.W / 2, 110, 620, 70) };
-        b.Leap(true, 10); c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f, CourtPeople.None, been, none, false, 10.6); Assert.InRange(b.Leaping, 4, 8); pics.Add(Cut(c, PixelArena.W / 2, 110, 620, 70));
-        c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f with { HomeScore = 40, AwayScore = 64 }, CourtPeople.None, been, none, false, 14); Assert.Equal(0, b.Leaping); Assert.True(b.Slumped >= 4); pics.Add(Cut(c, PixelArena.W / 2, 110, 620, 70));
-        c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f, new CourtPeople { Hurt = h.Roster.Skip(5).Take(3).ToDictionary(p => p, _ => Knock.Leg) }, been, none, true, 15); Assert.Equal(b.Seated.Count(p => h.Roster.Skip(5).Take(3).Contains(p)), b.Iced); Assert.True(b.Iced > 0); pics.Add(Cut(c, PixelArena.W / 2, 110, 620, 70));
+        var f = script.Sample(0.1); var been = h.Roster.Take(9).ToHashSet(); var b = B(); var c = new PixelCanvas(PixelArena.W, PixelArena.H); var none = new double[2]; var off = h.Roster.Skip(5).Take(2).ToDictionary(p => p, _ => script.Input.Index - 3);
+        c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f, CourtPeople.None, been, off, none, false, 10); Assert.Equal(0, b.Leaping); Assert.Equal(0, b.Slumped); Assert.True(b.WarmTops > 5 && b.Towels == 2); var pics = new List<PixelCanvas> { Cut(c, PixelArena.W / 2, 110, 620, 70) };
+        b.Leap(true, 10); c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f, CourtPeople.None, been, off, none, false, 10.6); Assert.InRange(b.Leaping, 4, 8); pics.Add(Cut(c, PixelArena.W / 2, 110, 620, 70));
+        c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f with { HomeScore = 40, AwayScore = 64 }, CourtPeople.None, been, off, none, false, 14); Assert.Equal(0, b.Leaping); Assert.True(b.Slumped >= 4); pics.Add(Cut(c, PixelArena.W / 2, 110, 620, 70));
+        c.Rect(0, 0, c.W, c.H, 0xFF6A5A48); b.Draw(c, f, new CourtPeople { Hurt = h.Roster.Skip(5).Take(3).ToDictionary(p => p, _ => Knock.Leg) }, been, off, none, true, 15); Assert.Equal(b.Seated.Count(p => h.Roster.Skip(5).Take(3).Contains(p)), b.Iced); Assert.True(b.Iced > 0); pics.Add(Cut(c, PixelArena.W / 2, 110, 620, 70));
         Sheet("bench", pics, 1, 2);
     }
 
@@ -247,6 +249,58 @@ public class VisualRun7Tests
             _out.WriteLine($"towel {towel}, top {strip}, {shots} pictures"); Assert.True(towel && strip); Assert.Null(PixelCourt.LastRenderError);
         }
         finally { window?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
+    }
+
+    private void OnPage(GameSession s, GameSimulator.LiveGame live, List<GameResult> played, Action<LiveGameViewModel, Func<PixelMatch>> body)
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath; MainWindow? window = null; PixelCourt.ForgetError();
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, StudioShow = false, PixelMatch = true });
+        try
+        {
+            var vm = new MainViewModel(); var w = window = new MainWindow { DataContext = vm, Width = 1280, Height = 800 }; w.Show(); vm.AttachSession(s); var page = new LiveGameViewModel(vm, live, played) { PauseAtBreaks = false }; vm.InLiveGame = true; vm.CurrentPage = page;
+            body(page, () => { for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } w.CaptureRenderedFrame()?.Dispose(); return w.GetVisualDescendants().OfType<PixelCourt>().First(c => c.Name == "PixelMatch").Match!; }); Assert.Null(PixelCourt.LastRenderError);
+        }
+        finally { window?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
+    }
+
+    /// <summary>The review: a trip that has just finished was in the box and on the screen, and its makes were counted twice; a sub made at a timeout walked on without his top.</summary>
+    [AvaloniaFact]
+    public void Each_make_counts_once_and_a_sub_at_your_timeout_wears_his_top()
+    {
+        var l = RealWorldData.NewWorld(2026, 2026); var s = GameSession.NewGame(2026, l.League.Teams.First(t => t.Abbreviation == "BOS").Id, null); while (!s.MyGames().Any(g => g.Date == s.Today && !g.Played && g.Home)) s.AdvanceDay(); var (live, played) = s.BeginLiveDay();
+        OnPage(s, live!, played, (page, draw) =>
+        {
+            void Check(string when)
+            {
+                var m = draw(); var f = page.MatchFrame!;
+                for (int i = 0; i < 10; i++)
+                {
+                    int row = 0; bool on = true; var trip = f.Script!.Moments.Select(x => x.E).ToHashSet(ReferenceEqualityComparer.Instance);
+                    foreach (var e in live!.Result.Plays) if (e.Kind == PlayKind.Shot && e.Actor == f.Who[i]) { if (trip.Contains(e)) on = f.Script.Moments.First(x => ReferenceEquals(x.E, e)).T <= f.Time; if (on) row = e.Made ? row + 1 : 0; }
+                    Assert.True(row == m.Rows[i], $"{when}: {f.Who[i].LastName} {m.Rows[i]}, not {row}");
+                }
+            }
+            for (int i = 0; i < 40; i++) { page.StepOne(); Check($"step {i}"); }
+            for (int i = 0; i < 60; i++) { page.Play(0.4); Check($"play {i}"); }
+            // A man who hasn't been on, sent in at your timeout.
+            var m0 = draw(); var fresh = s.HumanTeam.Roster.First(p => m0.Benches.Seated.Contains(p) && !m0.People.Played.Contains(p)); var five = live!.HomeOnCourt.ToList(); five[4] = fresh;
+            live.RequestLineup(s.HumanTeam, five); live.RequestTimeout(s.HumanTeam); bool top = false, strip = false;
+            for (int i = 0; i < 200 && !page.InTimeout; i++) page.StepOne();
+            Assert.True(page.InTimeout); int at = Array.IndexOf(page.MatchFrame!.Who, fresh); Assert.True(at >= 0); top = draw().Poses[at].Jacket == 1;
+            for (int i = 0; i < 20 && !strip; i++) { page.Play(0.05); var m = draw(); at = Array.IndexOf(page.MatchFrame!.Who, fresh); strip = m.Stripping > 0 && at >= 0 && m.Poses[at].Jacket > 0; }
+            _out.WriteLine($"in the timeout's picture: {top}; pulled off as he came on: {strip}"); Assert.True(top && strip);
+        });
+    }
+
+    [AvaloniaFact]
+    public void A_national_side_s_coach_has_your_look_too()
+    {
+        var (s, nation) = Run327TournamentLiveTests.HeldAtTheOpener(null); s.Coach.Look = new CoachLook { Skin = 6, Cut = HairCut.Bald, Wear = CoachWear.Polo, Colour = 2 }; var live = s.BeginTournamentGame()!;
+        OnPage(s, live, new(), (page, draw) =>
+        {
+            draw(); var night = page.PixelNight!; bool home = live.Result.Home.Team.Abbreviation == nation.Code;
+            Assert.Equal(s.Coach.Look, home ? night.HomeCoachLook : night.AwayCoachLook); Assert.Null(home ? night.AwayCoachLook : night.HomeCoachLook);
+        });
     }
     private readonly HashSet<string> taken = new();
 }

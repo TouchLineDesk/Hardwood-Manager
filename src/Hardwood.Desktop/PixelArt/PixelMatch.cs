@@ -94,7 +94,7 @@ public sealed partial class PixelMatch
         foreach (var p in _photographers) p.Draw(to, 0, 0, 0, 0, RealClock);
         foreach (var sign in a.Signs) if (sign.Up(_joy[sign.Home ? 0 : 1], RealClock, a.Signs.Count / 2)) sign.Draw(to, _joy[sign.Home ? 0 : 1], RealClock);
         _side.Far(to, f, _joy, _gloom, RealClock - _shoutAt < 2.2 ? _shout : "", RealClock);
-        _benches.Draw(to, f, People, _been, _joy, Over(f), RealClock); Table(to);
+        _benches.Draw(to, f, People, _been, _lastOn, _joy, Over(f), RealClock); Table(to);
         _side.Coaches(to, f, _joy, _gloom, RealClock);
 
         // ---- everybody on the floor

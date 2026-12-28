@@ -13,7 +13,7 @@ public sealed partial class PixelMatch
     public const double StripFrom = 0.15, StripTo = 0.75, TossFor = 0.4;
 
     private readonly PixelBench _benches; public PixelBench Benches => _benches;
-    private CourtPeople _people = CourtPeople.None; private readonly HashSet<Player> _been = new(); private readonly HashSet<Player> _strips = new(); private Player[] _five = Array.Empty<Player>();
+    private CourtPeople _people = CourtPeople.None; private readonly HashSet<Player> _been = new(); private readonly HashSet<Player> _strips = new(); private readonly HashSet<Player> _tops = new(); private readonly Dictionary<Player, int> _lastOn = new(), _tossTo = new(); private (Player[] Five, int Index)? _trip;
     private (int Slot, double X, double Y, double High)? _slam;
     private (bool Out, double X, double Y, double Vx, double Vy, int Slot, bool Home, bool There)[] _help = new (bool, double, double, double, double, int, bool, bool)[2]; private readonly PixelGait[] _helpGait = { new(), new() };
 
@@ -25,17 +25,20 @@ public sealed partial class PixelMatch
     /// <summary>A new trip: who was on the floor in the last one has been on; a sub who hasn't comes to the table in his top.</summary>
     private void NewTrip(ChoreoFrame f)
     {
-        foreach (var p in _five) _been.Add(p); foreach (var p in People.Played) _been.Add(p);
-        _five = f.Who.ToArray(); _strips.Clear();
-        if (f.Script is { } s) foreach (var a in s.Actions) if (a.Tag == "sub" && a.Slot >= 0 && !_been.Contains(f.Who[a.Slot])) _strips.Add(f.Who[a.Slot]);
+        if (_trip is { } last) foreach (var p in last.Five) { _been.Add(p); _lastOn[p] = last.Index; }
+        foreach (var p in People.Played) _been.Add(p);
+        // (A picture with no play in it, before the tip or at your timeout, puts nobody on: a man in it who is only about to come on has his top.)
+        bool still = f.Script is not { Input.Events.Count: > 0 }; _trip = still ? null : (f.Who.ToArray(), f.Script!.Input.Index); _strips.Clear(); _tops.Clear();
+        if (still && _been.Count > 0) foreach (var p in f.Who) if (!_been.Contains(p)) _tops.Add(p);
+        if (f.Script is { } s) foreach (var a in s.Actions) if (a.Tag == "sub" && a.Slot >= 0 && f.Who[a.Slot] is var on && !_been.Contains(on)) { _strips.Add(on); _tossTo[on] = _benches.SeatOf(on, a.Slot < 5); }
         _help[0].Out = _help[1].Out = false;
     }
 
     /// <summary>How a man gets his breath back at a stoppage.</summary>
     private static Act Breath(ChoreoFrame f, int i) => (f.Script?.Input.EnergyOf?.Invoke(f.Who[i]) ?? 1) switch { < WornBelow => Act.Rest, < TiredBelow => Act.Hips, _ => Act.Idle };
 
-    /// <summary>The game is over and the picture has got to its last horn.</summary>
-    private bool Over(ChoreoFrame f) => People.Hurt.Count > 0 && f.Script?.HornAt is { } horn && f.Time >= horn;
+    /// <summary>The game is over and the picture has got to its last horn (not an earlier period's, when the rest was simulated from there).</summary>
+    private bool Over(ChoreoFrame f) => People.Hurt.Count > 0 && f.Script is { HornAt: { } horn } s && f.Time >= horn && People.End is { } end && s.Input.Events.Any(e => ReferenceEquals(e, end));
 
     /// <summary>Where a dunker's hands are, from his feet as he is drawn: on the ball until it is through, on the rim while he hangs, then his own again.</summary>
     private (double X, double Y)? AtTheRim(ChoreoFrame f, int i, PixelBeats.Beat b, (double X, double Y)? held, double air)
@@ -53,10 +56,11 @@ public sealed partial class PixelMatch
         for (int i = 0; i < 10; i++)
         {
             var who = f.Who[i]; int row = People.Row.GetValueOrDefault(who);
-            if (f.Script is { } s) foreach (var (t, e) in s.Moments) if (t <= f.Time && e.Kind == Hardwood.Core.Engine.PlayKind.Shot && e.Actor == who) row = CourtPeople.Next(row, e.Made);
+            if (f.Script is { } s) foreach (var (t, e) in s.Moments) if (t <= f.Time && e.Kind == Hardwood.Core.Engine.PlayKind.Shot && e.Actor == who && !People.Counted.Contains(e)) row = CourtPeople.Next(row, e.Made);
             Rows[i] = row;
             // A light that breathes, stronger from six.
             double breath = 0.5 + 0.5 * Math.Sin(RealClock * 5 + i); men[i].Art.Glow = row < CourtPeople.HotFrom ? 0 : Mix(Hex(row >= CourtPeople.HotFrom + 2 ? "#FF4A14" : "#FF7A1E"), Hex("#FFC93A"), breath * (row >= CourtPeople.HotFrom + 2 ? 0.9 : 0.55));
+            if (_tops.Contains(who)) poses[i] = poses[i] with { Jacket = 1 };
             if (_strips.Contains(who) && f.Time < StripTo) poses[i] = poses[i] with { Jacket = 1 - Math.Clamp((f.Time - StripFrom) / (StripTo - StripFrom), 0, 0.999) };
             Knock knock = default; bool hurt = over && People.Hurt.TryGetValue(who, out knock) || People.Carrying.TryGetValue(who, out knock);
             if (!hurt || poses[i].Act is not (Act.Idle or Act.Rest or Act.Hips)) continue;
@@ -98,7 +102,7 @@ public sealed partial class PixelMatch
         for (int i = 0; i < 10; i++)
         {
             if (!_strips.Contains(f.Who[i])) continue;
-            var from = f.Script?.PositionOf(i, StripTo) ?? f.Players[i]; double x0 = PixelArena.Sx(from.X), y0 = PixelArena.Sy(from.Y) - 34, x1 = PixelSideline.SeatX(i < 5, 1 + i % 5), y1 = PixelSideline.BenchY - 12;
+            var from = f.Script?.PositionOf(i, StripTo) ?? f.Players[i]; double x0 = PixelArena.Sx(from.X), y0 = PixelArena.Sy(from.Y) - 34, x1 = _tossTo[f.Who[i]], y1 = PixelSideline.BenchY - 12;
             int x = R(x0 + (x1 - x0) * u), y = R(y0 + (y1 - y0) * u - Math.Sin(Math.PI * u) * 12); uint top = (i < 5 ? _home : _away).WarmUp;
             c.Rect(x - 5, y - 3, 11, 7, PixelHead.Ink); c.Rect(x - 4, y - 2, 9, 5, top); c.Rect(x - 4 + (int)(u * 14) % 6, y - 2, 2, 5, Shade(top));
         }

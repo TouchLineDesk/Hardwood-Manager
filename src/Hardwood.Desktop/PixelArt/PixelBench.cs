@@ -13,8 +13,8 @@ public sealed class PixelBench
 {
     /// <summary>Points behind from which some of a bench sit slumped, and most of it.</summary>
     public const int Down = 12, FarDown = 20;
-    /// <summary>Energy below which a man on the bench still has his towel: they get their breath back in a few minutes.</summary>
-    public const double Blowing = 0.98;
+    /// <summary>Trips a man keeps his towel for after he has come off: about three minutes of play.</summary>
+    public const int TowelFor = 14;
     /// <summary>How long they are up for a dunk (the watcher's seconds).</summary>
     public const double LeapFor = 1.7;
 
@@ -32,25 +32,24 @@ public sealed class PixelBench
     /// <summary>Which seat he sits in, along the picture; the middle of his bench when he has none.</summary>
     public int SeatOf(Player p, bool home) { foreach (var m in _men) if (m.Who == p) return m.Seat.X; return PixelSideline.SeatX(home, 5); }
 
-    public void Draw(PixelCanvas c, ChoreoFrame f, CourtPeople people, IReadOnlySet<Player> been, double[] joy, bool over, double clock)
+    public void Draw(PixelCanvas c, ChoreoFrame f, CourtPeople people, IReadOnlySet<Player> been, IReadOnlyDictionary<Player, int> off, double[] joy, bool over, double clock)
     {
         Leaping = Slumped = WarmTops = Iced = Towels = 0;
         if (f.Script?.Input is { Dressed: { } all, HomeDressed: { } ours } input)
         {
-            var off = f.Exits.Select(x => x.Who).ToHashSet();
-            string key = $"{over}|{string.Join(",", f.Who.Select(p => p.Id))}|{string.Join(",", off.Select(p => p.Id))}|{been.Count}";
+            var going = f.Exits.Select(x => x.Who).ToHashSet();
+            string key = $"{over}|{string.Join(",", f.Who.Select(p => p.Id))}|{string.Join(",", going.Select(p => p.Id))}|{been.Count}|{input.Index}";
             if (key != _key)
             {
                 _key = key; _men.Clear(); int y = PixelSideline.BenchY;
                 foreach (bool home in new[] { false, true })
                 {
                     var kit = home ? _home : _away; uint chair = Shade(home ? _arena.House.Paint : _away.Trim);
-                    var men = all.Where(p => ours.Contains(p) == home && Array.IndexOf(f.Who, p) < 0 && !off.Contains(p)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(8).ToList();
+                    var men = all.Where(p => ours.Contains(p) == home && Array.IndexOf(f.Who, p) < 0 && !going.Contains(p)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(8).ToList();
                     for (int i = 0; i < men.Count; i++)
                     {
                         var p = men[i]; bool fresh = !been.Contains(p), ice = over && people.Hurt.ContainsKey(p);
-                        // (Still blowing: he came off not long ago.)
-                        bool towel = !fresh && !ice && input.EnergyOf?.Invoke(p) < Blowing;
+                        bool towel = !fresh && !ice && off.TryGetValue(p, out int at) && input.Index - at <= TowelFor;
                         var seat = new PixelFan(PixelSideline.SeatX(home, i + 2), y, _look(p), kit, fresh ? -1 : _number(p), chair, p.Id) { Jacket = fresh ? kit.WarmUp : 0, Gear = ice ? FanGear.Ice : towel ? FanGear.Towel : FanGear.None };
                         if (!_standing.TryGetValue(p, out var up)) _standing[p] = up = new PixelMan(_look(p), kit, _number(p));
                         _men.Add((p, home, seat, up));

@@ -123,7 +123,8 @@ public sealed record ArenaNight
         return (Math.Round(Math.Clamp(x, 0.01, 0.18), 3), why);
     }
 
-    private static Jobs.CoachLook? Mine(GameSession s, Team t) => ReferenceEquals(t, s.LiveNational != null ? s.NationalSide : s.Employed ? s.HumanTeam : null) ? Jobs.CoachLook.Of(s.Coach, s.Today) : null;
+    /// <summary>Your look, when this is the side you coach tonight (a national game's sides are made for the game, so yours is known by its code).</summary>
+    private static Jobs.CoachLook? Mine(GameSession s, Team t) => (s.LiveNational != null ? s.NationalJobState.Code is { } code && t.Abbreviation == code : s.Employed && ReferenceEquals(t, s.HumanTeam)) ? Jobs.CoachLook.Of(s.Coach, s.Today) : null;
 
     public static ArenaNight For(GameSession s, Team home, Team away, CollegeGame? game, ArenaDress dress)
     {

@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>Visual run V1: which picture of the match is up, the discs (as always, unless he chose otherwise) or the pixel people, and whether the pixel camera follows the ball. Kept in the app's settings, never in a
-/// save. The two draw the same frame, so changing over in the middle of a play changes nothing else.</summary>
+/// save. The two draw the same frame, so changing over in the middle of a play changes nothing else (but the benches are on the other side of the floor, so a huddle or a sub already on his way finishes where he was going).</summary>
 public sealed partial class LiveGameViewModel
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight), nameof(PixelPeople))] private bool _pixelView = AppSettings.Current.PixelMatch;
@@ -30,8 +30,8 @@ public sealed partial class LiveGameViewModel
     private void ReadPeople()
     {
         var r = _live.Result; var was = _pixelPeople;
-        _pixelPeople = Hardwood.Core.Presentation.CourtPeople.Read(HomeTeam, AwayTeam, r.Plays.Take(_playsShown), r.Home.Lines.Concat(r.Away.Lines), r.Injuries, Session.Today);
-        if (_peopleAtEnd && was != null) _pixelPeople = was with { Hurt = _pixelPeople.Hurt };   // (the box is a trip ahead by then)
+        _pixelPeople = Hardwood.Core.Presentation.CourtPeople.Read(HomeTeam, AwayTeam, r.Plays.Take(_playsShown).ToList(), r.Home.Lines.Concat(r.Away.Lines), r.Injuries, Session.Today, _live.Complete && r.Plays.Count > 0 ? r.Plays[^1] : null);
+        if (_peopleAtEnd && was != null) _pixelPeople = was with { Hurt = _pixelPeople.Hurt, End = _pixelPeople.End };   // (the box is a trip ahead by then)
         OnPropertyChanged(nameof(PixelPeople));
     }
 
