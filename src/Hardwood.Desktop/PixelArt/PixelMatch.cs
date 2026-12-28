@@ -91,6 +91,7 @@ public sealed partial class PixelMatch
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
         Crowd.Draw(to, false, _joy, _gloom, RealClock);
+        a.Hall.Screen(to, f.HomeScore, f.AwayScore, f.Clock, RealClock - _shoutAt < 2.2 ? _shout : "", RealClock);
         PixelNight.Lights(to, a.House.Night?.Theme, RealClock);
         foreach (var flag in a.Flags) flag.Draw(to, _joy[flag.Home ? 0 : 1], RealClock);
         Crowd.Banner(to, RealClock);
