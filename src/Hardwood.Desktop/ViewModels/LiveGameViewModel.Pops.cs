@@ -60,8 +60,9 @@ public sealed partial class LiveGameViewModel
             catch (Exception) { /* no dispatcher (a core test): the frames or the next possession clear it */ }
         if (p.Kind is BugPopKind.Run or BugPopKind.Milestone)
         {
-            var (otherFill, _, _, _) = GameNightViewModel.Colours(p.Home ? AwayTeam : HomeTeam);
-            WipeA = fill; WipeB = otherFill;
+            // H912 (run 564): two clubs in one colour still wipe in two; the pop-up keeps the club's own, as the score bug beside it does.
+            IBrush home = GameNightViewModel.Colours(HomeTeam).Fill, away = GameNightViewModel.Colours(AwayTeam, HomeTeam).Fill;
+            (WipeA, WipeB) = p.Home ? (home, away) : (away, home);
             WipeTick++;
         }
     }

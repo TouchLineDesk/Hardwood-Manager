@@ -77,7 +77,8 @@ public class Run332PolishTests
         // Run 445 (K53): with the rosters abroad moved, another of the plan's starters can be missing on a game day too, so the
         // note may name both; Wembanyama is named first (he was put first).
         Assert.Contains(games, g => g.Body.Contains("Your rotation wasn't used: Victor Wembanyama"));
-        Assert.Contains(games, g => g.Body.Contains("None of your captains played."));
+        // H906 (run 564): the captain left out is named, once.
+        Assert.Single(games, g => g.Body.Contains("Victor Wembanyama is a captain but isn't in the twelve"));
     }
 
     [Fact]

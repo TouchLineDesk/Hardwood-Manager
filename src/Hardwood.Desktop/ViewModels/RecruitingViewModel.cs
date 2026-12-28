@@ -347,7 +347,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         }
         if (mine.r.Offered && st.Place == 1)
         {
-            Headline = $"{mine.p.Name} leans your way: {(mine.by is { } b ? $"hold him to {b:MMM d}" : "hold him to signing day")}.";
+            Headline = $"{mine.p.Name} leans your way; he {when}.";   // H914 (run 564): "hold him to Mar 8" read like a deadline, and moved every week
             HeadlineBrush = SquadHeaderModel.SoftGreen;
         }
         else

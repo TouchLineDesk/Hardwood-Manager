@@ -178,18 +178,19 @@ public sealed partial class GameSession
         {
             _liveNational = f;
             _clubByAssistant = ClubGameToday;
-            if (PlanNote(f.Home == NationalJobState.Code ? ht : at) is { Length: > 0 } note) // H383: say so before tip-off
+            if (PlanNote(f.Home == NationalJobState.Code ? ht : at, f.Day) is { Length: > 0 } note) // H383: say so before tip-off
                 Post($"{NationalJobState.Name}: today's twelve", note.TrimEnd(), "World");
             return _sim.StartLive(ht, at, WindowRules, seed, tiredOn: Today);   // S3 part 3 (run 506): club legs carry in and out
         }
         var r = _sim.Simulate(ht, at, WindowRules, seed, keepLog: true, tiredOn: Today);   // S3 part 3 (run 506)
-        RecordNational(f, r, live: false, PlanNote(f.Home == NationalJobState.Code ? ht : at));
+        RecordNational(f, r, live: false, PlanNote(f.Home == NationalJobState.Code ? ht : at, f.Day));
         return null;
     }
 
     /// <summary>H383 (run 332): what of your saved plan today's twelve couldn't use ("" when it all held): a rotation whose
-    /// starters aren't all here is left to the engine, and a captain who isn't here doesn't lead.</summary>
-    private string PlanNote(Team side)
+    /// starters aren't all here is left to the engine, and a captain who isn't here doesn't lead.
+    /// H906 (run 564): the captain is named, and told once in a window or tournament (it came eight times in one World Cup).</summary>
+    private string PlanNote(Team side, DateOnly day)
     {
         if (NationalJobState.Setup is not { } setup) return "";
         var ids = side.Roster.Select(p => p.Id).ToHashSet();
@@ -202,9 +203,12 @@ public sealed partial class GameSession
             note = missing.Count > 0
                 ? $"Your rotation wasn't used: {string.Join(", ", missing)} {(missing.Count == 1 ? "wasn't" : "weren't")} in today's twelve, so the five were picked for you. "
                 : "Your rotation wasn't used (too few of its players were in today's twelve), so the five were picked for you. ";
-        int lost = setup.Captains.Count(c => !ids.Contains(c));
-        if (lost > 0 && setup.Captains.Count > 0)
-            note += lost == setup.Captains.Count ? "None of your captains played. " : $"{lost} of your captains didn't play. ";
+        var lost = setup.Captains.Where(c => !ids.Contains(c)).Select(AnyPlayer).OfType<Player>().Select(p => p.Name).ToList();
+        foreach (var name in lost)
+        {
+            string line = $"{name} is a captain but isn't in the twelve: name another on the Squad page.";
+            if (!Inbox.Any(m => m.Date > day.AddDays(-30) && m.Body.Contains(line, StringComparison.Ordinal))) note += line + " ";
+        }
         return note;
     }
 

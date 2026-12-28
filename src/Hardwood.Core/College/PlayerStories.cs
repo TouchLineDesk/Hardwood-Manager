@@ -125,6 +125,16 @@ public static class PlayerStories
                 + $"and in his senior season he's at {Line(st)}. The best of him came last.");
     }
 
+    /// <summary>H904 (run 564): two or more hometown heroes on one morning share one letter (Gonzaga's coach had four alike).</summary>
+    public static (string Title, string Body) Hometown(IReadOnlyList<(Player P, StatLine St)> men, Team t)
+    {
+        string names = string.Join(", ", men.SkipLast(1).Select(m => m.P.Name)) + $" and {men[^1].P.Name}";
+        string starts(StatLine st) => st.Gs >= MinGames ? $"{st.Gs} starts, " : "";
+        return ($"The hometown heroes: {(men.Count <= 3 ? names : $"{men.Count} of your players")}",
+            $"{names} grew up in {CollegeWorld.StateName(CollegeWorld.HomeState(t))} and stayed home to play for {t.FullName}. The home crowd loves them for it.\n\n"
+            + string.Join("\n", men.Select(m => $"{m.P.Name}: {starts(m.St)}{Line(m.St)}.")));
+    }
+
     /// <summary>The awards-night story: a three-star (or lower) recruit among the season's honours.</summary>
     public static (string Key, string Title, string Body)? Overlooked(Player p, Team t, PlayerOrigin? o, bool walkOn, List<string> honours)
     {

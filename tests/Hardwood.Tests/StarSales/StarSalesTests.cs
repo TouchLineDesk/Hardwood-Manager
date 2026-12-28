@@ -82,7 +82,7 @@ public class StarSalesTests
         var vets = s.Inbox.Where(m => m.Title.StartsWith("Bid for ") && m.Body.Contains("ends this summer")).Select(m => m.Title).ToHashSet();
         Assert.DoesNotContain(stars, m => vets.Contains(m.Title));
         // The eve's story lists the bids still waiting.
-        var eve = Assert.Single(s.Inbox, m => m.Title == "The window closes tomorrow");
+        var eve = Assert.Single(s.Inbox, m => m.Title == "The window closes on January 31");
         foreach (var b in s.IncomingBids.Where(b => b.Expires >= new DateOnly(s.Today.Year, 1, 31)))
             if (s.HumanTeam.Roster.FirstOrDefault(p => p.Id == b.PlayerId) is { } p) Assert.Contains(p.Name, eve.Body);
     }

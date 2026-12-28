@@ -142,7 +142,7 @@ public sealed partial class GameSession
             : "That was your last game: the medals and the federation's verdict come when the summer ends (Continue).";
         Post($"{job.Name} {(won ? "beat" : "lost to")} {TournamentOpponent(f, p)} {Math.Max(g.HomePts, g.AwayPts)}-{Math.Min(g.HomePts, g.AwayPts)}",
             $"{p.Title} · {TournamentWhere(f)}. " + (top != null ? $"{top.Player.Name} led {job.Name} with {top.Points} points. " : "")
-            + PlanNote(box.Team) + next, "World"); // review (run 332): a plan built on the window's twelve is reported here too
+            + PlanNote(box.Team, f.Day) + next, "World"); // review (run 332): a plan built on the window's twelve is reported here too
     }
 
     private CoachedPlay? _liveTournament;

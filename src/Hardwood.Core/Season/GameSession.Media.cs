@@ -287,16 +287,21 @@ public sealed partial class GameSession
 
     // ---- the locker room
 
-    private PendingDecision? NewLocker()
+    internal PendingDecision? NewLocker()
     {
-        var rot = HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).Take(10).ToList();
+        // H909 (run 564): only men who are here practise, scrimmage or miss the bus (26 of 54 moments starred a man out hurt).
+        var here = HumanTeam.Roster.Where(p => p.PlaysFor(HumanTeam, Today)).ToList();
+        var rot = here.OrderByDescending(p => p.CurrentAbility).Take(10).ToList();
         var options = new List<Func<PendingDecision?>>
         {
             () =>
             {
-                var hot = rot.Where(p => p.Hidden.Ego >= 14 || p.Hidden.Temperament <= 7).OrderByDescending(p => p.Hidden.Ego).Take(2).ToList();
-                if (hot.Count < 2) return null;
-                var (older, younger) = hot[0].Age(Today) >= hot[1].Age(Today) ? (hot[0], hot[1]) : (hot[1], hot[0]);
+                var hot = rot.Where(p => p.Hidden.Ego >= 14 || p.Hidden.Temperament <= 7).OrderByDescending(p => p.Hidden.Ego).ToList();
+                // The two biggest egos who haven't had this out twice already (Booker and Goodwin clashed seven times in four years).
+                var pair = (from i in Enumerable.Range(0, hot.Count) from j in Enumerable.Range(i + 1, hot.Count - i - 1)
+                            orderby i + j, i where LockerTimes("feud", hot[i], hot[j]) < SameMenTimes select (A: hot[i], B: hot[j])).FirstOrDefault();
+                if (pair.A == null) return null;
+                var (older, younger) = pair.A.Age(Today) >= pair.B.Age(Today) ? (pair.A, pair.B) : (pair.B, pair.A);
                 var d = Locker("feud", $"{older.LastName} and {younger.LastName} clash",
                     Worded("feud",
                         $"{older.Name} and {younger.Name} had words at practice and it carried into the film session.",
@@ -313,7 +318,7 @@ public sealed partial class GameSession
             },
             () =>
             {
-                var late = HumanTeam.Roster.Where(p => p.Hidden.Professionalism <= 7).OrderBy(p => p.Hidden.Professionalism).FirstOrDefault();
+                var late = here.Where(p => p.Hidden.Professionalism <= 7 && LockerTimes("late", p) < SameMenTimes).OrderBy(p => p.Hidden.Professionalism).FirstOrDefault();
                 if (late == null) return null;
                 var d = Locker("late", $"{late.LastName} late for practice",
                     Worded("late",
@@ -331,7 +336,7 @@ public sealed partial class GameSession
             },
             () =>
             {
-                var vet = HumanTeam.Roster.Where(p => p.Age(Today) >= 30 && p.Hidden.Professionalism >= 13).OrderByDescending(p => p.Hidden.Professionalism).FirstOrDefault();
+                var vet = here.Where(p => p.Age(Today) >= 30 && p.Hidden.Professionalism >= 13).OrderByDescending(p => p.Hidden.Professionalism).FirstOrDefault();
                 int young = HumanTeam.Roster.Count(p => p.Age(Today) <= 23);
                 if (vet == null || young == 0) return null;
                 string them = young == 1 ? "our one young player" : $"the {young} young players";   // H870 (run 556): "the 1 young player"
@@ -367,6 +372,13 @@ public sealed partial class GameSession
             if (make() is { } d && Fresh(d.Topic)) return d;
         return null;
     }
+
+    /// <summary>H909 (run 564): the same pair clashes, and the same man is late, at most this often in <see cref="SameMenDays"/>.</summary>
+    internal const int SameMenTimes = 2, SameMenDays = 730;
+
+    /// <summary>How often this moment has starred these men in the last two years, read from the moments the game keeps.</summary>
+    internal int LockerTimes(string topic, params Player[] men) => Media.Decisions.Count(d => d.Topic == topic && d.TeamId == HumanTeam.Id
+        && Today.DayNumber - d.Created.DayNumber < SameMenDays && men.All(p => d.PlayerIds.Contains(p.Id)));
 
     /// <summary>H837 (run 560): what became of the last quarrel, when the same two clash again: when it was, and what you did about it.
     /// Read from the moments the game keeps; empty when there was none.</summary>

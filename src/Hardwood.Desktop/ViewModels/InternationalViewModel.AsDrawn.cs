@@ -196,12 +196,13 @@ public sealed partial class InternationalViewModel
                   + (e.Where.StartsWith("Host", StringComparison.Ordinal) || e.Kind == FibaEventKind.OlympicQualifying ? "" : $" · {e.Where}");
             bool qualifies = group != null && e.Kind is FibaEventKind.WorldCup or FibaEventKind.Continental;
             bool thisOne = qualifies && group!.Target.StartsWith(e.Start.Year.ToString(Inv), StringComparison.Ordinal);
-            string tag = first ? "Next" : window ? "Qualifying" : me == null ? "Tournament"
+            bool onNow = e.Start <= s.Today;   // H907 (run 564): a World Cup four games old still read "Next"
+            string tag = onNow ? "On now" : first ? "Next" : window ? "Qualifying" : me == null ? "Tournament"
                 : thisOne && group is { Done: true, Mine: { } m } ? (m.InPlace ? "Qualified" : "Not qualified")
                 : e.Kind switch { FibaEventKind.Olympics => "Qualify via World Cup", FibaEventKind.U23 => U23Cup.FieldOf(s, e.Start.Year).Any(t => t.Nation.Code == me.Nation.Code) ? "You pick the U23s" : "If you qualify",
                     FibaEventKind.Youth => $"Under-{YouthCups.LimitOf(e)}s", _ => "If you qualify" };
-            Coming.Add(new(e.Start.Year == s.Today.Year ? D(e.Start) : e.Start.ToString("MMM yyyy", Inv), what, tag, first ? Drawn.AmberBg : Drawn.Row, first ? Drawn.Amber : Drawn.Grey, $"{e.Dates} · {e.Where}. {e.Note}"));
-            first = false;
+            Coming.Add(new(e.Start.Year == s.Today.Year ? D(e.Start) : e.Start.ToString("MMM yyyy", Inv), what, tag, onNow || first ? Drawn.AmberBg : Drawn.Row, onNow || first ? Drawn.Amber : Drawn.Grey, $"{e.Dates} · {e.Where}. {e.Note}"));
+            if (!onNow) first = false;
         }
     }
 

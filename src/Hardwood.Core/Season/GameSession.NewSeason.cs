@@ -46,6 +46,7 @@ public sealed partial class GameSession
                 }
                 postGoal = true;
             }
+            else Jobs.Board.MarkWages(Job.Current!, ContextOf(HumanTeam), HumanTeam);   // H583 (run 564): the squad that opens the season
             Job.WarningLevel = 0;
         }
         // N3a (run 326): after a summer tournament walked day by day, the jump starts from the summer's own day.

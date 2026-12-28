@@ -148,7 +148,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         }
         NightSide Side(Team t, bool h, IReadOnlyList<Player> five)
         {
-            var (fill, ink, accent, card) = Colours(t);
+            var (fill, ink, accent, card) = Colours(t, h ? null : home);
             string place = h ? "HOME" : "AWAY";
             if (show?.Neutral == true) place = "NEUTRAL";
             return new NightSide(t, Upper(t, h ? away : home), Rec(h) is { Length: > 0 } rec ? $"{place} · {rec}" : place, Form(h), fill, ink, accent, card)
@@ -178,7 +178,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         bool homeWon = r.Home.Points > r.Away.Points;
         NightSide Side(Team t, bool h)
         {
-            var (fill, ink, accent, card) = Colours(t);
+            var (fill, ink, accent, card) = Colours(t, h ? null : home);
             bool won = h == homeWon;
             return new NightSide(t, Upper(t, h ? away : home), $"{Place(r, h)}{(won ? " · WIN" : "")}", "", fill, ink, accent, card);
         }
@@ -197,7 +197,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         var pstats = new List<NightStat>();
         if (potg is var (box, line))
         {
-            (pfill, pink, paccent, _) = Colours(box.Team);
+            (pfill, pink, paccent, _) = Colours(box.Team, box == r.Home ? null : home);
             pp = line.Player; pt = box.Team; pn = line.Player.Name.ToUpperInvariant();
             psub = $"{PositionWord(line.Player.PrimaryPosition)} · {box.Team.FullName}";
             pnum = numbers.TryGetValue(line.Player, out var n) ? n.ToString() : "";
@@ -223,7 +223,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         Team home = r.Home.Team, away = r.Away.Team;
         NightSide Side(TeamBox b, bool h)
         {
-            var (fill, ink, accent, card) = Colours(b.Team);
+            var (fill, ink, accent, card) = Colours(b.Team, h ? null : home);
             var lead = b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(GameHighlights.GameScore).FirstOrDefault();
             return new NightSide(b.Team, Upper(b.Team, h ? away : home), Place(r, h), "", fill, ink, accent, card)
             {
@@ -325,10 +325,16 @@ public sealed partial class GameNightViewModel : ObservableObject
 
     /// <summary>The side's flat colours: its primary as the fill, ink that reads on it, its secondary (or gold) as the
     /// accent, and the card a step lighter or darker than the fill.</summary>
-    public static (IBrush Fill, IBrush Ink, IBrush Accent, IBrush Card) Colours(Team t)
+    public static (IBrush Fill, IBrush Ink, IBrush Accent, IBrush Card) Colours(Team t) => Colours(t, null);
+
+    /// <summary>H912 (run 564): the away side beside <paramref name="home"/>: when the two fills are much the same colour (one pair in
+    /// ten in the NBA) it takes its second colour, or a light one when that is close too, so a board never reads as one slab.</summary>
+    public static (IBrush Fill, IBrush Ink, IBrush Accent, IBrush Card) Colours(Team t, Team? home)
     {
         var fill = Parse(t.PrimaryColor, "#2A2F3A");
         var second = Parse(t.SecondaryColor, "#F2B632");
+        if (home != null && Parse(home.PrimaryColor, "#2A2F3A") is var theirs && Alike(fill, theirs))
+            (fill, second) = (Alike(second, theirs) ? Color.Parse("#E5E7EB") : second, fill);
         bool light = Luma(fill) > 0.55;
         IBrush ink = light ? Dark : Plain;
         // The accent must read on the fill; otherwise gold (on dark) or the ink.
@@ -336,6 +342,9 @@ public sealed partial class GameNightViewModel : ObservableObject
         var card = light ? Shade(fill, 0.9) : Luma(fill) < 0.12 ? Lift(fill, 0.12) : Shade(fill, 0.72);
         return (new SolidColorBrush(fill), ink, accent, new SolidColorBrush(card));
     }
+
+    /// <summary>Close enough to read as one colour side by side.</summary>
+    public static bool Alike(Color a, Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 120;
 
     private static Color Parse(string hex, string fallback) { try { return Color.Parse(hex); } catch (Exception) { return Color.Parse(fallback); } }
     private static Color Lift(Color c, double t) => Color.FromRgb((byte)(c.R + (255 - c.R) * t), (byte)(c.G + (255 - c.G) * t), (byte)(c.B + (255 - c.B) * t));

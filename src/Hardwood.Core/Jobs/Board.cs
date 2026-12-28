@@ -79,6 +79,11 @@ public sealed class Expectations
     /// (<see cref="Board.CollegeDecline"/>), so it beat nobody's expectations. Null before the review and in older saves.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? Declined { get; set; }
+    /// <summary>H583 (run 564): the wages already signed on the day the goal was set, when they were over the budget the owner had just
+    /// cut (Charlotte Athletic: $4.8M signed, a $3.9M budget). "Keep wages within the budget" is then judged against these: nobody
+    /// is marked down for deals the owner approved. Null when the season opened inside the budget and in older saves.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public long? WagesSigned { get; set; }
 }
 
 /// <summary>A job you could apply for while out of work (decision #74).</summary>
@@ -455,6 +460,10 @@ public static class Board
         _ => "Make the playoffs, whatever it takes",
     };
 
+    /// <summary>The demand in this season's words (H583: with the wages the season opened on, while they are over the budget).</summary>
+    public static string Describe(Demand d, Expectations e, Team team) =>
+        d == Demand.StayUnderTax && e.WagesSigned is { } signed && signed > team.Money.WageBudget * 1.01 ? $"Keep wages to the {Budgets.Money(signed)} already signed" : Describe(d);
+
     /// <summary>
     /// Season expectations (decision #72, "both"): a goal from the squad and the payroll, plus the owner's own demands.
     /// </summary>
@@ -504,7 +513,18 @@ public static class Board
             e.PromoteNote = $"win the {team.Division} division, then the promotion playoff, and go up to the {Names.Brand.Top}";
             e.Demands.Remove(Demand.MakePlayoffs);
         }
+        MarkWages(e, ctx, team);
         return e;
+    }
+
+    /// <summary>H583 (run 564): a budget cut under the wages already signed can't be kept on day one, so the demand is judged against
+    /// those. Read when the season's squad stands: a coach hired in the summer has it read again as his season opens, because the
+    /// payroll of the summer still holds the deals that are running out.</summary>
+    public static void MarkWages(Expectations e, LeagueContext ctx, Team team)
+    {
+        long signed = ContractMarket.Payroll(team);
+        e.WagesSigned = e.Demands.Contains(Demand.StayUnderTax) && ctx.Finance is not { OpenMarket: false } && team.Money.Ready && signed > team.Money.WageBudget * 1.01
+            ? (long)Math.Ceiling(signed / 100_000.0) * 100_000 : null;
     }
 
     /// <summary>H639 (run 462): the goal's win count in words. A "stay up" goal is met by the table (the place above last), not
@@ -1009,10 +1029,10 @@ public static class Board
     /// playoffs and read "Make the playoffs, whatever it takes: done".
     /// </remarks>
     public static bool Meeting(Demand d, LeagueContext ctx, Team team, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int wins, int games,
-        SeasonGoal? achieved = null) => d switch
+        SeasonGoal? achieved = null, long? wagesSigned = null) => d switch
     {
         Demand.StayUnderTax => ctx.Finance is { OpenMarket: false } f ? ContractMarket.Payroll(team) <= f.TaxLine
-                               : !team.Money.Ready || ContractMarket.Payroll(team) <= team.Money.WageBudget * 1.01, // a rounding overage isn't defiance
+                               : !team.Money.Ready || ContractMarket.Payroll(team) <= Math.Max(team.Money.WageBudget * 1.01, wagesSigned ?? 0), // a rounding overage isn't defiance
         Demand.PlayYoungsters => team.Roster.Where(p => p.Age(today) <= 23).Sum(p => stats.TryGetValue(p.Id, out var s) && s.TeamId == team.Id ? s.Mpg : 0) >= 25,
         _ => achieved is { } got ? got >= SeasonGoal.Playoffs : games == 0 || wins / (double)games >= 0.5,
     };
@@ -1089,8 +1109,8 @@ public static class Board
             pace));
         foreach (var d in e.Demands)
         {
-            bool met = Meeting(d, ctx, team, stats, today, wins, games);
-            drivers.Add(new BoardDriver("Owner's demand", $"{Describe(d)}: {(met ? "being done" : "not being done")}", met ? 0 : -5));
+            bool met = Meeting(d, ctx, team, stats, today, wins, games, wagesSigned: e.WagesSigned);
+            drivers.Add(new BoardDriver("Owner's demand", $"{Describe(d, e, team)}: {(met ? "being done" : "not being done")}", met ? 0 : -5));
         }
         // H639 (run 462): a "stay up" goal is met by the table, not the win count. Memphis BC (ABA) was told 25 wins would do,
         // won 28, sat last in its division all spring and kept a 69 at the review. Last in the division costs the pace's credit.
@@ -1524,9 +1544,9 @@ public static class Board
         var lines = new List<string>();
         foreach (var d in e.Demands)
         {
-            bool met = Meeting(d, ctx, team, stats, today, wins, wins + losses, achieved);
+            bool met = Meeting(d, ctx, team, stats, today, wins, wins + losses, achieved, e.WagesSigned);
             delta += met ? 4 : -8 * impatience;
-            lines.Add($"{Describe(d)}: {(met ? "done" : "not done")}.");
+            lines.Add($"{Describe(d, e, team)}: {(met ? "done" : "not done")}.");
         }
         // H70: the floors come after the owner's demands, so a "delighted", "satisfied" or "pleased" verdict never comes with a
         // fall in confidence; a regular season that clearly beat the target never lowers it, whatever the playoffs did.
