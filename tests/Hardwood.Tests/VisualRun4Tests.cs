@@ -174,6 +174,35 @@ public class VisualRun4Tests
         finally { AppSettings.Use(null); try { File.Delete(AppSettings.FilePath); } catch (IOException) { } AppSettings.FilePath = file; }
     }
 
+    /// <summary>Every tier, with players from abroad, a free agent with no club, a drafted man, a long name; and how well each club's number reads.</summary>
+    [Fact]
+    public void Every_clubs_number_reads_on_its_shirt()
+    {
+        var (league, world) = RealWorldData.NewWorld(2026, 2026); var clubs = league.Teams.Concat(world.Clubs).Concat(world.College?.Programs ?? new List<Team>()).ToList();
+        var poor = new List<string>();
+        foreach (var t in clubs)
+        {
+            var kit = PixelCards.KitOf(new JerseySpec(t.PrimaryColor, t.SecondaryColor, 8)); var p = PixelPortrait.Draw(PlayerLook.Of(7, Ethnicity.African, 25, 200, 95), kit, "8");
+            var none = PixelPortrait.Draw(PlayerLook.Of(7, Ethnicity.African, 25, 200, 95), kit, "");
+            double best = Enumerable.Range(0, p.Px.Length).Where(i => p.Px[i] != none.Px[i]).Max(i => PixelKit.Contrast(p.Px[i], kit.Shirt));
+            if (best < 4.5) poor.Add($"{t.Abbreviation} {best:0.0}");
+            Assert.True(best >= 4, $"{t.Name}: {best:0.0}");
+        }
+        _out.WriteLine($"{clubs.Count} clubs, {poor.Count} under 4.5:1: {string.Join(", ", poor.Take(12))}");
+        if (Dir == null) return;
+        var abroad = world.Clubs.Where(c => c.Roster.Count > 0).ToList(); var tiers = new[] { 70, 90, 105, 118, 130, 138, 146, 154, 160, 168, 176, 184, 192 };
+        using var s = SKSurface.Create(new SKImageInfo(8 * 312, 2 * 464)); s.Canvas.Clear(SKColor.Parse("#12161D"));
+        for (int i = 0; i < 16; i++)
+        {
+            var club = abroad[i * 9 % abroad.Count]; var p = club.Roster[i % club.Roster.Count]; bool free = i is 13 or 14;
+            var c = PortraitCard.One(p, free ? null : CrestSpec.Of(club), free ? null : club, true, null, Day) with { CurrentAbility = tiers[Math.Min(i, 12)], PotentialAbility = Math.Min(200, tiers[Math.Min(i, 12)] + i * 3 % 20) };
+            if (i % 3 == 1) c = c with { Draft = new DraftRecord(2022, 1, 7) };
+            if (i == 15) c = c with { FirstName = "Shai", LastName = "Gilgeous-Alexander", Position = "PG" };
+            var (art, card) = PixelCards.Render(c, PixelCards.Look(c, null)); using (art) using (card) s.Canvas.DrawImage(card, i % 8 * 312 + 4, i / 8 * 464 + 4);
+        }
+        Save(s, "v4-tiers.png");
+    }
+
     /// <summary>Pictures of the pages that show players, from a career, with the cards drawn (HW_SCREENSHOT_DIR).</summary>
     [AvaloniaFact]
     public async Task Pages_with_the_cards_drawn()
