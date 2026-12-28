@@ -56,6 +56,9 @@ public static class Assistant
     /// <summary>S3 part 2 (run 505): a tired starter before the next game is a heads-up too: resting him is the coach's call.</summary>
     public const int TiredPriority = 34;
 
+    /// <summary>K91 (run 569): money waiting in the booster fund is a heads-up too: saving it is a fair choice.</summary>
+    public const int FundPriority = 35;
+
     /// <summary>H850 (run 554): the promotion playoff's card: first on the list, a game to play and not a chore (so no NEEDS YOU).</summary>
     public const string PromotionKey = "scout-promotion-";
 
@@ -164,6 +167,7 @@ public static class Assistant
         // The progress is app-wide, so the slot names the career (seed and club) as well as the season and phase (review).
         string career = $"{s.Seed}-{s.HumanTeam.Id}-{s.League.Season}";
         if (t.Key.StartsWith("board-")) return $"remind:board{(s.Job.Confidence < 20 ? "-low" : "")}:{career}-{s.Phase}";
+        if (t.Key.StartsWith("fund-", StringComparison.Ordinal)) return $"remind:fund:{career}-{s.Phase}";   // K91 (run 569)
         if (t.Key.StartsWith("staffdeal-")) return $"remind:staffdeal:{career}"; // one decision a summer: once a season
         // K37 (run 208): a missing staff role is a standing reminder too ("Hire an assistant coach" sat on the panel 30 days).
         if (t.Key.StartsWith("staff-")) return $"remind:{t.Key}:{career}";   // H300 (run 375): once a season for each vacancy ("Hire an assistant coach" came back every phase)
@@ -467,6 +471,17 @@ public static class Assistant
         if (s.Job.Confidence < BoardPatienceLine && !s.GoalStillAlive)
             yield return new($"board-{(int)s.Job.Confidence / 5}", 12, s.InCollege ? "The AD is losing patience" : "The board is losing patience",
                 $"Confidence is {s.Job.Confidence:F0}/100. {Goal(s)} Check the Board page for what else they want.", "Board");
+
+        // K91 (run 569): the booster fund covers a build. Drake's reached $10.5M and only the June letter ever mentioned it. Not in the
+        // first week.
+        if (s.HasProgramBuilding && !FirstWeek.Owns(s, progress)
+            && s.World.College!.Prestige.GetValueOrDefault(team.Id, 50) is var prestige && College.ProgramBuilding.Affordable(team, prestige) is { } build)
+            yield return new($"fund-{s.Seed}-{team.Id}-{build.Kind}-{build.Level}", FundPriority,
+                $"The booster fund covers a better {(build.Kind == FacilityKind.Arena ? "arena" : "practice gym")}",
+                $"It holds {College.ProgramBuilding.Money(College.ProgramBuilding.FundOf(team, prestige))}, and level {build.Level} costs {College.ProgramBuilding.Money(build.Cost)}: "
+                + (build.Kind == FacilityKind.Arena ? $"+{College.ProgramBuilding.ArenaAppeal:0} recruiting appeal. "
+                    : $"players grow faster, and +{College.ProgramBuilding.GymAppeal:0} recruiting appeal. ")
+                + (s.ProgramBuildsNow ? "Order it now and it's ready for the season." : "Ordered now, it opens next summer."), "Program");
 
         // ---- staff
         var missing = Enum.GetValues<StaffRole>().Where(r => team.Staff.All(st => st.Role != r)).ToList();
@@ -776,7 +791,7 @@ public static class Assistant
     {
         "In college nobody is paid: the roster you have is the roster you coach. Develop it.",
         "Players stay four seasons. A freshman's minutes now are next year's senior leader.",
-        "The AD judges the season in March. A good conference record gets you seeded; the tournament gets you paid in prestige.",
+        "The AD watches the conference table all winter and judges the season in March. The tournament gets you paid in prestige.",
         "Home court is worth more in college. Win your home games and you're on the bubble's right side.",
         "Fit beats raw talent: a system that suits your best two players is worth more than a slightly better bench.",
     };

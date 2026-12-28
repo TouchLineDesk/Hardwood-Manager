@@ -146,7 +146,7 @@ public sealed partial class BoardViewModel : PageViewModel
     /// <summary>CS2 (run 126): how confidence moves, in the boss's words (the athletic director and March in college).</summary>
     [ObservableProperty] private string _confidenceNote = ProConfidenceNote;
     public const string ProConfidenceNote = "Confidence follows your pace against the target each week (faster with impatient owners), and the owner's demands. After the playoffs the board reviews the season against the goal.";
-    public const string CollegeConfidenceNote = "Confidence follows your regular-season pace against the target each week (faster with an impatient athletic director). After March Madness the AD reviews the season against the goal and your seed: a run past your seed counts for a lot; conference tournament and March games don't count toward the win target.";
+    public const string CollegeConfidenceNote = "Confidence follows your regular-season pace against the target and your place in the conference table each week (faster with an impatient athletic director). After March Madness the AD reviews the season against the goal and your seed: a run past your seed counts for a lot; conference tournament and March games don't count toward the win target.";
     [ObservableProperty] private int _patience;
     [ObservableProperty] private int _ambition;
     [ObservableProperty] private string _patienceText = "";
@@ -389,7 +389,7 @@ public sealed partial class BoardViewModel : PageViewModel
             if (s.InCollege) FinanceChips = ProgramChips(s);
             // H180 (run 172): the record of a season you were hired after isn't yours, so nothing is judged on it.
             // K70 (run 336): the weekly drift runs in the regular season only, so after the review there's no pace to show.
-            var outlook = HiredAfterSeason(s) || reviewed ? null : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today, s.MyLastInDivision);
+            var outlook = HiredAfterSeason(s) || reviewed ? null : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today, s.MyLastInDivision, s.MyConferenceRace);
             ConfidenceDrivers = outlook == null ? new() : DriverChips(outlook);
             ConfidenceHeading = reviewed
                 ? "Season reviewed · weekly judging resumes with next season's games."

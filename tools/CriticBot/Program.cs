@@ -55,6 +55,8 @@ int teamId = label switch
     "local-weak" => probeWorld[UsaPyramid.Tier5].Clubs.OrderBy(t => QuickSim.Strength(t)).First().Id, // H70 (run 268): a tier-5 "show progress" club
     "japan" => probeWorld[WorldLeagues.Japan].Clubs.OrderBy(t => QuickSim.Strength(t)).ElementAt(4).Id,
     // College sim C2 (#168): a mid-table program (the 50th strongest of 148) and a blue blood.
+    // Run 569: a named program, college:Drake.
+    _ when label.StartsWith("college:") => probeWorld.College!.Programs.First(t => t.FullName.StartsWith(label[8..], StringComparison.Ordinal)).Id,
     "college" => probeWorld.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(49).Id,
     // K64 part 2 (run 419): a program from the bottom half (the 150th strongest), as the bug finder's college-mid career: can a coached program climb?
     "college-mid" => probeWorld.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).ElementAt(150).Id,

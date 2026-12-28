@@ -1630,6 +1630,9 @@ public sealed partial class CollegeWorld
         SelectionNews(p);
     }
 
+    /// <summary>K91 (run 569): games a program has won in March Madness this season, the First Four included.</summary>
+    public int MadnessWins(int teamId) => Season.Games.Count(g => g.Played && g.Event == Madness && g.WinnerId == teamId);
+
     /// <summary>A conference's regular-season table.</summary>
     public List<(int TeamId, int Wins, int Losses)> ConferenceTable(string key) => ConferenceTable(key, Season);
 
