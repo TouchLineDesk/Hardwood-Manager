@@ -119,9 +119,9 @@ public sealed partial class ProgramViewModel : PageViewModel
         ApprovalSub = (last is { } l && Math.Abs(job.Confidence - l) >= 0.5 ? $"{(job.Confidence > l ? "▲" : "▼")}{Math.Abs(job.Confidence - l):0} since the last step · " : "")
             + "Under 35 is \"Critical\" when losing";
         // K91 (run 569): the conference table moves him too, so the page says so while he judges week by week.
-        var outlook = e is not { Achieved: null } || s.HiredAfterSeason() || BoardViewModel.RegularSeasonOver(s) ? null
+        var outlook = e is not { Achieved: null } || s.HiredAfterSeason() || c.Season.Selected ? null   // the weekly judging ends on Selection Sunday
             : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today, race: s.MyConferenceRace);
-        TableLine = outlook?.Drivers.FirstOrDefault(d => d.Label == "Conference table") is { } table
+        TableLine = outlook?.Drivers.FirstOrDefault(d => d.Label == Board.TableDriver) is { } table
             ? $"{(table.Points < 0 ? "▼" : "▲")} {table.Text}." : "";
         TableBrush = TableLine.StartsWith('▲') ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber;
 

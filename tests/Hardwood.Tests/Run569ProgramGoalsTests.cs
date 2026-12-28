@@ -56,17 +56,62 @@ public class Run569ProgramGoalsTests
         var win = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Playoffs, 21, 18, MarchStep.Return));
         Assert.Equal((SeasonGoal.Playoffs, MarchStep.WinAGame), (win.Goal, win.March!.Value));
         Assert.Equal("win a game in March Madness", Text(win));
-        // A year out of it: be back; two: the rank's own goal.
-        var miss = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 13, 18, MarchStep.WinAGame));
+        // A decent year out of it: be back; two, or a collapse: the rank's own goal, at what last season says.
+        var miss = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 16, 18, MarchStep.WinAGame));
         Assert.Equal((SeasonGoal.Playoffs, MarchStep.Return), (miss.Goal, miss.March!.Value));
         var twice = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 13, 18, MarchStep.Return));
         Assert.Equal((SeasonGoal.Develop, (MarchStep?)null), (twice.Goal, twice.March));
+        var fell = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 7, 18, MarchStep.WinAGame));
+        Assert.Equal((SeasonGoal.Develop, (MarchStep?)null), (fell.Goal, fell.March));
+        Assert.True(fell.TargetWins <= 12, $"{fell.TargetWins}");
         // A bid stolen after a losing regular season asks for nothing more.
         var stolen = Next(Last(t, SeasonGoal.Develop, SeasonGoal.Playoffs, 12));
         Assert.Equal((SeasonGoal.Develop, (MarchStep?)null), (stolen.Goal, stolen.March));
+        var again = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Playoffs, 12, 18, MarchStep.Return));
+        Assert.Equal(MarchStep.Return, again.March);   // nor does it raise a goal that was March already
+        // Out in the First Four is a bid too.
+        var four = Last(t, SeasonGoal.Develop, SeasonGoal.Develop, 22); four.InField = true;
+        Assert.Equal(MarchStep.Return, Next(four).March);
         // Another program's coach starts afresh.
         var other = Last(t, SeasonGoal.Playoffs, SeasonGoal.Playoffs, 21, 18, MarchStep.Return); other.TeamId = -1;
         Assert.Null(Next(other).March);
+    }
+
+    /// <summary>The review: the contender's rule (22 wins of 30) jumped from "return" to the Sweet 16, even after "win a game" was missed.</summary>
+    [Fact]
+    public void Twenty_two_wins_do_not_skip_the_step()
+    {
+        var s = Drake(); var t = s.HumanTeam; var ctx = s.ContextOf(t);
+        t.Owner.Patience = 10; t.Owner.Ambition = 10;
+        var job = new JobState { Confidence = 70, HiredSeason = 2020, Current = new Expectations { Season = 2026, Goal = SeasonGoal.Develop, TargetWins = 16, TeamId = t.Id, League = "college" } };
+        var asked = new List<string>();
+        // (wins, the round reached, games won in March): five good years.
+        foreach (var (wins, round, won) in new[] { (22, 1, 0), (24, 1, 0), (24, 1, 0), (23, 2, 1), (22, 3, 2) })
+        {
+            int year = job.Current!.Season;
+            var (_, body, _) = Board.SeasonReview(job, new Coach(), ctx, t, Board.Achieved(round), wins, 30 - wins, None, new DateOnly(year + 1, 4, 7), year,
+                madnessRound: round, seed: 12, conferencePlace: 1, marchWins: won);
+            _out.WriteLine(body);
+            job.Current = Board.NextExpectations(ctx, t, year + 1, job.Current, "college", 0, 0);
+            asked.Add(Board.GoalText(job.Current, ctx));
+        }
+        _out.WriteLine(string.Join(" / ", asked));
+        Assert.Equal(new[] { "return to March Madness", "win a game in March Madness", "win a game in March Madness", "reach the Sweet 16" }, asked.Take(4));
+    }
+
+    [Fact]
+    public void Missing_a_raised_goal_costs_no_more_than_no_progress()
+    {
+        var s = Drake(); var t = s.HumanTeam; var ctx = s.ContextOf(t); t.Owner.Patience = 3;
+        double After(Expectations e)
+        {
+            var job = new JobState { Confidence = 60, HiredSeason = 2024, Current = e };
+            Board.SeasonReview(job, new Coach(), ctx, t, SeasonGoal.Develop, 12, 18, None, new DateOnly(2028, 4, 3), 2027);
+            return job.Confidence;
+        }
+        Expectations E(SeasonGoal g, MarchStep? m, bool? stretch) => new() { Season = 2027, Goal = g, March = m, Stretch = stretch, TargetWins = 16, TeamId = t.Id, League = "college" };
+        Assert.Equal(After(E(SeasonGoal.Develop, null, null)), After(E(SeasonGoal.Playoffs, MarchStep.Return, true)));
+        Assert.True(After(E(SeasonGoal.Playoffs, null, null)) < 52);   // the rank's own goal costs as before
     }
 
     [Fact]
@@ -91,16 +136,16 @@ public class Run569ProgramGoalsTests
         var e = Last(s.HumanTeam, SeasonGoal.Playoffs, SeasonGoal.Develop, 18, 18, MarchStep.WinAGame);
         var achieved = Board.Achieved(round);
         Assert.Equal(met, Board.Judge(e, ctx, achieved, 18, 12, seed: seed, madnessRound: round, marchWins: wins).GoalMet);
-        // "Return" asks only for the field of 64, as "make March Madness" does (a First Four loser never reached it).
+        // "Return" asks only for the field, the First Four included.
         e.March = MarchStep.Return;
-        Assert.Equal(round >= 1, Board.Judge(e, ctx, achieved, 18, 12, seed: seed, madnessRound: round, marchWins: wins).GoalMet);
+        Assert.Equal(round >= 0, Board.Judge(e, ctx, achieved, 18, 12, seed: seed, madnessRound: round, marchWins: wins).GoalMet);
     }
 
     [Fact]
     public void The_step_is_an_optional_field()
     {
         var plain = JsonSerializer.Serialize(new Expectations { Goal = SeasonGoal.Playoffs });
-        Assert.DoesNotContain("March", plain);
+        Assert.DoesNotContain("March", plain); Assert.DoesNotContain("Stretch", plain); Assert.DoesNotContain("InField", plain);
         Assert.Null(JsonSerializer.Deserialize<Expectations>(plain)!.March);
         Assert.Equal(MarchStep.WinAGame, JsonSerializer.Deserialize<Expectations>(JsonSerializer.Serialize(new Expectations { March = MarchStep.WinAGame }))!.March);
     }
@@ -121,6 +166,9 @@ public class Run569ProgramGoalsTests
         Assert.Equal(88, before.Level, 1);   // "on target": it held at 88
         Assert.InRange(now.Level, 45, 65);
         Assert.Contains(now.Drivers, d => d.Label == "Conference table" && d.Text == "11th of 11 in the MVC at 1-5; by prestige you're 2nd");
+        // A place or two below par costs a little, not all the goodwill of a team on its target.
+        var third = Board.Outlook(Job(), ctx, t, 16, 8, None, day, race: new ConferenceRace("SEC", 3, 16, 10, 4, 1))!;
+        Assert.InRange(third.Level, 82, 87.5);
         var job = Job();
         Board.Weekly(job, ctx, t, 9, 7, None, day, 2027, race: last);
         Assert.InRange(job.Confidence, 80, 87);   // weeks, not a night

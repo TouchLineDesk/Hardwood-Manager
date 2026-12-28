@@ -77,6 +77,13 @@ public sealed class Expectations
     /// March Madness", "win a game in March Madness"). Null for every other goal and in older saves (left out of the save while null).</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public MarchStep? March { get; set; }
+    /// <summary>K91 (run 569): the goal asks for more than the program's rank does, because of an earlier bid: missing it costs less.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? Stretch { get; set; }
+    /// <summary>K91 (run 569): the review found the program in March Madness's field, the First Four included (<see cref="Achieved"/>
+    /// counts the field of 64 only). Null otherwise and in older saves.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? InField { get; set; }
     /// <summary>What the club actually achieved (set at the season review), so next season's goal can follow it.</summary>
     public SeasonGoal? Achieved { get; set; }
     /// <summary>H70 (run 114): the season's wins, set at the review with <see cref="Achieved"/> (null in older saves).</summary>
@@ -653,6 +660,7 @@ public static class Board
     {
         var e = SetExpectations(ctx, team, season);
         e.TeamId = team.Id; e.League = leagueKey;
+        var rankGoal = e.Goal;   // K91 (run 569): before last season moves it
         if (previous == null || previous.TeamId != team.Id) return e;
         bool promoted = previous.League != leagueKey && level > 0 && previousLevel > 0 && level < previousLevel;
         if (promoted)
@@ -775,7 +783,7 @@ public static class Board
             e.PromoteNote = null;
             e.Demands.Remove(Demand.MakePlayoffs);
         }
-        if (ctx.IsCollege) StepUpAfterMarch(e, ctx, previous);
+        if (ctx.IsCollege) StepUpAfterMarch(e, ctx, previous, rankGoal);
         // H189 (run 182): a "build the program" target starts from the season just played. Virginia Tech went 14-16 and was
         // asked for 20; Providence 14-15 and 20 again, and was sacked short of it. Progress is last season's regular-season
         // wins and a few more, never below a .400 season nor above what the program's rank would ask.
@@ -787,31 +795,43 @@ public static class Board
 
     /// <summary>
     /// K91 (run 569): a bid raises what the AD asks. Drake went to March Madness three times in four years and was told to "build the
-    /// program and show progress" every October. After a bid the goal is to be back, and once the goal has been March itself, to win a
-    /// game there; a year without a bid takes "win a game" back to "return", and "return" back to what the program's rank asks.
-    /// A bid stolen in the conference tournament after a losing regular season asks for nothing more. A higher goal stands.
+    /// program and show progress" every October. After a bid (the First Four counts) the goal is to be back, and once the goal has been
+    /// March itself, to win a game there; the Sweet 16 comes after that, unless the program's rank asks for it anyway
+    /// (<paramref name="rankGoal"/>). A year without a bid takes "win a game" back to "return" after a .500 season, else to what the
+    /// rank asks. A bid stolen in the conference tournament after a losing regular season asks for nothing more. A run to the Sweet 16
+    /// or a higher goal stands.
     /// </summary>
-    private static void StepUpAfterMarch(Expectations e, LeagueContext ctx, Expectations previous)
+    private static void StepUpAfterMarch(Expectations e, LeagueContext ctx, Expectations previous, SeasonGoal rankGoal)
     {
-        if (e.Survive || e.Goal > SeasonGoal.Playoffs || previous.Achieved is not { } got) return;
-        bool bid = got >= SeasonGoal.Playoffs, wasMarch = previous.Goal >= SeasonGoal.Playoffs;
-        MarchStep? step = bid ? wasMarch ? MarchStep.WinAGame : previous.Wins >= ctx.SeasonGames / 2.0 ? MarchStep.Return : null
-            : previous.March == MarchStep.WinAGame ? MarchStep.Return : null;
-        if (step == null) return;
-        if (e.Goal < SeasonGoal.Playoffs)
-        {
-            // The wins an ambitious AD ties to a bid (.600), but never more than last season's or a season's usual rise.
-            int bidWins = (int)Math.Round(ctx.SeasonGames * MarchWinShare), rise = (int)Math.Round(8 * ctx.SeasonGames / 82.0);
-            if (previous.Wins is { } won) bidWins = Math.Min(bidWins, won);
-            if (previous.TargetWins > 0) bidWins = Math.Min(bidWins, previous.TargetWins + rise);
-            e.TargetWins = Math.Max(e.TargetWins, bidWins);
+        if (e.Survive || previous.Achieved is not { } got) return;
+        bool wonThere = previous is { March: MarchStep.WinAGame, Met: true };
+        // The contender's rule raises a goal at 22 wins of 30, and reads a bid as "win a game" met: it waits for the step between.
+        if (e.Goal > SeasonGoal.Playoffs && previous.Goal == SeasonGoal.Playoffs && got <= SeasonGoal.Playoffs
+            && (previous.March == MarchStep.WinAGame ? !wonThere : rankGoal <= SeasonGoal.Playoffs))
             e.Goal = SeasonGoal.Playoffs;
-        }
+        if (e.Goal > SeasonGoal.Playoffs) { if (rankGoal < SeasonGoal.Playoffs) e.Stretch = true; return; }
+        bool bid = got >= SeasonGoal.Playoffs || previous.InField == true, winning = previous.Wins >= ctx.SeasonGames / 2.0;
+        MarchStep? step = bid && winning ? previous.Goal >= SeasonGoal.Playoffs ? MarchStep.WinAGame : MarchStep.Return
+            : bid ? previous.March
+            : previous.March == MarchStep.WinAGame && winning ? MarchStep.Return : null;
+        if (step == null) return;
+        // The wins that go with a bid, but never more than last season's or a season's usual rise.
+        int bidWins = (int)Math.Round(ctx.SeasonGames * MarchWinShare), rise = (int)Math.Round(8 * ctx.SeasonGames / 82.0);
+        if (previous.Wins is { } won) bidWins = Math.Min(bidWins, won);
+        if (previous.TargetWins > 0) bidWins = Math.Min(bidWins, previous.TargetWins + rise);
+        e.TargetWins = Math.Max(e.TargetWins, bidWins);
+        e.Goal = SeasonGoal.Playoffs;
         e.March = step;
+        if (rankGoal < SeasonGoal.Playoffs) e.Stretch = true;
     }
 
-    /// <summary>K91 (run 569): the share of the regular season's games an AD ties to a tournament bid (as an ambitious one's, #168).</summary>
-    public const double MarchWinShare = 0.6;
+    /// <summary>K91 (run 569): the share of the regular season's games an AD ties to a bid he hopes to see again (17 of 30; an ambitious
+    /// one who asks for March on rank wants .600, #168).</summary>
+    public const double MarchWinShare = 0.55;
+
+    /// <summary>K91 (run 569): the most confidence the review takes for missing a <see cref="Expectations.Stretch"/> goal, as for a
+    /// "build the program" season without progress: success mustn't cost a coach more than none.</summary>
+    public const double StretchMissCost = 8;
 
     /// <summary>H741 (run 540): the wins (of 82) past a target that make a season "far past" it, and the most the next target may
     /// fall short of such a season.</summary>
@@ -1163,17 +1183,21 @@ public static class Board
             drivers.Add(new BoardDriver("Relegation place", $"Last in the {div} division: that place goes down", -StayUpPlaceCost - Math.Max(0, pace)));
         // K91 (run 569): the conference table counts too. Drake's AD read 88 "Secure" at 9-7, eleventh in the league at 1-5.
         if (race != null && !own && ConferencePoints(race, pace) is var table && Math.Abs(table) >= 1)
-            drivers.Add(new BoardDriver("Conference table", $"{Presentation.GameCalls.Ordinal(race.Place)} of {race.Of} in the {race.Name} at {race.Wins}-{race.Losses}; by prestige you're {Presentation.GameCalls.Ordinal(race.Expected)}", table));
+            drivers.Add(new BoardDriver(TableDriver, $"{Presentation.GameCalls.Ordinal(race.Place)} of {race.Of} in the {race.Name} at {race.Wins}-{race.Losses}; by prestige you're {Presentation.GameCalls.Ordinal(race.Expected)}", table));
         // H305 (run 319): last season's final warning stands, and the Board page says so (no points: the review decides).
         if (WarnedLastSeason(job, e.Season))
             drivers.Add(new BoardDriver("Final warning", "Warned last season: miss the goal and the win target again and you're out", 0));
         double level = Math.Clamp(BaseLevel + drivers.Sum(x => x.Points), 0, 100);
         // H70 (run 117): a team on or ahead of its target with every demand met keeps the board's goodwill. The weekly drift
         // pulled the Suns from 88 to about 70 while they went 53-29 against a target of 49.
-        if (pace >= 0 && drivers.All(x => x.Points >= 0) && job.Confidence > level)
+        // K91 (run 569): a low place in the conference table takes that goodwill by degrees: all of it at the table's full cost, little of
+        // it a place or two below par.
+        double low = Math.Max(0, -(drivers.FirstOrDefault(x => x.Label == TableDriver)?.Points ?? 0));
+        double hold = (job.Confidence - level) * (1 - low / TableCost);
+        if (pace >= 0 && drivers.All(x => x.Points >= 0 || x.Label == TableDriver) && hold > 0)
         {
-            drivers.Add(new BoardDriver("On target", "On target with every demand met: the board's mood holds", job.Confidence - level));
-            level = job.Confidence;
+            drivers.Add(new BoardDriver("On target", low > 0 ? "On target with every demand met, so the table takes only part of the mood" : "On target with every demand met: the board's mood holds", hold));
+            level += hold;
         }
         // K40 (run 417): a college AD's mood rises at most YearRiseCap over a season in the weekly drift too. The review's cap
         // never takes back a met goal's drift, so Virginia Tech's AD went 27 → 76 in one season on the weekly numbers alone.
@@ -1202,6 +1226,7 @@ public static class Board
     /// <summary>K91 (run 569): the most the conference table takes off or adds to the level an AD's confidence heads for, and the
     /// conference games before it says anything (its full weight comes at twice that).</summary>
     public const double TableCost = 15, TableCredit = 6;
+    public const string TableDriver = "Conference table";
     public const int TableGames = 4;
 
     /// <summary>
@@ -1515,9 +1540,11 @@ public static class Board
             double over = SeedOverachievement(seed, madnessRound);
             if (over >= 1) diff = Math.Max(diff, 1);
             else if (over >= 0.5) diff = Math.Max(diff, 0);
-            // K91 (run 569): "win a game in March Madness" is met by a win there (a First Four win counts); a bid without one is a near miss.
-            if (e is { March: MarchStep.WinAGame, Goal: SeasonGoal.Playoffs } && achieved == SeasonGoal.Playoffs && (marchWins ?? madnessRound - 1) < 1)
-                diff = Math.Min(diff, -0.5);
+            // K91 (run 569): "return to March Madness" is met by the First Four too; "win a game in March Madness" by a win there (in the
+            // First Four or after), and a bid without one is a near miss.
+            if (e is { March: { } step, Goal: SeasonGoal.Playoffs } && achieved <= SeasonGoal.Playoffs && madnessRound >= 0)
+                diff = step == MarchStep.Return || (marchWins ?? madnessRound - 1) >= 1 ? Math.Max(diff, 0) : -0.5;
+            if (e.Stretch == true && diff < 0) diff = -0.5;
             // A "build the program" goal is met by progress: a regular season near the target. A program that missed the
             // tournament well short of it hasn't shown any (Clemson, 4-11 in the ACC, read "satisfied" and rose 39 → 45).
             if (e.Goal == SeasonGoal.Develop && achieved == SeasonGoal.Develop && winsVsTargetNow < -CollegeProgressSlack)
@@ -1561,6 +1588,7 @@ public static class Board
         bool deepRun = !continental && !relegated && continentalRun is { LastFour: true };
         e.Achieved = achieved;
         e.Wins = wins;
+        e.InField = ctx.IsCollege && madnessRound >= 0 ? true : null;   // K91 (run 569)
         // Older callers pass only wonDivision: a division winner went up before the promotion playoffs (run 102).
         bool up = goingUp ?? wonDivision;
         double impatience = (1.3 - team.Owner.Patience / 40.0) * (ctx.Grassroots ? 0.6 : 1);
@@ -1633,6 +1661,7 @@ public static class Board
         // CS2 (run 126): a "build the program" season with no progress is a warning, not a second punishment on top of the
         // weekly drift that already followed the record (the review's share is at most 8).
         if (ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && diff < 0) delta = Math.Max(delta, -8);
+        if (e.Stretch == true && diff < 0) delta = Math.Max(delta, -StretchMissCost);
         // H731 (run 532): the pros: how near a missed title came counts. OKC lost the Finals at 61-21 and fell furthest of three
         // seasons (65 to 56), under the same sentence as a first-round exit.
         bool lostFinals = !ctx.IsCollege && !relegated && diff < 0 && achieved == SeasonGoal.Finals;
@@ -1991,7 +2020,7 @@ public static class Board
             // "hoped for more"). The regular season is still credited in the line.
             : shortOfSeed && !relegated ? $"{owner} is disappointed: {SeedPhrase(seed)} {ExitPhrase(madnessRound)} falls short of what the seed promised{(j.BeatTarget ? $", though the regular season was {ahead} {(ahead == 1 ? "win" : "wins")} past the target" : "")}. AD confidence: {job.Confidence:0}/100."
             : onPar && !relegated && j.BeatTarget ? $"{owner} is pleased with the regular season ({ahead} {(ahead == 1 ? "win" : "wins")} past the target), and {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised, though the goal was to {goalText}. AD confidence: {job.Confidence:0}/100."
-            : onPar && !relegated ? $"{owner} hoped for more, but {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised. AD confidence: {job.Confidence:0}/100."
+            : onPar && !relegated ? $"{owner} hoped for more, but {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised{(e.March == null ? "" : $", though the goal was to {goalText}")}. AD confidence: {job.Confidence:0}/100."
             // H622 (run 450): the goal was missed, so the regular season is "satisfied" at most, and the verdict names the goal.
             // H731 (run 532): a lost Finals isn't a "playoff exit".
             : lostFinals && winsVsTarget >= 0 ? $"{owner} is proud of the run and sore about the end: one series short of the title, {(j.BeatTarget ? $"with the regular season {ahead} {(ahead == 1 ? "win" : "wins")} past the target" : "with the regular season on target")}. Board confidence: {job.Confidence:0}/100."
