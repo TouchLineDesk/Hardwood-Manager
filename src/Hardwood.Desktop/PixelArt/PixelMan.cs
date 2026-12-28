@@ -19,11 +19,15 @@ public readonly record struct Pose(Act Act, double T, double Air, double Stride,
 public sealed record PixelKit(uint Shirt, uint Trim, uint Number, bool Suit = false, bool Stripes = false, uint Shorts = 0)
 {
     public uint Legs => Shorts == 0 ? Shirt : Shorts;
+    /// <summary>How well one colour reads on another (WCAG, 1 to 21).</summary>
+    public static double Contrast(uint a, uint b) { double x = Lin(a) + 0.05, y = Lin(b) + 0.05; return Math.Max(x, y) / Math.Min(x, y); }
+    private static double Lin(uint c) { double F(uint v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); } return 0.2126 * F(c >> 16 & 255) + 0.7152 * F(c >> 8 & 255) + 0.0722 * F(c & 255); }
+    /// <summary>Visual run V2: white or near-black, whichever reads better on a colour (always 4:1 or more).</summary>
+    public static uint InkOn(uint colour) => Contrast(PixelHead.White, colour) >= Contrast(PixelHead.Ink, colour) ? PixelHead.White : PixelHead.Ink;
+
     /// <summary>The number shows on the shirt: the trim if it reads, else white or near-black.</summary>
     public static PixelKit Of(uint shirt, uint trim)
     {
-        double Contrast(uint a, uint b) { double x = Lin(a) + 0.05, y = Lin(b) + 0.05; return Math.Max(x, y) / Math.Min(x, y); }
-        static double Lin(uint c) { double F(uint v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); } return 0.2126 * F(c >> 16 & 255) + 0.7152 * F(c >> 8 & 255) + 0.0722 * F(c & 255); }
         uint plain = Luma(shirt) > 0.55 ? Hex("#15111D") : PixelHead.White;
         return new PixelKit(shirt, Contrast(shirt, trim) >= 1.35 ? trim : plain, Contrast(shirt, trim) >= 3.2 ? trim : plain);
     }
@@ -39,7 +43,7 @@ public sealed class PixelMan
     public const double Release = 0.5;
     private const int W = 64, H = 76, OX = 32, OY = 62;
     /// <summary>The shoes' colour ways; 0 stands for the club's shirt, 1 for its trim.</summary>
-    private static readonly uint[] Shoes = { PixelHead.White, PixelHead.White, PixelHead.White, Hex("#24202E"), Hex("#24202E"), 0, 0, 1, Hex("#E2374F"), Hex("#3FB6E0"), Hex("#F0C53A"), Hex("#E26AA6") };
+    private static readonly uint[] Shoes = { PixelHead.White, PixelHead.White, PixelHead.White, Hex("#24202E"), Hex("#24202E"), 0, 0, 1, Hex("#E2374F"), Hex("#3FB6E0"), Hex("#F0C53A"), Hex("#E26AA6"), Hex("#7BD65A"), Hex("#8A5BD6"), Hex("#F58A2E"), Hex("#BFC7D6") };
     private static readonly uint[] Accents = { 1, 1, 0, Hex("#24202E"), PixelHead.White, Hex("#E8752A"), Hex("#7BD65A"), Hex("#3FB6E0") };
 
     public PlayerLook Look { get; }
@@ -145,6 +149,7 @@ public sealed class PixelMan
             bool tights = Look.Tights > (i == 0 ? 0 : 1); uint calf = covered ? cloth : tights ? far ? Shade(Cloth(Look.TightsInk)) : Cloth(Look.TightsInk) : skin;
             Limb(hx, hip, kx, ky, covered ? cloth : tights ? calf : skin, _limb);
             Limb(kx, ky, fx, fy - 2, calf, _limb);
+            if (!covered && !tights && Look.Calves) Limb((kx + fx) / 2, (ky + fy) / 2, fx, fy - 2, far ? Shade(Cloth(Look.TightsInk)) : Cloth(Look.TightsInk), _limb);
             if (!covered) Box(fx, fy - 2 - Look.SockHigh, _limb, Look.SockHigh, far ? Shade(_sock) : _sock);
             if (!covered && Look.Pads > (i == 0 ? 0 : 1)) Box(kx - (dir < 0 && side ? 1 : 0), ky, _limb + (side ? 1 : 0), 2, Hex("#24202E"));
             // The shoe: two rows and a pale sole.
@@ -214,6 +219,7 @@ public sealed class PixelMan
             double mx = (x0 + h.X) / 2 + (side ? -dir * 1.2 : left ? -1.2 : 1.2), my = (sy + h.Y) / 2 + (h.Y < sy - 4 ? 0 : 0.8);
             Limb(x0, sy, mx, my, sl, 2); Limb(mx, my, h.X, h.Y, sl, 2);
             if (!_covered && sl == skin && Look.Ink > (left ? 1 : 0)) { Set(mx, my, _ink); Set(mx + 1, my - 1, _ink); Set((mx + h.X) / 2, (my + h.Y) / 2, _ink); Set((x0 + mx) / 2 + 1, (sy + my) / 2 + 1, _ink); }
+            if (!_covered && sl == skin && !left && Look.Elbow) Box(mx, my - 1, 2, 3, far ? Shade(Cloth(Look.SleeveInk)) : Cloth(Look.SleeveInk));
             if (!_covered && Look.Undershirt) Limb(x0, sy, (x0 + mx) / 2, (sy + my) / 2, far ? Shade(Cloth(Look.SleeveInk)) : Cloth(Look.SleeveInk), 2);
             if (!Kit.Suit && !Kit.Stripes) { Box(x0, sy - 1, 2, 2, far ? Shade(Kit.Shirt) : Kit.Shirt); if (Look.Wristband) Box(h.X, h.Y + (h.Y < sy ? 2 : -1), 2, 1, Kit.Trim); }
             Box(h.X, h.Y, 2, 2, Mix(skin, PixelHead.White, 0.06));

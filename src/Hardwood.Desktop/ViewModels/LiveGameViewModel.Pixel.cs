@@ -7,7 +7,7 @@ namespace Hardwood.Desktop.ViewModels;
 /// save. The two draw the same frame, so changing over in the middle of a play changes nothing else.</summary>
 public sealed partial class LiveGameViewModel
 {
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView))] private bool _pixelView = AppSettings.Current.PixelMatch;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight))] private bool _pixelView = AppSettings.Current.PixelMatch;
     partial void OnPixelViewChanged(bool value) { if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
     public bool DiscView => !PixelView;
     /// <summary>The Filters list's two buttons (one way, as on the Settings page).</summary>
@@ -21,4 +21,16 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>The day of the game, for how old everybody looks.</summary>
     public DateOnly PixelDay => Session.Today;
+
+    private Hardwood.Core.Presentation.ArenaNight? _pixelNight;
+    /// <summary>Visual run V2: who is in the building tonight (read once, when the pixel view first asks). A test's game with no session to read has a plain house.</summary>
+    public Hardwood.Core.Presentation.ArenaNight? PixelNight
+    {
+        get
+        {
+            if (_pixelNight != null || !PixelView || FloorDress == null) return _pixelNight;
+            try { return _pixelNight = Hardwood.Core.Presentation.ArenaNight.For(Session, HomeTeam, AwayTeam, CollegeGameNow ? Session.World.College?.GameOn(Us.Id, Session.Today) : null, FloorDress); }
+            catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("PixelNight", e); return null; }
+        }
+    }
 }

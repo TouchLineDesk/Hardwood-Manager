@@ -21,6 +21,9 @@ public sealed class PixelMatch
     private readonly PixelKit _home, _away;
     private readonly PixelMan _refNear, _refFar; private double _refAt = 47, _refStride;
     private readonly List<PixelFan> _photographers = new();
+    private readonly PixelSideline _side; private string _shout = ""; private double _shoutAt = -9;
+    /// <summary>Visual run V2: the people at work round the floor.</summary>
+    public PixelSideline Sideline => _side;
     private List<PixelFan> _bench = new(); private string _benchKey = "";
     private PixelBeats? _beats; private double _last; private string _cheered = "";
     private readonly double[] _joy = new double[2], _gloom = new double[2];
@@ -48,8 +51,9 @@ public sealed class PixelMatch
         PlayerLook Official(int k) => PlayerLook.Of(9_100_000 + arena.House.Seed % 9973 * 2 + k, k == 0 ? Ethnicity.African : Ethnicity.Caucasian, 41, 185, 84) with { Extras = 1, Gear = 0, Cut = k == 0 ? HairCut.Fade : HairCut.Crop };
         _refNear = new PixelMan(Official(0), stripes, -1); _refFar = new PixelMan(Official(1), stripes, -1);
         int i = 0;
-        foreach (int dir in new[] { 1, -1 }) foreach (int y in new[] { 168, 186, 292, 310 })
-            _photographers.Add(new PixelFan(dir > 0 ? PixelArena.X0 - PixelArena.ApronX - 18 : PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 18, y, dir, Hex("#343A63"), arena.House.Seed + 31 * ++i));
+        foreach (int dir in new[] { 1, -1 }) foreach (int y in new[] { 170, 186, 292, 308 })
+            _photographers.Add(new PixelFan(dir > 0 ? PixelArena.X0 - PixelArena.ApronX - 11 : PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 11, y, dir, Hex("#343A63"), arena.House.Seed + 31 * ++i));
+        _side = new PixelSideline(arena);
     }
 
     /// <summary>The man on the floor nearest a point of the picture, within half a body of it; null on the empty floor.</summary>
@@ -78,8 +82,12 @@ public sealed class PixelMatch
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
         foreach (var fan in a.Fans) if (fan.Row < PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[fan.Home ? 0 : 1], _gloom[fan.Home ? 0 : 1], Clock);
+        foreach (var flag in a.Flags) flag.Draw(to, _joy[flag.Home ? 0 : 1], Clock);
         foreach (var p in _photographers) p.Draw(to, 0, 0, 0, 0, Clock);
+        foreach (var sign in a.Signs) if (sign.Up(_joy[sign.Home ? 0 : 1], Clock, a.Signs.Count / 2)) sign.Draw(to, _joy[sign.Home ? 0 : 1], Clock);
+        _side.Far(to, f, _joy, _gloom, Clock - _shoutAt < 2.2 ? _shout : "", Clock);
         Bench(to, f);
+        _side.Coaches(to, f, _joy, _gloom, Clock);
 
         // ---- everybody on the floor
         var poses = new Pose[10]; var men = new Man[10]; var ys = new double[10];
@@ -131,7 +139,8 @@ public sealed class PixelMatch
         _refFar.Draw(to, PixelArena.Sx(47 + (_refAt - 47) * 0.6), PixelArena.Y0 - 3, new Pose(Act.Idle, 0, 0, _refStride, refRun * 0.6, step == 0 ? 0 : Math.Sign(step), step == 0 ? 1 : 0), Clock, 0.97);
         Shadow(to, PixelArena.Sx(_refAt), refY, 6);
         _refNear.Draw(to, PixelArena.Sx(_refAt), refY, new Pose(Act.Idle, 0, 0, _refStride, refRun, refRun > 0.2 ? Math.Sign(step) : 0, refRun > 0.2 ? 0 : -1), Clock);
-        foreach (var fan in a.Fans) if (fan.Row >= PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[0], _gloom[0], Clock);
+        _side.Near(to, f, _joy, _beats?.Stops(f.Time) == true, Clock);
+        foreach (var fan in a.Fans) if (fan.Row >= PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[fan.Home ? 0 : 1], _gloom[fan.Home ? 0 : 1], Clock);
         Tag(to, f, poses);
         Pops(to, f);
         return to;
@@ -297,6 +306,7 @@ public sealed class PixelMatch
             var e = c.Moments.Where(m => m.E.Made && Math.Abs(m.T - b.T) < 0.02).Select(m => m.E).FirstOrDefault();
             bool home = e?.Home ?? f.HomeOffense, big = e != null && (Choreography.IsDunk(e) || e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree);
             _joy[home ? 0 : 1] = big ? 1.15 : e?.Kind == PlayKind.FreeThrow ? 0.3 : 0.62; _gloom[home ? 1 : 0] = big ? 0.8 : 0;
+            if (big && home) (_shout, _shoutAt) = (Choreography.IsDunk(e!) ? "DUNK!" : "THREE!", Clock);
         }
     }
 
@@ -313,7 +323,7 @@ public sealed class PixelMatch
                 foreach (bool home in new[] { false, true })
                 {
                     var men = all.Where(p => ours.Contains(p) == home && Array.IndexOf(f.Who, p) < 0 && !off.Contains(p)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(8).ToList();
-                    for (int i = 0; i < men.Count; i++) _bench.Add(new PixelFan(R(PixelArena.Sx(home ? 57.5 : 17.5)) + i * 17, y, _look(men[i]), home ? _home : _away, _number(men[i]), Shade(home ? h.Paint : _away.Trim), men[i].Id));
+                    for (int i = 0; i < men.Count; i++) _bench.Add(new PixelFan(PixelSideline.SeatX(home, i + 2), y, _look(men[i]), home ? _home : _away, _number(men[i]), Shade(home ? h.Paint : _away.Trim), men[i].Id));
                 }
             }
         }

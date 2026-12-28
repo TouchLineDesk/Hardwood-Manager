@@ -45,7 +45,7 @@ public static class PixelHead
             for (int x = 0; x < W; x++)
             {
                 int first = -1; for (int y = 0; y < 9 && first < 0; y++) if (c.Get(x, y) is var p && (p == hair || p == hd)) first = y;
-                if (first >= 0 && l.Cut is HairCut.Twists or HairCut.HighTop or HairCut.Afro or HairCut.Curls or HairCut.Messy or HairCut.Bun) for (int j = 0; j < 2; j++) if (c.Get(x, first + j) is var q && (q == hair || q == hd)) c.Set(x, first + j, hl);
+                if (first >= 0 && l.Cut is HairCut.Twists or HairCut.HighTop or HairCut.Afro or HairCut.Curls or HairCut.Messy or HairCut.Bun or HairCut.Mohawk or HairCut.Puff) for (int j = 0; j < 2; j++) if (c.Get(x, first + j) is var q && (q == hair || q == hd)) c.Set(x, first + j, hl);
                 if (l.Cut is HairCut.Locs or HairCut.Long or HairCut.Cornrows) for (int y = 16; y < H; y++) if (c.Get(x, y) is var q && (q == hair || q == hd)) c.Set(x, y, hl);
             }
         if (l.Goggles && view != HeadView.Back)
@@ -54,7 +54,7 @@ public static class PixelHead
             if (view == HeadView.Side) { c.Rect(4, 12, 6, 1, strap); c.Frame(10, 11, 5, 4, strap); }
             else { c.Rect(3, 12, 12, 1, strap); c.Frame(4 + look, 11, 4, 4, strap); c.Frame(10 + look, 11, 4, 4, strap); }
         }
-        if (band != 0 && l.Cut is not (HairCut.SideSweep or HairCut.Messy))
+        if (band != 0 && l.Cut is not (HairCut.SideSweep or HairCut.Messy or HairCut.Curtains))
         {
             int y = 9;
             for (int x = 0; x < W; x++) for (int j = 0; j < 2; j++) if (c.Get(x, y + j) != 0 && x is > 1 and < 16) c.Set(x, y + j, j == 0 ? band : Shade(band));
@@ -223,6 +223,25 @@ public static class PixelHead
                 if (!back && !side) { c.Rect(3, 10, 2, 2, h); c.Rect(6, 10, 1, 1, h); c.Rect(8, 10, 2, 1, h); c.Rect(12, 10, 2, 1, h); }
                 if (side) c.Rect(12, 10, 2, 1, h);
                 if (back) for (int x = 4; x < 14; x += 3) c.Rect(x, 11, 1, 3, hd); break;
+            case HairCut.Mohawk:   // visual run V2: these four
+                Cap(8, fade, 13);
+                if (side) { for (int i = 0; i < 11; i++) { int t = 3 + (i * 5 + seed) % 2 + (i > 8 ? 1 : 0); c.Rect(3 + i, t, 1, 9 - t, h); if (i % 3 == 0) c.Set(3 + i, t, hl); } c.Rect(3, 8, 2, 6, h); }
+                else { c.Rect(6, 3, 6, back ? 12 : 7, h); c.Rect(7, 2, 4, 1, h); c.Rect(11, 4, 1, back ? 10 : 5, hd); Sheen(3, 6, 4); }
+                break;
+            case HairCut.Puff:
+                Cap(7, h, 13);
+                c.Oval(side ? 6 : 8.5, 3.2, 5, 3.4, h); for (int i = 0; i < 9; i++) { int x = (side ? 2 : 5) + i * 5 % 8, y = 1 + i * 3 % 5; if (c.Get(x, y) == h) c.Set(x, y, i % 2 == 0 ? hl : hd); }
+                c.Rect(side ? 4 : 6, 6, 6, 1, hd); break;
+            case HairCut.SlickBack:
+                Cap(6, h, 15, 8);
+                if (side) { c.Rect(3, 8, 2, 7, h); for (int y = 7; y < 11; y += 2) c.Rect(5, y, 6, 1, hl); }
+                else for (int x = 5; x < 14; x += 2) c.Rect(x, 6 + x % 4 / 2, 1, back ? 8 : 2, x % 4 == 1 ? hl : hd); break;
+            case HairCut.Curtains:
+                Cap(5, h, 14, 8);
+                if (side) { c.Rect(11, 8, 3, 4, h); c.Set(13, 11, hd); Sheen(6, 6, 6); }
+                else if (back) { Sheen(7, 5, 7); c.Rect(5, 13, 8, 1, hd); }
+                else { c.Rect(3, 8, 5, 2, h); c.Rect(10, 8, 5, 2, h); c.Rect(3, 10, 3, 2, h); c.Rect(12, 10, 3, 2, h); c.Rect(9, 5, 1, 4, hd); Sheen(6, 4, 4); Sheen(6, 11, 3); }
+                break;
         }
     }
 }
