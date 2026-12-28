@@ -34,6 +34,6 @@ public sealed partial class GameSession
         if (b.LastLines.Count == 0) return;
         Post($"Boosters: {ProgramBuilding.Mood(b.Boosters)}, {ProgramBuilding.Money(b.LastGift)} for the program",
             string.Join(" ", b.LastLines)
-            + "\n\nSpend the booster fund on the Board page: a better arena and practice gym make the program more appealing to recruits, and the gym helps your players grow.", "Board");
+            + "\n\nSpend the booster fund on the Program page: a better arena and practice gym make the program more appealing to recruits, and the gym helps your players grow.", "Board");
     }
 }

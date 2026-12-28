@@ -289,7 +289,7 @@ public sealed partial class CollegeViewModel
             // The review's own judgement, so beating your seed counts here too.
             var ctx = Session.ContextOf(Session.HumanTeam); var rec = Session.MyBoardRecord;
             if (Board.GoalMet(e, ctx) is { } verdict) return verdict ? "AD goal met" : $"AD goal missed ({Board.GoalText(e, ctx).TrimEnd('.')})";
-            double step = Board.Judge(e, ctx, Board.Achieved(reached), rec.Wins, rec.Losses, seed: seed, madnessRound: reached).Steps;
+            double step = Board.Judge(e, ctx, Board.Achieved(reached), rec.Wins, rec.Losses, seed: seed, madnessRound: reached, marchWins: Math.Max(c.MadnessWins(me), reached - 1)).Steps;
             return step >= 0.5 ? "AD goal beaten" : step >= 0 ? "AD goal met" 
                 : $"AD goal {(lost ? "missed" : "not met yet")} ({Board.GoalText(e, Session.ContextOf(Session.HumanTeam)).TrimEnd('.')})";
         }

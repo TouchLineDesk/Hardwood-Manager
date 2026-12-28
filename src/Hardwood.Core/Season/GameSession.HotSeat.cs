@@ -26,8 +26,8 @@ public sealed partial class GameSession
         HotSeat.NextGame? next = null;
         if (outlook != null && NextLeagueGame() is { } g)
         {
-            var rec = MyBoardRecord; var ctx = ContextOf(HumanTeam); var stats = MyStats; string? last = MyLastInDivision;
-            double Level(int w, int l) => Board.Outlook(Job, ctx, HumanTeam, w, l, stats, Today, last)?.Level ?? outlook.Level;
+            var rec = MyBoardRecord; var ctx = ContextOf(HumanTeam); var stats = MyStats; string? last = MyLastInDivision; var race = MyConferenceRace;
+            double Level(int w, int l) => Board.Outlook(Job, ctx, HumanTeam, w, l, stats, Today, last, race)?.Level ?? outlook.Level;
             next = new(g.Date, g.Opponent, g.Home, g.Neutral, Level(rec.Wins + 1, rec.Losses), Level(rec.Wins, rec.Losses + 1));
         }
 
