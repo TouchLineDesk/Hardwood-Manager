@@ -75,8 +75,8 @@
                   <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:CoreCard">
                     <Border Background="#1D222C" CornerRadius="8" Padding="10" Margin="0,0,8,8" BorderBrush="{Binding Edge}" BorderThickness="3,0,0,0">
                       <Grid ColumnDefinitions="Auto,*,Auto">
-                        <Border Width="42" Height="42" CornerRadius="21" Background="#262C38" BorderBrush="{Binding Edge}" BorderThickness="2" Margin="0,0,10,0" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Initials}" Foreground="#C8CDD6" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border Width="42" Height="42" CornerRadius="21" ClipToBounds="True" Background="#262C38" BorderBrush="{Binding Edge}" BorderThickness="2" Margin="0,0,10,0" VerticalAlignment="Center">
+                          <c:Avatar Player="{Binding Player}" Team="{Binding Team}" Width="38" Height="38"/>
                         </Border>
                         <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
                           <c:PlayerLink Player="{Binding Player}" HorizontalAlignment="Left"/>

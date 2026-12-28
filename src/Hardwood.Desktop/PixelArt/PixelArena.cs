@@ -37,6 +37,9 @@ public sealed class PixelArena
     /// <summary>Seats in the building (a fan or an empty chair), and how many of them the visitors were given.</summary>
     public int SeatCount { get; private set; }
     public int AwaySeats { get; private set; }
+    /// <summary>Visual run V11: which of the baselines' names stand clear of the hoops' arms, which cross the apron further than this above its middle (art pixels).</summary>
+    public (bool Left, bool Right) NamesLow { get; private set; }
+    public const int UnderArm = 26;
     /// <summary>Where a row's people are drawn before the floor's (true) or over it (the near side).</summary>
     public const int NearRow = 100;
 
@@ -82,11 +85,13 @@ public sealed class PixelArena
         Hall.Wear(c, Roll); Lines();
         Centre(); PixelNight.Floor(c, h); h.Floor?.Paint(c, h, PixelNight.HasFloor(h.Night?.Theme));
         // The baselines' lettering, the club's name as large as fits.
+        // Visual run V11: below the hoop's arm, a size smaller if that is what it takes to have the room there; a very long one stays in the middle.
+        bool Under(string s, int k) => PixelFont.Width(s, true, k) <= CourtH / 2 + UnderArm - 4;
+        (string S, int K) Name(bool right) { string s = PixelFont.Plain(right ? h.Right : h.Left); int k = PixelFont.Width(s, true, 3) <= CourtH - 6 ? 3 : 2; return (s, k == 3 && !Under(s, 3) && Under(s, 2) ? 2 : k == 2 && PixelFont.Width(s, true, k) > CourtH + 10 ? 1 : k); }
         foreach (bool right in new[] { false, true })
         {
-            string s = PixelFont.Plain(right ? h.Right : h.Left);
-            int k = PixelFont.Width(s, true, 3) <= CourtH - 6 ? 3 : 2; bool big = PixelFont.Width(s, true, k) <= CourtH + 10; if (!big && k == 2) k = 1;
-            int len = PixelFont.Width(s, true, k), deep = PixelFont.Height(true, k), mid = Y0 + CourtH / 2, x = (right ? X0 + CourtW + (ApronX - deep) / 2 + 1 : X0 - ApronX + (ApronX - deep) / 2 - 1);
+            var (s, k) = Name(right); bool low = Under(s, k); if (right) NamesLow = (NamesLow.Left, low); else NamesLow = (low, false);
+            int len = PixelFont.Width(s, true, k), deep = PixelFont.Height(true, k), mid = Y0 + CourtH / 2 + (low ? Math.Max(0, len / 2 - UnderArm) : 0), x = (right ? X0 + CourtW + (ApronX - deep) / 2 + 1 : X0 - ApronX + (ApronX - deep) / 2 - 1);
             PixelFont.Draw(c, s, x, right ? mid - len / 2 : mid + len / 2, h.Lettering, true, k, right ? 1 : -1);
         }
         if (h.Side.Length > 0)

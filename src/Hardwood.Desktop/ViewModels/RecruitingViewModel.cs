@@ -22,7 +22,7 @@ public sealed record RecruitFilter(string Label, bool Active, IBrush Bg, IBrush 
 public sealed record RecruitCrest(Team Team, IBrush Ring, string Tip);
 
 /// <summary>Run 345: a prospect on the Recruiting page's board (left column).</summary>
-public sealed record RecruitBoardRow(Player Player, string Initials, string Pos, string StarsOn, string StarsOff, IBrush StarBrush,
+public sealed record RecruitBoardRow(Player Player, string Pos, string StarsOn, string StarsOff, IBrush StarBrush,
     double Interest, IBrush InterestBrush, string Delta, IBrush DeltaBrush, string RankText, string Chip, IBrush ChipBg, IBrush ChipFg,
     IReadOnlyList<RecruitCrest> TopThree, bool Selected, IRelayCommand Pick, string Tip)
 {
@@ -115,7 +115,8 @@ public sealed partial class RecruitingViewModel : PageViewModel
     [ObservableProperty] private Player? _picked;
     public bool HasPicked => Picked != null;
     partial void OnPickedChanged(Player? value) => OnPropertyChanged(nameof(HasPicked));
-    [ObservableProperty] private string _curInitials = "";
+    /// <summary>The man on the right, for his picture.</summary>
+    [ObservableProperty] private Player? _curPlayer;
     [ObservableProperty] private string _curStarsOn = "";
     [ObservableProperty] private string _curStarsOff = "";
     [ObservableProperty] private IBrush _curStarBrush = SquadHeaderModel.Muted;
@@ -246,7 +247,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         string tip = $"{p.Name}: your interest {interest:0} of 100"
             + (moved is { } m ? $" ({(m >= 0 ? "+" : "−")}{Math.Abs(m):0} since Monday)" : ours ? " (the move since Monday shows from the next full week after a load)" : "")
             + $". No. {r.Rank} in the Class of {r.ClassOf}. Top three schools by appeal today.";
-        return new RecruitBoardRow(p, Initials(p.Name), p.PrimaryPosition.ToString(), CollegeCards.On(r.Stars), CollegeCards.Off(r.Stars), CollegeCards.StarEdge(r.Stars),
+        return new RecruitBoardRow(p, p.PrimaryPosition.ToString(), CollegeCards.On(r.Stars), CollegeCards.Off(r.Stars), CollegeCards.StarEdge(r.Stars),
             interest, InterestBar(interest), delta, moved > 0 ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftRed, $"No. {r.Rank}",
             chip, bg, fg, crests, p == Picked, new RelayCommand(() => Pick(p)), tip);
     }
@@ -362,7 +363,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
 
     private void ClearCurrent()
     {
-        CurInitials = CurStarsOn = CurStarsOff = CurRanks = CurBio = CurYouth = CurYouthTip = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = "";
+        CurPlayer = null; CurStarsOn = CurStarsOff = CurRanks = CurBio = CurYouth = CurYouthTip = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = "";
         Schools = Array.Empty<RecruitSchoolLine>(); Weighs = Array.Empty<RecruitWeighLine>(); Actions = Array.Empty<RecruitActionButton>(); Log = Array.Empty<string>();
     }
 
@@ -371,7 +372,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         if (Picked is not { } p || c.RecruitOf(p) is not { } r) { ClearCurrent(); return; }
         bool ours = r.CourtedBy == me.Id;
         var (stateRank, posRank) = c.ClassPlaces(p, r);
-        CurInitials = Initials(p.Name);
+        CurPlayer = p;
         CurStarsOn = CollegeCards.On(r.Stars); CurStarsOff = CollegeCards.Off(r.Stars); CurStarBrush = CollegeCards.StarEdge(r.Stars);
         CurRanks = $"No. {r.Rank} nationally · No. {stateRank} in {CollegeWorld.StateName(r.State)} · No. {posRank} at {p.PrimaryPosition}";
         CurBio = $"{PlayerRow.FormatHeight(p.HeightCm)} · {r.HighSchool}, {CollegeWorld.StateName(r.State)} · Class of {r.ClassOf}";
@@ -573,7 +574,6 @@ public sealed partial class RecruitingViewModel : PageViewModel
         _ => "winning",
     };
 
-    public static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => char.ToUpperInvariant(w[0])));
 }
 
 /// <summary>Run 345: small wording helpers shared by the Recruiting page.</summary>

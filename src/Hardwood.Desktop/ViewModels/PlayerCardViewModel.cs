@@ -49,9 +49,8 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
         double k = Scouting.Knowledge(s.HumanTeam, p);
         Knowledge = k;
         Name = p.Name;
-        Initials = InitialsOf(p.Name);
 
-        var club = p.TeamId is { } id ? s.FindTeam(id) : null;
+        var club = p.TeamId is { } id ? s.FindTeam(id) : null; Club = club;
         var cls = PlayerViewModel.ShownClass(s, p);
         string age = cls is { } c ? $"{c.Short} · age {p.Age(s.Today)}" : $"Age {p.Age(s.Today)}";
         string pos = p.PrimaryPosition + (p.SecondaryPosition is { } sp ? "/" + sp : "");
@@ -83,7 +82,8 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
 
     public double Knowledge { get; }
     public string Name { get; }
-    public string Initials { get; }
+    /// <summary>The shirt his picture wears, or none.</summary>
+    public Team? Club { get; }
     public string Sub { get; }
     public string Contract { get; }
     public string Ca { get; }
@@ -104,12 +104,6 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
     public bool CanOpenFull => !_shell.InLiveGame;
     [RelayCommand] private void OpenFull() { if (!CanOpenFull) return; _shell.ClosePlayerCard(); _shell.ShowPlayer(Player); }
     [RelayCommand] private void Back() => _shell.ClosePlayerCard();
-
-    public static string InitialsOf(string name)
-    {
-        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length == 0 ? "?" : parts.Length == 1 ? parts[0][..1].ToUpperInvariant() : $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[^1][0])}";
-    }
 
     /// <summary>The group's name as the Player page shows it.</summary>
     private static string GroupName(AttrGroup g) => g.ToString();

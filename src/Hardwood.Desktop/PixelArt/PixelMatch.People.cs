@@ -27,6 +27,7 @@ public sealed partial class PixelMatch
     {
         if (_trip is { } last) foreach (var p in last.Five) { _been.Add(p); _lastOn[p] = last.Index; }
         foreach (var p in People.Played) _been.Add(p);
+        foreach (var (p, at) in People.LastOn) if (at > _lastOn.GetValueOrDefault(p, -1)) _lastOn[p] = at;   // (visual run V11: a view opened in the middle of a game knows who has just sat down)
         // (A picture with no play in it, before the tip or at your timeout, puts nobody on: a man in it who is only about to come on has his top.)
         bool still = f.Script is not { Input.Events.Count: > 0 }; _trip = still ? null : (f.Who.ToArray(), f.Script!.Input.Index); _strips.Clear(); _tops.Clear();
         if (still && _been.Count > 0) foreach (var p in f.Who) if (!_been.Contains(p)) { _tops.Add(p); _tossTo[p] = _benches.SeatOf(p, Array.IndexOf(f.Who, p) < 5); }   // (his seat, before the bench is drawn without him)
