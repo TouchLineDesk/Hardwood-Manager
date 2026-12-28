@@ -129,11 +129,11 @@ public class VisualRun9Tests
     public void Logos_from_his_pack_never_cover_a_name_or_the_mark()
     {
         var s = GameSession.NewGame(2026, 5, null); uint blot = 0xFF12FE34; PixelCanvas Box(int w, int h) { var b = new PixelCanvas(w, h); b.Rect(0, 0, w, h, blot); return b; } int campus = 0;
-        foreach (var t in s.League.Teams.Concat(s.World.College!.Programs)) foreach (var (w, h) in new[] { (52, 26), (26, 26) }) foreach (bool word in new[] { true, false })
+        foreach (var t in s.League.Teams.Concat(s.World.College!.Programs)) foreach (int wide in new[] { 52, 26 }) foreach (bool word in new[] { true, false })
         {
-            bool college = s.World.College!.Programs.Contains(t); var d = college ? ArenaDress.For(t, null) : ArenaDress.ForPro(t, t, "NBA"); var house = PixelCourt.House(d, college ? CourtMarkings.College : CourtMarkings.Nba, 0xFFF2F4F8, 0xFFC8102E); var f = house.Floor!; house = house with { Mark = Box(132, 100) }; if (college) campus++;
+            bool college = s.World.College!.Programs.Contains(t); var d = college ? ArenaDress.For(t, null) : ArenaDress.ForPro(t, t, "NBA"); var house = PixelCourt.House(d, college ? CourtMarkings.College : CourtMarkings.Nba, 0xFFF2F4F8, 0xFFC8102E); var f = house.Floor!; house = house with { Mark = Box(132, 100) }; var (w, h) = (college ? Math.Min(wide, 36) : wide, 26); double arc = college ? 22.146 : 23.75; if (college) campus++;
             var plain = new PixelCanvas(PixelArena.W, PixelArena.H); f.Paint(plain, house, word); var both = new PixelCanvas(PixelArena.W, PixelArena.H); (f with { Wings = Box(w, h) }).Paint(both, house, word); int logos = 0, l = PixelArena.X0 + PixelArena.CourtW / 2 - 66, r = l + 132, top = PixelArena.Y0 + PixelArena.CourtH / 2 - 50;
-            for (int i = 0; i < both.Px.Length; i++) if (both.Px[i] == blot) { logos++; Assert.True(plain.Px[i] == 0, $"{t.FullName}: a logo over {f.Arena} / {f.Court}"); int x = i % both.W, y = i / both.W; Assert.False(x >= l && x < r && y >= top && y < top + 100, t.FullName); } Assert.Equal(w * h * (word ? 1 : 2), logos);
+            for (int i = 0; i < both.Px.Length; i++) if (both.Px[i] == blot) { logos++; Assert.True(plain.Px[i] == 0, $"{t.FullName}: a logo over {f.Arena} / {f.Court}"); int x = i % both.W, y = i / both.W; Assert.False(x >= l && x < r && y >= top && y < top + 100, t.FullName); double fx = (x - PixelArena.X0) / 6.0, fy = (y - PixelArena.Y0) / 4.0 - 25, ex = Math.Min(fx, 94 - fx) - 5.25; Assert.True(ex * ex + fy * fy > arc * arc, $"{t.FullName}: a logo on the three-point line"); } Assert.Equal(w * h * (word ? 1 : 2), logos);
         }
         Assert.True(campus > 1000);
     }

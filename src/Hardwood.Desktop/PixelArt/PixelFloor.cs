@@ -50,8 +50,8 @@ public sealed record PixelFloor(FloorPattern Pattern, bool Dark, string Arena, s
         }
         if (Wings is { } logo)
         {
-            // (A campus floor's names run along the middle, so its logos stand further out.)
-            double right = Campus ? 69 : WingRight, left = 94 - (Campus ? 69 : WingRight);
+            // (A campus floor's names run along the middle, so its logos stand further out, short of the arcs.)
+            double right = Campus ? 68 : WingRight, left = 94 - (Campus ? 68 : WingRight);
             c.Blit(logo, R(PixelArena.Sx(right)) - logo.W / 2, R(PixelArena.Sy(FarLine)) - logo.H / 2);
             if (!word) c.Blit(logo, R(PixelArena.Sx(left)) - logo.W / 2, R(PixelArena.Sy(NearLine)) + 3 - logo.H / 2);
         }

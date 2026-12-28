@@ -18,7 +18,7 @@ public sealed class PixelHall
     public bool HasScreen => Gym || Level >= 5;
     public int ScreenHalf => Gym ? Level >= 5 ? 46 : 30 : 45;
     public const int ScreenX = PixelArena.X0 + PixelArena.CourtW / 2;
-    public int ScreenTop => Gym ? 12 : 24;
+    public int ScreenTop => Gym ? 7 : 24;
     public int ScreenDeep => Gym ? 21 : 38;
     public bool Hides(int x, int row) => HasScreen && row >= (Gym ? 1 : 0) && row < PixelArena.NearRow && Math.Abs(x - ScreenX) < ScreenHalf + 7;
     /// <summary>The top of the far stand: the wall is above it.</summary>

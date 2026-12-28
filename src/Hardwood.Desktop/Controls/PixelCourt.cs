@@ -183,7 +183,7 @@ public sealed class PixelCourt : Control
     {
         var cs = d.Court; var net = d.Broadcast; uint campus = cs is { CentreColour.Length: 7 } ? PixelCanvas.Hex(cs.CentreColour) : paint;
         return new PixelFloor(look?.Pattern ?? FloorPattern.Plain, look?.Wood == WoodTone.Dark, cs?.Arena ?? look?.Arena ?? "", cs?.CourtName ?? "", cs != null, cs != null ? campus : look?.Wood == WoodTone.Dark ? PixelHead.White : paint,
-            Logo(d.Marks, 48, 22), net?.Code ?? "", net != null ? PixelCanvas.Hex(net.NetBack) : 0, net != null ? PixelCanvas.Hex(net.NetInk) : 0, net != null && Logo(NetworkMark.Names(net), 26, 5) is { W: >= 18 } sign ? sign : null);   // (a square one would be a blot: its letters say more)
+            Logo(d.Marks, cs != null ? 32 : 48, 22), net?.Code ?? "", net != null ? PixelCanvas.Hex(net.NetBack) : 0, net != null ? PixelCanvas.Hex(net.NetInk) : 0, net != null && Logo(NetworkMark.Names(net), 26, 5) is { W: >= 18 } sign ? sign : null);   // (a square one would be a blot: its letters say more)
     }
 
     // ---- the camera
