@@ -134,6 +134,11 @@ public class VisualRun8Tests
         for (int i = 0; m.RealClock < 6; i++) Run(m, game[i], 0, game[i].Length, f => f); Assert.Equal(1, m.Crowd.Hangs); Save(m.Frame, "banner", 2);
         Run(m, stop, at, at + 3, f => f with { HomeScore = 60, AwayScore = 40, Clock = 100 }); Assert.Equal((0, 0), (m.Crowd.Lamps, m.Crowd.Hangs));
         Run(m, stop, at, at + 3, f => f with { HomeScore = 60, AwayScore = 58, Clock = 100 }); Assert.Equal(1, m.Crowd.Lamps); Assert.InRange(m.Crowd.Lit, 150, 500); Save(m.Frame, "lamps");
+        // The trip after the timeout is in the same script: once the ball is in play they are put away.
+        double live = stop.InboundCaught is { } got && got > at ? got : at + PossessionChoreographer.HuddleHold; Run(m, stop, at + 3, live + 1.2, f => f with { HomeScore = 60, AwayScore = 58, Clock = 100 }); Assert.Equal(0, m.Crowd.Lamps);
+        // At a high speed the first trips are through in no time: the banner is taken up, not cut off; stepped past, it is gone.
+        m = Match(College(banner: "BEAT|CARDINALS")); m.Pace = 16; var hung = new List<double>(); foreach (var c in game.Take(12)) Run(m, c, 0, c.Length, f => f, _ => hung.Add(m.Crowd.Hangs)); Assert.True(hung.Max() > 0.9 && hung[^1] == 0); Assert.All(hung.Zip(hung.Skip(1)), x => Assert.True(x.First - x.Second < 0.2, $"{x}"));
+        m = Match(College(banner: "BEAT|CARDINALS")); Run(m, game[0], 0, 3, f => f); m.Draw(game[20].Sample(game[20].Length)); Assert.Equal(0, m.Crowd.Hangs);
         // (A view opened again in the second half doesn't unroll it.)
         m = Match(College(banner: "BEAT|CARDINALS")); Run(m, game[40], 0, 3, f => f); Assert.Equal(0, m.Crowd.Hangs);
     }
@@ -153,6 +158,21 @@ public class VisualRun8Tests
         { m = Match(night); m.People = who; Run(m, end, horn, end.Length, f => f with { HomeScore = score.Item1, AwayScore = score.Item2 }); Assert.Equal(0, m.Crowd.OnTheFloor); }
         // Stepped straight to the end, they are there already.
         m = Match(College(upset: true)); m.People = people; m.Draw(Win(end.Sample(end.Length)) with { Time = horn + 6 }); Assert.True(m.Crowd.OnTheFloor >= 40);
+    }
+
+    /// <summary>Review: the clock runs out with a shot in the air, or a foul to be paid for: nobody moves until it is down.</summary>
+    [Fact]
+    public void A_shot_in_the_air_or_free_throws_after_the_horn_come_first()
+    {
+        int shots = 0, lines = 0; double latest = 0;
+        for (int seed = 1; seed <= 40 && (shots < 2 || lines < 1); seed++)
+        {
+            Choreography? end = null; MovementProbe.Play(seed, c => { if (c.HornAt != null) end = c; }, stoppages: true, rules: Rules.College, farBenches: true); double horn = end!.HornAt!.Value; var after = end.Moments.Where(x => x.T > horn + 0.1 && x.E.Kind is PlayKind.Shot or PlayKind.FreeThrow && x.T > horn + 0.1).ToList(); if (after.Count == 0) continue;
+            if (after.Any(x => x.E.Kind == PlayKind.FreeThrow)) lines++; else shots++; double down = after.Max(x => x.T); latest = Math.Max(latest, down - horn);
+            var m = Match(College(upset: true)); m.People = new CourtPeople { End = end.Input.Events[^1] }; Run(m, end, horn - 1, down, f => f with { HomeScore = 71, AwayScore = 70 }, _ => Assert.Equal(0, m.Crowd.OnTheFloor));
+            Run(m, end, down + 0.05, end.Length + 0.05, f => f with { HomeScore = 71, AwayScore = 70 }); Assert.True(m.Crowd.OnTheFloor > 10, $"seed {seed}: {m.Crowd.OnTheFloor}");
+        }
+        _out.WriteLine($"{shots} endings with a shot in the air, {lines} with free throws, the last down {latest:0.0} s after the horn"); Assert.True(shots >= 2);
     }
 
     [Fact]
@@ -178,7 +198,7 @@ public class VisualRun8Tests
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, StudioShow = false, PixelMatch = true, UiScale = scale });
         try
         {
-            var s = GameSession.NewGame(2026, RealWorldData.NewWorld(2026, 2026).World.College!.Programs.First(p => p.City == school).Id, null); int days = 0;
+            var s = GameSession.NewGame(2026, RealWorldData.NewWorld(2026, 2026).World.College!.Programs is var all && school.Length > 0 ? all.First(p => p.City == school).Id : Weak(), null); int days = 0;
             bool Good() { if (s.World.College!.GameOn(s.HumanTeam.Id, s.Today) is not { Played: false } g || g.HomeId != s.HumanTeam.Id) return false; var away = s.World.College.Program(g.AwayId)!; return wanted(s, ArenaNight.For(s, s.HumanTeam, away, g, LiveGameViewModel.DressFor(s, s.HumanTeam, away, g))); }
             while (!Good()) { s.AdvanceDay(); Assert.True(++days < 200, "no such night"); }
             var (live, played) = s.BeginLiveDay(); var vm = new MainViewModel(); var w = window = new MainWindow { DataContext = vm, Width = width, Height = 900 }; w.Show(); vm.AttachSession(s); var page = new LiveGameViewModel(vm, live!, played) { PauseAtBreaks = false }; vm.InLiveGame = true; vm.CurrentPage = page;
@@ -190,6 +210,8 @@ public class VisualRun8Tests
         }
         finally { window?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
+    /// <summary>The weakest side of Kentucky's conference: unranked, with several of the best coming to it.</summary>
+    private static int Weak() { var cw = RealWorldData.NewWorld(2026, 2026).World.College!; string conf = cw.ConferenceOf[cw.Programs.First(p => p.City == "Kentucky").Id]; return cw.Programs.Where(p => cw.ConferenceOf[p.Id] == conf).OrderBy(p => p.Roster.Sum(x => x.CurrentAbility)).ThenBy(p => p.Id).First().Id; }
     private static void Paint(PixelCourt court) { for (int i = 0; i < 3; i++) Avalonia.Threading.Dispatcher.UIThread.RunJobs(); using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)court.Bounds.Width, (int)court.Bounds.Height)); f.Render(court); }
 
     [AvaloniaTheory]
@@ -205,9 +227,9 @@ public class VisualRun8Tests
     [AvaloniaFact]
     public void A_costume_night_is_on_the_page() => Night("Gonzaga", (_, n) => n.Costume == StudentNight.Beach, "beach", (_, page, court, shot) => { for (int i = 0; i < 60; i++) { page.Play(0.2); Paint(court); } shot("whole"); Assert.Contains(court.Match!.Arena.Fans, f => f.Costume == StudentNight.Beach); });
 
-    /// <summary>A weak side's real night against one of the top ten, played to its end on the page as often as it takes to win one.</summary>
+    /// <summary>A real home night of an unranked side against one of the top ten, played to its end on the page.</summary>
     [AvaloniaFact]
-    public void An_upset_on_the_page_ends_with_the_students_on_the_floor() => Night("Vanderbilt", (_, n) => n.Upset, "upset", (s, page, court, shot) =>
+    public void An_upset_on_the_page_ends_with_the_students_on_the_floor() => Night("", (_, n) => n.Upset, "upset", (s, page, court, shot) =>
     {
         // The home side is given a very good night: the rule is about how it ends, not how likely it was.
         foreach (var p in s.HumanTeam.Roster) foreach (var a in Enum.GetValues<Attr>()) p.Attributes[a] = 20;

@@ -38,7 +38,9 @@ public sealed partial class PixelMatch
     private static Act Breath(ChoreoFrame f, int i) => (f.Script?.Input.EnergyOf?.Invoke(f.Who[i]) ?? 1) switch { < WornBelow => Act.Rest, < TiredBelow => Act.Hips, _ => Act.Idle };
 
     /// <summary>The game is over and the picture has got to its last horn (not an earlier period's, when the rest was simulated from there).</summary>
-    private bool Over(ChoreoFrame f) => People.Hurt.Count > 0 && f.Script is { HornAt: { } horn } s && f.Time >= horn && People.End is { } end && s.Input.Events.Any(e => ReferenceEquals(e, end));
+    private bool Over(ChoreoFrame f) => People.Hurt.Count > 0 && Final(f) != null;
+    /// <summary>Visual run V8: seconds of play since the game was decided, or null before that: its last horn has gone and whatever was in the air then, or owed from the line, is down.</summary>
+    private double? Final(ChoreoFrame f) => People.End is { } end && _beats is { Decided: { } at } && f.Time >= at && f.Script!.Input.Events.Any(e => ReferenceEquals(e, end)) ? f.Time - at : null;
 
     /// <summary>Where a dunker's hands are, from his feet as he is drawn: on the ball until it is through, on the rim while he hangs, then his own again.</summary>
     private (double X, double Y)? AtTheRim(ChoreoFrame f, int i, PixelBeats.Beat b, (double X, double Y)? held, double air)

@@ -23,7 +23,7 @@ public sealed class PixelCrowd
 
     private readonly PixelArena _a; private readonly ArenaNight? _n; private readonly bool _split; private readonly double[] _round;
     private readonly double[] _stand = new double[2]; private double _sing, _lamps, _sway, _waveFrom = -999, _clock; private int _swayEnd; private bool _close;
-    private readonly PixelCanvas? _banner; private double _bannerFrom = -1; private double _stormed = -1;
+    private readonly PixelCanvas? _banner; private double _bannerFrom = -1, _bannerTo; private double _stormed = -1;
     private readonly List<(PixelFan Seat, PixelFan Runs, PixelFan Stands, double X, double Y, double Wait)> _storm = new();
     private readonly List<PixelFan> _students;
 
@@ -56,30 +56,31 @@ public sealed class PixelCrowd
     private static void Step(ref double v, bool on, double dt, double takes) => v = Math.Clamp(v + (on ? dt : -dt) / takes, 0, 1);
 
     /// <param name="real">The watcher's seconds since the last frame; <paramref name="clock"/> all of them so far.</param>
-    /// <param name="over">The game's last horn has gone in the picture.</param>
-    public void Follow(ChoreoFrame f, PixelBeats? beats, bool over, double[] joy, double real, double clock, bool skipped)
+    /// <param name="since">Seconds of play since the game was decided in the picture; null before that.</param>
+    /// <param name="skipped">The picture jumped over some play, or has just been opened: whatever is so now is so at once.</param>
+    public void Follow(ChoreoFrame f, PixelBeats? beats, double? since, double[] joy, double real, double clock, bool skipped)
     {
-        _clock = clock; int lead = f.HomeScore - f.AwayScore, index = f.Script?.Input.Index ?? 0;
+        bool over = since != null; double took = skipped ? 9 : real; _clock = clock; int lead = f.HomeScore - f.AwayScore, index = f.Script?.Input.Index ?? 0;
         // The last minute. (A picture with no play in it, at a timeout, keeps what was so before it.)
         if (f.Script is { Input: { Events.Count: > 0 } input }) _close = !over && input.Events[0].Period >= input.Periods && f.Clock <= LastMinute && Math.Abs(lead) <= OneScore;
-        bool stopped = beats?.Stops(f.Time) == true, late = f.Script is { Input: { Events.Count: > 0 } i2 } && i2.Events[0].Period >= i2.Periods && f.Clock <= 120 && Math.Abs(lead) <= 2 * OneScore;
+        bool stopped = beats?.Huddled(f.Time) == true, late = f.Script is { Input: { Events.Count: > 0 } i2 } && i2.Events[0].Period >= i2.Periods && f.Clock <= 120 && Math.Abs(lead) <= 2 * OneScore;
         // After the horn the winners' people stay up and the others sit down.
-        for (int s = 0; s < 2; s++) Step(ref _stand[s], over ? s == 0 == lead > 0 && lead != 0 : _close, skipped ? 9 : real, 0.9);
+        for (int s = 0; s < 2; s++) Step(ref _stand[s], over ? s == 0 == lead > 0 && lead != 0 : _close, took, 0.9);
         if (over && lead != 0) joy[lead > 0 ? 0 : 1] = Math.Max(joy[lead > 0 ? 0 : 1], 0.5);
 
         // A wave starts from a home basket in a rout, so it never comes out of nothing.
         if (!_split && !over && !_close && lead >= WaveLead && joy[0] > 0.55 && clock - _waveFrom > WaveEvery) _waveFrom = clock;
         if (_close || over || lead < WaveLead / 2) _waveFrom = Math.Min(_waveFrom, clock - Lap * Laps);
 
-        int who = over ? -1 : beats?.Shooter(f.Time) ?? -1; if (who >= 0) _swayEnd = who < 5 ? 1 : -1; Step(ref _sway, who >= 0, real, 0.35);
+        int who = over ? -1 : beats?.Shooter(f.Time) ?? -1; if (who >= 0) _swayEnd = who < 5 ? 1 : -1; Step(ref _sway, who >= 0, took, 0.35);
 
-        bool away = _a.AwaySeats >= 12; Step(ref _sing, away && !over && (index <= 1 && clock < SingFor || stopped && lead <= -8), real, 0.6);
+        bool away = _a.AwaySeats >= 12; Step(ref _sing, away && !over && (index <= 1 && clock < SingFor || stopped && lead <= -8), took, 0.6);
         // Phone lights: a stoppage with a close game on the line, a big night won, and the start of a black-out.
         var kind = _n?.Theme.Kind ?? NightKind.Regular; bool special = _n != null && (kind is not (NightKind.Regular or NightKind.Opener) || _n.Upset);
-        Step(ref _lamps, over ? special && (lead > 0 || _split) : late && stopped || kind == NightKind.BlackOut && index <= 1 && clock < 7, over && skipped ? 9 : real, 0.8);
+        Step(ref _lamps, over ? special && (lead > 0 || _split) : late && stopped || kind == NightKind.BlackOut && index <= 1 && clock < 7, took, 0.8);
 
-        Unroll(index, clock, over);
-        Storm(f, over && lead > 0 && _n is { Upset: true, Students: true, Split: false });
+        Unroll(index, clock, over, skipped);
+        Storm(lead > 0 && _n is { Upset: true, Students: true, Split: false } ? since : null);
     }
 
     /// <summary>The people of the far side and the ends, or of the near side.</summary>
@@ -132,10 +133,11 @@ public sealed class PixelCrowd
         for (int y = 0; y < BannerH; y++) for (int x = 0; x < BannerW; x++) { double fold = Math.Sin(y * 0.11 + x * 0.05); if (fold < -0.6) c.Dim(x, y, 0.9); }
         return c;
     }
-    private void Unroll(int index, double clock, bool over)
+    private void Unroll(int index, double clock, bool over, bool skipped)
     {
-        Hangs = 0; if (_banner == null || over || index > BannerTrips) return;
-        if (_bannerFrom < 0) _bannerFrom = clock; double t = clock - _bannerFrom, left = BannerFor - t;
+        Hangs = 0; if (_banner == null || over || _bannerFrom < 0 && index > BannerTrips) return;
+        // (At a high speed of play the trips are through first: then it is taken up from there.)
+        if (_bannerFrom < 0) (_bannerFrom, _bannerTo) = (clock, clock + BannerFor); if (index > BannerTrips) _bannerTo = Math.Min(_bannerTo, clock + (skipped ? 0 : BannerDown)); double t = clock - _bannerFrom, left = _bannerTo - clock;
         Hangs = left <= 0 ? 0 : Math.Clamp(Math.Min(t / BannerUp, left / BannerDown), 0, 1);
     }
     /// <summary>Over the students' heads, let down from the top row with its roll at the foot, and their hands along its edges.</summary>
@@ -163,13 +165,13 @@ public sealed class PixelCrowd
 
     // ---- the floor
     /// <summary>
-    /// After the last horn of an upset the students run to the middle of the floor and jump about there. Where each one is follows from the seconds of play since the horn alone, so a game stepped to its end shows them there
+    /// After the last horn of an upset the students run to the middle of the floor and jump about there. Where each one is follows from the seconds of play since the game was decided alone, so a game stepped to its end shows them there
     /// already. The ten walk off as they always do.
     /// </summary>
-    private void Storm(ChoreoFrame f, bool on)
+    private void Storm(double? since)
     {
-        if (!on) { if (_stormed >= 0) foreach (var s in _storm) s.Seat.Gone = false; _stormed = -1; return; }
-        _stormed = f.Time - f.Script!.HornAt!.Value;
+        if (since is not { } now) { if (_stormed >= 0) foreach (var s in _storm) s.Seat.Gone = false; _stormed = -1; return; }
+        _stormed = now;
         if (_storm.Count == 0)
         {
             var go = _students.OrderBy(s => s.Row).ThenBy(s => s.Lot).ThenBy(s => s.Y).Take(Math.Min(StormMost, 26 + R(40 * _n!.StudentSize))).ToList();

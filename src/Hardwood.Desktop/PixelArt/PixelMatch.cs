@@ -85,9 +85,9 @@ public sealed partial class PixelMatch
         bool same = _beats != null && ReferenceEquals(_beats.Script, f.Script);
         double dt = same ? Math.Clamp(t - _last, 0, 0.25) : f.Script == null ? 0 : 1 / 60.0;
         if (!same) { _beats = f.Script == null ? null : new PixelBeats(f.Script); NewTrip(f); }
-        bool skipped = !same || Math.Abs(t - _last) > 1;
+        bool skipped = !same || Math.Abs(t - _last) > 1, first = _beats == null || Clock == 0;
         _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
-        React(f, real); bool last = People.End is { } end && f.Script is { HornAt: { } horn } sc && t >= horn && sc.Input.Events.Any(e => ReferenceEquals(e, end)); Crowd.Follow(f, _beats, last, _joy, real, RealClock, skipped);
+        React(f, real); Crowd.Follow(f, _beats, Final(f), _joy, real, RealClock, skipped && (first || t > 1));
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
         Crowd.Draw(to, false, _joy, _gloom, RealClock);
@@ -96,7 +96,7 @@ public sealed partial class PixelMatch
         Crowd.Banner(to, RealClock);
         foreach (var p in _photographers) p.Draw(to, 0, 0, 0, 0, RealClock);
         foreach (var sign in a.Signs) if (!((Crowd.OnTheFloor > 0 || Crowd.Hangs > 0) && sign.Home && sign.X < PixelArena.X0 - PixelArena.ApronX) && sign.Up(_joy[sign.Home ? 0 : 1], RealClock, a.Signs.Count / 2)) sign.Draw(to, _joy[sign.Home ? 0 : 1], RealClock);
-        Crowd.Ball(to, _beats?.Stops(t) == true, RealClock);
+        Crowd.Ball(to, _beats?.Huddled(t) == true, RealClock);
         _side.Far(to, f, _joy, _gloom, RealClock - _shoutAt < 2.2 ? _shout : "", RealClock);
         _benches.Draw(to, f, People, _been, _lastOn, _joy, Over(f), RealClock); Table(to);
         _side.Coaches(to, f, _joy, _gloom, RealClock);

@@ -146,7 +146,8 @@ public class VisualRun7Tests
     [Fact]
     public void After_the_last_horn_a_hurt_man_is_helped_off_and_not_before()
     {
-        var m = Match(); Choreography? last = null; MovementProbe.Play(3, c => { if (c.HornAt != null) last = c; }); var end = last!; double horn = end.HornAt!.Value; var pics = new List<PixelCanvas>();
+        var m = Match(); Choreography? last = null; MovementProbe.Play(3, c => { if (c.HornAt != null) last = c; }); var end = last!; double horn = new PixelBeats(end).Decided!.Value;   // (V8: this one has a shot in the air at the horn)
+        var pics = new List<PixelCanvas>();
         m.People = new CourtPeople { End = end.Input.Events[^1], Hurt = new Dictionary<Player, Knock> { [end.Players[1]] = Knock.Leg, [end.Players[7]] = Knock.Arm } };
         for (double t = 0; t < horn; t += 0.1) { m.Draw(end.Sample(t)); Assert.True(m.Helping == 0 && !m.Poses[1].Limps); }
         // Another period's horn isn't the last (the rest of the game was simulated from there).
