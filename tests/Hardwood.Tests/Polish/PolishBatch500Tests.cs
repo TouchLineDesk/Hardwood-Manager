@@ -75,14 +75,18 @@ public class PolishBatch500Tests
         Board.EnsureOwnersAndCoaches(league2.Teams.Concat(world2.Clubs), 31);   // the old per-list call
         var a = league.Teams.Concat(world.Clubs).ToList();
         var b = league2.Teams.Concat(world2.Clubs).ToDictionary(t => t.Id);
+        int abroad = 0, same = 0;
         foreach (var t in a)
         {
             Assert.Equal(b[t.Id].Owner.Patience, t.Owner.Patience);
             Assert.Equal(b[t.Id].Owner.Ambition, t.Owner.Ambition);
             // H939 (run 570): abroad his name is then made from that draw, his country and his club; the draw itself is the same.
             string country = Board.OwnerCountry(world, t);
-            if (country == "USA") Assert.Equal(b[t.Id].CoachName, t.CoachName);
+            if (country == "USA") { Assert.Equal(b[t.Id].CoachName, t.CoachName); continue; }
+            abroad++; if (Board.LocalCoachName(b[t.Id].CoachName, country, t.Id) == t.CoachName) same++;   // the rest: that name was a player's or an owner's
         }
+        _out.WriteLine($"{same} of {abroad} coaches abroad follow from the old draw");
+        Assert.True(abroad > 100 && same > abroad * 0.75);
     }
 
     [Fact]

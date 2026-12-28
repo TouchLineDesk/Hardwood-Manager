@@ -91,7 +91,7 @@ public class Run570BugTests
         }
         while (s.Today < new DateOnly(2027, 4, 8)) s.AdvanceDay();   // the cup's later rounds move games too
         // Detroit's Round of 16 finds no clear night in the Stockton world, in the build before run 570 too (5 breaches there).
-        Assert.InRange(CalendarCheck.Breaches(s).Count, 0, club == "" ? 0 : 5);
+        Assert.All(CalendarCheck.Breaches(s), b => Assert.True(club != "" && b.Club == "Detroit Pistons", b.ToString()));
         Assert.All(s.Schedule.Where(g => g.Date.Month == 2 && g.Date.Day == 14), g => Assert.Fail($"{g.Away.Abbreviation} at {g.Home.Abbreviation} on All-Star Sunday"));
         Assert.All(known, k => Assert.Contains(s.Schedule, g => g.Index == k.Key));
         if (club == "") return;
