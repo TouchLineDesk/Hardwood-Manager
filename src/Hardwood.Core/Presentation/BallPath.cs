@@ -94,7 +94,7 @@ public sealed class BallPath
             if (l.Mode == BallMode.Held)
             {
                 var hands = Hands(l.Holder, l.T0);
-                if (at is { } p && p.DistanceTo(hands) > 2.4)
+                if (at is { } p && (p.DistanceTo(hands) > 2.4 || p.DistanceTo(_c.PositionOf(l.Holder, l.T0)) > 2.5))
                 {
                     // It is somewhere else: thrown to him (the referee, for a free throw; the man who has it, after a whistle).
                     double d = p.DistanceTo(hands), took = Math.Min(Math.Clamp(d / TossSpeed, 0.2, 1), 0.8 * (l.T1 - l.T0));
@@ -187,9 +187,9 @@ public sealed class BallPath
         l.Gather = Math.Max(l.T0, l.T1 - gather);
         // (A man already dribbling as the last trip ended goes on; one who caught it has it a moment first, longer standing.)
         double t = l.T0 + (before == null && _c.Carries ? 0 : before is { Mode: BallMode.Loose } ? 0.3 : SpeedOf(s, l.T0) > 7 ? 0.08 : 0.18);
-        // At the free-throw line he bounces it a time or two; with the ball dead anywhere else he holds it.
+        // At the free-throw line he bounces it a time or two (run 566: more when he waits longer for the others); with the ball dead anywhere else he holds it.
         bool line = l.Shoots && !Live(l.T1 - 0.2);
-        if (line) t = Math.Max(t, l.Gather - 1.1); else while (t < l.Gather && !Live(t)) t += 0.1;
+        if (line) t = Math.Max(t, l.Gather - Math.Max(1.1, 0.45 * (l.Gather - l.T0))); else while (t < l.Gather && !Live(t)) t += 0.1;
         // (The man taking it out holds it.)
         if (s == _c.Inbounder && l.T1 <= (_c.InboundCaught ?? 0) || _c.Input.How == PossessionStart.AfterMake && _c.Ball[0].Mode == BallMode.Loose && _legs.Count > 0 && _legs.All(x => x.Mode == BallMode.Loose) && next?.Mode == BallMode.Pass) return;
         double room = l.Gather - t;
