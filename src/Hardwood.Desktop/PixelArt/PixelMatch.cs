@@ -85,6 +85,7 @@ public sealed class PixelMatch
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
         foreach (var fan in a.Fans) if (fan.Row < PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[fan.Home ? 0 : 1], _gloom[fan.Home ? 0 : 1], Clock);
+        PixelNight.Lights(to, a.House.Night?.Theme, Clock);
         foreach (var flag in a.Flags) flag.Draw(to, _joy[flag.Home ? 0 : 1], Clock);
         foreach (var p in _photographers) p.Draw(to, 0, 0, 0, 0, Clock);
         foreach (var sign in a.Signs) if (sign.Up(_joy[sign.Home ? 0 : 1], Clock, a.Signs.Count / 2)) sign.Draw(to, _joy[sign.Home ? 0 : 1], Clock);
@@ -409,6 +410,7 @@ public sealed class PixelMatch
         string s = PixelFont.Plain(h.Table); bool big = PixelFont.Width(s, true) <= w - 8;
         PixelFont.Draw(c, s, l + w / 2 - PixelFont.Width(s, big) / 2, y - (big ? 9 : 8), h.Lettering, big);
         for (int i = 0; i < 3; i++) { c.Rect(l + 30 + i * 37, y - 18, 8, 5, PixelHead.Ink); c.Rect(l + 31 + i * 37, y - 17, 6, 3, Hex("#9FD8FF")); }
+        PixelNight.Trophy(c, h.Night?.Theme);
     }
     private List<PixelFan>? _desk;
 
