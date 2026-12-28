@@ -60,7 +60,7 @@ public sealed partial class GameSession
             // K89 (run 532): your own Coach of the Year, or your player's MVP, in a message of its own.
             var coy = CoachOfTheYear(c, c.Season.Table());
             var mvp = LeagueHonours.Ranked(c) is { } r && r.Item1[0].Team == HumanTeam ? new[] { (r.Item1[0].Name, "MVP") } : Array.Empty<(string, string)>();
-            TellProHonours(league, coy?.Team == HumanTeam, coy is { } y ? $"Expected {Ordinal(y.Expected)} on the squad, finished {Ordinal(y.Actual)} at {y.Wins}-{y.Losses}." : "", mvp);
+            TellProHonours(league, coy?.Team == HumanTeam, coy is { } y ? $"Expected {Ordinal(y.Expected)} on paper, finished {Ordinal(y.Actual)} at {y.Wins}-{y.Losses}." : "", mvp);
         }
     }
 
@@ -133,7 +133,7 @@ public sealed partial class GameSession
         };
         if (CoachOfTheYear(c, table) is { } coy)
             parts.Add($"Coach of the Year: {(coy.Team == HumanTeam ? $"you ({Coach.Name})" : coy.Team.CoachName is { Length: > 0 } n ? $"{n}, {coy.Team.FullName}" : coy.Team.FullName)}. "
-                + $"Expected {Ordinal(coy.Expected)} on the squad, finished {Ordinal(coy.Actual)} at {coy.Wins}-{coy.Losses}.");
+                + $"Expected {Ordinal(coy.Expected)} on paper, finished {Ordinal(coy.Actual)} at {coy.Wins}-{coy.Losses}.");
         var fives = new List<List<LeagueHonours.Line>>();
         var pool = lines.Take(10).ToList();
         fives.Add(pool.Take(5).ToList());

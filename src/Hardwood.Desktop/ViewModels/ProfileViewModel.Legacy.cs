@@ -83,14 +83,14 @@ public sealed partial class ProfileViewModel
         // Your Hall of Fame case at each program you coached, by the rule that decides it when you leave.
         HallCaseRows = s.HallCases().Select(h =>
         {
-            string status = h.In ? "IN THE HALL" : h.Earned ? "ON TRACK" : "NOT YET";
-            var fg = h.In ? Drawn.Gold : h.Earned ? Drawn.Green : Drawn.Grey;
+            string status = h.In ? "IN THE HALL" : h.GoesIn is { } goesIn ? $"GOES IN {goesIn}" : h.Earned ? "ON TRACK" : "NOT YET";
+            var fg = h.In ? Drawn.Gold : h.GoesIn != null || h.Earned ? Drawn.Green : Drawn.Grey;
             string r1 = $"Long road: {h.Seasons}/{CoachingLegacy.HallSeasons} seasons · {h.Pct:.000}/{CoachingLegacy.HallPct:.000} · {h.Bids}/{CoachingLegacy.HallBids} bids";
             string r2 = $"Or a title: {h.Seasons}/{CoachingLegacy.TitleSeasons} seasons · {h.Titles}/1 titles";
             string tip = $"{h.Program.FullName}: {CoachingLegacy.CoachLine(h.Seasons, h.Wins, h.Losses, h.Bids, h.Titles)} (finished seasons). "
                 + $"A coach goes in when he leaves after {CoachingLegacy.HallSeasons}+ seasons at {CoachingLegacy.HallPct:.000}+ with {CoachingLegacy.HallBids}+ NCAA bids, "
-                + $"or after {CoachingLegacy.TitleSeasons}+ seasons with a national title."
-                + (h.In ? " You're in." : h.Earned ? " Your finished seasons meet it; the season you leave in counts too, so a bad last season can still cost the long road." : "");
+                + $"or after {CoachingLegacy.TitleSeasons}+ seasons with a national title ({CoachingLegacy.LetGoWait} years later if he was let go)."
+                + (h.In ? " You're in." : h.GoesIn is { } on ? $" They let you go, so you go in in the spring of {on}." : h.Earned ? " Your finished seasons meet it; the season you leave in counts too, so a bad last season can still cost the long road." : "");
             return new HallCaseRow(h.Program, h.Program.FullName, status, fg, r1, r2, tip);
         }).ToList();
         HasHallCases = HallCaseRows.Count > 0;

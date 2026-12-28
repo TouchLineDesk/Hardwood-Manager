@@ -128,7 +128,7 @@ public sealed partial class AwardsViewModel
             HallTitle = "COACHES' HALL OF FAME · INDUCTED IN YOUR CAREER";
             HallLines = cw.Legacy.SelectMany(b => b.Hall.Where(h => h.IsCoach).Select(h => (Club: cw.Program(b.TeamId), h))).OrderByDescending(x => x.h.Class).ThenBy(x => x.h.Name, StringComparer.Ordinal)
                 .Select(x => new HallLine(x.h.Name, null, x.Club, $"Coach · {x.Club?.City}, {x.h.Years}", x.h.Line, x.h.Class.ToString(), x.h.Name == s.Coach.Name || x.Club == s.HumanTeam && s.Employed)).ToList();
-            HallEmpty = HallLines.Count == 0 ? "No coach has gone in yet. A coach is inducted by his program when he leaves it." : "";
+            HallEmpty = HallLines.Count == 0 ? "No coach has gone in yet. A coach is inducted by his program when he leaves it, or three years later if he was let go." : "";
             if (!s.Employed || !s.InCollege) return;
             var here = s.MyCoachBook.Seasons.Where(x => x.ProgramId == s.HumanTeam.Id).ToList();
             int n = here.Count, w = here.Sum(x => x.Wins), l = here.Sum(x => x.Losses), bids = here.Count(x => x.Seed > 0), titles = here.Count(x => x.Reached >= 7);

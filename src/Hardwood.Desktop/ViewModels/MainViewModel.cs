@@ -295,6 +295,7 @@ public sealed partial class MainViewModel : ViewModelBase
         var page = Page(name);
         if (page is RotationViewModel rv && !ReferenceEquals(CurrentPage, page)) rv.NewVisit();   // run 344: a new Reset point
         if (page is InboxViewModel ib && !ReferenceEquals(CurrentPage, page)) ib.NewVisit();   // K77 (run 501): opens on the newest worth reading
+        if (page is OffseasonViewModel so && !ReferenceEquals(CurrentPage, page)) so.NewVisit();   // H925 (run 568)
         page.Refresh();
         _back.Clear();
         CurrentPage = page;
@@ -472,7 +473,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 // K46 (run 229): the season doesn't start with a short roster unless the signings are delegated; say why.
                 Session.PostSeasonStartHold(hold);
                 Navigate("Offseason");
-                if (Page("Offseason") is OffseasonViewModel off) off.Status = hold;
+                if (Page("Offseason") is OffseasonViewModel off) { off.NewVisit(); off.Status = hold; }
             }
             else if (Session.Phase == SessionPhase.Offseason && LiveGames && Session.SummerNextGameDay != null
                      && Session.BeginTournamentGame() is { } tour) // review (run 327): on the UI thread, as the summer's steps (one replay at a time)

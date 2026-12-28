@@ -58,7 +58,7 @@ public sealed partial class GameSession
     {
         if (Today != MidnightMadnessDay(c.Season.Year)) return;
         var t = HumanTeam;
-        var arena = CollegeWorld.ArenaOf(t);
+        var arena = CollegeWorld.ArenaInWords(t);
         double pts = c.HomeCourtPoints(t.Id);
         string house = arena ?? "the home arena";
         string crowd = pts >= 4.2 ? $"{house} is full at midnight, students packed in behind the baskets"
@@ -217,7 +217,7 @@ public sealed partial class GameSession
             var home = c.Program(g.HomeId)!; var away = c.Program(g.AwayId)!;
             int r = g.AwayRank!.Value;
             string score = $"{home.FullName} {g.HomePts}, #{r} {away.FullName} {g.AwayPts}";
-            string place = CollegeWorld.ArenaOf(home) ?? $"{home.City}";
+            string place = CollegeWorld.ArenaInWords(home) ?? $"{home.City}";
             if (g.HomeId == HumanTeam.Id)
                 Post($"They stormed the court: we beat No. {r} {away.FullName}",
                     $"{score}. At the final horn the students poured out of the stands at {place} and onto the floor, and the players were lost in the crowd. "

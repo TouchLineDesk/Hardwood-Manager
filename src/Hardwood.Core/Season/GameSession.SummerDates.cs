@@ -36,6 +36,13 @@ public sealed partial class GameSession
     private string? SchoolOfGraduate(Player p) =>
         World.College is { } c && c.Alumni.TryGetValue(p.Id, out var a) && c.Program(a.ProgramId) is { } prog ? prog.FullName : null;
 
+    /// <summary>H924 (run 568): where a man who has never played a pro season comes from ("Villanova (17 points a game)"), or null.</summary>
+    internal string? FreshFromCollege(Player p)
+    {
+        if (InCollege || p.RookieSeason != League.Season + 1 || SchoolOfGraduate(p) is not { } school) return null;
+        return World.College!.Season.Stats.TryGetValue(p.Id, out var st) && st.G > 0 ? $"{school} ({st.Ppg:0} points a game)" : school;
+    }
+
     private int SummerYear => Offseason?.Date.Year ?? Today.Year;
 
     /// <summary>The first day of the summer the new season's jump lives from: the earliest of the summer's own day, a held

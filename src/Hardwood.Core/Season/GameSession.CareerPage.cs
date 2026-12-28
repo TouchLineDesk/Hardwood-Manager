@@ -18,7 +18,8 @@ public sealed record FormerPlayer(Player Player, PlayedFor For, Team? Club, int 
 /// your finished seasons there.</summary>
 /// <param name="In">You are in its Hall already.</param>
 /// <param name="Earned">The rule is met: you go in when you leave.</param>
-public sealed record HallCase(Team Program, int Seasons, int Wins, int Losses, int Bids, int Titles, bool In, bool Earned)
+/// <param name="GoesIn">H919 (run 568): the program let you go with the rule met: the year you go in.</param>
+public sealed record HallCase(Team Program, int Seasons, int Wins, int Losses, int Bids, int Titles, bool In, bool Earned, int? GoesIn = null)
 {
     public double Pct => Wins + Losses == 0 ? 0 : Wins / (double)(Wins + Losses);
 }
@@ -92,7 +93,9 @@ public sealed partial class GameSession
             if (cw.Program(g.Key) is not { } t) continue;
             int n = g.Count(), w = g.Sum(x => x.Wins), l = g.Sum(x => x.Losses), bids = g.Count(x => x.Seed > 0), titles = g.Count(x => x.Reached >= 7);
             bool inHall = cw.LegacyOf(t.Id).Hall.Any(h => h.IsCoach && h.Name == Coach.Name);
-            list.Add(new HallCase(t, n, w, l, bids, titles, inHall, !inHall && CoachingLegacy.HallWorthy(n, w, l, bids, titles)));
+            list.Add(new HallCase(t, n, w, l, bids, titles, inHall, !inHall && CoachingLegacy.HallWorthy(n, w, l, bids, titles),
+                inHall || (Employed && t.Id == HumanTeam.Id) ? null :   // back there: this spell decides
+                    cw.LegacyOf(t.Id).Waiting.FirstOrDefault(h => h.Name == Coach.Name)?.Class));
         }
         return list;
     }

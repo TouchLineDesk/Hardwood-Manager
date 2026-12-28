@@ -100,6 +100,9 @@ public static class ProgramBuilding
     /// <summary>Run 346 (review): the boosters' mood without seeding the books (a page that only reads mustn't set them up).</summary>
     public static double BoostersOf(Team t, double prestige) => t.Money.Program.Ready ? t.Money.Program.Boosters : SeedBoosters(prestige);
 
+    /// <summary>H923 (run 568): the booster fund, without seeding the books: Invitationals said "$0 in the fund" until the Program page was opened.</summary>
+    public static long FundOf(Team t, double prestige) => t.Money.Program.Ready ? t.Money.Program.Fund : 2 * Gift(prestige, SeedBoosters(prestige));
+
     /// <summary>Levels built past the seeded ones.</summary>
     public static int Built(Team t, FacilityKind k) =>
         t.Money.Facilities.Get(k).Level - (k == FacilityKind.Arena ? t.Money.Program.ArenaBase : t.Money.Program.GymBase);

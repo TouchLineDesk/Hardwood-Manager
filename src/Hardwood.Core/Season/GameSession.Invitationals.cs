@@ -101,6 +101,7 @@ public sealed partial class GameSession
             if (plan.Paid.Contains(tag)) continue;
             plan.Paid.Add(tag);
             var (fee, travel, donation) = c.PayoutOf(e, me, s.Year);
+            ProgramBuilding.Ensure(prog, c.Prestige.GetValueOrDefault(me, 50));   // H923 (run 568): set up later, the books would lose the fee
             prog.Money.Program.Fund += fee;
             string body = c.HostOf(e) == me
                 ? $"You host the {e.Name}: the gate is the athletic department's, and there's no appearance fee or travel."

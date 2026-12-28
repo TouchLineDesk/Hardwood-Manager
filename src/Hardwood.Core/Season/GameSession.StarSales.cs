@@ -28,7 +28,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>The summer's star bids, the day free agency opens.</summary>
-    private void StarBidsSummerDay()
+    internal void StarBidsSummerDay()
     {
         if (StarBidsOn) BidForStars(StarBids.SummerBids, salt: 33, summer: true);
     }
@@ -51,6 +51,8 @@ public sealed partial class GameSession
     /// marks the bid, so a refusal opens the same talk a star bid's does. Empty when the buyer isn't bigger.</summary>
     private (string Wish, string View) BiggerClubSays(IncomingBid bid, Player p, Team buyer, double myScale)
     {
+        if (GoesDown(buyer) || SummerGoingDown(buyer)) return ("", "");   // H918: no step up to a club going down
+        myScale = Math.Max(myScale, MyTalksScale);   // nor to a club in the league yours has just gone up to
         if (!BiggerClubsCall || ScaleOf(buyer) < myScale * StarBids.BiggerBy || p.Contract is not { } c) return ("", "");
         bool summer = Phase == SessionPhase.Offseason;
         bid.WageThere = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, false, floor: FloorAt(p, buyer)).Wage;
@@ -69,9 +71,13 @@ public sealed partial class GameSession
     private void BidForStars(int count, int salt, bool summer)
     {
         double myScale = MySalaryScale;
+        // H918 (run 568): a club going down sells, it doesn't shop (the relegated Aces offered a G League star $12.1M a year as "a step up"),
+        // and a club in the league you are going up to is no step up from yours.
+        double toBeat = summer ? Math.Max(myScale, MyTalksScale) : myScale;
         int made = 0;
         var clubs = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
-            .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale * StarBids.BiggerBy).ToList();
+            .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= toBeat * StarBids.BiggerBy
+                && !(summer && (GoesDown(t) || SummerGoingDown(t)))).ToList();
         // K100 (run 558): a man you promised a move is shown first, whatever the others are worth.
         var show = StarsOnShow();
         var promised = HumanTeam.Roster.Where(p => MovePromise(p) != null && p.Contract is { Years: >= 1 } && !OnLoan(p)).OrderBy(p => p.Id).ToList();

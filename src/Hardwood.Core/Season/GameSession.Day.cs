@@ -461,9 +461,12 @@ public sealed partial class GameSession
                 WeekKnocks.Add($"{p.Name}: {inj.Name}, out about {DayCount(days)} (back {inj.ReturnDate:MMM d})");
                 continue;
             }
-            Post($"{p.Name} injured: {inj.Name}", $"Out approximately {DayCount(inj.DaysOut(Today))} (expected return {inj.ReturnDate:MMM d}).{(inj.AttributeLoss > 0 ? " The medical staff expect some lasting loss of athleticism." : "")}", "Medical");
+            Post(InjuryTitle(p, inj), $"Out approximately {DayCount(inj.DaysOut(Today))} (expected return {inj.ReturnDate:MMM d}).{(inj.AttributeLoss > 0 ? " The medical staff expect some lasting loss of athleticism." : "")}", "Medical");
         }
     }
+
+    /// <summary>H929 (run 568): "Sidy Cissoko is ill", not "injured: Illness".</summary>
+    internal static string InjuryTitle(Player p, Injury inj) => inj.Name == "Illness" ? $"{p.Name} is ill" : $"{p.Name} injured: {inj.Name}";
 
     private void AiTrades()
     {

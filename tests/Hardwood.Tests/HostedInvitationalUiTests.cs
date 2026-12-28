@@ -49,7 +49,7 @@ public class HostedInvitationalUiTests
 
             // Locked below prestige 70 and $750K: the button says why.
             c.Prestige[s.HumanTeam.Id] = 60;
-            s.HumanTeam.Money.Program.Fund = 100_000;
+            s.MyProgramBooks.Fund = 100_000;
             vm.Navigate("Invitationals");
             var page = Assert.IsType<InvitationalsViewModel>(vm.CurrentPage);
             Assert.False(page.CanHost);

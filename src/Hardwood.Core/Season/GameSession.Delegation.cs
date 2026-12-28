@@ -61,6 +61,7 @@ public sealed partial class GameSession
     private string NextSeasonLeagueName =>
         RelegationOutlook() is { } down ? down.League
         : !InNabl && GoingUp() && HumanLeague?.Key == UsaPyramid.Tier2 ? $"the {Hardwood.Core.Names.Brand.Top}"
+        : InNabl ? $"the {Hardwood.Core.Names.Brand.Top}"   // H925
         : HumanLeagueName;
 
     /// <summary>Post the hold once for each roster count, so pressing Continue again doesn't fill the inbox.</summary>

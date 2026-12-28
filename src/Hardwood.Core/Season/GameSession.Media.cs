@@ -72,7 +72,7 @@ public sealed partial class GameSession
         Fresh(topic) && !(Media.LastTopic.TryGetValue(topic, out var asked) && MyStreakStart() is { } start && asked >= start);
 
     /// <summary>The question for a run, varied by its length and the club's place, so a season's streak questions don't read alike.</summary>
-    public static string StreakQuestion(int streak, int rank, int teams, int variant)
+    public static string StreakQuestion(int streak, int rank, int teams, int variant, bool favourite = false)
     {
         int n = Math.Abs(streak);
         bool top = teams > 0 && rank > 0 && rank <= Math.Max(1, teams / 4), bottom = teams > 0 && rank > 0 && rank > teams - Math.Max(1, teams / 4);
@@ -91,6 +91,7 @@ public sealed partial class GameSession
         if (bottom) return $"\"{n} straight wins from a team nobody tipped. What's changed?\"";
         return (variant % 3) switch
         {
+            0 when favourite => $"\"{n} straight wins. Is this the year?\"",   // H927: not "contenders now?" to the club picked first
             0 => $"\"{n} straight wins. Are you contenders now?\"",
             1 => $"\"{n} on the bounce. What's clicking?\"",
             _ => $"\"{n} wins in a row. Is this the team you wanted?\"",
@@ -236,7 +237,7 @@ public sealed partial class GameSession
                 });
         if (streak >= 4 && StreakIsNews("winning-streak"))
             return Press("winning-streak", LeagueRunPress(streak)?.Title ?? $"{streak} wins in a row",   // K103 (run 562): the league's own run
-                LeagueRunPress(streak)?.Question ?? StreakQuestion(streak, rank, table.Count, variant), 1, new()
+                LeagueRunPress(streak)?.Question ?? StreakQuestion(streak, rank, table.Count, variant, favourite: (rank == 1 && MyRecord.Games >= 20) || Jobs.Board.ProjectedRank(ContextOf(HumanTeam), HumanTeam) <= 2), 1, new()
                 {
                     O("\"We can beat anyone\"", "Morale up, the big egos most; the board likes the ambition"),
                     O("\"One game at a time\"", "Spirit up for four weeks"),
