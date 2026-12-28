@@ -110,7 +110,7 @@ public static class InboxRules
     public static string Tone(string hint)
     {
         string h = hint.ToLowerInvariant();
-        bool bad = new[] { "dips", "sulk", "hurt", " down", "↓", "drops", "falls", "worse", "angry", "upset", "costs", "risk" }.Any(h.Contains);
+        bool bad = new[] { "dips", "sulk", "hurt", " down", "↓", "drops", "falls", "worse", "angry", "upset", "costs", "risk", "furious" }.Any(h.Contains);
         bool good = new[] { " up", "lift", "approve", "appreciates", "likes", "respond", "no story", "pressure off", "steady", "safe" }.Any(h.Contains) || h.StartsWith("spirit up") || h.StartsWith("morale up");
         return bad && good ? "mixed" : bad ? "bad" : good ? "good" : "mixed";
     }

@@ -296,10 +296,10 @@ public sealed partial class GameSession
             if (Today == TradeDeadline && !InCollege && !League.Finance.OpenMarket)
                 Post("Trade deadline has passed", "No more trades until the season ends.", "League");
             // On the open market there are no trades (#80): the January window has shut instead (critic review #8).
-            // Run 458 (K78): the eve's story (Jan 31) told the coach already, so the shut line comes only without it.
+            // Run 458 (K78): the eve's story (Jan 30) told the coach already, so the shut line comes only without it.
             if (Today == new DateOnly(League.Season + 1, 2, 1) && !InCollege && League.Finance.OpenMarket && !WindowEveTold)
                 Post("The January window has shut", "No more transfers until the summer window opens.", "League");
-            JanuaryWindowDay(); // run 458 (K78): veteran bids on Jan 8 and 22, the window-eve story on Jan 31
+            JanuaryWindowDay(); // run 458 (K78): veteran bids on Jan 8 and 22, the window-eve story on Jan 30
 
             if (Today == AllStarDate && Midseason == null)
             {
@@ -458,10 +458,10 @@ public sealed partial class GameSession
             int days = inj.DaysOut(Today);
             if (weekly && inj.AttributeLoss <= 0 && days <= KnockDays)
             {
-                WeekKnocks.Add($"{p.Name}: {inj.Name}, out about {days} days (back {inj.ReturnDate:MMM d})");
+                WeekKnocks.Add($"{p.Name}: {inj.Name}, out about {DayCount(days)} (back {inj.ReturnDate:MMM d})");
                 continue;
             }
-            Post($"{p.Name} injured: {inj.Name}", $"Out approximately {inj.DaysOut(Today)} days (expected return {inj.ReturnDate:MMM d}).{(inj.AttributeLoss > 0 ? " The medical staff expect some lasting loss of athleticism." : "")}", "Medical");
+            Post($"{p.Name} injured: {inj.Name}", $"Out approximately {DayCount(inj.DaysOut(Today))} (expected return {inj.ReturnDate:MMM d}).{(inj.AttributeLoss > 0 ? " The medical staff expect some lasting loss of athleticism." : "")}", "Medical");
         }
     }
 

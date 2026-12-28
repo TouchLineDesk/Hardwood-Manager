@@ -59,14 +59,14 @@ public sealed partial class GameSession
     private bool JanuaryWindowStories => Employed && !InCollege && League.Finance.OpenMarket && Phase == SessionPhase.RegularSeason
         && Today.Month == 1 && Today.Year == League.Season + 1;
 
-    /// <summary>Each January day: the veteran bids on their days, the window-eve story on the 31st.</summary>
+    /// <summary>Each January day: the veteran bids on their days, the window-eve story on the 30th.</summary>
     private void JanuaryWindowDay()
     {
         if (!JanuaryWindowStories) return;
         if (Today.Day == VeteranBids.FirstDay) BidForVeterans(VeteranBids.FirstDayBids, salt: 1);
         else if (Today.Day == VeteranBids.SecondDay) BidForVeterans(VeteranBids.SecondDayBids, salt: 2);
         StarBidsJanuaryDay();   // run 484 (L4): bigger clubs bid for a lower club's best players on the 5th and 19th
-        if (Today.Day == 31) WindowEve();
+        if (Today.Day == 30) WindowEve();   // H908 (run 564): read on the morning of the 31st, with a day left; it came on Feb 1
     }
 
     /// <summary>Your veterans (30+) whose deals end this summer, best first.</summary>
@@ -112,25 +112,28 @@ public sealed partial class GameSession
         }
     }
 
-    /// <summary>January 31: the window closes tomorrow. One story with what's still open (it replaces the next day's "window
-    /// has shut", so the news budget holds).</summary>
+    /// <summary>Names the day: it is written on the 30th and read on the 31st, so "tomorrow" was wrong on one of them.</summary>
+    internal const string WindowEveTitle = "The window closes on January 31";
+
+    /// <summary>The evening of January 30: the window closes the next night. One story with what's still open (it replaces the
+    /// "window has shut" line of February 1, so the news budget holds).</summary>
     private void WindowEve()
     {
         var lines = new List<string>();
-        foreach (var b in IncomingBids.Where(b => b.Expires >= Today))
+        foreach (var b in IncomingBids.Where(b => b.Expires > Today))   // one that ends tonight can't be answered tomorrow
             if (HumanTeam.Roster.FirstOrDefault(p => p.Id == b.PlayerId) is { } p && FindTeam(b.FromTeamId) is { } club)
                 lines.Add($"{Possessive(club.FullName)} {Budgets.Money(b.Fee)} bid for {p.Name} is waiting for your answer.");
         foreach (var m in MyBids.Where(m => m.Open))
-            lines.Add(m.Status == MyBidStatus.FeeAgreed ? $"{m.Club} accepted your fee for {m.Player}: agree his terms today, or the deal falls through."
-                : $"{m.Club} countered at {Budgets.Money(m.Counter)} for {m.Player}: bid again today, or he stays.");
+            lines.Add(m.Status == MyBidStatus.FeeAgreed ? $"{m.Club} accepted your fee for {m.Player}: agree his terms by January 31, or the deal falls through."
+                : $"{m.Club} countered at {Budgets.Money(m.Counter)} for {m.Player}: bid again by January 31, or he stays.");
         var unbid = ExpiringVeterans().Where(p => !IncomingBids.Any(b => b.PlayerId == p.Id)).Take(3).ToList();
         if (unbid.Count > 0)
             lines.Add($"Expiring and 30 or over, with no bid on the table: {string.Join(", ", unbid.Select(p => $"{p.Name} ({p.Age(Today)}, CA {p.CurrentAbility})"))}. {(unbid.Count == 1 ? "He stays" : "They stay")} for the run-in, and can leave for nothing in the summer.");   // H832 (run 550): the page has no way to list a man
         var rec = MyRecord;
-        string head = $"The January window closes tomorrow. After that nobody joins or leaves until the summer. You're {rec.Wins}-{rec.Losses}.";
-        Post("The window closes tomorrow", head + (lines.Count == 0 ? "\n\nNothing is open: no bids for your players and none of yours waiting." : "\n\n" + string.Join("\n", lines)), "Transactions");
+        string head = $"The January window closes on the night of January 31. After that nobody joins or leaves until the summer. You're {rec.Wins}-{rec.Losses}.";
+        Post(WindowEveTitle, head + (lines.Count == 0 ? "\n\nNothing is open: no bids for your players and none of yours waiting." : "\n\n" + string.Join("\n", lines)), "Transactions");
     }
 
-    /// <summary>Whether yesterday's window-eve story was told (read from the inbox, so it survives a reload).</summary>
-    private bool WindowEveTold => Inbox.Any(m => m.Title == "The window closes tomorrow" && m.Date == Today.AddDays(-1));
+    /// <summary>Whether the window-eve story was told two days ago, for February 1 (read from the inbox, so it survives a reload).</summary>
+    private bool WindowEveTold => Inbox.Any(m => m.Title == WindowEveTitle && m.Date == Today.AddDays(-2));
 }

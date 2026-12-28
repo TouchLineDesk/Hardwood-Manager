@@ -106,7 +106,7 @@ public sealed partial class GameSession
             var race = summer ? null : HumanLeague is { } lg ? PromotionRace.Of(lg, HumanTeam, Today) : null;
             string? raceLine = race == null ? null
                 : race.First ? $"We're top of the {race.Division} division{(race.Back < 0 ? $", {PromotionRace.Games(-race.Back)} clear" : "")}."
-                : $"We're {Ordinal(race.Place)} in the {race.Division} division, {PromotionRace.Games(race.Back)} back.";
+                : $"We're {Ordinal(race.Place)} in the {race.Division} division, {BackOf(race, race.Leader.Team.FullName)}.";
             bool inRace = race != null && race.UpAlive && (race.First || race.Back <= 4);
             Post($"Bid for {p.Name}",
                 $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid {Budgets.Money(fee)} for {p.Name}, {who} (CA {p.CurrentAbility}, {p.Age(Today)}). "

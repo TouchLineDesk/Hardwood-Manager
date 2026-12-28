@@ -32,14 +32,17 @@ public sealed partial class GameSession
         // Review (PR #271): the leader is among players with enough games to count.
         int topScorer = lines.Where(x => x.st!.G >= PlayerStories.MinGames).OrderByDescending(x => x.st!.Ppg).ThenBy(x => x.p.Id).FirstOrDefault().p?.Id ?? -1;
         var legacy = c.LegacyOf(t.Id);
+        var home = new List<(Player P, World.StatLine St)>();   // H904 (run 564): today's hometown heroes, told in one letter
         foreach (var (p, st) in lines.OrderBy(x => x.p.Id))
         {
             if (c.ClassYearOf(p, Today) is not { } cy) continue;
             var prior = legacy.Careers.FirstOrDefault(x => x.PlayerId == p.Id && !x.Done && x.Last < c.Season.Year);
             foreach (var (key, title, body) in PlayerStories.InSeason(p, t, st!, cy, c.OriginOf(p.Id), c.WalkOnIds.Contains(p.Id),
                          p.Id == topScorer, prior?.G ?? 0, prior?.Pts ?? 0).ToList())
-                Tell(c, p, key, title, body);
+                if (Tell(c, p, key, title, body, post: key != "hometown") && key == "hometown") home.Add((p, st!));
         }
+        if (home.Count == 1) { var one = c.Stories.Of(home[0].P.Id).Last(x => x.Key == "hometown"); Post(one.Title, one.Text + StoryFooter, "Roster"); }
+        else if (home.Count > 1) { var (title, body) = PlayerStories.Hometown(home, t); Post(title, body + "\n\nEach man's story is kept on his player page.", "Roster"); }
         // Awards night: the season's honours are voted with the title decided.
         if (c.Awards.FirstOrDefault(a => a.Year == c.Season.Year) is { } awards)
             foreach (var (p, _) in lines.OrderBy(x => x.p.Id))
@@ -50,13 +53,15 @@ public sealed partial class GameSession
 
     private const string StoryFooter = "\n\nHis story is kept on his player page.";
 
-    private void Tell(CollegeWorld c, Player p, string key, string title, string body)
+    /// <summary>Keep the story on his page, and post it unless the caller will. False when it has been told.</summary>
+    private bool Tell(CollegeWorld c, Player p, string key, string title, string body, bool post = true)
     {
-        if (c.Stories.Has(p.Id, key)) return;
+        if (c.Stories.Has(p.Id, key)) return false;
         c.Stories.Told.Add(new PlayerStory
         {
             PlayerId = p.Id, TeamId = HumanTeam.Id, Key = key, Year = c.Season.Year, Date = Today, Title = title, Text = body, Posted = true,
         });
-        Post(title, body + StoryFooter, "Roster");
+        if (post) Post(title, body + StoryFooter, "Roster");
+        return true;
     }
 }

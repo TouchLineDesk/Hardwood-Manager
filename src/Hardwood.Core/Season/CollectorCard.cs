@@ -141,7 +141,7 @@ public static class CollectorCard
         string honours = h.Count == 0 ? "No honours yet" : string.Join(" · ", h.Take(4));
 
         var chips = new List<Chip>();
-        if (p.Injury is { } inj && inj.IsOut(s.Today)) chips.Add(new($"Out {inj.DaysOut(s.Today)} days", "bad"));
+        if (p.Injury is { } inj && inj.IsOut(s.Today)) chips.Add(new($"Out {GameSession.DayCount(inj.DaysOut(s.Today))}", "bad"));
         else chips.Add(new("Healthy", "good"));
         if (p.TeamId != null)
         {
