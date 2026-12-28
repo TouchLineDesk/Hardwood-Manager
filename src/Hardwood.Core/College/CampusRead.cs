@@ -17,7 +17,7 @@ public sealed record CampusBanner(string Count, string What, string Years, bool 
 public sealed record CampusRead(Team Program)
 {
     public string School { get; init; } = "";
-    /// <summary>The building's own name ("Cameron Indoor Stadium"), or "DUKE ARENA" where none is on file.</summary>
+    /// <summary>The building's own name ("Cameron Indoor Stadium"), or "Duke Arena" where none is on file.</summary>
     public string ArenaName { get; init; } = "";
     public int Arena { get; init; } = 1;
     public int Gym { get; init; } = 1;
@@ -32,14 +32,17 @@ public sealed record CampusRead(Team Program)
     /// <summary>The next game on the campus floor, or null; its crowd; whether it is a rival's or a ranked side's visit.</summary>
     public CollegeGame? Next { get; init; }
     public double NextFill { get; init; }
+    /// <summary>The crowd expected at it: the number the recruiting visits give (<see cref="CollegeWorld.CrowdAt"/>), never more than the seats.</summary>
+    public int NextCrowd { get; init; }
     public bool BigNight { get; init; }
     /// <summary>The next home game is tonight.</summary>
     public bool Tonight { get; init; }
-    /// <summary>TV trucks: a Top 25 side at home, or a big night.</summary>
+    /// <summary>TV trucks at the next home game: a Top 25 side at home, or a big night. They are parked there on the day (<see cref="Tonight"/>).</summary>
     public int Trucks { get; init; }
-    /// <summary>Students' tents outside: the next home game will be full.</summary>
+    /// <summary>Students' tents outside for the next home game: it will be full. They go up <see cref="TentDays"/> days before it (<see cref="Camping"/>).</summary>
     public bool Tents { get; init; }
-    /// <summary>The program is on its way down (its last seasons pull its prestige by <see cref="DownForm"/> or more): paint fades and grass browns. The levels themselves never fall.</summary>
+    public bool Camping { get; init; }
+    /// <summary>The program is sliding (<see cref="Sliding"/>): paint fades and grass browns. The levels themselves never fall.</summary>
     public bool Fading { get; init; }
     public CampusTime Time { get; init; }
     public (int W, int L) Record { get; init; }
@@ -47,7 +50,10 @@ public sealed record CampusRead(Team Program)
     public int PrestigeRank { get; init; }
     public IReadOnlyList<CampusBanner> Banners { get; init; } = Array.Empty<CampusBanner>();
 
-    public const double DownForm = -1.5, FullHouse = 0.95;
+    public const double DownForm = -1.5, FullHouse = 0.95; public const int TentDays = 2;
+    /// <summary>Two seasons running that cost it prestige, the last ones bad enough to pull it by <see cref="DownForm"/> or more, and nothing better this season: not one bad year, nor a great one that ended early.</summary>
+    public static bool Sliding(IReadOnlyList<double> marks, int won, int lost, int? rank) => marks.Count >= 2 && marks[^1] < 0 && marks[^2] < 0 && CollegeWorld.FormOfMarks(marks) <= DownForm && won <= lost && rank == null;
+
     /// <summary>States where the leaves turn and the snow stays; everywhere else is green all year.</summary>
     private const string Snowy = " CT DC DE IA ID IL IN KS KY MA MD ME MI MN MO MT ND NE NH NJ NY OH PA RI SD UT VA VT WI WV WY CO ";
 
@@ -72,8 +78,9 @@ public sealed record CampusRead(Team Program)
         {
             School = t.City, ArenaName = CollegeWorld.ArenaInWords(t) ?? $"{t.City} Arena",
             Arena = Math.Clamp(b.Ready ? t.Money.Facilities.Arena.Level : seed, 1, 5), Gym = Math.Clamp(b.Ready ? t.Money.Facilities.Practice.Level : seed, 1, 5), Center = Math.Clamp(b.AcademicCenter, 0, Academics.MaxCenter),
-            Pending = b.Pending, Progress = b.Pending == null ? 0 : ProgressOn(s.Today), Seats = t.ArenaCapacity, Fill = fill, Next = next, NextFill = nextFill, BigNight = big, Tonight = next?.Date == s.Today,
-            Trucks = next == null ? 0 : (rank <= 25 ? 2 : 0) + (big ? 1 : 0), Tents = next != null && nextFill >= FullHouse, Fading = c.FormOf(t.Id) <= DownForm,
+            Pending = b.Pending, Progress = b.Pending == null ? 0 : ProgressOn(s.Today), Seats = t.ArenaCapacity, Fill = fill, Next = next, NextFill = nextFill, NextCrowd = next == null ? 0 : Math.Min(t.ArenaCapacity, c.CrowdAt(next).Count), BigNight = big, Tonight = next?.Date == s.Today,
+            Trucks = next == null ? 0 : (rank <= 25 ? 2 : 0) + (big ? 1 : 0), Tents = next != null && nextFill >= FullHouse, Camping = next != null && nextFill >= FullHouse && next.Date.DayNumber - s.Today.DayNumber <= TentDays,
+            Fading = Sliding(c.Form.GetValueOrDefault(t.Id) ?? new(), w, l, rank),
             Time = TimeOf(s.Today, c.IsReal ? RealColleges.StateOf(t.City) : null), Record = (w, l), Rank = rank, PrestigeRank = c.PrestigeRanks().GetValueOrDefault(t.Id), Banners = BannersOf(c, t),
         };
     }

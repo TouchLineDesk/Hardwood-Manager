@@ -54,6 +54,37 @@ public class VisualRun12Tests
         Assert.True(CampusRead.ProgressOn(new(2026, 11, 20)) < CampusRead.ProgressOn(new(2027, 3, 1))); Assert.InRange(CampusRead.ProgressOn(new(2027, 6, 30)), .8, .9); Assert.InRange(CampusRead.ProgressOn(new(2026, 8, 1)), .1, .2);
     }
 
+    /// <summary>The paint fades after two seasons that cost prestige, not after one, nor for a 28-5 side that went out early, nor while this season is a good one.</summary>
+    [Fact]
+    public void Only_a_sliding_program_fades()
+    {
+        Assert.True(CampusRead.Sliding(new[] { -1.4, -1.6 }, 0, 0, null)); Assert.True(CampusRead.Sliding(new[] { .5, -1.4, -1.6 }, 4, 9, null));
+        Assert.False(CampusRead.Sliding(new[] { -1.9 }, 0, 0, null)); Assert.False(CampusRead.Sliding(new[] { 1.8, -1.36 }, 0, 0, null)); Assert.False(CampusRead.Sliding(new[] { -.2, -.4 }, 0, 0, null));
+        Assert.False(CampusRead.Sliding(new[] { -1.4, -1.6 }, 12, 3, null)); Assert.False(CampusRead.Sliding(new[] { -1.4, -1.6 }, 0, 0, 20)); Assert.False(CampusRead.Sliding(Array.Empty<double>(), 0, 0, null));
+        var s = College("Drake"); var c = s.World.College!; int me = s.HumanTeam.Id; c.Form[me] = new() { -1.5, -1.7 }; Assert.True(CampusRead.Of(s, s.HumanTeam).Fading); c.Form[me] = new() { 1, -1.7 }; Assert.False(CampusRead.Of(s, s.HumanTeam).Fading);
+    }
+
+    /// <summary>The next home game's crowd is the visit's own number, tents go up two days before it at the soonest, and the page still has words when no home game is left. A coach out of work, or at a pro club, has no campus.</summary>
+    [AvaloniaFact]
+    public void The_next_home_game_and_the_coaches_without_a_campus()
+    {
+        var s = College("Duke"); var c = s.World.College!; int camped = 0;
+        while (s.Today < new DateOnly(2027, 1, 31))
+        {
+            var r = CampusRead.Of(s, s.HumanTeam); Assert.Equal(c.CrowdAt(r.Next!).Count, r.NextCrowd); Assert.True(!r.Camping || r.Tents && r.Next!.Date.DayNumber - s.Today.DayNumber <= CampusRead.TentDays); if (r.Camping) camped++; s.AdvanceDay();
+        }
+        Assert.True(camped > 0);
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath; AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, StudioShow = false });
+        try
+        {
+            var vm = new MainViewModel(); vm.AttachSession(s); vm.Navigate(MainViewModel.CampusPage); var page = Assert.IsType<CampusViewModel>(vm.CurrentPage); Assert.Contains("expected", page.NextLine);
+            c.Season.Games.RemoveAll(g => !g.Played); page.Refresh(); Assert.Equal("No more home games this season.", page.NextLine);
+            var pro = new MainViewModel(); pro.AttachSession(GameSession.NewGame(31, 1, null)); pro.Navigate(MainViewModel.CampusPage); page = Assert.IsType<CampusViewModel>(pro.CurrentPage); Assert.False(page.IsOpen); Assert.False(page.HasCard); Assert.Null(page.Read);
+            Assert.Contains(MainViewModel.CampusPage, MainViewModel.ClosedOutOfWork);
+        }
+        finally { try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
+    }
+
     /// <summary>One cloth for each kind of thing won, however much is won.</summary>
     [Fact]
     public void The_banners_are_the_programs_own_and_never_more_than_four()

@@ -89,7 +89,7 @@ public sealed partial class CampusViewModel : PageViewModel
         // A new day opens on its own hour: game night when there is a home game.
         if (_day != s.Today || _team != t.Id) { Night = r.Tonight; if (_team != t.Id) Picked = null; Reply = ""; (_day, _team) = (s.Today, t.Id); }
         Read = r;
-        Headline = r.Pending is { } k ? $"{ProgramBuilding.Name(k)} level {LevelOf(r, k) + 1} is going up. It opens next summer." : r.Fading ? "Losing seasons show: the paint is fading." : "";
+        Headline = r.Pending is { } k ? $"{ProgramBuilding.Name(k)} level {LevelOf(r, k) + 1} is going up. It opens next summer." : r.Fading ? "The program is sliding, and the campus shows it." : "";
         string rank = r.Rank is { } n ? $"No. {n}" : "Unranked";
         Numbers = new CampusNumber[]
         {
@@ -98,8 +98,8 @@ public sealed partial class CampusViewModel : PageViewModel
             new($"{r.Seats:N0}", "Seats", r.ArenaName),
             new($"{r.Fill * 100:0}%", "Full, usual night", "An ordinary home game now. Winning, a Top 25 place and tradition fill it; a rival or a ranked visitor adds more."),
         };
-        NextLine = r.Next is not { } g ? "No more home games this season." : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {s.World.College!.Program(g.AwayId)?.City ?? "a visitor"}, about {Math.Round(r.Seats * r.NextFill / 10) * 10:N0} expected ({r.NextFill * 100:0}% full)."
-            + (r.Tents ? " Students are camping out." : "");
+        NextLine = r.Next is not { } g ? "No more home games this season." : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {s.World.College!.Program(g.AwayId)?.City ?? "a visitor"}, about {r.NextCrowd:N0} expected ({r.NextFill * 100:0}% full)."
+            + (r.Camping ? " Students are camping out." : "");
         Banners = r.Banners.Select(b => new CampusCloth(b.Count, b.What, b.Years, b.Best ? SquadHeaderModel.Gold : Cloth(t), b.Best ? RecruitingViewModel.GoldInk : ClothInk(t))).ToList();
         Card();
     }

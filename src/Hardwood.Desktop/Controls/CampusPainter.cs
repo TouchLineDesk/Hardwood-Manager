@@ -163,8 +163,8 @@ public sealed class CampusPainter
 
         Add(14, OldMain); Add(23, () => { Shade(14, 1.5, 9, 4.5, 4); Box(14, 1.5, 9, 4.5, 0, 3.2, "#C98F63", BrickTop); Windows(true, 14, 6, 9, 1, 1.2, 8, .5, true); Windows(false, 23, 1.5, 4.5, 1, 1.2, 3, .5, true); });
         Add(29.5, Library); Add(39.5, () => Fountain(27.4, 9.6)); Add(gym.X + gym.Y + 9.5, () => Practice(gym)); Add(center.X + center.Y + 6.7, () => Center(center)); Add(arena.X + arena.Y + 19, () => Arena(arena));
-        if (_r.Tents) for (int i = 0; i < 10; i++) { double x = 7 + i % 5 * 2.4 + i / 5 * 1.1, y = 46.6 + i / 5 * 1.7; int k = i; Add(x + y + 1, () => Tent(x, y, new[] { _a, _b, "#F3EFE4" }[k % 3])); }
-        for (int i = 0; i < _r.Trucks; i++) { double y = 27.3 + i * 1.95; Add(27 + y + 3, () => Truck(27.4, y)); }
+        if (n ? _r.Tents : _r.Camping) for (int i = 0; i < 10; i++) { double x = 7 + i % 5 * 2.4 + i / 5 * 1.1, y = 46.6 + i / 5 * 1.7; int k = i; Add(x + y + 1, () => Tent(x, y, new[] { _a, _b, "#F3EFE4" }[k % 3])); }
+        for (int i = 0; i < _r.Trucks && (n || _r.Tonight); i++) { double y = 27.3 + i * 1.95; Add(27 + y + 3, () => Truck(27.4, y)); }
         // Cars: as many as the crowd brings; a few by day.
         for (int i = 0; i < 36; i++) if (StudioScene.Rnd(i + 11) < (n ? fill : fill * .45)) { double x = 37.45 + i % 9 * 1.3, y = 36.8 + i / 9 * 3.3; string c = new[] { "#E9E9EA", "#8C2434", "#39506E", "#B9BFC6", "#2F343C", "#D8A93A" }[(int)(StudioScene.Rnd(i + 71) * 6)]; Add(x + y + 1, () => Car(x, y, c)); }
         foreach (var (x, y, s) in Trees) Add(x + y, () => Tree(x, y, s));
