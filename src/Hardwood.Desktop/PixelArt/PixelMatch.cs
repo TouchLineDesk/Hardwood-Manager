@@ -161,7 +161,8 @@ public sealed class PixelMatch
         foreach (var fan in a.Fans) if (fan.Row >= PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[fan.Home ? 0 : 1], _gloom[fan.Home ? 0 : 1], RealClock);
         Marks.Label(to, f, _drawn, RealClock, skipped);
         // (A name never hides the ball.)
-        if (f.Holder < 0 || order >= 0) foreach (var n in Marks.Names) if (ball.X > n.X - 4 && ball.X < n.X + n.W + 4 && ball.Y - bz > n.Y - 4 && ball.Y - bz < n.Y + n.H + 4) { Leather(to, ball.X, ball.Y - bz, t); break; }
+        bool hidden = f.Holder >= 0 && order < 0; for (int i = 0; i < 10 && f.Holder >= 0; i++) hidden |= i != f.Holder && _drawn[i].Y > Feet[f.Holder].Y && Math.Abs(_drawn[i].X - ball.X) < 9 && ball.Y - bz > _drawn[i].Y - _drawn[i].Air - _drawn[i].Tall && ball.Y - bz < _drawn[i].Y;   // (a man in front of it does)
+        if (!hidden) foreach (var n in Marks.Names) if (ball.X > n.X - 4 && ball.X < n.X + n.W + 4 && ball.Y - bz > n.Y - 4 && ball.Y - bz < n.Y + n.H + 4) { Leather(to, ball.X, ball.Y - bz, t); break; }
         Pops(to, f);
         return to;
     }
