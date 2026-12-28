@@ -19,11 +19,15 @@ public readonly record struct Pose(Act Act, double T, double Air, double Stride,
 public sealed record PixelKit(uint Shirt, uint Trim, uint Number, bool Suit = false, bool Stripes = false, uint Shorts = 0)
 {
     public uint Legs => Shorts == 0 ? Shirt : Shorts;
+    /// <summary>How well one colour reads on another (WCAG, 1 to 21).</summary>
+    public static double Contrast(uint a, uint b) { double x = Lin(a) + 0.05, y = Lin(b) + 0.05; return Math.Max(x, y) / Math.Min(x, y); }
+    private static double Lin(uint c) { double F(uint v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); } return 0.2126 * F(c >> 16 & 255) + 0.7152 * F(c >> 8 & 255) + 0.0722 * F(c & 255); }
+    /// <summary>Visual run V2: white or near-black, whichever reads better on a colour (always 4:1 or more).</summary>
+    public static uint InkOn(uint colour) => Contrast(PixelHead.White, colour) >= Contrast(PixelHead.Ink, colour) ? PixelHead.White : PixelHead.Ink;
+
     /// <summary>The number shows on the shirt: the trim if it reads, else white or near-black.</summary>
     public static PixelKit Of(uint shirt, uint trim)
     {
-        double Contrast(uint a, uint b) { double x = Lin(a) + 0.05, y = Lin(b) + 0.05; return Math.Max(x, y) / Math.Min(x, y); }
-        static double Lin(uint c) { double F(uint v) { double s = v / 255.0; return s <= 0.03928 ? s / 12.92 : Math.Pow((s + 0.055) / 1.055, 2.4); } return 0.2126 * F(c >> 16 & 255) + 0.7152 * F(c >> 8 & 255) + 0.0722 * F(c & 255); }
         uint plain = Luma(shirt) > 0.55 ? Hex("#15111D") : PixelHead.White;
         return new PixelKit(shirt, Contrast(shirt, trim) >= 1.35 ? trim : plain, Contrast(shirt, trim) >= 3.2 ? trim : plain);
     }

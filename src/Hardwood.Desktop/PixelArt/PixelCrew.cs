@@ -109,7 +109,7 @@ public sealed class PixelMascot
         Arm(-1, p == 2 ? 13 : p == 3 ? 9 : 0); Arm(1, p == 1 ? 13 : p == 2 ? 9 : p == 3 ? 13 : 0);
         // The club's shirt.
         E(0, body, 9.6, 9.4, _shirt); B(-9, 47, 19, 2, _trim); B(-6, 32, 3, 5, _trim); B(4, 32, 3, 5, _trim);
-        int w = PixelFont.Width(_code); PixelFont.Draw(c, _code, mid - w / 2, 40, Luma(_shirt) > 0.55 ? ink : white);
+        int w = PixelFont.Width(_code); PixelFont.Draw(c, _code, mid - w / 2, 40, PixelKit.InkOn(_shirt));
         void Eyes(int d, int y, int ew = 3, int eh = 4) { foreach (int s in new[] { -1, 1 }) { int x = s < 0 ? -d - ew + 1 : d; B(x, y, ew, eh, white); B(x + (s < 0 ? 1 : 0), y + 1, 2, eh - 1, ink); c.Set(mid + x + (s < 0 ? 1 : 0), y + 1, white); } }
         void Ears(double x, double y, double a, uint inner) { foreach (int s in new[] { -1, 1 }) { E(s * x, y, a, a, fur, false); E(s * x, y, a - 1.6, a - 1.6, inner, false); } }
         void Points(int x, int tall, uint inner) { foreach (int s in new[] { -1, 1 }) for (int j = 0; j < tall; j++) { B(s * x - j / 2, head - 8 - tall + j + 3, j + 1, 1, fur); if (j > 3) B(s * x - j / 4, head - 8 - tall + j + 3, j / 2, 1, inner); } }
@@ -175,7 +175,7 @@ public sealed class PixelFlag
     public int X { get; } public int Y { get; } public bool Home { get; }
     public PixelFlag(int x, int y, uint colour, uint trim, bool home, string code)
     {
-        (X, Y, Home) = (x, y, home); _face.Rect(0, 0, W, H, colour); _face.Rect(0, 0, W, 3, trim); _face.Rect(0, H - 3, W, 3, trim); PixelFont.Draw(_face, code, (W - PixelFont.Width(code)) / 2, 5, Luma(colour) > 0.55 ? PixelHead.Ink : PixelHead.White);
+        (X, Y, Home) = (x, y, home); _face.Rect(0, 0, W, H, colour); _face.Rect(0, 0, W, 3, trim); _face.Rect(0, H - 3, W, 3, trim); PixelFont.Draw(_face, code, (W - PixelFont.Width(code)) / 2, 5, PixelKit.InkOn(colour));
         for (int i = 0; i < _face.Px.Length; i++) _fold.Px[i] = Shade(_face.Px[i], 0.86);
     }
     public void Draw(PixelCanvas to, double joy, double clock)

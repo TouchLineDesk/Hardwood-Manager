@@ -222,8 +222,8 @@ public sealed class PixelArena
     /// <summary>Who holds the signs and the flags: the end behind the visitors' basket most of them, a few along the far side, and the visitors' own.</summary>
     private void Hold(Core.Presentation.ArenaNight night, bool split, uint home, uint homeTrim, uint away, uint awayTrim)
     {
-        int turn = 0; uint white = Hex("#F4F1EA"), hand = Hex("#C28655"); static uint Ink(uint on) => Luma(on) > 0.5 ? PixelHead.Ink : PixelHead.White;
-        void Up(string text, int x, int y, bool ours, bool side) { uint card = turn % 3 == 1 ? ours ? home : away : turn % 3 == 2 && Luma(ours ? homeTrim : awayTrim) > 0.4 ? ours ? homeTrim : awayTrim : white; Signs.Add(new PixelSign(text, x, y, ours, card, Ink(card), hand, turn++, side && x < W / 2 ? 121 : side ? X0 + CourtW + ApronX + 4 : 0, side && x < W / 2 ? X0 - ApronX - 4 : side ? W - 121 : W)); }
+        int turn = 0; uint white = Hex("#F4F1EA"), hand = Hex("#C28655");
+        void Up(string text, int x, int y, bool ours, bool side) { uint card = turn % 3 == 1 ? ours ? home : away : turn % 3 == 2 && Luma(ours ? homeTrim : awayTrim) > 0.4 ? ours ? homeTrim : awayTrim : white; Signs.Add(new PixelSign(text, x, y, ours, card, PixelKit.InkOn(card), hand, turn++, side && x < W / 2 ? 121 : side ? X0 + CourtW + ApronX + 4 : 0, side && x < W / 2 ? X0 - ApronX - 4 : side ? W - 121 : W)); }
         // Behind the baskets, clear of the hoops' stands; along the far side, over the second row.
         var left = new[] { (150, 154), (140, 198), (150, 288), (140, 330) }; var far = new[] { (470, FarFirst - 56), (690, FarFirst - 36), (850, FarFirst - 56), (594, FarFirst - 36) }; var right = new[] { (852, 154), (872, 290), (852, 330) };
         var ours = night.Signs; int k = 0;

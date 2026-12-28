@@ -140,16 +140,16 @@ public sealed class PixelSideline
 
     private void PaintBoard(string shout, int page)
     {
-        var c = _board; int w = c.W, wide = w / Panels; uint paint = Luma(_h.Paint) > 0.6 ? Shade(_h.Paint, 0.5) : _h.Paint;
+        var c = _board; int w = c.W, wide = w / Panels; uint paint = _h.Paint, ink = PixelKit.InkOn(paint);
         if (shout.Length > 0)
         {
             c.Rect(0, 0, w, BoardDeep, paint); int step = PixelFont.Width(shout, true) + 26; for (int i = 0; i < Panels; i++) BoardSays[i] = shout;
-            for (int x = w % step / 2 + 8; x + step - 26 < w; x += step) PixelFont.Draw(c, shout, x, 3, Luma(paint) > 0.5 ? PixelHead.Ink : PixelHead.White, true);
+            for (int x = w % step / 2 + 8; x + step - 26 < w; x += step) PixelFont.Draw(c, shout, x, 3, ink, true);
         }
         else for (int p = 0; p < Panels; p++)
         {
             string s = _panels[(page * Panels + p) % _panels.Length]; BoardSays[p] = s; bool club = (p + page) % 2 == 0, big = PixelFont.Width(s, true) <= wide - 8; int x = p * wide;
-            c.Rect(x, 0, wide, BoardDeep, club ? paint : BoardDark); PixelFont.Draw(c, s, x + (wide - PixelFont.Width(s, big)) / 2, big ? 3 : 4, club ? PixelHead.White : Amber, big); c.Rect(x, 0, 1, BoardDeep, PixelHead.Ink);
+            c.Rect(x, 0, wide, BoardDeep, club ? paint : BoardDark); PixelFont.Draw(c, s, x + (wide - PixelFont.Width(s, big)) / 2, big ? 3 : 4, club ? ink : Amber, big); c.Rect(x, 0, 1, BoardDeep, PixelHead.Ink);
         }
         for (int j = 1; j < BoardDeep; j += 2) for (int x = 0; x < w; x++) c.Dim(x, j, 0.93);
     }

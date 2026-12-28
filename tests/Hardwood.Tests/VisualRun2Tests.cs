@@ -256,4 +256,13 @@ public class VisualRun2Tests
         }
         _out.WriteLine($"{nights} playoff nights, {said} losing-run signs"); Assert.True(nights >= 3);
     }
+
+    [Fact]
+    public void Lettering_reads_on_every_clubs_colour()
+    {
+        var (league, world) = RealWorldData.NewWorld(2026, 2026); double worst = 99; string who = "";
+        foreach (var t in league.Teams.Concat(world.College!.Programs).Concat(world.Competitions.SelectMany(c => c.Clubs)).Distinct())
+            foreach (var hex in new[] { t.PrimaryColor, t.SecondaryColor }) { uint c = PixelCanvas.Hex(hex); double k = PixelKit.Contrast(PixelKit.InkOn(c), c); if (k < worst) (worst, who) = (k, $"{t.FullName} {hex}"); }
+        _out.WriteLine($"weakest {worst:0.0}:1, {who}"); Assert.True(worst >= 4, who);
+    }
 }
