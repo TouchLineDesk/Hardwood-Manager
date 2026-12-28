@@ -168,10 +168,22 @@ public sealed class PixelCourt : Control
             if (mark == null && cs is { CentreText.Length: > 0 } && cs.Centre != CentreMark.Circle) { centre = cs.CentreText; ink = cs.CentreColour.Length == 7 ? PixelCanvas.Hex(cs.CentreColour) : paint; }
             else mark ??= PixelMark.Badge(club);
         }
+        else if (d.CentreText.Length > 0) mark = Logo(d.EventLogo, 128, 96);   // visual run V9: an event's own logo, when he has it
         int seed = 17; foreach (char c in d.LeftBaseline + d.RightBaseline + d.TableText) seed = unchecked(seed * 31 + c) & 0xFFFFF;
         return new PixelHouse(apron, trim, letters, wood, inner, lane, PixelCanvas.Hex(d.CrowdColour), d.AwayCrowdColour is { } a ? PixelCanvas.Hex(a) : null, d.Crowd,
             show?.LeftBaseline ?? d.LeftBaseline, show?.RightBaseline ?? d.RightBaseline, show?.SideBottom ?? d.Sideline, d.TableText, d.CrestTeam?.Abbreviation ?? "HSN",
-            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed, night);
+            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed, night, Floor(d, look, paint));
+    }
+
+    /// <summary>The first of the names with a logo file that can be read, made small.</summary>
+    private static PixelCanvas? Logo(string names, int w, int h) => CourtLogos.FilesOf(names).Select(f => PixelMark.File(f, w, h)).FirstOrDefault(m => m != null);
+
+    /// <summary>Visual run V9: the details on the wood that only the disc view had.</summary>
+    private static PixelFloor Floor(ArenaDress d, FloorLook? look, uint paint)
+    {
+        var cs = d.Court; var net = d.Broadcast; uint campus = cs is { CentreColour.Length: 7 } ? PixelCanvas.Hex(cs.CentreColour) : paint;
+        return new PixelFloor(look?.Pattern ?? FloorPattern.Plain, look?.Wood == WoodTone.Dark, cs?.Arena ?? look?.Arena ?? "", cs?.CourtName ?? "", cs != null, cs != null ? campus : look?.Wood == WoodTone.Dark ? PixelHead.White : paint,
+            Logo(d.Marks, cs != null ? 32 : 48, 22), net?.Code ?? "", net != null ? PixelCanvas.Hex(net.NetBack) : 0, net != null ? PixelCanvas.Hex(net.NetInk) : 0, net != null && Logo(NetworkMark.Names(net), 26, 5) is { W: >= 18 } sign ? sign : null);   // (a square one would be a blot: its letters say more)
     }
 
     // ---- the camera

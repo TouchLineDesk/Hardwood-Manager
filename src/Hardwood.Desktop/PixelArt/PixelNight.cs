@@ -23,6 +23,8 @@ public static class PixelNight
     /// <summary>Where the floor's words stand: the feet along the court of their middle, and their line across it.</summary>
     public static readonly double[] WordAt = { 30, 64 }; public const double WordLine = 41;
 
+    /// <summary>Whether the near wings are taken by the night's own word or cup.</summary>
+    public static bool HasFloor(NightTheme? t) => t != null && (t.Floor.Length > 0 || t.Kind is NightKind.Final or NightKind.Playoffs);
     /// <summary>The night's word on both wings, over it a cup when it is the playoffs or a final.</summary>
     public static void Floor(PixelCanvas c, PixelHouse h)
     {

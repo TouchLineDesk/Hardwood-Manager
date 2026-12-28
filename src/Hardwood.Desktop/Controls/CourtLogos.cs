@@ -45,6 +45,18 @@ public static class CourtLogos
         return (null, "", "");
     }
 
+    /// <summary>Visual run V9: the files themselves, by the same names, best first, for the pixel floor to make small.</summary>
+    public static IEnumerable<string> FilesOf(string alternatives)
+    {
+        foreach (var name in alternatives.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string? file = null;
+            try { file = LogoPackService.Pack.FindName(name) ?? GraphicsPackService.Rw.FindName(name); }
+            catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("CourtLogos.FilesOf", e); }
+            if (file != null) yield return file;
+        }
+    }
+
     /// <summary>The largest rectangle of the image's shape that fits inside <paramref name="box"/>, centred in it.</summary>
     public static Avalonia.Rect Fit(Bitmap img, Avalonia.Rect box)
     {
