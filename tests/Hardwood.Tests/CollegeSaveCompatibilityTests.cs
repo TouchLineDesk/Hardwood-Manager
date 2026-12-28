@@ -65,7 +65,7 @@ public class CollegeSaveCompatibilityTests
         sb.Append($"day {s.Today:yyyy-MM-dd} phase {s.Phase} team {s.HumanTeam.Id} season {cw.Season.Year}\n");
         foreach (var t in cw.Programs.OrderBy(t => t.Id))
             sb.Append($"P{t.Id} {cw.ConferenceOf[t.Id]} {F(cw.Prestige[t.Id])} {F(cw.Tradition.GetValueOrDefault(t.Id))} "
-                + $"[{WorldStore.FormText(cw.Form.GetValueOrDefault(t.Id))}] r{string.Join(",", t.Roster.Select(p => p.Id).OrderBy(i => i))}\n");
+                + $"[{WorldStore.FormText(cw.Form.GetValueOrDefault(t.Id))}] b{WorldStore.BidsText(cw.Bids.GetValueOrDefault(t.Id))}+{F(cw.Raised.GetValueOrDefault(t.Id))} r{string.Join(",", t.Roster.Select(p => p.Id).OrderBy(i => i))}\n");
         foreach (var g in cw.Season.Games)
             sb.Append($"G{g.Date:MMdd} {g.HomeId}-{g.AwayId} {g.HomePts}-{g.AwayPts}\n");
         foreach (var (k, v) in cw.Season.Elo.OrderBy(kv => kv.Key)) sb.Append($"E{k} {F(Math.Round(v, 6))}\n");

@@ -734,13 +734,14 @@ public sealed partial class BoardViewModel : PageViewModel
     public static string PrestigeMemoryLine(Hardwood.Core.College.CollegeWorld cw, int programId)
     {
         const string how = "the season just played moves it most, the two before it a little"; // K27 A (run 441)
+        string lasting = cw.LastingLiftLine(programId) is { Length: > 0 } l ? " " + l : ""; // K91 B (run 571)
         if (!cw.Form.TryGetValue(programId, out var marks) || marks.Count == 0)
-            return $"Prestige remembers {Hardwood.Core.College.CollegeWorld.PrestigeMemory} seasons: each summer their marks (the record, the conference record, March wins and titles) move it; {how}.";
+            return $"Prestige remembers {Hardwood.Core.College.CollegeWorld.PrestigeMemory} seasons: each summer their marks (the record, the conference record, March wins and titles) move it; {how}.{lasting}";
         static string Signed(double v) => Hardwood.Core.College.CollegeWorld.Signed(v);
         double form = cw.FormOf(programId);
         // An older save keeps five marks until its next summer; only the newest three count (K27 A, run 441).
         string list = string.Join(", ", Enumerable.Reverse(marks).Take(Hardwood.Core.College.CollegeWorld.PrestigeMemory).Select(Signed));
-        return $"Prestige remembers {Hardwood.Core.College.CollegeWorld.PrestigeMemory} seasons: form {Signed(form)} (marks {list}, newest first); {how}.";
+        return $"Prestige remembers {Hardwood.Core.College.CollegeWorld.PrestigeMemory} seasons: form {Signed(form)} (marks {list}, newest first); {how}.{lasting}";
     }
 
     private static (string, bool, string) BuildButton(Hardwood.Core.Model.Team t, Hardwood.Core.Model.FacilityKind k)

@@ -157,7 +157,7 @@ public sealed partial class ProgramViewModel : PageViewModel
             new(steps.Select((x, i) => new ProgramStep(x.L, x.Y, i < steps.Length - 1 ? "→" : "")).ToList(), note);
         Chains = new List<ProgramChain>
         {
-            Chain("March runs count most.", ("Win games", true), ("AD approval", false), ("Prestige", false), ("Recruit appeal", false), ("Better classes", false)),
+            Chain("March runs count most, and repeated bids last.", ("Win games", true), ("AD approval", false), ("Prestige", false), ("Recruit appeal", false), ("Better classes", false)),
             Chain("Gift: $0.4M + up to $2.6M by prestige, ×0.5 to ×1.5 by mood.", ("Win + beat rivals", true), ("Boosters' mood", false), ("Summer gift", false), ("Booster fund", false), ("Build facilities", true)),
             Chain("", ("Arena level", false), ($"+{ProgramBuilding.ArenaAppeal:0} recruit appeal a level", false)),
             Chain("", ("Practice gym level", false), ($"Players grow faster (+{ProgramBuilding.GymEdge:0} training edge a level)", false), ($"+{ProgramBuilding.GymAppeal:0} recruit appeal a level", false)),
@@ -216,6 +216,7 @@ public sealed partial class ProgramViewModel : PageViewModel
         // K27 A (run 441): prestige moves about ±3 a season, mostly by the season just played.
         PrestigeLine = marks.Count == 0 ? $"Now {letter}. Each summer the season's mark (the record, the conference, March wins and titles) moves prestige, about ±3 for a clear season, less near the top."
             : $"Now {letter}. The season just played moves prestige most (about ±3 for a clear one, less near the top); the two before add a little. A deep March run counts most.";
+        if (c.LastingLiftLine(t.Id) is { Length: > 0 } lasting) PrestigeLine += " " + lasting; // K91 B (run 571)
 
         // Facilities.
         FundText = $"{ProgramBuilding.Money(books.Fund)} in the fund";

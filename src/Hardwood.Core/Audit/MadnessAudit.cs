@@ -56,6 +56,18 @@ public sealed class MadnessTally
     /// <summary>The last season read: prestige of the 1st, 5th, 10th, 20th, 30th and 40th programs.</summary>
     public double[] LastLadder { get; private set; } = Array.Empty<double>();
     private Dictionary<int, double>? _firstPrestige;
+    /// <summary>K91 B (run 571): programs that began outside the top 100 and are in the top 40 now, the mean prestige of all
+    /// programs (inflation), and the conferences with no automatic power (one to three bids) in the top 40.</summary>
+    public List<double> TopFortyFromBelow100 { get; } = new();
+    public List<double> MeanPrestige { get; } = new();
+    public List<double> TopFortyOutsidePower { get; } = new();
+    /// <summary>A program under prestige 60 with six or more bids in eight seasons: where it stood before and after them, and its
+    /// rank after. And one with a single bid in that time: its prestige four summers after the bid against before it.</summary>
+    public List<(double Before, double After, int Rank)> EightGoodYears { get; } = new();
+    public List<double> OneBidAfterFour { get; } = new();
+    private HashSet<int>? _firstHundred;
+    private readonly Dictionary<int, List<(double Before, bool Bid, double After, int Rank)>> _bidRuns = new();
+    private HashSet<int> _inField = new();
     private HashSet<int>? _firstTopTen;
     /// <summary>Points a side: quick results (everyone else's season) and the full engine (March Madness).</summary>
     public List<double> QuickPoints { get; } = new();
@@ -123,6 +135,11 @@ public sealed class MadnessTally
         ProgramsAt85.Add(cw.Programs.Count(t => cw.Prestige[t.Id] >= 85));
         FirstTopTenKept.Add(cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(10).Count(t => _firstTopTen.Contains(t.Id)));
         TopTwentyFromBelow75.Add(cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(20).Count(t => _firstPrestige.GetValueOrDefault(t.Id, 99) < 75));
+        _firstHundred ??= cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(100).Select(t => t.Id).ToHashSet();
+        var forty = cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(40).ToList();
+        TopFortyFromBelow100.Add(forty.Count(t => !_firstHundred.Contains(t.Id)));
+        TopFortyOutsidePower.Add(forty.Count(t => !CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[t.Id]).Power));
+        MeanPrestige.Add(cw.Programs.Average(t => cw.Prestige[t.Id]));
         Champions.Add(champ);
         var ladder = cw.Programs.Select(t => cw.Prestige[t.Id]).OrderByDescending(x => x).ToList();
         LastLadder = new[] { 1, 5, 10, 20, 30, 40 }.Select(i => ladder[Math.Min(i, ladder.Count) - 1]).ToArray();
@@ -163,6 +180,7 @@ public sealed class MadnessTally
     {
         _summer = cw.Programs.ToDictionary(t => t.Id, t => (cw.Prestige[t.Id], cw.SeasonMarkOf(t.Id),
             cw.Season.Games.Count(g => g.Event == CollegeWorld.Madness && g.Round >= 1 && g.Played && g.WinnerId == t.Id)));
+        _inField = cw.Season.Seeds.Keys.ToHashSet();
         _near = cw.Programs.Where(t => Math.Abs(cw.Prestige[t.Id] - cw.Baseline(t, CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[t.Id]))) <= 5)
             .Select(t => t.Id).ToHashSet();
     }
@@ -171,6 +189,20 @@ public sealed class MadnessTally
     {
         if (_summer == null) return;
         var moves = new List<double>();
+        var rankNow = cw.PrestigeRanks();
+        foreach (var (id, (was, _, _)) in _summer)
+        {
+            if (!cw.Prestige.TryGetValue(id, out var now)) continue;
+            if (!_bidRuns.TryGetValue(id, out var years)) _bidRuns[id] = years = new();
+            years.Add((was, _inField.Contains(id), now, rankNow.GetValueOrDefault(id)));
+            if (years.Count >= 8 && years[^8].Before < 60 && years[^8].Bid && years.TakeLast(8).Count(y => y.Bid) >= 6)
+            {
+                EightGoodYears.Add((years[^8].Before, now, rankNow.GetValueOrDefault(id)));
+                years.Clear(); // counted once; the next run starts afresh
+            }
+            else if (years.Count >= 8 && years[^4].Bid && years[^4].Before < 60 && years.TakeLast(8).Count(y => y.Bid) == 1)
+                OneBidAfterFour.Add(now - years[^4].Before);
+        }
         foreach (var (id, (before, mark, march)) in _summer)
         {
             if (!cw.Prestige.TryGetValue(id, out var after)) continue;
@@ -225,6 +257,19 @@ public sealed class MadnessTally
             m.Add(new(g, "First season's top-10 prestige programs still top 10", "0.0", FirstTopTenKept, null, null, "blue bloods stay blue bloods"));
             m.Add(new(g, "Programs that began below 75 now in the top 20", "0.0", TopTwentyFromBelow75, null, null, "a program that builds well can climb"));
         }
+        if (MeanPrestige.Count > 0)
+        {
+            // K91 B (run 571, Danny): repeated bids lift a program for good; one doesn't; the 365 don't inflate.
+            m.Add(new(g, "Prestige: mean of every program", "0.0", MeanPrestige, null, null, "K91 B: no inflation"));
+            m.Add(new(g, "Top 40 programs that began outside the top 100", "0.0", TopFortyFromBelow100, null, null, "K91 B: possible, not crowded"));
+            m.Add(new(g, "Top 40 programs outside the power conferences", "0.0", TopFortyOutsidePower, null, null, ""));
+            if (EightGoodYears.Count > 0)
+            {
+                m.Add(new(g, "Prestige: gained over eight seasons with six or more bids (from below 60)", "0.0", EightGoodYears.Select(x => x.After - x.Before).ToList(), null, null, "K91 B: about eight good years reach the top 40"));
+                m.Add(new(g, "National rank after those eight seasons", "0", EightGoodYears.Select(x => (double)x.Rank).ToList(), null, null, ""));
+            }
+            if (OneBidAfterFour.Count > 0) m.Add(new(g, "Prestige: four summers after a lone bid, against before it (from below 60)", "0.0", OneBidAfterFour, null, null, "K91 B: one lucky season doesn't last"));
+        }
         if (PrestigeMoveSize.Count > 0)
         {
             // K27 A (run 441, Danny): prestige moves about ±3 a season; four bad years cost a letter; a Sweet 16 below 70 earns about 6 (gains shrink near the top).
@@ -248,7 +293,8 @@ public static class MadnessAudit
     }
 
     /// <summary><see cref="Run"/>, with the college world as it stands after the last summer.</summary>
-    public static (MadnessTally Tally, TimeSpan Elapsed, CollegeWorld World) RunWorld(ulong seed, int tournaments, Action<string>? progress = null)
+    public static (MadnessTally Tally, TimeSpan Elapsed, CollegeWorld World) RunWorld(ulong seed, int tournaments, Action<string>? progress = null,
+        Action<CollegeWorld, int>? beforeSeason = null, Action<CollegeWorld>? beforeSummer = null)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var rng = new Rng(seed);
@@ -261,11 +307,13 @@ public static class MadnessAudit
         int year = 2026;
         for (int t = 0; t < tournaments; t++, year++)
         {
+            beforeSeason?.Invoke(cw, t);
             cw.PlayThrough(new DateOnly(year + 1, 4, 30), sim, rng);
             tally.Add(cw);
             tally.BeforeSummer(cw);
             if ((t + 1) % 10 == 0) progress?.Invoke($"{t + 1} tournaments: 1v16 {tally.Rate(1, 16):P0}, 1-seed titles {tally.TitlesBySeed[1]}/{tally.Tournaments}");
             cw.PlayThrough(new DateOnly(year + 1, 6, 30), sim, rng);
+            beforeSummer?.Invoke(cw);
             var pool = new List<Player>();
             gen = new PlayerGenerator(new Rng(rng.NextULong()), gen.NextId);
             cw.Summer(new DateOnly(year + 1, 7, 1), pool, gen, new DevelopmentEngine(rng), rng);
@@ -274,6 +322,36 @@ public static class MadnessAudit
             cw.StartSeason(year + 1, rng);
         }
         return (tally, sw.Elapsed, cw);
+    }
+
+    /// <summary>K91 B (run 571): one program's climb. Its best eight are brought up to <paramref name="strength"/> (a 60th-68th best
+    /// program is about 72, a 5-seed about 83) before each season in <paramref name="goodYears"/> (0 = the first), and its
+    /// prestige, usual level, rank and last season's bid are read each October. The players go back to
+    /// what they were before the summer, so a good season is that season's alone. Everything else plays as it falls.</summary>
+    public static List<(int Year, double Prestige, double UsualLevel, int Rank, bool Good, bool LastBid)> Climb(ulong seed, string school, double strength, IReadOnlySet<int> goodYears, int seasons)
+    {
+        var arc = new List<(int, double, double, int, bool, bool)>();
+        bool bidLast = false;
+        void Read(CollegeWorld cw, bool good)
+        {
+            var me = cw.Programs.First(p => p.City == school);
+            arc.Add((cw.Season.Year, cw.Prestige[me.Id], cw.Baseline(me, CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[me.Id])), cw.PrestigeRanks()[me.Id], good, bidLast));
+        }
+        var was = new Dictionary<Player, int>();
+        var (_, _, after) = RunWorld(seed, seasons, null, (cw, t) =>
+        {
+            var me = cw.Programs.First(p => p.City == school);
+            if (t > 0) bidLast = cw.Bids.TryGetValue(me.Id, out var b) && b.Contains(cw.Season.Year - 1);
+            Read(cw, goodYears.Contains(t));
+            if (!goodYears.Contains(t)) return;
+            foreach (var p in me.Roster) was[p] = p.CurrentAbility;
+            for (int guard = 0; guard < 100 && QuickSim.Strength(me) < strength; guard++)
+                foreach (var p in me.Roster) p.CurrentAbility++;
+        }, _ => { foreach (var (p, ability) in was) p.CurrentAbility = ability; was.Clear(); });
+        var mine = after.Programs.First(p => p.City == school);
+        bidLast = after.Bids.TryGetValue(mine.Id, out var last) && last.Contains(after.Season.Year - 1);
+        Read(after, false);
+        return arc;
     }
 
     public static string Report(MadnessTally t, ulong seed, TimeSpan elapsed)
@@ -305,6 +383,11 @@ public static class MadnessAudit
             if (t.PrestigeMoveSize.Count > 0)
                 sb.AppendLine($"Prestige moves: biggest one-summer rise {CollegeWorld.Signed(t.BiggestRise)}, biggest fall {CollegeWorld.Signed(t.BiggestFall)}; four-bad-year runs counted {t.FourBadYears.Count}");
             sb.AppendLine("Prestige of the 1st/5th/10th/20th/30th/40th program in the last season: " + string.Join(" / ", t.LastLadder.Select(x => x.ToString("0.0"))));
+            sb.AppendLine("Mean prestige / top 40 from outside the first top 100 by season: " + string.Join(", ",
+                at.Select(i => $"{i}: {t.MeanPrestige[i - 1]:0.0}/{t.TopFortyFromBelow100[i - 1]:0}")));
+            if (t.EightGoodYears.Count > 0)
+                sb.AppendLine($"Six or more bids in eight seasons from below 60: {t.EightGoodYears.Count} runs, {t.EightGoodYears.Count(x => x.Rank <= 40)} ended in the top 40; "
+                    + string.Join(", ", t.EightGoodYears.Take(12).Select(x => $"{x.Before:0}→{x.After:0} (No. {x.Rank})")));
             for (int w = 0; w + 25 <= t.Champions.Count; w += 25)
                 sb.AppendLine($"Different champions in seasons {w + 1}-{w + 25}: {t.Champions.Skip(w).Take(25).Distinct().Count()}");
         }

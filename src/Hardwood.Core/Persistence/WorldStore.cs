@@ -41,7 +41,7 @@ public static class WorldStore
             SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('college', $v)", ("$v", SaveFile.ToJson(new CollegeState(
                 col.Programs.Select(t => new ProgramState(t.Id, t.City, t.Name, t.Abbreviation, t.Division, t.ArenaCapacity, t.PrimaryColor, t.SecondaryColor, t.LogoStyle,
                     col.ConferenceOf[t.Id], col.Prestige[t.Id], SaveFile.ToJson(t.Tactic), col.Tradition.GetValueOrDefault(t.Id),
-                    FormText(col.Form.GetValueOrDefault(t.Id)))).ToList(),
+                    FormText(col.Form.GetValueOrDefault(t.Id)), BidsText(col.Bids.GetValueOrDefault(t.Id)), col.Raised.TryGetValue(t.Id, out var up) ? up : null)).ToList(),
                 col.Destined, col.Season, col.History, col.Recruiting, col.Recruits, col.WalkOnIds.ToList(), col.RecruitingDay, col.TrailHours, col.TrailWeek, col.Series, col.Alumni, col.Awards, col.RealAlumniSeeded, col.Pledges, col.BrokenWordUntil, col.AllAmerican, col.Captains, col.Road, col.Legacy, col.Benches, col.MyCareer, col.Stories, col.Ties, col.WorldKey, col.ConferenceHonoursList, col.ClassRace))));
         if (world.College != null) // K30 (run 178): the college record's own format, next to its JSON (ADR-1)
             SaveFile.Exec(conn, "INSERT INTO world_meta(key, value) VALUES('college_format', $v)", ("$v", CollegeMigrations.Current.ToString()));
@@ -71,9 +71,15 @@ public static class WorldStore
     public static List<double> ParseForm(string? text) =>
         string.IsNullOrEmpty(text) ? new() : text.Split(';').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToList();
 
+    /// <summary>K91 B (run 571): the seasons a program was in March Madness as text ("2027;2029"), like its marks.</summary>
+    public static string? BidsText(List<int>? years) =>
+        years is { Count: > 0 } ? string.Join(";", years.Select(y => y.ToString(System.Globalization.CultureInfo.InvariantCulture))) : null;
+    public static List<int> ParseBids(string? text) =>
+        string.IsNullOrEmpty(text) ? new() : text.Split(';').Select(x => int.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
     /// <summary>Rebuild the world from a save, or null if the save predates it (the session then generates one).</summary>
     private sealed record ProgramState(int Id, string City, string Name, string Abbr, string Division, int Capacity, string Primary, string Secondary, int Logo,
-                                       string Conference, double Prestige, string Tactic, double Tradition = 0, string? Form = null);
+                                       string Conference, double Prestige, string Tactic, double Tradition = 0, string? Form = null, string? Bids = null, double? Raised = null);
     /// <summary>College in world_meta. The recruiting fields (decision #162, format 12) are missing from older saves,
     /// which load with the old 30-man rosters from 14.</summary>
     private sealed record CollegeState(List<ProgramState> Programs, Dictionary<int, int> Destined, Hardwood.Core.College.CollegeSeason Season,
@@ -200,6 +206,8 @@ public static class WorldStore
                     col.Prestige[t.Id] = ps.Prestige;
                     if (ps.Tradition > 0) col.Tradition[t.Id] = ps.Tradition; // R3; zero in fictional worlds and older saves
                     if (ParseForm(ps.Form) is { Count: > 0 } form) col.Form[t.Id] = form; // CS7 part 2b (run 173); missing before v0.161.0
+                    if (ParseBids(ps.Bids) is { Count: > 0 } bids) col.Bids[t.Id] = bids; // K91 B (run 571); missing before v0.567.0
+                    if (ps.Raised is > 0 and var up) col.Raised[t.Id] = up;
                 }
                 foreach (var (k, v) in cs.Destined ?? new()) col.Destined[k] = v;
                 col.History.AddRange(cs.History ?? new());
