@@ -121,12 +121,19 @@ public class VisualRun5Tests
         Assert.False(NightTheme.GoesHome("East Play-In 7/8")); Assert.True(NightTheme.GoesHome("East Play-In 9/10"));
     }
 
+    [Fact]
+    public void A_day_of_remembrance_is_not_advertised_and_a_feast_is()
+    {
+        Assert.True(NightTheme.Party(HolidayLook.On(new(2026, 12, 25))!)); Assert.True(NightTheme.Party(HolidayLook.On(new(2027, 1, 6), "Spain")!)); Assert.False(NightTheme.Party(HolidayLook.On(new(2026, 11, 11))!)); Assert.False(NightTheme.Party(HolidayLook.On(new(2026, 11, 11), "Canada")!));
+        for (int d = 0; d < 366; d++) if (HolidayLook.On(new DateOnly(2027, 1, 1).AddDays(d)) is { Greeting: var g } h && (g.Contains("REMEMBER") || g.Contains("KING") || g.Contains("THANK YOU"))) Assert.False(NightTheme.Party(h), g);
+    }
+
     /// <summary>Review: a game moved to another day takes its white-out along, so there is one a season, never two or none.</summary>
     [Fact]
     public void The_white_out_goes_with_its_game_when_the_game_is_moved()
     {
         var s = GameSession.NewGame(2026, 5, null); var home = s.HumanTeam; var ours = s.Schedule.Where(g => g.Home == home).OrderBy(g => g.Date).Select(g => (On: g.Date, Opp: (Team?)g.Away, Home: true, League: true, g.Index)).ToList();
-        var night = NightTheme.OutNight(s, home, ours)!.Value; int pick = ours.First(g => g.On == night).Index; Assert.InRange(night, new DateOnly(2026, 12, 15), new DateOnly(2027, 4, 15));
+        var night = NightTheme.OutNight(s, home, ours)!.Value; int pick = ours.First(g => g.On == night).Index; Assert.InRange(night, new DateOnly(2027, 1, 1), new DateOnly(2027, 4, 1));
         foreach (int days in new[] { -40, -3, 9, 45 }) { var moved = ours.Select(g => g.Index == pick ? (g.On.AddDays(days), g.Opp, g.Home, g.League, g.Index) : g).OrderBy(g => g.Item1).ToList(); Assert.Equal(night.AddDays(days), NightTheme.OutNight(s, home, moved)); }
         // Another rival's game brought forward changes nothing.
         foreach (var other in ours.Where(g => g.Index != pick)) Assert.Equal(night, NightTheme.OutNight(s, home, ours.Select(g => g.Index == other.Index ? (new DateOnly(2027, 3, 28), g.Opp, g.Home, g.League, g.Index) : g).ToList()));
@@ -156,7 +163,7 @@ public class VisualRun5Tests
             var n = ArenaNight.For(s, home, away, cg, LiveGameViewModel.DressFor(s, home, away, cg)); var t = n.Theme; kinds[t.Kind] = kinds.GetValueOrDefault(t.Kind) + 1; nights++; if (t.Hats > 0) { hats++; Assert.InRange(s.Today.Month * 100 + s.Today.Day, 1215, 1226); }
             Assert.True(t.Floor.Length <= 10, t.Floor); Assert.All(n.Signs.Concat(n.AwaySigns), x => Assert.True(x.Split('|').All(l => l.Length <= ArenaNight.SignLine), x)); Assert.All(n.Board, b => Assert.True(b.Length <= ArenaNight.PanelChars, b));
             foreach (var b in n.BoardClubs.Keys) Assert.Contains(b, n.Board);
-            if (t.Kind is NightKind.WhiteOut or NightKind.BlackOut) { planned = s.Today; Assert.True(s.Today.Month is < 5 or 12 && !g.Neutral); }
+            if (t.Kind is NightKind.WhiteOut or NightKind.BlackOut) { planned = s.Today; Assert.True(s.Today.Month <= 4 && !g.Neutral); }
             if (g.Neutral) Assert.False(t.Kind is NightKind.WhiteOut or NightKind.BlackOut or NightKind.Opener or NightKind.Rivalry); if (t.Kind == NightKind.Rivalry) Assert.True(n.Rivalry);
             if (t.Kind != NightKind.Regular || t.Title.Length > 0) _out.WriteLine($"{s.Today:MMM d} {away.Abbreviation} at {home.Abbreviation}: {t.Kind}, \"{t.Title}\" \"{t.Score}\" floor \"{t.Floor}\", hats {t.Hats:0.00}, {string.Join(" / ", n.Signs.Take(3))}; {string.Join(" / ", n.Board)}");
         }

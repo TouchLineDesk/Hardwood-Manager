@@ -42,20 +42,20 @@ public sealed record NightTheme(NightKind Kind)
         string country = CountryOf(s, home); var day = s.MyGames().FirstOrDefault(g => g.Date == s.Today && (g.Opponent == home || g.Opponent == away)) is { } mine ? s.HolidayOf(mine) : null;
         double hats = Winter(s.Today, country);
         var signs = night.Signs.Concat(DaySigns(day, hats)).ToList();
-        return night with { Hats = hats, Signs = signs, Title = night.Title.Length > 0 || day == null || Word(day).Length == 0 ? night.Title : day.Greeting, Floor = night.Floor.Length > 0 || day == null ? night.Floor : Word(day) };
+        return night with { Hats = hats, Signs = signs, Title = night.Title.Length > 0 || day == null || !Party(day) ? night.Title : day.Greeting, Floor = night.Floor.Length > 0 || day == null ? night.Floor : Word(day) };
     }
 
     private static NightTheme Occasion(GameSession s, Team home, Team away, CollegeGame? game, bool neutral, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League, int Index)> ours)
     {
         // A national side's night.
         if (s.LiveNational is { } nat)
-            return s.LiveTournamentTitle is { } tour ? RivalryRules.IsFinal(nat.Group) ? Final($"{tour} FINAL", "FINAL") with { Short = "THE FINAL" } : new(NightKind.Cup) { Title = tour } : new(NightKind.Cup) { Title = "FIBA QUALIFIERS", Floor = "QUALIFIERS" };
+            return s.LiveTournamentTitle is { } tour ? RivalryRules.IsFinal(nat.Group) ? Final($"{tour} FINAL", "FINAL") with { Short = "THE FINAL" } : new(NightKind.Cup) { Title = tour, Short = tour.Replace("FIBA ", "").Replace("Basketball ", "") } : new(NightKind.Cup) { Title = "FIBA QUALIFIERS", Floor = "QUALIFIERS" };
         if (game?.Event is { } ev && s.World.College is { } cw)
         {
             if (ev == CollegeWorld.Madness)
                 return game.Round >= 6 ? Final("NATIONAL CHAMPIONSHIP", "FINAL", "ONE MORE|WIN") : new(NightKind.Playoffs) { Title = game.Round == 5 ? "NATIONAL SEMIFINAL" : CollegeWorld.RoundName(game.Round), Floor = "", Signs = Knockout };
             string round = cw.EventRound(game);
-            if (game.Stage == "Conference tournament") return round == "Final" ? Final($"{ev} FINAL", "FINAL", "ONE MORE|WIN") with { Short = $"{ev.Replace(" tournament", "")} FINAL" } : new(NightKind.Playoffs) { Title = ev, Score = round };   // (no "go home": a good side that loses here may still dance)
+            if (game.Stage == "Conference tournament") return round == "Final" ? Final($"{ev} FINAL", "FINAL", "ONE MORE|WIN") with { Short = $"{ev.Replace(" tournament", "")} FINAL" } : new(NightKind.Playoffs) { Title = ev, Short = ev.Replace(" tournament", ""), Score = round };   // (no "go home": a good side that loses here may still dance)
             if (ev == CollegeWorld.Nit) return game.Round >= 4 ? Final("NIT FINAL", "FINAL", "ONE MORE|WIN") : new(NightKind.Playoffs) { Title = "NIT", Score = CollegeWorld.NitRoundName(game.Round), Signs = Knockout };
             return game.IsNeutral() ? new(NightKind.Cup) { Title = ev } : Campus(s, home, away, rival, ours);
         }
@@ -109,7 +109,7 @@ public sealed record NightTheme(NightKind Kind)
     }
 
     /// <summary>
-    /// The one night a season a college or a club of the USA's leagues asks everybody to dress alike: its biggest home game of the second half (in college from January), a rival first, then the school with the longest tradition (in the pros the biggest
+    /// The one night a season a college or a club of the USA's leagues asks everybody to dress alike: its biggest home game of the second half, before the last weeks (in college from January), a rival first, then the school with the longest tradition (in the pros the biggest
     /// house). Chosen by a game's place in the fixture list, not its day: an NBA game can be given another day for a cup tie, and then the night goes with it.
     /// </summary>
     internal static DateOnly? OutNight(GameSession s, Team home, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League, int Index)> ours)
@@ -118,7 +118,7 @@ public sealed record NightTheme(NightKind Kind)
             return cw.GamesOf(home.Id).Where(g => g.HomeId == home.Id && !g.IsNeutral() && CollegeWorld.IsRegularSeason(g) && g.Date.Month is 1 or 2 or 3)
                 .OrderByDescending(g => (cw.RivalryOf(home.Id, g.AwayId) != null ? 1000 : 0) + cw.Tradition.GetValueOrDefault(g.AwayId)).ThenBy(g => g.Date).Select(g => (DateOnly?)g.Date).FirstOrDefault();
         if (!s.League.Teams.Contains(home) && s.PyramidLevelOf(home) <= 0) return null;
-        return ours.Where(g => g.Home && g.League && g.Opp != null && g.Index >= 0).OrderBy(g => g.Index).ToList() is { Count: > 3 } all ? all.Skip(all.Count * 9 / 20).Take(all.Count * 9 / 20)
+        return ours.Where(g => g.Home && g.League && g.Opp != null && g.Index >= 0).OrderBy(g => g.Index).ToList() is { Count: > 3 } all ? all.Skip(all.Count * 11 / 20).Take(all.Count * 7 / 20)
             .OrderByDescending(g => (s.DerbyOf(home, g.Opp!) != null ? 1_000_000 : 0) + g.Opp!.ArenaCapacity).ThenBy(g => g.Index).Select(g => (DateOnly?)g.On).FirstOrDefault() : null;
     }
 
@@ -134,6 +134,8 @@ public sealed record NightTheme(NightKind Kind)
         return 0;
     }
 
+    /// <summary>A day to celebrate, whose greeting goes on the board among the advertisements; a day of remembrance's doesn't.</summary>
+    public static bool Party(HolidayLook h) => Word(h).Length > 0 || h.Greeting.StartsWith("HAPPY ", StringComparison.Ordinal) || h.Greeting.StartsWith("MERRY ", StringComparison.Ordinal) || h.Greeting.StartsWith("BUON", StringComparison.Ordinal);
     /// <summary>A day's word for the floor. A day of remembrance has none: it is no party.</summary>
     private static string Word(HolidayLook h) => h.Motif switch { "snow" => "HOLIDAYS", "leaf" => "THANKS", "pumpkin" => "HALLOWEEN", "heart" => "FEB 14", "clover" => "MARCH 17", "lantern" => "NEW YEAR", "star" when h.Greeting == "HAPPY NEW YEAR" => "NEW YEAR", _ => "" };
     private static IEnumerable<string> DaySigns(HolidayLook? h, double hats)
