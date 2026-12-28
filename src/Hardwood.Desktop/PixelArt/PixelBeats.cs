@@ -121,11 +121,18 @@ public sealed class PixelBeats
     public bool Boxing(double t) { foreach (double b in _boxOuts) if (t >= b - 0.1 && t < b + 1.6) return true; return false; }
     /// <summary>A free throw is about to be taken, and not by him.</summary>
     public bool AtTheLine(int slot, double t) { foreach (var (s, by) in _line) if (by != slot && t > s - 2.5 && t < s + 0.15) return true; return false; }
+    /// <summary>Visual run V8: who is at the line about now, from a couple of seconds before a free throw until it is down; −1: nobody.</summary>
+    public int Shooter(double t) { foreach (var (s, by) in _line) if (t > s - 2.2 && t < s + 1) return by; return -1; }
     /// <summary>The clock is stopped.</summary>
     public bool Dead(double t) => Script.ClockAt(t - 0.2) - Script.ClockAt(t + 0.2) < 1e-6 && t < Script.Length - 0.3;
 
     /// <summary>Visual run V2: play has stopped and the sides are in their huddles, which is when the cheerleaders are up.</summary>
     public bool Stops(double t) { foreach (var a in Script.Actions) if (a.Tag == "huddle" && t >= a.T) return true; return false; }
+
+    /// <summary>Visual run V8: the same, but only until the ball is in play again (the trip after a timeout is in the same script).</summary>
+    public bool Huddled(double t) => Script.HuddleAt is { } h && Stops(t) && t < (Script.InboundCaught is { } c && c > h ? c : h + PossessionChoreographer.HuddleHold);
+    /// <summary>When the period in this trip was really over: the horn, or the last shot or free throw that came down after it. Null: no horn in it.</summary>
+    public double? Decided { get { if (Script.HornAt is not { } at) return null; foreach (var (t, e) in Script.Moments) if (e.Kind is PlayKind.Shot or PlayKind.FreeThrow) at = Math.Max(at, t); return at; } }
 
     /// <summary>He has the ball on the bounce about now.</summary>
     public bool Dribbles(int slot, double t)

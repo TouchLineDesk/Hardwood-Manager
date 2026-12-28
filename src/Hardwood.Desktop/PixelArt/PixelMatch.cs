@@ -37,6 +37,8 @@ public sealed partial class PixelMatch
     public double Pace { get; set; } = 1;
     /// <summary>Visual run V6: the names, lines, dots and bars the Filters list asks for.</summary>
     public PixelMarks Marks { get; }
+    /// <summary>Visual run V8: what the stands do together.</summary>
+    public PixelCrowd Crowd { get; }
     /// <summary>What everybody did in the last frame (tests read it).</summary>
     public Act[] Acts { get; } = new Act[10];
     public Pose[] Poses { get; private set; } = new Pose[10];
@@ -55,7 +57,7 @@ public sealed partial class PixelMatch
         int i = 0;
         foreach (int dir in new[] { 1, -1 }) foreach (int y in new[] { 170, 186, 292, 308 })
             _photographers.Add(new PixelFan(dir > 0 ? PixelArena.X0 - PixelArena.ApronX - 11 : PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 11, y, dir, Hex("#343A63"), arena.House.Seed + 31 * ++i));
-        _side = new PixelSideline(arena); Marks = new PixelMarks(arena.House, home, away); _benches = new PixelBench(arena, home, away, look, number);
+        _side = new PixelSideline(arena); Crowd = new PixelCrowd(arena); Marks = new PixelMarks(arena.House, home, away); _benches = new PixelBench(arena, home, away, look, number);
     }
 
     /// <summary>The man on the floor nearest a point of the picture, within half a body of it; null on the empty floor.</summary>
@@ -83,16 +85,18 @@ public sealed partial class PixelMatch
         bool same = _beats != null && ReferenceEquals(_beats.Script, f.Script);
         double dt = same ? Math.Clamp(t - _last, 0, 0.25) : f.Script == null ? 0 : 1 / 60.0;
         if (!same) { _beats = f.Script == null ? null : new PixelBeats(f.Script); NewTrip(f); }
-        bool skipped = !same || Math.Abs(t - _last) > 1;
+        bool skipped = !same || Math.Abs(t - _last) > 1, first = _beats == null || Clock == 0;
         _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
-        React(f, real);
+        React(f, real); Crowd.Follow(f, _beats, Final(f), _joy, real, RealClock, skipped && (first || t > 1));
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
-        foreach (var fan in a.Fans) if (fan.Row < PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[fan.Home ? 0 : 1], _gloom[fan.Home ? 0 : 1], RealClock);
+        Crowd.Draw(to, false, _joy, _gloom, RealClock);
         PixelNight.Lights(to, a.House.Night?.Theme, RealClock);
         foreach (var flag in a.Flags) flag.Draw(to, _joy[flag.Home ? 0 : 1], RealClock);
+        Crowd.Banner(to, RealClock);
         foreach (var p in _photographers) p.Draw(to, 0, 0, 0, 0, RealClock);
-        foreach (var sign in a.Signs) if (sign.Up(_joy[sign.Home ? 0 : 1], RealClock, a.Signs.Count / 2)) sign.Draw(to, _joy[sign.Home ? 0 : 1], RealClock);
+        foreach (var sign in a.Signs) if (!((Crowd.OnTheFloor > 0 || Crowd.Hangs > 0) && sign.Home && sign.X < PixelArena.X0 - PixelArena.ApronX) && sign.Up(_joy[sign.Home ? 0 : 1], RealClock, a.Signs.Count / 2)) sign.Draw(to, _joy[sign.Home ? 0 : 1], RealClock);
+        Crowd.Ball(to, _beats?.Huddled(t) == true, RealClock);
         _side.Far(to, f, _joy, _gloom, RealClock - _shoutAt < 2.2 ? _shout : "", RealClock);
         _benches.Draw(to, f, People, _been, _lastOn, _joy, Over(f), RealClock); Table(to);
         _side.Coaches(to, f, _joy, _gloom, RealClock);
@@ -125,6 +129,7 @@ public sealed partial class PixelMatch
         if (f.Holder < 0) draw.Add((ball.Y + 0.1, 30));
         foreach (var x in f.Exits) draw.Add((PixelArena.Sy(x.At.Y), 40 + IndexOf(f.Exits, x)));
         Helpers(f, dt); for (int s = 0; s < 2; s++) if (_help[s].Out) draw.Add((_help[s].Y, 60 + s));
+        foreach (var (y, i) in Crowd.Runners()) draw.Add((y, 100 + i));
         foreach (var (_, what) in draw.OrderBy(d => d.Y).ThenBy(d => d.What))
         {
             if (what < 10)
@@ -140,6 +145,7 @@ public sealed partial class PixelMatch
             else if (what == 20) { Hoop(to, false, f); Hoop(to, true, f); }
             else if (what == 21) { Net(to, false, f); Net(to, true, f); }
             else if (what == 30) Leather(to, ball.X, ball.Y - bz, t);
+            else if (what >= 100) Crowd.Runner(to, what - 100, RealClock);
             else if (what >= 60) Help(to, what - 60, dt);
             else
             {
@@ -159,7 +165,7 @@ public sealed partial class PixelMatch
         Shadow(to, nearX, refY, 6);
         _refNear.Draw(to, nearX, refY, new Pose(Act.Idle, 0, 0, 0, 0, runs ? rf : 0, runs ? 0 : -1, Gait: _refGait), Clock);
         _side.Near(to, f, _joy, _beats?.Stops(f.Time) == true, RealClock);
-        foreach (var fan in a.Fans) if (fan.Row >= PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[fan.Home ? 0 : 1], _gloom[fan.Home ? 0 : 1], RealClock);
+        Crowd.Draw(to, true, _joy, _gloom, RealClock);
         Marks.Label(to, f, _drawn, RealClock, skipped);
         // (A name never hides the ball.)
         bool hidden = f.Holder >= 0 && order < 0; for (int i = 0; i < 10 && f.Holder >= 0; i++) hidden |= i != f.Holder && _drawn[i].Y > Feet[f.Holder].Y && Math.Abs(_drawn[i].X - ball.X) < 9 && ball.Y - bz > _drawn[i].Y - _drawn[i].Air - _drawn[i].Tall && ball.Y - bz < _drawn[i].Y;   // (a man in front of it does)
