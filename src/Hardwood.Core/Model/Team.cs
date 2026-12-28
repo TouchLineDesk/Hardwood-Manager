@@ -59,6 +59,11 @@ public sealed class Team
     [System.Text.Json.Serialization.JsonIgnore]
     public DateOnly? CoastOn { get; set; }
 
+    /// <summary>H940 (run 572): on a projection's copy of a side, whose games run with no date: the dressed men who play hurt
+    /// (<see cref="Engine.Lineups.MakesUpNumbers"/>). Null on every real club. Not saved.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public HashSet<int>? PlayingHurt { get; set; }
+
     /// <summary>Human-set rotation. When null or empty the engine picks starters and minutes itself.</summary>
     public DepthChart? DepthChart { get; set; }
 

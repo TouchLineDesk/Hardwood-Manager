@@ -265,8 +265,8 @@ public sealed partial class GameSession
         var homeStar = Star(home); var awayStar = Star(away);
         var hurt = new Dictionary<Team, List<Player>>
         {
-            [home] = home.Roster.Where(p => !p.PlaysFor(home, date)).OrderByDescending(p => p.CurrentAbility).ToList(),
-            [away] = away.Roster.Where(p => !p.PlaysFor(away, date)).OrderByDescending(p => p.CurrentAbility).ToList(),
+            [home] = Engine.Lineups.OutOn(home, date),
+            [away] = Engine.Lineups.OutOn(away, date),
         };
 
         // --- The open ---
@@ -367,7 +367,7 @@ public sealed partial class GameSession
         if (style != "") watch.Add(new(big, style));
         foreach (var t in new[] { away, home })
             if (hurt[t].FirstOrDefault() is { } out1)
-                watch.Add(new(host, $"{Named(t)} are without {out1.Name}{(out1.IsAvailable(date) ? $" (away with {out1.AwayWith})" : out1.Injury != null ? $" ({out1.Injury.Name.ToLower()}, {Days(out1.Injury.DaysOut(date))})" : "")}" +
+                watch.Add(new(host, $"{Named(t)} are without {out1.Name}{(out1.IsAvailable(date) ? $" (away with {out1.AwayWith})" : out1.Injury != null ? $" ({out1.Injury.InWords}, {Days(out1.Injury.DaysOut(date))})" : "")}" +
                                     (hurt[t].Count > 1 ? $" and {hurt[t].Count - 1} more." : ".")));
         show.Segments.Add(new("KEYS TO THE GAME", "What to watch", watch));
 

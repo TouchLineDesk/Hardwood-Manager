@@ -517,7 +517,8 @@ public sealed partial class GameSession
         double myScale = MySalaryScale;
         long value = ValueOf(p, myScale);
         var bidders = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
-            .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale - 1e-9 && t.Money.TransferBudget >= value * 0.8 && !SoldLately(p, t))
+            .Where(t => t != HumanTeam && t.Money.Ready && ScaleOf(t) >= myScale - 1e-9 && t.Money.TransferBudget >= value * 0.8 && !SoldLately(p, t)
+                && !GoesDown(t) && !SummerGoingDown(t))   // H918 (run 572): a club going down sells, it doesn't shop at the level it is leaving
             .Where(t => t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(4).FirstOrDefault() <= p.CurrentAbility)
             .ToList();
         if (bidders.Count == 0) return;
@@ -538,11 +539,14 @@ public sealed partial class GameSession
             back = $" They're back after you turned down ${(before / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M.";
         }
         if (Today is { Month: 1, Day: 31 }) return;   // H908 (run 564): read on February 1, it could never be answered (the draws are taken as before)
+        if (NoBidNow(p)) return;   // H942, H943 (run 572): here too the draws are taken as before
+        (fee, string hurtLine) = HurtBid(p, fee);
+        if (fee <= 0) return;
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         // K104 (run 562): his wage there, his wish and the assistant's view, as a star bid gives them (K100's promise included).
         var (wish, view) = BiggerClubSays(bid, p, buyer, myScale);
         IncomingBids.Add(bid);
         Post($"Bid for {p.Name}", $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid ${fee / 1e6:F2}M for {p.Name}.{back}{wish} "
-            + $"Your front office values him at about ${value / 1e6:F2}M.{view} Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
+            + $"Your front office values him at about ${value / 1e6:F2}M.{hurtLine}{view} Accept or reject on the Transactions page by {bid.Expires:MMM d}.", "Transactions");
     }
 }
