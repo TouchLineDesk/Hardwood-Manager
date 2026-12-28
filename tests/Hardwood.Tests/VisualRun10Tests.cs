@@ -154,13 +154,13 @@ public class VisualRun10Tests
     }
 
     // ---------------------------------------------------------------- on the page
-    private void OnPage(string club, Action<MainWindow, LiveGameViewModel, GameSession, PixelCourt, Action, Action<string>> body, bool pixels = true, int width = 1480, int height = 900, double scale = 1, bool shows = false)
+    private void OnPage(string club, Action<MainWindow, LiveGameViewModel, GameSession, PixelCourt, Action, Action<string>> body, bool pixels = true, int width = 1480, int height = 900, double scale = 1, bool shows = false, Func<GameSession, bool>? until = null)
     {
         var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath; MainWindow? window = null; PixelCourt.ForgetError();
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, StudioShow = shows, PixelMatch = pixels, UiScale = scale });
         try
         {
-            var l = RealWorldData.NewWorld(2026, 2026); var s = GameSession.NewGame(2026, l.League.Teams.First(t => t.Abbreviation == club).Id, null); while (!s.MyGames().Any(g => g.Date == s.Today && !g.Played && g.Home)) s.AdvanceDay();
+            var l = RealWorldData.NewWorld(2026, 2026); var s = GameSession.NewGame(2026, l.League.Teams.FirstOrDefault(t => t.Abbreviation == club)?.Id ?? l.World.College!.Programs.First(p => p.FullName.Contains(club)).Id, null); until ??= x => x.MyGames().Any(g => g.Date == x.Today && !g.Played && g.Home); while (!until(s)) s.AdvanceDay();
             var (live, played) = s.BeginLiveDay(); var vm = new MainViewModel(); var w = window = new MainWindow { DataContext = vm, Width = width, Height = height }; w.Show(); vm.AttachSession(s); var page = new LiveGameViewModel(vm, live!, played) { PauseAtBreaks = false }; vm.InLiveGame = true; vm.CurrentPage = page;
             void Settle() { for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
             void Shot(string name) { Settle(); if (Dir is not { } dir) { w.CaptureRenderedFrame()?.Dispose(); return; } Directory.CreateDirectory(dir); using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(width, height)); f.Render(w); f.Save(Path.Combine(dir, $"v10-page-{name}.png")); }
@@ -211,4 +211,14 @@ public class VisualRun10Tests
         for (double t = 0; page.MomentUp; t += 0.1) { page.Play(0.1); if (page.MomentUp && k < 3 && page.MomentAt > new[] { 3, 6.0, 12.5 }[k]) { page.PixelWhole = k == 2; shot($"trophy-{played}-{k++}"); page.PixelWhole = false; } if (!played && t > 5) page.SkipMomentCommand.Execute(null); }
         Assert.True(page.FinalUp); if (played && Dir != null) Assert.Equal(3, k); Assert.Equal((box, said), (Box(page), page.Commentary));
     }, shows: true);
+
+    /// <summary>In real careers, as they come: the champions of 2025-26 raise their banner on opening night, and a college honours its seniors at its last home game.</summary>
+    [AvaloniaTheory]
+    [InlineData("NYK", MomentKind.Banner, 4.1)]
+    [InlineData("Duke", MomentKind.Seniors, 4.6)]
+    public void A_careers_own_nights_come_as_they_should(string club, MomentKind kind, double at) => OnPage(club, (w, page, s, court, settle, shot) =>
+    {
+        page.Play(0.05); Assert.True(page.MomentUp); Assert.Equal(kind, page.Moment!.Parts[0].Kind); if (kind == MomentKind.Seniors) Assert.Equal(s.World.College!.FinalYear(s.HumanTeam), page.PixelNight!.Seniors); else Assert.Equal(new TitleWon("NBA", "CHAMPIONS", "2025-26"), Assert.Single(page.PixelNight!.Raise));
+        while (page.MomentUp && page.MomentAt < at) page.Play(0.05); shot($"{club}-close"); page.PixelWhole = true; shot($"{club}-whole"); page.PixelWhole = false; while (page.MomentUp) page.Play(0.1); page.Play(0.1); Assert.True(page.Result.Plays.Count > 0);
+    }, until: kind == MomentKind.Seniors ? s => s.World.College!.LastHomeGame(s.HumanTeam.Id) is { Played: false } g && g.Date == s.Today : null);
 }
