@@ -535,6 +535,7 @@ public class LayoutCheckTests
             var pages = new (string name, Action<MainViewModel> open)[]
             {
                 ("Home", v => v.Navigate("Home")), ("Roster", v => v.Navigate("Roster")), ("Board", v => v.Navigate("Board")),
+                ("Program", v => v.Navigate("Program")), ("Campus", v => { v.Navigate("Campus"); ((CampusViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.CampusSpot.Arena; }),   // visual run V12
                 ("Standings", v => v.Navigate("Standings")), ("Schedule & Results", v => { v.Navigate("Schedule & Results"); ((ScheduleViewModel)v.CurrentPage!).GameView = "Cards"; }),
                 ("Squad", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Cards"; }),
                 ("Squad table", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Full table"; }), ("Rotation", v => { v.Navigate("Rotation"); ((RotationViewModel)v.CurrentPage!).View = "Cards"; }),
