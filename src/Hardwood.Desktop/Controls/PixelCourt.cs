@@ -177,7 +177,7 @@ public sealed class PixelCourt : Control
     private const double Middle = 208;
 
     /// <summary>Below this many of the page's pixels to one of the picture's, only the man with the ball is named.</summary>
-    public const double NamesFrom = 1.1;
+    public const double NamesFrom = 0.7;
     /// <summary>Art-to-screen scale for a view of this size.</summary>
     public static double ScaleFor(PixelSize size, bool whole)
     {

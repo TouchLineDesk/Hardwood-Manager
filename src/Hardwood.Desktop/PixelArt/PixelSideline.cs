@@ -14,7 +14,7 @@ public sealed class PixelSideline
     /// <summary>Where the bench's seats begin (art pixels from the scorer's table), a seat's width, and the line the benches, the desks and the near side's people stand on.</summary>
     public const int SeatFrom = 34, SeatWide = 17, BenchY = PixelArena.Y0 - PixelArena.ApronY - 1, NearY = PixelArena.Y0 + PixelArena.CourtH + PixelArena.ApronY + 26;
     public const int TableLeft = PixelArena.X0 + 75 * PixelArena.FootX / 2, TableWide = 19 * PixelArena.FootX, BoardY = 76, BoardDeep = 12, Panels = 4;
-    /// <summary>Seconds of play a set of the board's panels stays up.</summary>
+    /// <summary>The watcher's seconds a set of the board's panels stays up.</summary>
     public const double BoardHold = 10;
 
     private readonly PixelHouse _h; private readonly PixelMan[] _coach = new PixelMan[2], _camera = new PixelMan[2]; private readonly PixelMan _seller; private readonly List<PixelFan> _staff = new(), _desk = new(), _press = new();

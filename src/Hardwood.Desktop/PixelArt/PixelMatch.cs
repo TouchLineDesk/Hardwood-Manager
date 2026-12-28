@@ -30,9 +30,9 @@ public sealed class PixelMatch
 
     public PixelCanvas Frame { get; } = new(PixelArena.W, PixelArena.H);
     public PixelArena Arena => _arena;
-    /// <summary>The picture's own clock (seconds of play drawn), for breathing and cheering: it stands still while the game is paused.</summary>
+    /// <summary>The picture's own clock (seconds of play drawn), for the men's poses and turns: it stands still while the game is paused.</summary>
     public double Clock { get; private set; }
-    /// <summary>Visual run V6: seconds as they pass for the one watching, at any speed of play: the stands, the benches and the words go by it, so a crowd at 8x claps as it does at 1x.</summary>
+    /// <summary>Visual run V6: seconds as they pass for the one watching, at any speed of play: the stands, the benches, the boards and the points go by it, so a crowd at 8x claps as it does at 1x.</summary>
     public double RealClock { get; private set; }
     /// <summary>How many seconds of play go by in one of his.</summary>
     public double Pace { get; set; } = 1;
@@ -161,7 +161,7 @@ public sealed class PixelMatch
         foreach (var fan in a.Fans) if (fan.Row >= PixelArena.NearRow) fan.Draw(to, 0, 0, _joy[fan.Home ? 0 : 1], _gloom[fan.Home ? 0 : 1], RealClock);
         Marks.Label(to, f, _drawn, RealClock, skipped);
         // (A name never hides the ball.)
-        if (f.Holder < 0) foreach (var n in Marks.Names) if (ball.X > n.X - 4 && ball.X < n.X + n.W + 4 && ball.Y - bz > n.Y - 4 && ball.Y - bz < n.Y + n.H + 4) { Leather(to, ball.X, ball.Y - bz, t); break; }
+        if (f.Holder < 0 || order >= 0) foreach (var n in Marks.Names) if (ball.X > n.X - 4 && ball.X < n.X + n.W + 4 && ball.Y - bz > n.Y - 4 && ball.Y - bz < n.Y + n.H + 4) { Leather(to, ball.X, ball.Y - bz, t); break; }
         Pops(to, f);
         return to;
     }
@@ -423,6 +423,8 @@ public sealed class PixelMatch
     }
     private List<PixelFan>? _desk;
 
+    /// <summary>How many "+2"s the last frame drew (tests read it).</summary>
+    public int Popped { get; private set; }
     private void Pops(PixelCanvas c, ChoreoFrame f)
     {
         void Word(string s, double x, double y, uint col, int k)
@@ -432,10 +434,14 @@ public sealed class PixelMatch
             PixelFont.Draw(c, s, X, Y, col, true, k);
         }
         if (f.Script is not { } sc) return;
+        // (One at a time: the next basket's takes the last one's place.)
+        var last = double.MinValue; foreach (var (t, e) in sc.Moments) if (e.Made && t <= f.Time && e.Kind is PlayKind.Shot or PlayKind.FreeThrow) last = Math.Max(last, t);
+        Popped = 0;
         foreach (var (t, e) in sc.Moments)
         {
+            if (t < last) continue;
             double age = (f.Time - t) / Math.Max(1, Pace); if (!e.Made || age is < 0 or > 1.1) continue;
-            int pts = e.Kind == PlayKind.FreeThrow ? 1 : e.Kind != PlayKind.Shot ? 0 : e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree ? 3 : 2; if (pts == 0) continue;
+            int pts = e.Kind == PlayKind.FreeThrow ? 1 : e.Kind != PlayKind.Shot ? 0 : e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree ? 3 : 2; if (pts == 0) continue; Popped++;
             Word("+" + pts, PixelArena.Sx(e.Home ? 88.75 : 5.25) + (e.Home ? -16 : 16), PixelArena.Sy(25) - PixelArena.Rim - 30 - age * 12, Hex("#FFD35C"), 2);
         }
         if ((Marks.Show & Controls.CourtMarks.Flashes) != 0 && f.Stop is { } stop && f.StopAge < 1) Word(stop.Kind == FlashKind.Block ? "BLOCK" : "STEAL", PixelArena.Sx(f.StopAt.X), PixelArena.Sy(f.StopAt.Y) - 52 - f.StopAge * 8, PixelHead.White, 1);

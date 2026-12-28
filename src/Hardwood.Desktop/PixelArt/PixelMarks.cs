@@ -8,7 +8,7 @@ namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>
 /// Visual run V6 (`claude/danny-pixel-match-view-dec25.md`, PV4): what the disc view draws over the play, in pixels: names, tiredness, trails, matchups, passing lanes, shots, flashes and the play call. The rules (when a man
-/// is tired, a lane shut, a run a sprint) are <see cref="MatchCourt"/>'s own, so the two pictures never disagree. The lines and dots lie on the floor, under everybody.
+/// is tired, a lane shut, a run a sprint) are <see cref="MatchCourt"/>'s own, so the two pictures agree on what is so. (A name has two places here, not four, and with little room more of them wait.) The lines and dots lie on the floor, under everybody.
 /// </summary>
 public sealed class PixelMarks
 {
@@ -72,7 +72,7 @@ public sealed class PixelMarks
     {
         int x = R(PixelArena.Sx(s.At.X)), y = R(PixelArena.Sy(s.At.Y)); uint col = s.Home ? _homeShot : _awayShot;
         if (s.Made) { c.Rect(x - 2, y - 3, 5, 7, PixelHead.White); c.Rect(x - 4, y - 1, 9, 3, PixelHead.White); c.Rect(x - 3, y - 2, 7, 5, PixelHead.White); c.Rect(x - 2, y - 2, 5, 5, col); c.Rect(x - 3, y - 1, 7, 3, col); return; }
-        for (int pass = 0; pass < 2; pass++) for (int i = -3; i <= 3; i++) foreach (int m in new[] { -1, 1 })
+        for (int pass = 0; pass < 2; pass++) for (int i = -3; i <= 3; i++) for (int m = -1; m <= 1; m += 2)
         {
             int X = x + i, Y = y + i * m * 2 / 3; if (pass == 0) c.Rect(X - 1, Y - 1, 4, 3, PixelHead.White); else c.Rect(X, Y, 2, 1, col);
         }
@@ -157,14 +157,17 @@ public sealed class PixelMarks
         }
     }
 
+    /// <summary>A side's first colour that shows on the dark tag.</summary>
+    private static uint Stripe(uint a, uint b) => PixelKit.Contrast(a, PixelHead.Ink) >= 1.5 ? a : PixelKit.Contrast(b, PixelHead.Ink) >= 1.5 ? b : PixelHead.White;
+
     /// <summary>The play the offence called, on the floor where the disc view has it: in the attacking half by the far sideline.</summary>
     private void Call(PixelCanvas c, ChoreoFrame f)
     {
         if (string.IsNullOrEmpty(f.Call)) return;
-        var at = MatchCourt.CallAt(f.HomeOffense); string call = PixelFont.Plain(f.Call); int k = Letters.Big ? Letters.K : 1, small = Math.Max(1, k), high = PixelFont.Height(true, k) + 6 * k;
-        int label = PixelFont.Width("PLAY", false, small), w = 3 * k + 4 * k + label + 5 * k + PixelFont.Width(call, true, k) + 4 * k, x = R(PixelArena.Sx(at.X)) - w / 2, y = R(PixelArena.Sy(at.Y)) - high / 2;
-        c.Rect(x, y, w, high, PixelHead.Ink); c.Rect(x, y, 3 * k, high, f.HomeOffense ? _home.Shirt : Luma(_away.Trim) < 0.12 ? PixelHead.White : _away.Trim);
-        PixelFont.Draw(c, "PLAY", x + 7 * k, y + (high - PixelFont.Height(false, small)) / 2, Quiet, false, small);
+        var at = MatchCourt.CallAt(f.HomeOffense); string call = PixelFont.Plain(f.Call); var (tall, small) = Letters; int k = tall || small == 1 ? small : 2, high = PixelFont.Height(true, k) + 6 * k;
+        int label = PixelFont.Width("PLAY", tall, small), w = 3 * k + 4 * k + label + 5 * k + PixelFont.Width(call, true, k) + 4 * k, x = R(PixelArena.Sx(at.X)) - w / 2, y = R(PixelArena.Sy(at.Y)) - high / 2;
+        c.Rect(x, y, w, high, PixelHead.Ink); c.Rect(x, y, 3 * k, high, f.HomeOffense ? Stripe(_home.Shirt, _home.Trim) : Stripe(_away.Trim, _away.Shirt));
+        PixelFont.Draw(c, "PLAY", x + 7 * k, y + (high - PixelFont.Height(tall, small)) / 2, Quiet, tall, small);
         PixelFont.Draw(c, call, x + 12 * k + label, y + 3 * k, PixelHead.White, true, k); CallDrawn = f.Call;
     }
 
@@ -181,7 +184,7 @@ public sealed class PixelMarks
     // ---- the names, over everything
     private sealed class Place { public int Slot; public bool Shown = true; public double Since = double.NaN; }
     private readonly Dictionary<Player, Place> _places = new(); private readonly Dictionary<Player, string> _said = new(); private Player[] _five = Array.Empty<Player>();
-    private readonly int[] _order = new int[10];
+    private readonly int[] _order = new int[10]; private ((bool, int), bool, bool) _asked;
 
     /// <summary>A surname by each man: the one with the ball on a plate and always, then the attack, then the defence. A name is under his feet or over his head and keeps its place while it is free (beside him, it read as another man's); none covers another
     /// name or another man's head and shirt, so one with no room waits, and comes back when its place has been free a moment.</summary>
@@ -189,7 +192,8 @@ public sealed class PixelMarks
     /// <param name="now">Seconds as they pass for the one watching.</param><param name="skipped">The play was stepped, skipped, or is a new trip's: every name with room shows at once.</param>
     public void Label(PixelCanvas c, ChoreoFrame f, (double X, double Y, double Air, int Tall)[] men, double now, bool skipped)
     {
-        Names.Clear(); if (!Has(CourtMarks.Names)) return;
+        Names.Clear(); var asked = (Letters, HolderOnly, Has(CourtMarks.Names)); if (asked != _asked) { _asked = asked; _places.Clear(); }   // (another camera: every name finds its place afresh, at once, as a paused game's clock stands still)
+        if (!Has(CourtMarks.Names)) return;
         if (!_five.AsSpan().SequenceEqual(f.Who)) { _five = f.Who.ToArray(); _said.Clear(); foreach (var p in _five) _said[p] = PixelFont.Plain(Lineups.Label(p, _five)); }
         var (big, k) = Letters; int high = PixelFont.Height(big, k) + 4, n = 0;
         if (f.Holder is >= 0 and < 10) _order[n++] = f.Holder;
@@ -216,7 +220,7 @@ public sealed class PixelMarks
             else if (!p.Shown && !holder && !skipped) { if (double.IsNaN(p.Since)) p.Since = now; if (now - p.Since < MatchCourt.NameReturn) continue; }
             (p.Slot, p.Shown, p.Since) = (slot, true, double.NaN);
             var (X, Y) = At(slot); Names.Add((i, s, X, Y, w, high));
-            if (holder) { c.Rect(X, Y, w, high, PixelHead.Ink); c.Rect(X, Y + high - 1, w, 1, i < 5 ? _home.Shirt : _away.Trim); PixelFont.Draw(c, s, X + 3, Y + 2, Gold, big, k); continue; }
+            if (holder) { c.Rect(X, Y, w, high, PixelHead.Ink); c.Rect(X, Y + high - 1, w, 1, i < 5 ? Stripe(_home.Shirt, _home.Trim) : Stripe(_away.Trim, _away.Shirt)); PixelFont.Draw(c, s, X + 3, Y + 2, Gold, big, k); continue; }
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) if (dx != 0 || dy != 0) PixelFont.Draw(c, s, X + 3 + dx, Y + 2 + dy, PixelHead.Ink, big, k);
             PixelFont.Draw(c, s, X + 3, Y + 2, PixelHead.White, big, k);
         }
