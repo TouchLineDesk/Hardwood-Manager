@@ -136,7 +136,7 @@ public static class Talks
                 double stars = Roles.Stars(p, role);
                 var best = Roles.Best(p);
                 // H204 (run 203): in college, his own best role is "his game", whatever the absolute stars.
-                int suits = college ? Roles.Suitability(p, role, true) : 0;
+                int suits = college || Unicorns.RoleOf(p) == role ? Roles.Suitability(p, role, true) : 0;   // D99 (run 563): his gift is his game too
                 r = stars >= 3.5 || suits > 0
                     ? new($"{name} is comfortable as a {Roles.Info(role).Name}. \"That's my game.\"", 4, true)
                     : college ? suits < 0

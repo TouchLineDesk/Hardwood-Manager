@@ -153,7 +153,7 @@ public sealed class DevelopmentEngine
         ApplyToAttributes(p, caDelta, age, gift);
     }
 
-    /// <param name="gift">D99 (run 563): the gift he had before his ability moved (<see cref="Unicorns"/>); he keeps it.</param>
+    /// <param name="gift">D99 (run 563): the gift he had before his ability moved (<see cref="Unicorns"/>); he keeps it, and nobody grows into one.</param>
     private void ApplyToAttributes(Player p, int caDelta, int age, UnicornGift? gift)
     {
         var a = p.Attributes;
@@ -210,7 +210,7 @@ public sealed class DevelopmentEngine
             foreach (var attr in skill)
                 a[attr] = a[attr] + StochasticRound(attr == Attr.Steal && perSkill > 0 && p.CurrentAbility > cap ? 0 : perSkill);
         }
-        Unicorns.Keep(p, gift);
+        Unicorns.Settle(p, gift);
     }
 
     private int StochasticRound(double d)

@@ -50,6 +50,7 @@ public class Run563UnicornTests
         Assert.True(Roles.Natural(p, Role.PointForward) && !Roles.Natural(Position.C, Role.PointForward));
         Assert.Equal(1, Roles.Suitability(p, Role.PointForward, college: true));   // he likes it
         Assert.Equal(usual, Roles.BestUsual(p));
+        Assert.True(Roles.Suitability(p, Role.PointForward, college: false) >= 0);
     }
 
     /// <summary>About one made-up player in 200 is born with a gift; he is as good a player as he would have been, and nobody after him changes.</summary>
@@ -60,7 +61,7 @@ public class Run563UnicornTests
         List<Player> Make(bool gifts)
         {
             var g = new PlayerGenerator(new Rng(99)) { Gifts = gifts };
-            return Enumerable.Range(0, n).Select(i => g.Generate((Position)(i % 5), 60 + i % 90, 24, Day)).ToList();
+            return Enumerable.Range(0, n).Select(i => g.Generate((Position)(i % 5), 25 + i % 170, 24, Day)).ToList();
         }
         var (with, without) = (Make(true), Make(false));
         int given = 0;
@@ -68,26 +69,26 @@ public class Run563UnicornTests
         {
             Assert.Equal(without[i].Name, with[i].Name);
             if (AttrInfo.All.All(a => with[i].Attributes[a] == without[i].Attributes[a])) continue;
-            given++;
             Assert.Equal(AttrInfo.All.Sum(a => without[i].Attributes[a]), AttrInfo.All.Sum(a => with[i].Attributes[a]));
-            Assert.NotNull(Unicorns.Of(with[i]));
+            if (Unicorns.Of(with[i]) != null) given++;
         }
         int all = with.Count(p => Unicorns.Of(p) != null);
         _out.WriteLine($"{given} given a gift, {all} have one ({string.Join(", ", with.Where(p => Unicorns.Of(p) != null).GroupBy(p => Unicorns.Of(p)).Select(x => $"{x.Key} {x.Count()}"))}); without the gifts {without.Count(p => Unicorns.Of(p) != null)}");
-        Assert.InRange(given, n / 200 * 0.6, n / 200 * 1.5);
-        Assert.InRange(all, given, n / 60);   // rare
+        Assert.InRange(all, n / 200 * 0.6, n / 200 * 1.5);   // rare, from the smallest college to the top of the NBA
     }
 
-    /// <summary>A gifted prospect keeps his gift as he grows up.</summary>
+    /// <summary>Born, not made: over ten summers a gifted prospect keeps his own gift, and nobody grows into one, so they are as rare in ten years as today.</summary>
     [Fact]
-    public void A_gift_lasts()
+    public void A_gift_lasts_and_nobody_grows_into_one()
     {
         var gen = new PlayerGenerator(new Rng(4)); var dev = new DevelopmentEngine(new Rng(8));
-        var men = Enumerable.Range(0, 12000).Select(i => gen.Generate((Position)(i % 5), 60, 18, Day)).Where(p => Unicorns.Of(p) != null).ToList();
-        foreach (var p in men) { p.PotentialAbility = 160; for (int age = 18; age < 26; age++) dev.Nudge(p, 12, age); }
-        int kept = men.Count(p => Unicorns.Of(p) != null);
-        _out.WriteLine($"{kept} of {men.Count} still have it at {men[0].CurrentAbility}");
-        Assert.True(kept >= men.Count * 0.95, $"{kept} of {men.Count}");
+        var men = Enumerable.Range(0, 8000).Select(i => gen.Generate((Position)(i % 5), 60, 18, Day)).ToList();
+        var born = men.ToDictionary(p => p, Unicorns.Of);
+        foreach (var p in men) p.PotentialAbility = 80 + p.Id % 110;
+        for (int year = 1; year <= 14; year++) foreach (var p in men) dev.Develop(p, Day.AddYears(year), 20);
+        _out.WriteLine($"{born.Count(x => x.Value != null)} of {men.Count} born with one; at 32 {men.Count(p => Unicorns.Of(p) != null)}; the best {men.Max(p => p.CurrentAbility)}");
+        Assert.InRange(born.Count(x => x.Value != null), 15, 80);
+        Assert.All(men, p => Assert.Equal(born[p], Unicorns.Of(p)));
     }
 
     /// <summary>Jokić is one, on every seed; there are a handful in the NBA; and he makes more assists used for it than as a post scorer.</summary>

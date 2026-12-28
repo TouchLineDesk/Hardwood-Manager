@@ -23,8 +23,9 @@ public enum UnicornGift
 /// </summary>
 public static class Unicorns
 {
-    /// <param name="Level">Each rating the gift is measured by, against the average rating of a man of his ability: what
-    /// <see cref="PlayerGenerator"/> deals the position that does this for a living.</param>
+    /// <param name="Level">Each rating the gift is measured by, against the average rating of a man of his ability: about what
+    /// <see cref="PlayerGenerator"/> deals the position that does this for a living (a passer: a point guard's; the post: a centre's; a creator: a little
+    /// more than a shooting guard's, since many power forwards come near that).</param>
     private sealed record Way(UnicornGift Gift, Role Role, Position From, Position To, (Attr A, double Level)[] Level);
 
     private static readonly Way[] Ways =
@@ -77,7 +78,7 @@ public static class Unicorns
     {
         double e = 0;
         for (int i = 0; i < five.Count; i++)
-            if (Playing(five[i], tactic.RoleOf(five[i])) is { } g)
+            if (WayOf(five[i]) is { Gift: var g } w && tactic.RoleOf(five[i]) == w.Role)   // (the gift first: nearly nobody has one)
                 e = Math.Max(e, g == UnicornGift.Passer ? five[i] == shooter ? 0 : cfg.UnicornPassEdge : five[i] == shooter ? cfg.UnicornOwnEdge : 0);
         return e;
     }
@@ -109,21 +110,29 @@ public static class Unicorns
     /// scores in the post: about one player in 200 over all.</summary>
     public const int BigOneIn = 120, SmallOneIn = 400;
 
-    /// <summary>Gives a newly made player a gift, now and then (<see cref="BigOneIn"/>). What he gains there he gives up elsewhere, so he is as good a player
-    /// as before. From a stream of his own (<paramref name="rng"/>), so the draws of everyone after him don't move.</summary>
+    /// <summary>Gives a newly made player a gift, now and then (<see cref="BigOneIn"/>), and sees to it that nobody else has one by the luck of his ratings.
+    /// What he gains there he gives up elsewhere, so he is as good a player as before. From a stream of his own (<paramref name="rng"/>), so the
+    /// draws of everyone after him don't move.</summary>
     internal static void Give(Player p, Rng rng)
     {
         bool big = p.PrimaryPosition >= Position.PF;
-        if (rng.Next(big ? BigOneIn : SmallOneIn) != 0) return;
-        var gift = !big ? UnicornGift.Post : rng.Next(5) < 3 ? UnicornGift.Passer : UnicornGift.Creator;
-        Raise(p, Ways.First(w => w.Gift == gift));
+        UnicornGift? gift = rng.Next(big ? BigOneIn : SmallOneIn) != 0 ? null
+            : !big ? UnicornGift.Post : rng.Next(5) < 3 ? UnicornGift.Passer : UnicornGift.Creator;
+        Settle(p, gift);
     }
 
-    /// <summary>A gift lasts: the man who had one before his ability changed (<paramref name="had"/>) still has it after. Growth adds about the same to every
-    /// rating, so without this a prospect's gift was gone by the time he was a star. No draws.</summary>
-    internal static void Keep(Player p, UnicornGift? had)
+    /// <summary>He has this gift and no other, or none: born, not made. Called when his ability has changed with the gift he had before it: growth adds about the
+    /// same to every rating, so a prospect's gift was gone by the time he was a star, while others drifted into one. No draws.</summary>
+    internal static void Settle(Player p, UnicornGift? gift)
     {
-        if (had is { } g && Of(p) != g) Raise(p, Ways.First(w => w.Gift == g));
+        if (gift is { } g) { var way = Ways.First(w => w.Gift == g); if (!Skilled(p, way) || !Suited(p, way)) Raise(p, way); }
+        for (int i = 0; i < 40 && WayOf(p) is { } other && other.Gift != gift; i++)
+        {
+            // A point off what he does too well for his position, and on to something neither gift asks for.
+            var low = other.Level.Select(l => l.A).MaxBy(a => p.Attributes[a]);
+            var up = AttrInfo.All.Where(a => p.Attributes[a] < 20 && Ways.All(w => w.Level.All(l => l.A != a) && Roles.Info(w.Role).Suits.All(x => x.attr != a))).MinBy(a => p.Attributes[a]);
+            p.Attributes[low]--; p.Attributes[up]++;
+        }
     }
 
     /// <summary>Lifts what the gift asks until he has it, and takes as much off the rest, his best first.</summary>

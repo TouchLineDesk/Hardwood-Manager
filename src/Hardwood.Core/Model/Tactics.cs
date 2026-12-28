@@ -129,6 +129,7 @@ public static class Roles
     public static int Suitability(Player p, Role r, bool college)
     {
         double stars = Stars(p, r);
+        if (Unicorns.RoleOf(p) == r) return college || stars >= 3.5 ? 1 : 0;   // D99 (run 563): his gift's role is never one that doesn't suit him
         if (!college) return stars >= 3.5 ? 1 : stars < 2 ? -1 : 0;
         double gap = FitGap(p, r);
         if (stars >= 3.5 || gap <= 0) return 1;
