@@ -212,6 +212,7 @@ public class VisualRun6Tests
     [AvaloniaFact]
     public void The_page_tells_the_picture_how_fast_the_play_goes() => InGame("BOS", (w, page, pixels, settle, shot) =>
     {
+        page.Play(0.05); page.SkipMomentCommand.Execute(null);   // (V10: the opener's fives are introduced first)
         foreach (var (key, pace) in new[] { ("1", 1.0), ("8", 8.0), ("2", 2.0) }) { page.SetSpeedCommand.Execute(key); page.Play(0.05); settle(); Assert.Equal(pace, pixels.Pace); }
         page.SetSpeedCommand.Execute("key"); var paces = new HashSet<double>(); for (int i = 0; i < 400; i++) { page.Play(0.1); paces.Add(page.PixelPace); }
         Assert.Equal(new[] { LiveGameViewModel.KeyWatch, LiveGameViewModel.KeySkip }, paces.OrderBy(x => x)); settle(); Assert.Equal(page.PixelPace, pixels.Pace);
