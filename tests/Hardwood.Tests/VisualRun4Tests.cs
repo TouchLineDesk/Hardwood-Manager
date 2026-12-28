@@ -199,6 +199,7 @@ public class VisualRun4Tests
             using var ms = new MemoryStream(); shot.Save(ms); ms.Position = 0; using var bmp = SKBitmap.Decode(ms);
             int whites = 0; for (int y = 0; y < bmp.Height; y++) for (int x = bmp.Width - 260; x < bmp.Width; x++) if (bmp.GetPixel(x, y) is { Red: 0xF6, Green: 0xF1, Blue: 0xEA }) whites++;
             Assert.True(whites > 40, $"{whites} pixels of eye"); win.Close();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();   // (nothing of the closed windows is left for the next test to lay out)
         }
         finally { AppSettings.Use(null); try { File.Delete(AppSettings.FilePath); } catch (IOException) { } AppSettings.FilePath = file; }
     }
@@ -258,7 +259,7 @@ public class VisualRun4Tests
                 vm.ShowPlayer(s.World.Clubs.ElementAt(4).Roster[0]); await Snap($"Abroad-{at}");
                 if (scale == 1.0 && width == 1480) { vm.Navigate("Settings"); ((SettingsViewModel)vm.CurrentPage!).Section = SettingsViewModel.PacksSection; await Snap($"Settings-{at}"); }
             }
-            w.Close();
+            w.Close(); Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         }
         finally { UiScale.Set(1); AppSettings.Use(null); PortraitService.Off = true; Shown.UseSave(null); try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
