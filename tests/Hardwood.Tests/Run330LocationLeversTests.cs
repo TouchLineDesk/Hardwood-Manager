@@ -53,7 +53,7 @@ public class Run330LocationLeversTests
 
         a.Tactic = new Tactic(); b.Tactic = new Tactic();
         var plain = Line(sim.Simulate(a, b, lg.Rules, 4242));
-        a.Tactic = new Tactic { Levers = new TacticLevers() };   // all Normal but not null: still the same draws
+        a.Tactic = new Tactic { Levers = new TacticLevers() }; b.Tactic = new Tactic();   // all Normal but not null: still the same draws. (Run 565: both benches start over; the other one had changed its plan in the first game.)
         Assert.Equal(plain, Line(sim.Simulate(a, b, lg.Rules, 4242)));
 
         double Share(TacticLevers? lv, ShotZone z)

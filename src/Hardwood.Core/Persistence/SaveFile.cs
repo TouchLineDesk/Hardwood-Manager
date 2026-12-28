@@ -260,11 +260,11 @@ public sealed class SaveFile
                                ca, pa, team_id, status, attributes,
                                professionalism, ambition, loyalty, temperament, pressure, adaptability, consistency, big_games, injury_proneness, ego,
                                t_three, t_drive, t_post, t_iso, t_pass_first, t_crash, t_gamble, rookie_season,
-                               ethnicity, draft_year, draft_round, draft_pick, face_file, draft_rights_team_id)
+                               ethnicity, draft_year, draft_round, draft_pick, face_file, draft_rights_team_id, shot_habit)
             VALUES($id, $fn, $ln, $bd, $nat, $h, $ws, $w, $pp, $sp, $ca, $pa, $tid, $status, $attrs,
                    $prof, $amb, $loy, $temp, $pres, $adapt, $cons, $big, $inj, $ego,
                    $t3, $tdr, $tpo, $tiso, $tpf, $tcr, $tga, $rook,
-                   $eth, $dy, $dr, $dp, $face, $rights)
+                   $eth, $dy, $dr, $dp, $face, $rights, $habit)
             """,
             ("$id", p.Id), ("$fn", p.FirstName), ("$ln", p.LastName), ("$bd", p.BirthDate.ToString("yyyy-MM-dd")), ("$nat", p.Nationality),
             ("$h", p.HeightCm), ("$ws", p.WingspanCm), ("$w", p.WeightKg), ("$pp", (int)p.PrimaryPosition), ("$sp", p.SecondaryPosition is { } s ? (int)s : DBNull.Value),
@@ -275,7 +275,7 @@ public sealed class SaveFile
             ("$rook", (object?)p.RookieSeason ?? DBNull.Value),
             ("$eth", EthnicityInfo.FolderName(p.Ethnicity)),
             ("$dy", (object?)p.Draft?.Year ?? DBNull.Value), ("$dr", (object?)p.Draft?.Round ?? DBNull.Value), ("$dp", (object?)p.Draft?.Pick ?? DBNull.Value),
-            ("$face", (object?)p.FaceFile ?? DBNull.Value), ("$rights", (object?)p.DraftRightsTeamId ?? DBNull.Value));
+            ("$face", (object?)p.FaceFile ?? DBNull.Value), ("$rights", (object?)p.DraftRightsTeamId ?? DBNull.Value), ("$habit", t.ShotHabit));
 
         foreach (var inj in p.InjuryHistory)
             Exec(conn, "INSERT INTO injury(player_id, name, severity, occurred, return_date, attr_loss, current) VALUES($pid, $n, $sev, $occ, $ret, $loss, $cur)",
@@ -422,11 +422,12 @@ public sealed class SaveFile
 
         using (var cmd = conn.CreateCommand())
         {
-            cmd.CommandText = """
+            string habit = HasColumn(conn, "player", "shot_habit") ? "shot_habit" : "NULL";   // D100 (run 565)
+            cmd.CommandText = $"""
                 SELECT id, first_name, last_name, birth_date, nationality, height_cm, wingspan_cm, weight_kg, primary_pos, secondary_pos, ca, pa, team_id, status, attributes,
                        professionalism, ambition, loyalty, temperament, pressure, adaptability, consistency, big_games, injury_proneness, ego,
                        t_three, t_drive, t_post, t_iso, t_pass_first, t_crash, t_gamble, rookie_season,
-                       ethnicity, draft_year, draft_round, draft_pick, face_file, draft_rights_team_id
+                       ethnicity, draft_year, draft_round, draft_pick, face_file, draft_rights_team_id, {habit}
                 FROM player ORDER BY id
                 """;
             using var r = cmd.ExecuteReader();
@@ -452,6 +453,7 @@ public sealed class SaveFile
                 var t = p.Tendencies;
                 t.ThreePointRate = r.GetInt32(25); t.DriveRate = r.GetInt32(26); t.PostUpRate = r.GetInt32(27); t.IsolationRate = r.GetInt32(28);
                 t.PassFirst = r.GetInt32(29); t.CrashGlass = r.GetInt32(30); t.GambleSteals = r.GetInt32(31);
+                t.ShotHabit = r.IsDBNull(39) ? Tendencies.NormalShotHabit : r.GetInt32(39);
                 p.RookieSeason = r.IsDBNull(32) ? null : r.GetInt32(32);
                 p.Ethnicity = (r.IsDBNull(33) ? null : EthnicityInfo.FromFolderName(r.GetString(33)))
                               ?? Generation.Heritages.Backfill(p.Id, p.Nationality);
@@ -621,7 +623,7 @@ public sealed class SaveFile
                 professionalism INTEGER, ambition INTEGER, loyalty INTEGER, temperament INTEGER, pressure INTEGER, adaptability INTEGER,
                 consistency INTEGER, big_games INTEGER, injury_proneness INTEGER, ego INTEGER,
                 t_three INTEGER, t_drive INTEGER, t_post INTEGER, t_iso INTEGER, t_pass_first INTEGER, t_crash INTEGER, t_gamble INTEGER, rookie_season INTEGER,
-                ethnicity TEXT, draft_year INTEGER, draft_round INTEGER, draft_pick INTEGER, face_file TEXT, draft_rights_team_id INTEGER);
+                ethnicity TEXT, draft_year INTEGER, draft_round INTEGER, draft_pick INTEGER, face_file TEXT, draft_rights_team_id INTEGER, shot_habit INTEGER);
             CREATE INDEX IF NOT EXISTS ix_player_team ON player(team_id);
             CREATE TABLE IF NOT EXISTS injury(player_id INTEGER, name TEXT, severity INTEGER, occurred TEXT, return_date TEXT, attr_loss INTEGER, current INTEGER);
             CREATE INDEX IF NOT EXISTS ix_injury_player ON injury(player_id);
@@ -641,6 +643,8 @@ public sealed class SaveFile
         // added here, on the write path, not in Migrate: a load must leave a save it refuses (a newer college format) untouched,
         // and older saves load unchanged with no format bump (#1372).
         if (!HasColumn(conn, "training", "week")) Exec(conn, "ALTER TABLE training ADD COLUMN week TEXT");
+        // D100 (run 565): how readily a man shoots; the same way, and read as 100 when an older save has none.
+        if (!HasColumn(conn, "player", "shot_habit")) Exec(conn, "ALTER TABLE player ADD COLUMN shot_habit INTEGER");
     }
 
     internal static bool HasColumn(SqliteConnection conn, string table, string column)

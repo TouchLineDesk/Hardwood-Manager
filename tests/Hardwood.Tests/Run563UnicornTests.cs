@@ -143,11 +143,12 @@ public class Run563UnicornTests
     [Fact]
     public void The_court_shows_the_offence_run_through_him()
     {
-        var (league, _) = RealWorldData.NewWorld(31, 2026);
-        var den = league.Teams.First(t => t.Roster.Any(p => p.LastName == "Jokić")); var jokic = den.Roster.First(p => p.LastName == "Jokić");
-        den.Tactic.Auto = false;
         (int Passes, int Through, double Held, DriveKickProbe.Stats St) Watch(Role role)
         {
+            // A new world each time (run 565): he was hurt in the first set of games on this seed and missed all of the second.
+            var (league, _) = RealWorldData.NewWorld(31, 2026);
+            var den = league.Teams.First(t => t.Roster.Any(p => p.LastName == "Jokić")); var jokic = den.Roster.First(p => p.LastName == "Jokić");
+            den.Tactic.Auto = false;
             den.Tactic.Roles[jokic.Id] = role;
             int passes = 0, through = 0; double held = 0, all = 0; var st = new DriveKickProbe.Stats();
             for (ulong seed = 1; seed <= 6; seed++)

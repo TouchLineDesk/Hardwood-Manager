@@ -27,6 +27,11 @@ public sealed class Tendencies
     public int PassFirst { get; set; } = 50;
     public int CrashGlass { get; set; } = 40;
     public int GambleSteals { get; set; } = 30;
+    /// <summary>D100 (run 565): how readily he shoots for a man of his ratings and role, in percent (100 = as they suggest). A real player's is set from
+    /// his real shots (<c>RealPlayers.ShapeShots</c>), so a role player given a starter's minutes keeps his own rate. It is a habit, so it stays as
+    /// he grows: better ratings still bring more shots (a fading star's rises a little: <c>DevelopmentEngine.KeepShots</c>). Made-up players, and everyone in a save from before it, have 100.</summary>
+    public int ShotHabit { get; set; } = NormalShotHabit;
+    public const int NormalShotHabit = 100;
 }
 
 public sealed class Player

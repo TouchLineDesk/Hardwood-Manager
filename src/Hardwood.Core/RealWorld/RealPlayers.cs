@@ -381,6 +381,28 @@ public static class RealPlayers
             ft: (R["FT%"] * tried + generated * FreeThrowPrior) / (tried + FreeThrowPrior));
         // His build and composure were part of the sum above, so the second restore leaves them alone.
         Restore(Attr.Strength, Attr.Vertical, Attr.Composure);
+        ShapeShots(p, Shrink(R["FGA"] + TripWeight * R["FTA"], TypicalShots * level, RatePriorMinutes));
+    }
+
+    /// <summary>D100 (run 565): shots per 36 (free-throw trips counted) of a typical man at CA <see cref="DefenceReferenceCa"/>; the shot weight the
+    /// engine should give him in the role that suits him, so real players' habits average about 100 beside made-up ones; and how fast the weight rises with real
+    /// shots. Over 1, because five men share the shots and the engine caps the busiest: at 1.0 a real 22 took 18.5 and a 7 took 8.5; at 1.6 they take
+    /// 20.6 and 7.1 (seeds 31, 77 and 2026).</summary>
+    public const double TypicalShots = 15, TypicalShotWeight = 104, ShotCurve = 1.6;
+    /// <summary>D100: a trip to the line in shots, the usual box-score weight.</summary>
+    public const double TripWeight = 0.44;
+
+    /// <summary>
+    /// D100 (run 565, H822; Danny, Dec 27: "if a role player is getting starter minutes, does that usually indicate in the real world more
+    /// shots?"): more minutes bring more shots in proportion, not a scorer's share. The engine shares the shots by ratings and role, which
+    /// follow how good a man is (r 0.71 with real shots per 36), so Luke Kornet, 7 real shots per 36, took 11. What the ratings
+    /// miss goes into his habit. His averages aren't copied: minutes, team-mates, role and tactics still decide his line.
+    /// </summary>
+    private static void ShapeShots(Player p, double shots)
+    {
+        double weight = TypicalShotWeight * Math.Pow(shots / TypicalShots, ShotCurve);
+        double byRatings = Engine.GameSimulator.ShotWeightOf(Engine.EngineConfig.Default, Roles.Best(p), p, transition: false, star: 1);
+        p.Tendencies.ShotHabit = (int)Math.Round(Math.Clamp(Tendencies.NormalShotHabit * weight / byRatings, 35, 250));
     }
 
     /// <summary>Run 551: minutes of a typical man of his position mixed into his assist, rebound and block rates, and free

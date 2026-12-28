@@ -39,9 +39,11 @@ public sealed class GameSimulator
         }
     }
 
-    /// <summary>U3 (run 481): the big roles' stretch rule (see Game.RoleZone) on one multiplier <paramref name="m"/> of <paramref name="role"/>'s zone mix.</summary>
+    /// <summary>U3 (run 481): the big roles' stretch rule (see Game.RoleZone), and the shooting roles' lean (D100), on one multiplier <paramref name="m"/> of <paramref name="role"/>'s zone mix.</summary>
     public static double StretchZone(EngineConfig _cfg, Role role, double m, int zone, int threeRate)
     {
+        // D100 (run 565): a shooter's role and his own three-point rate asked for the same threes twice.
+        if (role is Role.SpotUpShooter or Role.ThreeAndD or Role.StretchBig) return 1 + (m - 1) * _cfg.ShooterRoleLean;
         // Review (PR #562): the big roles only; a Slasher's or Scoring Guard's lean away from threes stays as it was.
         if (role is not (Role.PostScorer or Role.RimRunner or Role.RimProtector)) return m;
         if (zone < (int)ShotZone.CornerThree || m >= 1 || threeRate <= _cfg.StretchRateFrom || _cfg.StretchRateSpan <= 0) return m;
@@ -72,11 +74,13 @@ public sealed class GameSimulator
     /// teammates while role players on thin teams led the league. A star of the league (CA above the floor) is the go-to
     /// man wherever he plays; it isn't relative to his teammates, so a thin team's best player gains nothing.
     /// H453 (run 402): the role leans the shots (its usage to the power <see cref="EngineConfig.RoleUsagePower"/>, was 1): a big
-    /// whose best fit is Rim Protector still takes the shots his own game asks for (Embiid 7 shots per 36 against a real 20).</summary>
+    /// whose best fit is Rim Protector still takes the shots his own game asks for (Embiid 7 shots per 36 against a real 20).
+    /// D100 (run 565): and his own habit (<see cref="Tendencies.ShotHabit"/>): the ratings alone gave Kornet a starter's shots.</summary>
     internal static double ShotWeightOf(EngineConfig cfg, Role role, Player p, bool transition, double star) =>
         Math.Pow(Math.Max(1, BaseUsage(cfg, p, transition)), cfg.UsageSharpness * star)
         * Math.Pow(Roles.Info(role).Usage, cfg.RoleUsagePower)
-        * (1 + StarTermOf(cfg, p) * star);
+        * (1 + StarTermOf(cfg, p) * star)
+        * ((double)p.Tendencies.ShotHabit / Tendencies.NormalShotHabit);
 
     /// <summary>H609 + H599 (run 465): one defender's share of a live-ball steal (<see cref="EngineConfig.StealRatingPower"/>).</summary>
     public static double ThiefWeight(Player pl, int stealsTonight, EngineConfig cfg) =>
@@ -85,8 +89,9 @@ public sealed class GameSimulator
         * Math.Pow(cfg.StealRepeatDecay, stealsTonight);
 
     /// <summary>H105: how far above the league's star line a player is (0 below it, at most StarAbilityCap).</summary>
-    internal static double StarTermOf(EngineConfig cfg, Player p) =>
-        Math.Min(cfg.StarAbilityCap, Math.Max(0, p.CurrentAbility - cfg.StarAbilityFloor) / cfg.StarAbilityScale);
+    internal static double StarTermOf(EngineConfig cfg, Player p) => StarTermOf(cfg, p.CurrentAbility);
+    internal static double StarTermOf(EngineConfig cfg, int ability) =>
+        Math.Min(cfg.StarAbilityCap, Math.Max(0, ability - cfg.StarAbilityFloor) / cfg.StarAbilityScale);
 
     private static readonly EngineConfig DefaultConfig = EngineConfig.Default;
 

@@ -71,7 +71,8 @@ public class Run109BugSweepTests
         _out.WriteLine($"{perTeam:F2} blocks a team a game");
         // D98 (run 561): guards and wings block shots, so the bound run 551 dropped to 3.2 is back at 4.0 (the NBA has about 4.8).
         Assert.InRange(perTeam, 4.0, 6.5);
-        Assert.All(top, kv => Assert.True(kv.Key.PrimaryPosition is Position.C or Position.PF, $"{kv.Key.Name} ({kv.Key.PrimaryPosition}) in the top 5"));
+        // Run 565: four of the five, was all: since D98 a long wing who really blocks shots (Buzelis) can be there over twenty games.
+        Assert.True(top.Count(kv => kv.Key.PrimaryPosition is Position.C or Position.PF) >= 4, string.Join(", ", top.Select(kv => $"{kv.Key.Name} ({kv.Key.PrimaryPosition})")));
         // (2.8 before run 561. The leader is at 3.0-3.5 over a season on seeds 31, 77 and 2026; this is about 20 games a man.)
         Assert.True((double)top[0].Value.b / top[0].Value.g >= 2.2, "the leader blocks well over 2 a game");
     }

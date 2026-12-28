@@ -222,11 +222,12 @@ public class Run545BenchAndShoutTests
                 Assert.True(tip.Text.Length is > 30 and < 170, tip.Text);
                 if (taken == 0) { settle(); shot("tip"); Assert.Empty(LayoutCheck.Scan(w).Select(x => x.ToString())); }
                 _out.WriteLine($"{page.BarPeriod} {page.BarClock} {tip.Text} [{tip.Button}]");
-                if (tip.Button == "Make the sub") { tip.Go.Execute(null); Assert.True(game.LineupPending(page.Us)); }
+                bool made = true;
+                if (tip.Button == "Make the sub") { tip.Go.Execute(null); made = game.LineupPending(page.Us); Assert.True(made || page.Status.EndsWith("is already on his way in."), page.Status); }   // (run 565: his own rotation can beat you to it, and the page says so)
                 else { tip.Go.Execute(null); Assert.NotEqual(plan, TacticSnapshot.Of(page.Us.Tactic)); }
                 taken++;
                 NextTrip(page);
-                if (page.BenchTip.Who == "YOUR ASSISTANT" && tip.Button == "Make the sub") Assert.NotEqual("Make the sub", page.BenchTip.Button);
+                if (made && page.BenchTip.Who == "YOUR ASSISTANT" && tip.Button == "Make the sub") Assert.NotEqual("Make the sub", page.BenchTip.Button);
             }
             _out.WriteLine($"{offered} offered, {taken} taken, {quiet} quiet trips");
             Assert.True(offered > 0 && quiet > 0);

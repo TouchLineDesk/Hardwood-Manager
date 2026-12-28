@@ -102,6 +102,8 @@ public class Run527HotSeatTests
                 Assert.Equal(Board.SeasonSackChance(ctx, x.Team, Board.SetExpectations(ctx, x.Team, s.League.Season).TargetWins, s.Standings[x.Team].Wins), x.Chance);
             });
             _out.WriteLine("heats at the end: " + string.Join(", ", final.GroupBy(x => x.Heat).OrderBy(g => g.Key).Select(g => $"{HotSeat.HeatNames[g.Key]} {g.Count()}")) + $"; expected changes {final.Sum(x => x.Chance):0.0}");
+            // Run 565: about three of thirty-one go, so now and then none does (this seed). Impatient owners make sure there is someone to look at below.
+            foreach (var t in s.League.Teams.Where(t => t != s.HumanTeam)) t.Owner.Patience = 1;
             // Review: no "since last week" once the weekly checks have stopped.
             while (s.Today.DayNumber - s.Job.History[^1].Date.DayNumber <= 7) s.AdvanceDay();
             Assert.NotEqual(SessionPhase.Offseason, s.Phase);
@@ -115,6 +117,7 @@ public class Run527HotSeatTests
             var changed = s.League.Teams.Where(t => t != s.HumanTeam && t.CoachName != coaches[t.Id]).ToList();
             Assert.Equal(changed.Count, after.NewFaces.Count + after.MoreFaces);
             // Review: a job still open is listed as one, not left out.
+            Assert.NotEmpty(after.NewFaces);
             var open = after.NewFaces[0].Team; string was = open.CoachName; open.CoachName = "Interim coach";
             Assert.Contains(s.HotSeat(null)!.NewFaces, f => f.Team == open && f.Coach == "");
             open.CoachName = was;
