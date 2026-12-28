@@ -35,7 +35,7 @@ public sealed partial class PortraitService
     public Task Current { get; private set; } = Task.CompletedTask;
 
     /// <summary>Forget the scanned face pack, e.g. after the folder setting changes.</summary>
-    public void ResetLibrary() { _library = null; _libraryRoot = null; }
+    public void ResetLibrary() { _library = null; _libraryRoot = null; _badRoot = null; }
 
     public void Request(GameSession? session)
     {

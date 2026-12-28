@@ -132,6 +132,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         Guide = new GuideViewModel(this);
         CurrentPage = new StartViewModel(this);
+        Portraits.PortraitService.Busy = () => IsBusy;
         Portraits.PortraitService.Instance.StatusChanged += () => PortraitStatus = Portraits.PortraitService.Instance.Status;
     }
 

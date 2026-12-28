@@ -27,7 +27,11 @@ public sealed partial class PortraitService
     private bool _pixelsRunning, _look, _scanning;
     /// <summary>What each card in <c>_bookFolder</c> was drawn as (its key), read from the state file once and handed to the background work a batch at a time.</summary>
     private Dictionary<string, string> _book = new();
-    private string _bookFolder = "";
+    private string _bookFolder = "", _wantedFolder = "";
+    /// <summary>A face pack that couldn't be read: the cards are drawn without it, until the folder is looked at again.</summary>
+    private string? _badRoot;
+    /// <summary>Whether the game is being played on another thread, set by the main window: then nothing here reads it, and the window asks again when it is done.</summary>
+    public static Func<bool>? Busy { get; set; }
 
     /// <summary>The last pixel run (tests can await it).</summary>
     public Task CurrentPixels { get; private set; } = Task.CompletedTask;
@@ -43,7 +47,9 @@ public sealed partial class PortraitService
     private void RequestPixels(GameSession session, string savePath, string faceFolder)
     {
         // UI thread: a copy of what every card shows, so nothing below reads the game while it plays on.
-        bool pack = FaceLibrary.LooksLikePack(faceFolder);
+        var folder = Controls.Portraits.FolderFor(savePath);
+        if (folder != _wantedFolder) { _wanted.Clear(); _wantedFolder = folder; }   // another career's men
+        bool pack = faceFolder != _badRoot && FaceLibrary.LooksLikePack(faceFolder);
         if (pack && (_library == null || _libraryRoot != faceFolder))
         {
             _next = session;
@@ -65,8 +71,6 @@ public sealed partial class PortraitService
         var mine = session.HumanTeam.Roster.Select(p => p.Id).ToHashSet();
         var early = (session.InNabl ? league.Teams : world.LeagueOf(session.HumanTeam)?.Clubs ?? new List<Team>()).SelectMany(t => t.Roster).Select(p => p.Id).ToHashSet();
         _early = cards.Where(c => mine.Contains(c.PlayerId)).Concat(cards.Where(c => early.Contains(c.PlayerId) && !mine.Contains(c.PlayerId))).ToList();
-        var folder = Controls.Portraits.FolderFor(savePath);
-        if (folder != _pixelFolder) _wanted.Clear();   // another career's men
         _pixelFolder = folder; _pixelRoot = pack ? faceFolder : null;
         _look = true;
         StartPixels();
@@ -82,11 +86,13 @@ public sealed partial class PortraitService
             SetStatus("Portraits: scanning faces…");
             _library = await Task.Run(() => FaceLibrary.Scan(root)); _libraryRoot = root;
         }
-        catch (Exception ex) { Hardwood.Core.Diagnostics.Log.Caught("PortraitService.Pixels", ex); SetStatus("Portraits: " + ex.Message); return; }
+        catch (Exception ex) { Hardwood.Core.Diagnostics.Log.Caught("PortraitService.Pixels", ex); _badRoot = root; }
         finally { _scanning = false; }
         SetStatus("");
         var session = _next; _next = null;
-        Request(session);
+        if (Busy?.Invoke() == true) return;
+        try { Request(session); }
+        catch (Exception ex) { Hardwood.Core.Diagnostics.Log.Caught("PortraitService.Pixels", ex); }
         await _loop;   // (not CurrentPixels: that may be this very task)
     }
 

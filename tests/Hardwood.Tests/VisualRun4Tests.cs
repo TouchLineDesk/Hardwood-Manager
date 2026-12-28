@@ -165,7 +165,11 @@ public class VisualRun4Tests
         try
         {
             var s = GameSession.NewGame(2026, 1, Path.Combine(dir, "career.hwsave")); Shown.UseSave(s.Save!.Path);
-            svc.Request(s); await svc.CurrentPixels;
+            // A man asked for while the pack is being read is not forgotten; while the game is being played on another thread nothing reads it.
+            var far = s.World.Clubs.First(c => c.Roster.Count > 0).Roster[0];
+            PortraitService.Busy = () => true; svc.Request(s); await svc.CurrentPixels; Assert.Null(far.FaceFile); PortraitService.Busy = null; svc.ResetLibrary();
+            svc.Request(s); svc.Want(far.Id); await svc.CurrentPixels;
+            Assert.True(File.Exists(Path.Combine(Shown.Folder!, Shown.PixelFile(far.Id))));
             var man = s.HumanTeam.Roster.First(p => p.FaceFile != null); var face = man.FaceFile;
             Assert.True(File.Exists(Path.Combine(Shown.Folder!, Shown.PixelFile(man.Id))));
             Assert.Equal(5, PixelCards.Look(PortraitCard.One(man, null, null, false, null, s.Today), pack).Tone);
