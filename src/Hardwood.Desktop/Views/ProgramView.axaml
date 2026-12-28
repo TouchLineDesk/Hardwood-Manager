@@ -108,7 +108,7 @@
         <Border x:Name="ProgramPrestige" Classes="recruitCard" Padding="12" Margin="0,0,0,12" VerticalAlignment="Top">
           <StackPanel Spacing="8">
             <TextBlock Text="PRESTIGE · THE SEASONS IT REMEMBERS" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
-            <ItemsControl ItemsSource="{Binding Marks}" Height="96" IsVisible="{Binding HasMarks}">
+            <ItemsControl ItemsSource="{Binding Marks}" Height="112" IsVisible="{Binding HasMarks}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ProgramMark">

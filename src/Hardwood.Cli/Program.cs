@@ -1085,6 +1085,7 @@ public static class Program
                 if (w.Length > Hardwood.Core.College.CollegeWorld.FormWeights.Length) { Console.Error.WriteLine($"--weights takes at most {Hardwood.Core.College.CollegeWorld.FormWeights.Length} values"); return 2; }
                 for (int i = 0; i < Hardwood.Core.College.CollegeWorld.FormWeights.Length; i++) Hardwood.Core.College.CollegeWorld.FormWeights[i] = i < w.Length ? w[i] : 0;
             }
+            if (!SetLift(args)) return 2;
             if (ArgValue(args, "--drift") is { } dr) // `--drift below,above`: the summer's pull back to the baseline
             {
                 var d = dr.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -1095,6 +1096,19 @@ public static class Program
             var md = Hardwood.Core.Audit.MadnessAudit.Report(tally, seed, elapsed);
             if (ArgValue(args, "--out") is { } outFile) File.WriteAllText(outFile, md);
             Console.WriteLine(md);
+            return 0;
+        }
+
+        if (cmd == "climb")
+        {
+            // K91 B (run 571): how far winning takes one program: `climb --school Drake --strength 80 --good 0-7 --seasons 12 [--lift 0]`.
+            if (!SetLift(args)) return 2;
+            string school = ArgValue(args, "--school") ?? "Drake";
+            if (Hardwood.Core.RealWorld.RealColleges.Programs.All(p => p.School != school)) { Console.Error.WriteLine($"No program is called {school}"); return 2; }
+            var span = (ArgValue(args, "--good") ?? "0-7").Split('-').Select(int.Parse).ToArray();
+            var arc = Hardwood.Core.Audit.MadnessAudit.Climb(seed, school, double.Parse(ArgValue(args, "--strength") ?? "80", System.Globalization.CultureInfo.InvariantCulture),
+                Enumerable.Range(span[0], span[^1] - span[0] + 1).ToHashSet(), int.Parse(ArgValue(args, "--seasons") ?? "12"));
+            foreach (var y in arc) Console.WriteLine($"{y.Year}: prestige {y.Prestige:0.0}, drifts to {y.UsualLevel:0.0}, No. {y.Rank}{(y.LastBid ? ", a bid last season" : "")}{(y.Good ? " | made good this season" : "")}");
             return 0;
         }
 
@@ -1158,6 +1172,18 @@ public static class Program
                 Console.Error.WriteLine("Usage: hardwood season|game|roster|sim-years|load|audit [--seed N] [--log] [--team ABBR] [--years N] [--save FILE] [--seasons N] [--out FILE] [--full-sim]");
                 return 1;
         }
+    }
+
+    /// <summary>K91 B (run 571): `--lift points[,full to,gone at]` for `madness` and `climb`: what a repeated March bid adds, and the usual
+    /// levels it is whole up to and gone at (0 = the rule off).</summary>
+    private static bool SetLift(string[] args)
+    {
+        if (ArgValue(args, "--lift") is not { } text) return true;
+        var v = text.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+        if (v.Length is not (1 or 3)) { Console.Error.WriteLine("--lift takes one value or three: points,full to,gone at"); return false; }
+        Hardwood.Core.College.CollegeWorld.LiftPerBid = v[0];
+        if (v.Length == 3) (Hardwood.Core.College.CollegeWorld.LiftFullTo, Hardwood.Core.College.CollegeWorld.LiftGoneAt) = (v[1], v[2]);
+        return true;
     }
 
     private static string? ArgValue(string[] args, string name)
