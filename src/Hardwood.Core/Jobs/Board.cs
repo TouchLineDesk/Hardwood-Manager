@@ -870,6 +870,8 @@ public static class Board
 
     /// <summary>H346 (run 375): the least confidence a title leaves ("Secure").</summary>
     public const double TitleFloor = 70;
+    /// <summary>H920 (run 568): the least a title, and a promotion, lift confidence above where the season began (up to 100).</summary>
+    public const double TitleLift = 8, PromotionLift = 5;
     /// <summary>H582 (run 432): the least a pro coach's first season that reached the conference finals (winning record) leaves.</summary>
     public const double FirstSeasonRunFloor = 30;
     /// <summary>H324 (run 375): the most confidence a "disappointed" or "expected more" review ends on (Florida's AD was "disappointed" at 100/100).</summary>
@@ -1766,6 +1768,13 @@ public static class Board
         // (a pro "satisfied" never comes with a fall); above it the season ends a few points under where it began.
         if (!ctx.IsCollege && !sacked && diff < 0 && !lateHire && !shielded && !firstSeason && !champions && !continental && !deepRun && !(up && !relegated) && seasonStart > SatisfiedCeiling)
             job.Confidence = Math.Min(job.Confidence, Math.Max(SatisfiedCeiling, seasonStart - MissedGoalTopCost));
+        // H920 (run 568): a title, or going up, is something the owner's number shows: it ends above where the season began. The Spurs
+        // lost two Finals and stood at 80, then won one and stood at 80; Fort Collins went up at 65 and stayed at 65.
+        if (!sacked && !relegated && !(ctx.IsCollege && wins < losses))
+        {
+            double lift = champions || achieved == SeasonGoal.Title ? TitleLift : up ? PromotionLift : 0;
+            if (lift > 0) job.Confidence = Math.Max(job.Confidence, Math.Min(100, Math.Max(seasonStart, beforeReview) + lift));
+        }
         // H549: whatever the floors and the words did, a season that went backwards ends no higher than the last review left
         // the AD (or, in an older save, than this season began).
         // Review: never above where this season began either, and never below the floor a kept coach was just held at.

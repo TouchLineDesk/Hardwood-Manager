@@ -110,7 +110,7 @@ public sealed partial class CollegeWorld
     public string? HostBlock(int id)
     {
         double p = Prestige.GetValueOrDefault(id, 50);
-        long fund = Program(id)?.Money.Program.Fund ?? 0;
+        long fund = Program(id) is { } t ? ProgramBuilding.FundOf(t, p) : 0;   // H923
         if (p < HostPrestige && fund < HostFund) return $"Needs prestige {HostPrestige:0} (now {p:0}) and {Money(HostFund)} in the program fund (now {Money(fund)})";
         if (p < HostPrestige) return $"Needs prestige {HostPrestige:0} (now {p:0})";
         if (fund < HostFund) return $"Needs {Money(HostFund)} in the program fund (now {Money(fund)})";
@@ -392,6 +392,7 @@ public sealed partial class CollegeWorld
         double fieldPart = (strength - 55) / 6.0, crowdPart = (sold - 0.7) * 12;
         double moved = Math.Round(Math.Clamp(fieldPart + crowdPart, -5, 5), 1);
         live.Standing = Math.Clamp(live.Standing + moved, 20, 95);
+        ProgramBuilding.Ensure(Program(me)!, Prestige.GetValueOrDefault(me, 50));   // H923: books never opened are set up before the money goes in, or it would be lost
         Prestige[me] = Math.Clamp(Prestige.GetValueOrDefault(me, 50) + moved / 5, 1, 100);
         Program(me)!.Money.Program.Fund += money.Net;
         return (moved, money, fieldPart, crowdPart);

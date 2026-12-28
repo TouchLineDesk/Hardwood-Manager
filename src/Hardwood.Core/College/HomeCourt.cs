@@ -23,6 +23,11 @@ public sealed partial class CollegeWorld
 
     /// <summary>A real program's home arena by name, or null.</summary>
     public static string? ArenaOf(Team program) => RealWorld.RealColleges.ArenaOf(program.City);
+    /// <summary>H928 (run 568): the arena in a sentence. Seven schools list two ("Finneran Pavilion / Xfinity Mobile Arena"): the campus one alone.</summary>
+    public static string? ArenaInWords(Team program) => ArenaOf(program) is not { } both ? null
+        : both.Split(" / ") is { Length: 2 } two ? CampusSecond.Contains(program.City) ? two[1] : two[0] : both;
+    /// <summary>The schools whose campus gym is listed second: St. John's (after Madison Square Garden) and Seattle (after Climate Pledge).</summary>
+    private static readonly HashSet<string> CampusSecond = new(StringComparer.Ordinal) { "St. John's", "Seattle U" };
 
     /// <summary>"Cameron Indoor Stadium · home court +4.4" (or "Home court +3.1" with no arena on file).</summary>
     public string HomeCourtLine(int programId)

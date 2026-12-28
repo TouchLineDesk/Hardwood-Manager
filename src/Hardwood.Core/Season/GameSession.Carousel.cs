@@ -71,14 +71,23 @@ public sealed partial class GameSession
     /// direction, only after a losing season) plus the shortfall against the target, which counts 60% after one poor
     /// season, 120% after two and 160% after three (impatient owners sooner).
     /// </summary>
-    public static double CarouselFireChance(int seasonsHere, int wins, int losses, bool bid, double shortfall, int poorRun, int patience)
+    /// <param name="credit">H919 (run 568): his long record here has earned him a poor season (<see cref="LongCredit"/>): it doesn't count.</param>
+    public static double CarouselFireChance(int seasonsHere, int wins, int losses, bool bid, double shortfall, int poorRun, int patience, bool credit = false)
     {
+        if (credit && poorRun <= 1) return 0;
+        if (credit) poorRun--;
         double pct = wins + losses == 0 ? 0.5 : wins / (double)(wins + losses);
         if (seasonsHere <= 2 || pct >= 0.65 || (pct >= 0.6 && bid)) return 0;
         double weight = poorRun switch { 0 => 0, 1 => 0.6, 2 => 1.2, _ => 1.6 };
         double p = (pct < 0.5 ? 0.02 : 0) + shortfall * 0.035 * weight * (1.3 - patience / 40.0);
         return Math.Clamp(p, 0, 0.75);
     }
+
+    /// <summary>H919 (run 568): a coach with <see cref="CreditSeasons"/>+ finished seasons at a program and the NCAA tournament in at least
+    /// <see cref="CreditBidShare"/> of them isn't sacked for one poor one (Kansas let a man with nine bids in ten years go after 17-14).</summary>
+    public static bool LongCredit(BenchCoach? b) => b is { Seasons: >= CreditSeasons } && b.BidsHere >= CreditBidShare * b.Seasons;
+    public const int CreditSeasons = 5;
+    public const double CreditBidShare = 0.6;
 
     /// <summary>H203 (run 200): every computer coach in the college and abroad gets his own name (a new career, or an older
     /// save's first load, when the college book is empty), then the college benches get their past. Returns how many were renamed.</summary>
@@ -163,7 +172,7 @@ public sealed partial class GameSession
             double shortfall = Math.Max(0, e.TargetWins - w) * 82.0 / Math.Max(1, ctx.SeasonGames);
             int run = shortfall >= CarouselPoorShortfall ? (b?.PoorRun ?? 0) + 1 : 0;
             poorRun[t.Id] = run;
-            double p = CarouselFireChance(b?.Seasons + 1 ?? 3, w, l, cw.Season.Seeds.ContainsKey(t.Id), shortfall, run, t.Owner.Patience);
+            double p = CarouselFireChance(b?.Seasons + 1 ?? 3, w, l, cw.Season.Seeds.ContainsKey(t.Id), shortfall, run, t.Owner.Patience, LongCredit(b));
             if (rng.Chance(p)) { queue.Add((t, "fired", null)); changed.Add(t.Id); }
         }
         // Every bench counts the season (the record, bids, a title and the run of poor seasons) before anyone moves.
@@ -193,16 +202,16 @@ public sealed partial class GameSession
         queue = queue.OrderByDescending(x => CarouselSize(x.T)).ToList();
         int poaches = 0;
         var benches = AllBenchNames();
-        var hall = new List<(Team Program, LegacyInductee Who)>();
+        var hall = cw.WaitingCoachesIn(year);   // H919: let go years ago, honoured now
         TreeBranch? branch = null;
         for (int i = 0; i < queue.Count; i++)
         {
             var (t, why, to) = queue[i];
             string old = t.CoachName;
             var (w, l) = record[t.Id];
-            // Slice 10 (run 201): a coach who leaves a program after a long, winning spell joins its Hall of Fame.
+            // Slice 10 (run 201): a coach who leaves a program after a long, winning spell joins its Hall of Fame (H919: years later, if he was let go).
             if (cw.BenchOf(t.Id) is { Seasons: > 0 } gone && gone.Name == old
-                && cw.InductCoach(t.Id, old, League.Season - gone.Seasons + 1, League.Season, gone.Seasons, gone.Wins, gone.Losses, gone.BidsHere, gone.TitlesHere, year) is { } ind)
+                && cw.InductCoach(t.Id, old, League.Season - gone.Seasons + 1, League.Season, gone.Seasons, gone.Wins, gone.Losses, gone.BidsHere, gone.TitlesHere, year, letGo: why == "fired") is { } ind)
                 hall.Add((t, ind));
             // A new name: not the coach he replaces, and not one already on another bench (the name lists are short).
             // H203 (run 200): the name lists are long now, and a name already on any bench (college or pro) isn't used.

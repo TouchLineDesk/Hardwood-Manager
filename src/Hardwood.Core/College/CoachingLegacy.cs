@@ -92,6 +92,9 @@ public static class CoachingLegacy
     }
 
     /// <summary>"312-140 in 14 seasons, 9 NCAA bids, 1 national title".</summary>
+    /// <summary>H919 (run 568): the years a coach who was let go waits for the Hall of Fame he earned.</summary>
+    public const int LetGoWait = 3;
+
     public static string CoachLine(int seasons, int wins, int losses, int bids, int titles) =>
         $"{wins}-{losses} in {seasons} season{(seasons == 1 ? "" : "s")}"
         + (bids > 0 ? $", {bids} NCAA bid{(bids == 1 ? "" : "s")}" : "")
@@ -135,24 +138,47 @@ public sealed partial class CollegeWorld
     public CoachBook MyCareer { get; set; } = new();
 
     /// <summary>A coach who left a program joins its Hall of Fame (slice 10). Returns the inductee, or null when he hasn't
-    /// earned it (or is already in).</summary>
-    public LegacyInductee? InductCoach(int programId, string name, int first, int last, int seasons, int wins, int losses, int bids, int titles, int classYear)
+    /// earned it (or is already in). H919 (run 568): a coach who was <paramref name="letGo"/> waits <see cref="CoachingLegacy.LetGoWait"/>
+    /// years first (null now; see <see cref="WaitingCoachesIn"/>): no program sacks a man and honours him the same spring.</summary>
+    public LegacyInductee? InductCoach(int programId, string name, int first, int last, int seasons, int wins, int losses, int bids, int titles, int classYear, bool letGo = false)
     {
         if (!HallWorthy(seasons, wins, losses, bids, titles) || Program(programId) is null) return null;
         var book = LegacyBook(programId);
         if (book.Hall.Any(h => h.IsCoach && h.Name == name)) return null;
+        book.Waiting.RemoveAll(h => h.Name == name);   // back for a second spell: this one's record and way out decide
         var why = new List<string>();
         if (titles > 0) why.Add(titles == 1 ? "a national title" : $"{titles} national titles");
         why.Add($"{wins} wins, a {wins / (double)Math.Max(1, wins + losses):.000} record");
         if (bids > 0) why.Add($"{bids} NCAA tournament{(bids == 1 ? "" : "s")}");
         var who = new LegacyInductee
         {
-            Name = name, Pos = "head coach", Class = classYear, First = first, Last = last, IsCoach = true,
+            Name = name, Pos = "head coach", Class = classYear + (letGo ? CoachingLegacy.LetGoWait : 0), First = first, Last = last, IsCoach = true,
             CoachRecord = CoachingLegacy.CoachLine(seasons, wins, losses, bids, titles),
             Score = seasons + titles * 5 + bids * 0.5, Why = why,
         };
+        if (letGo) { book.Waiting.Add(who); return null; }
         book.Hall.Add(who);
         return who;
+    }
+
+    /// <summary>H919: the coaches let go years ago whose wait is over by <paramref name="year"/> join their programs' Halls. No random draw.</summary>
+    public List<(Team Program, LegacyInductee Who)> WaitingCoachesIn(int year)
+    {
+        var joined = new List<(Team, LegacyInductee)>();
+        foreach (var book in Legacy.Where(l => l.Waiting.Count > 0).OrderBy(l => l.TeamId))
+        {
+            if (Program(book.TeamId) is not { } program) continue;
+            foreach (var who in book.Waiting.Where(w => w.Class <= year).ToList())
+            {
+                // Hired back since: he's coaching here, so he goes in when he leaves.
+                if (program.CoachName == who.Name) continue;
+                book.Waiting.Remove(who);
+                if (book.Hall.Any(h => h.IsCoach && h.Name == who.Name)) continue;
+                book.Hall.Add(who);
+                joined.Add((program, who));
+            }
+        }
+        return joined;
     }
 
     private static bool HallWorthy(int seasons, int wins, int losses, int bids, int titles) =>

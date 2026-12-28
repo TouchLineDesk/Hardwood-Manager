@@ -561,7 +561,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
     }
 
     private RecruitSchoolLine SchoolLine(int n, Team t, string name, double chance, bool you, bool leader, bool cut, string note = "") =>
-        new(n, t, name, RecruitingText.Pct(chance), Math.Min(1, chance * 1.6) * 100, you ? SquadHeaderModel.Gold : leader ? BarGrey : BarDim,
+        new(n, t, name, chance is > 0 and < 0.01 ? "<1%" : RecruitingText.Pct(chance), Math.Min(1, chance * 1.6) * 100, you ? SquadHeaderModel.Gold : leader ? BarGrey : BarDim,
             you ? SquadHeaderModel.SoftAmber : Grey, you ? FontWeight.ExtraBold : FontWeight.SemiBold, you ? ChipAmberBg : Brushes.Transparent, cut,
             $"{t.FullName}: he'd pick them {RecruitingText.Pct(chance)} of the time if he chose today", note);
 

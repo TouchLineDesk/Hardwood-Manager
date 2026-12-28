@@ -99,6 +99,9 @@ public sealed class ProgramLegacy
     public List<LegacyCareer> Careers { get; set; } = new();
     public List<LegacySeason> Seasons { get; set; } = new();
     public List<LegacyInductee> Hall { get; set; } = new();
+    /// <summary>H919 (run 568): coaches who earned the Hall but were let go: each goes in the spring of his <see cref="LegacyInductee.Class"/>.
+    /// Empty in older saves.</summary>
+    public List<LegacyInductee> Waiting { get; set; } = new();
     /// <summary>Run 361: the best single games by column ("pts", "reb", "ast", "blk"); empty before v0.348.0.</summary>
     public Dictionary<string, LegacyGame> Highs { get; set; } = new();
 

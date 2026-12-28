@@ -49,7 +49,7 @@
           <ItemsControl ItemsSource="{Binding Path}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="108" MaxColumns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SummerStep">
-              <StackPanel Spacing="4" Margin="0,0,8,6"><Border Height="5" CornerRadius="3" Background="{Binding Bar}"/><TextBlock Text="{Binding When}" Foreground="{Binding Fg}" FontSize="10" FontWeight="ExtraBold"/><TextBlock Text="{Binding Label}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Note}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+              <StackPanel Spacing="4" Margin="0,0,14,6"><Border Height="5" CornerRadius="3" Background="{Binding Bar}"/><TextBlock Text="{Binding When}" Foreground="{Binding Fg}" FontSize="10" FontWeight="ExtraBold"/><TextBlock Text="{Binding Label}" FontSize="12" FontWeight="ExtraBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Note}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </Border>

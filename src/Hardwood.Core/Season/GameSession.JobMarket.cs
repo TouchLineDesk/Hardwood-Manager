@@ -180,7 +180,7 @@ public sealed partial class GameSession
     /// </summary>
     private Jobs.JobRecord JobRecordFor(Team club, string ended)
     {
-        InductMe(club); // slice 10 (run 201): leaving a college program after a long, winning spell puts you in its Hall
+        InductMe(club, sacked: ended == "Sacked"); // slice 10 (run 201): leaving a college program after a long, winning spell puts you in its Hall
 
         if (Job.HiredSeason > League.Season) return new Jobs.JobRecord(club.Id, club.FullName, Job.HiredSeason, Job.HiredSeason, 0, 0, ended);
         var rec = MyRecord;

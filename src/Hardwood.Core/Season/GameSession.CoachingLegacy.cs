@@ -77,6 +77,8 @@ public sealed partial class GameSession
         {
             string body = $"{who.Name} joins the {t.FullName} Hall of Fame as a head coach ({who.Years}): {who.Line}.";
             cw.News.Add(($"{t.FullName}: {who.Name} into the Hall of Fame", body));
+            // H919: your own plaque, years after a program let you go, is told to you wherever you work.
+            if (who.Name == Coach.Name && who.PlayerId == 0) { Post($"Into the {t.FullName} Hall of Fame", $"{t.FullName}, who let you go, put you in their Hall of Fame: {who.Line}.", "Board"); continue; }
             if (mine && t.Id == HumanTeam.Id) Post($"{who.Name} joins your program's Hall of Fame", body + " His plaque is on the Team page's Legacy tab.", "League");
         }
         if (branch != null && mine)
@@ -86,13 +88,14 @@ public sealed partial class GameSession
                 + (n == 1 ? "He's the first branch of your coaching tree." : $"He's the {RivalCoaches.Ordinal(n)} branch of your coaching tree.")
                 + " His place on your staff is open: hire a new assistant coach on the Staff page.";
             Post($"Your assistant {branch.Name} takes the {branch.Program} job", body, "Board");
-            cw.News.Add(($"{branch.Program} hires {branch.Name} from {branch.FromProgram}'s staff", $"{branch.Name}, an assistant to {Coach.Name} at {branch.FromProgram}, is the new head coach at {branch.Program}."));
+            cw.News.Add(($"{branch.Program} hires {branch.Name} from {Possessive(branch.FromProgram)} staff", $"{branch.Name}, an assistant to {Coach.Name} at {branch.FromProgram}, is the new head coach at {branch.Program}."));
         }
         ReportMilestones();
     }
 
-    /// <summary>You leave a college program: after a long, winning spell there you join its Hall of Fame (the coaches' rule).</summary>
-    private void InductMe(Team club)
+    /// <summary>You leave a college program: after a long, winning spell there you join its Hall of Fame (the coaches' rule;
+    /// H919: years later, if you were let go).</summary>
+    private void InductMe(Team club, bool sacked)
     {
         if (World.College is not { } cw || !IsCollegeProgram(club)) return;
         // Leaving before the review (sacked or resigning mid-season, or moving on before it): the season you coached counts.
@@ -100,7 +103,7 @@ public sealed partial class GameSession
         var here = cw.MyCareer.Seasons.Where(x => x.ProgramId == club.Id).ToList();
         if (here.Count == 0) return;
         int w = here.Sum(x => x.Wins), l = here.Sum(x => x.Losses), bids = here.Count(x => x.Seed > 0), titles = here.Count(x => x.Reached >= 7);
-        if (cw.InductCoach(club.Id, Coach.Name, here.Min(x => x.Year), here.Max(x => x.Year), here.Count, w, l, bids, titles, here.Max(x => x.Year) + 1) is { } who)
+        if (cw.InductCoach(club.Id, Coach.Name, here.Min(x => x.Year), here.Max(x => x.Year), here.Count, w, l, bids, titles, here.Max(x => x.Year) + 1, letGo: sacked) is { } who)
         {
             string body = $"{club.FullName} put you in their Hall of Fame as you leave: {who.Line}.";
             Post($"Into the {club.FullName} Hall of Fame", body, "Board");

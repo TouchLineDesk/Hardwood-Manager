@@ -133,6 +133,9 @@ public sealed partial class LeadersViewModel
     private static readonly (string Category, string Title)[] Eight =
         { ("Points", "POINTS"), ("Rebounds", "REBOUNDS"), ("Assists", "ASSISTS"), ("Steals", "STEALS"), ("Blocks", "BLOCKS"), ("3P%", "3-POINT %"), ("FG%", "FIELD GOAL %") };
 
+    /// <summary>H926: the fewest games before an unranked man is named under a card.</summary>
+    private const int UnrankedGames = 10;
+
     private void FillCards()
     {
         Cards.Clear();
@@ -153,6 +156,11 @@ public sealed partial class LeadersViewModel
             int mine = entries.Count(e => e.Ours), best = list.FindIndex(q => Ours(q));
             string foot = !YoursHere || list.Count == 0 ? "" : mine > 0 ? mine == 1 ? "One of yours in the top 5" : $"{mine} of yours in the top 5"
                 : best >= 0 ? $"Your best: {list[best].Player.Name}, {Drawn.Ord(best + 1)} · {Say(key(list[best]))}" : "None of yours on the list";
+            // H926 (run 568): your best man may have missed too many games to be ranked: "Your best: Vassell, 52nd" with Wembanyama at 27 a game.
+            if (YoursHere && !total && !count && !pct && cat != "Minutes"
+                && _all.Where(q => Ours(q) && !q.Qualifies && q.Games >= UnrankedGames).OrderByDescending(key).ThenBy(q => q.Player.Id).FirstOrDefault() is { } out1
+                && key(out1) > (best >= 0 ? key(list[best]) : 0))
+                foot = $"{out1.Player.Name} {Say(key(out1))} (too few games to be ranked)" + (mine > 0 ? $". {foot}" : "");
             Cards.Add(new LeaderCard
             {
                 Category = cat, Title = title + (pct || count ? "" : total ? " · TOTAL" : " PER GAME"), Entries = entries, Peers = s.League.Teams, College = LeagueKey == LeagueBook.CollegeKey, Foot = foot,

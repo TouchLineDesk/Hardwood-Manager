@@ -90,7 +90,7 @@ public sealed partial class GameSession
                 var b = cw.BenchOf(t.Id);
                 int poor = shortfall >= CarouselPoorShortfall ? (b?.PoorRun ?? 0) + 1 : 0, year = b?.Seasons + 1 ?? 3;
                 int wins = (int)Math.Round(ahead);
-                double p = CarouselFireChance(year, wins, games - wins, field.Value.Contains(t.Id), shortfall, poor, t.Owner.Patience);
+                double p = CarouselFireChance(year, wins, games - wins, field.Value.Contains(t.Id), shortfall, poor, t.Owner.Patience, LongCredit(b));
                 list.Add(Seat(t, w, l, target, ahead, games, p, poor, year <= 2 && poor > 0 ? $"in his {College.RivalCoaches.Ordinal(year)} season, so he gets time" : ""));
             }
             return list;

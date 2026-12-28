@@ -681,7 +681,10 @@ public static class Assistant
             .Where(x => x.pot >= x.p.CurrentAbility + 15 && x.mpg < 15 && x.p.IsAvailable(today) && (x.games > 0 || s.MyRecord.Games >= 3))
             .OrderByDescending(x => x.pot).Take(2).ToList();
         foreach (var (p, pot, mpg, _) in young)
-            tips.Add(new($"young-{p.Id}-{s.Phase == SessionPhase.Offseason}", s.Phase == SessionPhase.Offseason
+            tips.Add(new($"young-{p.Id}-{s.Phase == SessionPhase.Offseason}", s.Phase == SessionPhase.Offseason && s.FreshFromCollege(p) is { } from
+                // H924 (run 568): this summer's pick wasn't here last season: "played 0 minutes a game" was said of a college star.
+                ? $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, s.InNabl && !s.InCollege)}. He comes from {from}. Plan real minutes for him next year."
+                : s.Phase == SessionPhase.Offseason
                 ? $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, s.InNabl && !s.InCollege)} but played {mpg:F0} minutes a game last season. Plan real minutes for him next year."
                 : $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, s.InNabl && !s.InCollege)} but plays {mpg:F0} minutes. Young players develop faster with real minutes."));
 

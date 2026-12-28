@@ -486,6 +486,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
         // The page opens where the work is: your pick, then free agency once nothing is up.
         if (OnTheClock && _talkPhase != o.Phase) Tab = DraftTab;
         else if (Tab == ContractsTab && !ShowContracts && ShowFreeAgency) Tab = FreeAgentsTab;
+        // H925 (run 568): the draft is over the day free agency opens; the page follows the summer instead of staying on the struck-out board.
+        else if (o.Phase == OffseasonPhase.FreeAgency && _talkPhase is OffseasonPhase.ReSigning or OffseasonPhase.Draft && Tab == DraftTab && ShowFreeAgency) Tab = FreeAgentsTab;
         if (Talk.Player == null || (!s.MyExpiring.Contains(Talk.Player) && !s.League.FreeAgents.Contains(Talk.Player) && !Talk.Signed))
             // H280 (run 267): with the roster short, the panel opens on the first card who'd sign (not Jimmy Butler's $20.69M ask).
             Talk.Show(Expiring.FirstOrDefault()?.Player

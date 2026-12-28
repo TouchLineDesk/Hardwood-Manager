@@ -271,7 +271,7 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         AdLine = pendingNames.Count == 0
             ? (open ? $"\"Pick us a holiday trip that sells tickets, inside the {CollegeWorld.Money(budget)} travel budget.\"" : "\"The holiday trips are settled for this season.\"")
             : $"\"{string.Join(" and ", pendingNames.Select(e => e.Name.Replace(" Classic", "")))} suit us.{(dear != null ? $" {dear.Where.Split(',')[0]} takes {CollegeWorld.Money(dear.Travel)} of the {CollegeWorld.Money(budget)} travel budget." : "")}\"";
-        var fund = c.Program(Me)!.Money.Program.Fund;
+        var fund = ProgramBuilding.FundOf(c.Program(Me)!, c.Prestige.GetValueOrDefault(Me, 50));   // H923
         HostPrestige = $"{prestige:0} now";
         HostPrestigeFill = Math.Clamp(prestige / 70.0, 0, 1);
         HostFund = $"{CollegeWorld.Money(fund)} in the fund";
