@@ -815,19 +815,12 @@ public static class Board
             : bid ? previous.March
             : previous.March == MarchStep.WinAGame && winning ? MarchStep.Return : null;
         if (step == null) return;
-        // The wins that go with a bid, but never more than last season's or a season's usual rise.
-        int bidWins = (int)Math.Round(ctx.SeasonGames * MarchWinShare), rise = (int)Math.Round(8 * ctx.SeasonGames / 82.0);
-        if (previous.Wins is { } won) bidWins = Math.Min(bidWins, won);
-        if (previous.TargetWins > 0) bidWins = Math.Min(bidWins, previous.TargetWins + rise);
-        e.TargetWins = Math.Max(e.TargetWins, bidWins);
+        // The win target stays the rank's. With a higher one the coach of `college-mid` 77 was let go two years after the program's first
+        // bid (12-18, then 10-20), and kept without it.
         e.Goal = SeasonGoal.Playoffs;
         e.March = step;
         if (rankGoal < SeasonGoal.Playoffs) e.Stretch = true;
     }
-
-    /// <summary>K91 (run 569): the share of the regular season's games an AD ties to a bid he hopes to see again (17 of 30; an ambitious
-    /// one who asks for March on rank wants .600, #168).</summary>
-    public const double MarchWinShare = 0.55;
 
     /// <summary>K91 (run 569): the most confidence the review takes for missing a <see cref="Expectations.Stretch"/> goal, as for a
     /// "build the program" season without progress: success mustn't cost a coach more than none.</summary>

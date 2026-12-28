@@ -51,7 +51,7 @@ public class Run569ProgramGoalsTests
         Assert.Equal((SeasonGoal.Playoffs, MarchStep.Return), (back.Goal, back.March!.Value));
         Assert.Equal("return to March Madness", Text(back));
         Assert.Equal("Return to March Madness", Board.GoalHeadline(back, ctx));
-        Assert.InRange(back.TargetWins, 16, 19);   // a season's usual rise (3 of 30) at most
+        Assert.Equal(Board.SetExpectations(ctx, t, 2027).TargetWins, back.TargetWins);   // the wins stay the rank's
         // Back again: win one there.
         var win = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Playoffs, 21, 18, MarchStep.Return));
         Assert.Equal((SeasonGoal.Playoffs, MarchStep.WinAGame), (win.Goal, win.March!.Value));
