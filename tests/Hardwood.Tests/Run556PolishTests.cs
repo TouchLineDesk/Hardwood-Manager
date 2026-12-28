@@ -176,6 +176,7 @@ public class Run556PolishTests
         _out.WriteLine(eve.Body);
         Assert.Contains($"You start without {hurt.Name} (sprained knee, out until May 15).", eve.Body);
 
+        Answer(s);   // (a press conference after a heavy defeat would be the headline)
         var advice = Assistant.Advise(s, "Home", GuideLevel.Experienced, new GuideProgress { SeasonsPlayed = 1 });
         _out.WriteLine($"{advice.Headline}\n{string.Join("\n", advice.Tasks.Select(t => $"{t.Priority} {t.Title}: {t.Detail}"))}");
         Assert.Equal($"We play on without {hurt.Name}.", advice.Headline);
