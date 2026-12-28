@@ -15,7 +15,7 @@ public class FreeThrowLineUpTests
     /// <summary>What the picture shows as the ball leaves the shooter's hands, over all the free throws of a game.</summary>
     private sealed class Tally
     {
-        public int Throws, OnMarks, Inside, NearArc, Moving, OneSided, Early; public double Shooter, LineUp, Longest; public int Trips; public readonly List<string> Odd = new(); public int Rewritten, Boards, Wrong, Empty, Crash, Boxed; public double Idle, Off, WorstOff, Enter = 9;
+        public int Throws, OnMarks, Inside, NearArc, Moving, OneSided, Early; public double Shooter, LineUp, Longest; public int Trips; public readonly List<string> Odd = new(); public int Rewritten, Boards, Wrong, Empty, Crash, Boxed; public double Idle, Off, WorstOff, Enter = 9, Follows = 9;
         public override string ToString() => FormattableString.Invariant(
             $"{Throws} free throws, {Trips} trips: on the marks {OnMarks / (double)Throws:0.00}, inside the lane or circle {Inside / (double)Throws:0.00}, between the lane and the arc {NearArc / (double)Throws:0.00}, moving {Moving / (double)Throws:0.00}, all on one side {OneSided}, in early {Early}, shooter off his spot {Shooter / Throws:0.00} ft; line-up {LineUp / Trips:0.0} s, longest {Longest:0.0}, still for {Idle / Trips:0.0} s before the shot, written again {Rewritten}, {Empty} with no time left; {Boards} rebounds, the man {Off / Math.Max(1, Boards):0.0} ft from the ball as he takes it, worst {WorstOff:0.0}; boxed out {Boxed} of {Crash}; first man over the lane line {Enter:0.00} s after the release");
     }
@@ -40,7 +40,7 @@ public class FreeThrowLineUpTests
                         if (Enumerable.Range(5 - side * 5, 5).Any(d => f.Players[d].DistanceTo(hoop) < f.Players[m].DistanceTo(hoop) && f.Players[d].DistanceTo(f.Players[m]) < 6)) s.Boxed++;
                     }
                     for (int i = 0; i < 10; i++) for (double t = rim - 1; t < rim + 1; t += 0.05)
-                        if (c.PositionOf(i, t) is var p && Math.Abs(p.Y - 25) < half && Math.Abs(p.X - c.Ball.First(b => b.FreeThrow).Dest.X) < 13.75) { s.Enter = Math.Min(s.Enter, i == c.Ball.Last(b => b.FreeThrow).Holder ? 9 : t - rim + 1); break; }
+                        if (c.PositionOf(i, t) is var p && Math.Abs(p.Y - 25) < half && Math.Abs(p.X - c.Ball.First(b => b.FreeThrow).Dest.X) < 13.75) { if (i == c.Ball.Last(b => b.FreeThrow).Holder) s.Follows = Math.Min(s.Follows, t - rim); else s.Enter = Math.Min(s.Enter, t - rim + 1); break; }
                 }
             foreach (var b in c.Ball.Where(b => b.FreeThrow))
             {
@@ -76,7 +76,8 @@ public class FreeThrowLineUpTests
     }
 
     [Theory]
-    [InlineData(3, "nba")] [InlineData(4, "nba")] [InlineData(3, "fiba")] [InlineData(6, "nba")] [InlineData(5, "college")] [InlineData(3, "college")]
+    [InlineData(3, "nba")] [InlineData(4, "nba")] [InlineData(3, "fiba")] [InlineData(6, "nba")] [InlineData(5, "college")]
+    [InlineData(10, "fiba")] [InlineData(14, "college")] [InlineData(25, "college")]   // (the review's: men who met on the way round, a man off early for a later block) [InlineData(3, "college")]
     public void Everyone_is_in_his_place_before_the_shot(int seed, string rules)
     {
         var s = Measure(seed, rules == "nba" ? Rules.Nba : rules == "fiba" ? Rules.Fiba : Rules.College);
@@ -85,7 +86,7 @@ public class FreeThrowLineUpTests
         Assert.Equal((0, 0, 0, 0, 0), (s.Wrong, s.Inside, s.NearArc, s.Moving, s.OneSided));
         Assert.True(s.Shooter / s.Throws < 0.5);
         // Nobody on the lane goes before it has left his hands, and the man who gets it is there as it comes down.
-        Assert.True(s.Enter > 0.1 && s.WorstOff < 3, $"{s.Enter:0.00} s, {s.WorstOff:0.0} ft");
+        Assert.True(s.Enter > 0.1 && s.Follows > -0.01 && s.WorstOff < 3, $"{s.Enter:0.00} s, the shooter {s.Follows:0.00} s after the rim, {s.WorstOff:0.0} ft");
         // They walk or jog there, and the game doesn't stand still for it.
         Assert.True(s.LineUp / s.Trips < 6.5 && s.Longest < 12, $"{s.LineUp / s.Trips:0.0} s, {s.Longest:0.0} s");
     }
