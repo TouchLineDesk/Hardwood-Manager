@@ -391,8 +391,8 @@ public sealed partial class CollegeWorld
         int next = counted || Season.Selected ? Season.Year + 1 : Season.Year;
         int earlier = (years?.Count(y => y < next && y >= next - BidMemory) ?? 0) + (!counted && next > Season.Year && SeedOf(id) > 0 ? 1 : 0);
         string when = next == Season.Year ? "this season" : "next season";
-        return earlier == 0 ? $"One March Madness bid fades; a second within {BidMemory + 1} years lifts the usual level the program drifts back to."
-            : $"March Madness bids in the last {BidMemory} seasons: {earlier}. Another {when} lifts the usual level the program drifts back to ({Signed(LiftOf(level, earlier))}).";
+        return earlier == 0 ? $"One March Madness bid fades; a second within {BidMemory + 1} years, after a winning season, lifts the usual level the program drifts back to."
+            : $"March Madness bids in the last {BidMemory} seasons: {earlier}. Another {when}, after a winning season, lifts the usual level the program drifts back to ({Signed(LiftOf(level, earlier))}).";
     }
     /// <summary>Where prestige drifts back to each summer.</summary>
     public double Baseline(Team t, ConferenceInfo conf) => Tradition.TryGetValue(t.Id, out var b) ? b + Raised.GetValueOrDefault(t.Id) : conf.Power ? 68 : 42;

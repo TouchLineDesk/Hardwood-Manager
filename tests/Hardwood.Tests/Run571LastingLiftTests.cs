@@ -92,7 +92,7 @@ public class Run571LastingLiftTests
         var once = MadnessAudit.Climb(2026, "Drake", 84, new HashSet<int> { 0 }, 3);
         foreach (var y in once) _out.WriteLine(y.ToString());
         Assert.Equal(1, once.Count(y => y.LastBid)); Assert.True(once[1].LastBid);
-        Assert.True(once[^1].UsualLevel < once[0].UsualLevel + 3, $"{once[0].UsualLevel:0.0} → {once[^1].UsualLevel:0.0}");
+        Assert.True(once[^1].UsualLevel < once[0].UsualLevel + 1, $"{once[0].UsualLevel:0.0} → {once[^1].UsualLevel:0.0}");
         Assert.True(once[^1].Rank > 60, $"No. {once[^1].Rank}");
     }
 
@@ -152,7 +152,7 @@ public class Run571LastingLiftTests
             int other = c.Programs.First(p => p.Id != me).Id, now = c.Season.Year;
             c.Bids.Clear(); c.Raised.Clear(); c.Form[me] = new List<double> { 1, 2 };
             c.MyCareer.Seasons.Clear();
-            foreach (var (y, id, seed) in new[] { (now - 5, me, 9), (now - 3, other, 12), (now - 2, me, 0), (now - 1, me, 11) })
+            foreach (var (y, id, seed) in new[] { (now - 5, me, 9), (now - 3, other, 12), (now - 2, me, 0), (now - 1, me, 11), (now, me, 10) }) // the last: reviewed, but the summer hasn't counted it
                 c.MyCareer.Seasons.Add(new CoachSeason { Year = y, ProgramId = id, Seed = seed });
             s.SaveNow();
             old = GameSession.Load(path).World.College!;
@@ -168,7 +168,7 @@ public class Run571LastingLiftTests
         var s = Drake(); var c = s.World.College!; int me = s.HumanTeam.Id, year = c.Season.Year;
         Assert.Contains("One March Madness bid fades", c.LastingLiftLine(me));
         c.Bids[me] = new List<int> { year - 1 };
-        Assert.Equal($"March Madness bids in the last 3 seasons: 1. Another this season lifts the usual level the program drifts back to ({CollegeWorld.Signed(CollegeWorld.LiftOf(c.UsualLevel(me), 1))}).", c.LastingLiftLine(me));
+        Assert.Equal($"March Madness bids in the last 3 seasons: 1. Another this season, after a winning season, lifts the usual level the program drifts back to ({CollegeWorld.Signed(CollegeWorld.LiftOf(c.UsualLevel(me), 1))}).", c.LastingLiftLine(me));
         Assert.Equal(0, c.LastingLift(me)); // not in the field yet
 
         int g = 0;
