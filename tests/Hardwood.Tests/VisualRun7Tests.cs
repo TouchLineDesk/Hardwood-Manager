@@ -282,12 +282,18 @@ public class VisualRun7Tests
             }
             for (int i = 0; i < 40; i++) { page.StepOne(); Check($"step {i}"); }
             for (int i = 0; i < 60; i++) { page.Play(0.4); Check($"play {i}"); }
-            // A man who hasn't been on, sent in at your timeout.
-            var m0 = draw(); var fresh = s.HumanTeam.Roster.First(p => m0.Benches.Seated.Contains(p) && !m0.People.Played.Contains(p)); var five = live!.HomeOnCourt.ToList(); five[4] = fresh;
-            live.RequestLineup(s.HumanTeam, five); live.RequestTimeout(s.HumanTeam); bool top = false, strip = false;
-            for (int i = 0; i < 200 && !page.InTimeout; i++) page.StepOne();
-            Assert.True(page.InTimeout); int at = Array.IndexOf(page.MatchFrame!.Who, fresh); Assert.True(at >= 0); top = draw().Poses[at].Jacket == 1;
-            for (int i = 0; i < 20 && !strip; i++) { page.Play(0.05); var m = draw(); at = Array.IndexOf(page.MatchFrame!.Who, fresh); strip = m.Stripping > 0 && at >= 0 && m.Poses[at].Jacket > 0; }
+            // A man who hasn't been on, sent in at your timeout. (A dead ball before it may take the five first: then the next man is tried.)
+            bool top = false, strip = false;
+            for (int k = 0; k < 6 && !strip; k++)
+            {
+                var m0 = draw(); if (s.HumanTeam.Roster.FirstOrDefault(p => m0.Benches.Seated.Contains(p) && live!.Result.Home.Lines.All(x => x.Player != p || x.Seconds == 0)) is not { } fresh) break;
+                var five = live!.HomeOnCourt.ToList(); five[4] = fresh; live.RequestLineup(s.HumanTeam, five); live.RequestTimeout(s.HumanTeam);
+                for (int i = 0; i < 60 && !page.InTimeout; i++) page.StepOne();
+                int at = Array.IndexOf(page.MatchFrame!.Who, fresh); if (!page.InTimeout || at < 0 || live.Result.Home.Lines.Any(x => x.Player == fresh && x.Seconds > 0)) { if (page.InTimeout) page.StepOne(); continue; }
+                Assert.Equal(1, draw().Poses[at].Jacket); top = true;
+                for (int i = 0; i < 20 && !strip; i++) { page.Play(0.05); var m = draw(); at = Array.IndexOf(page.MatchFrame!.Who, fresh); strip = m.Stripping > 0 && at >= 0 && m.Poses[at].Jacket > 0; }
+                Assert.True(strip);
+            }
             _out.WriteLine($"in the timeout's picture: {top}; pulled off as he came on: {strip}"); Assert.True(top && strip);
         });
     }
