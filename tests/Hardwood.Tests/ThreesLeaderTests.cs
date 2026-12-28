@@ -21,7 +21,8 @@ public class ThreesLeaderTests
             ThreeSkillShare = 1.0, ThreeRateKnee = 80, ThreeRateAboveKnee = 1.0, ThreeGameKnee = 0, ThreeGameDecay = 0,
         };
         c.ZoneBaseLogit[3] -= 0.05; c.ZoneBaseLogit[4] -= 0.05;
-        c.ZoneBaseWeight = new[] { 0.285, 0.19, 0.12, 0.10, 0.30 };
+        // Run 565 (D100): at today's three rate (the pros' has risen twice, 0.30 → 0.3795), so the comparison is the cap alone.
+        c.ZoneBaseWeight = new[] { 0.285, 0.19, 0.12, EngineConfig.Default.ZoneBaseWeight[3], EngineConfig.Default.ZoneBaseWeight[4] };
         return c;
     }
 

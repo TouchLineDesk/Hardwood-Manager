@@ -470,23 +470,24 @@ public static class Program
             var rng = new Rng(seed ^ 0xABCDEF);
             var schedule = ScheduleBuilder.Build(league, new DateOnly(2026, 10, 21), rng);
             var games = new SeasonSimulator(rng, cfg).Run(league, schedule).RegularSeason;
-            var tot = new Dictionary<Player, (int g, int fga, double min, Team team)>();
+            var tot = new Dictionary<Player, (int g, int fga, double min, Team team, int tpa)>();
             foreach (var g in games)
             foreach (var box in new[] { g.Home, g.Away })
             foreach (var l in box.Lines.Where(l => l.Seconds > 0))
             {
                 var t = tot.GetValueOrDefault(l.Player);
-                tot[l.Player] = (t.g + 1, t.fga + l.FGA, t.min + l.Minutes, box.Team);
+                tot[l.Player] = (t.g + 1, t.fga + l.FGA, t.min + l.Minutes, box.Team, t.tpa + l.ThreePA);
             }
             if (ArgValue(args, "--dump") is { } dump)
-                File.WriteAllLines(dump, new[] { "name,team,role,g,min,simfga36,realfga36,realfta36,realmin,realmpg,ca,sc,tp,cs,bh,pm,mr,lay,pf,gotow" }
+                File.WriteAllLines(dump, new[] { "name,team,role,g,min,simfga36,realfga36,realfta36,realmin,realmpg,ca,sc,tp,cs,bh,pm,mr,lay,pf,habit,gotow,sim3pa36,real3pa36,t3" }
                     .Concat(tot.Where(kv => kv.Value.g >= 40 && real.ContainsKey(kv.Key.Name)).Select(kv =>
                     {
                         var p = kv.Key; var r = real[p.Name]; var a = p.Attributes; var tac = kv.Value.team.Tactic;
                         return string.Join(",", p.Name.Replace(",", ""), kv.Value.team.Abbreviation, tac.RoleOf(p), kv.Value.g, (kv.Value.min / kv.Value.g).ToString("F1", inv),
                             (kv.Value.fga / kv.Value.min * 36).ToString("F2", inv), r.Rates["FGA"].ToString("F2", inv), r.Rates["FTA"].ToString("F2", inv), r.Rates["Min"].ToString("F0", inv), r.Minutes.ToString("F1", inv),
-                            p.CurrentAbility, a[Attr.ShotCreation], a[Attr.ThreePoint], a[Attr.CloseShot], a[Attr.BallHandling], a[Attr.PostMoves], a[Attr.MidRange], a[Attr.Layup], p.Tendencies.PassFirst,
-                            GameSimulator.GoToWeight(p, tac, null, cfg).ToString("F2", inv));
+                            p.CurrentAbility, a[Attr.ShotCreation], a[Attr.ThreePoint], a[Attr.CloseShot], a[Attr.BallHandling], a[Attr.PostMoves], a[Attr.MidRange], a[Attr.Layup], p.Tendencies.PassFirst, p.Tendencies.ShotHabit,
+                            GameSimulator.GoToWeight(p, tac, null, cfg).ToString("F2", inv),
+                            (kv.Value.tpa / kv.Value.min * 36).ToString("F2", inv), r.Rates["3PA"].ToString("F2", inv), p.Tendencies.ThreePointRate);
                     })));
             Console.WriteLine(Hardwood.Core.Audit.FirstOptionCheck.Report(tot.Select(kv => (kv.Key, kv.Value.g, kv.Value.fga, kv.Value.min, kv.Value.team)).ToList(), real, seed));
             return 0;

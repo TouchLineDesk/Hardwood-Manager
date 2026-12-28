@@ -59,6 +59,10 @@ public sealed class EngineConfig
     public double CollegeStretchRateFrom { get; set; } = 100;
     public double CollegeThreeShooterCrashShare { get; set; } = 1.0;
     public double ThreeGameDecay { get; set; } = 0.2;
+    /// <summary>D100 (run 565): how much of a shooting role's zone mix (Spot-up Shooter, 3-and-D Wing, Stretch Big) counts on top of the player's own
+    /// three-point rate. In full, a man who really takes 57% of his shots from three took 70% (seeds 31, 77: 3-and-D wings 66% for a real 51%), and
+    /// 19-22 men tried eight a game (13 really). The 48-minute game only; the others keep 1.</summary>
+    public double ShooterRoleLean { get; set; } = 0.3;
     /// <summary>H271 + H581 (run 443): shooting skill counts in full up to this rating; above it only
     /// <see cref="ShotSkillAboveKnee"/> of each further point counts (a great shooter is still the best, but the top of
     /// the scale no longer turns volume guards into 55% shooters). 99 = off.</summary>
@@ -256,8 +260,9 @@ public sealed class EngineConfig
     // --- Shot zone mix (league baseline, before player tendencies)
     // Run 19 (#255): rim 0.285 ×0.94 and mid-range ×1.06, so the threes the knee takes away don't all become rim shots.
     // H271 + H581 (run 443): the 48-minute game's threes ×1.15 (3PA 31.4 → 33.6 a team, real 37.6), so a cooler league
-    // still scores. College and 40-minute games keep OutsideNbaZoneBaseWeight.
-    public double[] ZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.115, 0.345 };
+    // still scores. College and 40-minute games keep OutsideNbaZoneBaseWeight. D100 (run 565): ×1.1 with ShooterRoleLean 0.3, so a team's threes stay
+    // where they were (35.6/35.9/35.9 → 35.1/35.1/35.7 a game, seeds 31/77/2026).
+    public double[] ZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.1265, 0.3795 };
     public double[] OutsideNbaZoneBaseWeight { get; set; } = { 0.2679, 0.2014, 0.1272, 0.10, 0.30 };
 
     // --- Clock and fatigue
@@ -474,6 +479,7 @@ public sealed class EngineConfig
         var baseWeight = outsideNba ? OutsideNbaZoneBaseWeight : ZoneBaseWeight;
         c.ZoneBaseLogit = baseLogit; c.ZoneBaseWeight = baseWeight;
         if (outsideNba) { c.ShotSkillKnee = 99; c.ShotSkillAboveKnee = 1.0; if (!college) c.UsageSharpness = FortyMinuteUsageSharpness; }
+        if (outsideNba) c.ShooterRoleLean = 1;   // D100 (run 565): the pros' (48-minute) game only
         if (outsideNba) (c.StealRatingPower, c.StealGamblePower, c.StealRepeatDecay) = OutsideNbaStealWeights;   // H609 (run 465)
         if (outsideNba) { double k = college ? CollegeBlockScale : FortyMinuteBlockScale; c.BlockRateRim *= k; c.BlockRateMid *= k; }   // D98 (run 561)
         if (rules.ShotLogitShift != 0) c.ZoneBaseLogit = baseLogit.Select(x => x + rules.ShotLogitShift).ToArray();

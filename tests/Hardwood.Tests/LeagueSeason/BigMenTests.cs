@@ -172,7 +172,7 @@ public class BigMenTests
         // Review (PR #562): the stretch rule is for the big roles only; a Slasher with a high three rate keeps his 0.7.
         var cfg = EngineConfig.Default;
         int corner = (int)ShotZone.CornerThree, rim = (int)ShotZone.Rim;
-        foreach (var r in new[] { Role.Slasher, Role.ScoringGuard, Role.PointForward, Role.ThreeAndD })
+        foreach (var r in new[] { Role.Slasher, Role.ScoringGuard, Role.PointForward })   // (a 3-and-D wing's own lean is lighter since run 565: Run565ShotHabitTests)
             Assert.Equal(Roles.Info(r).ZoneMix[corner], GameSimulator.StretchZone(cfg, r, Roles.Info(r).ZoneMix[corner], corner, 40));
         Assert.Equal(0.4, GameSimulator.StretchZone(cfg, Role.PostScorer, 0.4, corner, 15));      // no three habit: as before
         Assert.Equal(0.5, GameSimulator.StretchZone(cfg, Role.PostScorer, 0.4, corner, 20), 3);   // halfway
