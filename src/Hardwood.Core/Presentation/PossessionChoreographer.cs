@@ -334,6 +334,11 @@ public sealed class Choreography
 
     /// <summary>Run 559 (MV4): the ball as it is drawn, from its segments and the paths, once the trip is written.</summary>
     public BallPath? Drawn { get; private set; }
+    /// <summary>Run 566: who was told to close out, and each trip to the line that has to be drawn again (by its number in the possession): how much longer the walk is, how much longer they stand there before the shot (s), and where the ten really stood at the whistle.</summary>
+    internal sealed record LineUpPlan(double Walk, double Hold, Spot[] From);
+    internal IReadOnlyDictionary<int, int>? Closers { get; init; }
+    internal IReadOnlyDictionary<int, LineUpPlan> LineUpWaits { get; init; } = new Dictionary<int, LineUpPlan>();
+    internal Dictionary<int, LineUpPlan> LateToTheLine { get; } = new();
     /// <summary>Run 559: how much further off than asked the worst closeout of the trip came (ft), and who was nearer, by play.</summary>
     internal double Short { get; set; }
     internal Dictionary<int, int> Nearer { get; } = new();
@@ -652,7 +657,7 @@ public static class PossessionChoreographer
     // runs through them here too.
     /// <summary>M3: how long each bench-change line stays up on the commentary bar before the next line.</summary>
     public const double NoteTime = 2.0;
-    public const double ShotFlight = Engine.LiveBall.Three, ReboundTime = Engine.LiveBall.Rebound, FreeThrowTime = 1.9, LineUpTime = 1.4, FoulTime = 1.0, TurnoverTime = 1.0,
+    public const double ShotFlight = Engine.LiveBall.Three, ReboundTime = Engine.LiveBall.Rebound, FreeThrowTime = 1.9, LineUpTime = 1.4 /* at least */, FreeThrowHold = 0.9, FoulTime = 1.0, TurnoverTime = 1.0,
         PeriodEndTime = 1.6, Epilogue = 0.8,
         /// <summary>Run 303 (B): a dead ball's flight from the rim (or the block) over the line.</summary>
         OutTime = Engine.LiveBall.OutOfBounds;
@@ -660,10 +665,28 @@ public static class PossessionChoreographer
     /// a walk back after a whistle (ft/s; real players walk at 4–6 and jog at 8–10), the huddle's hold on screen (a real
     /// timeout is 75–100 s; the court gives it a beat) and how far the five stand round its middle (ft).</summary>
     public const double StoppageJog = 8, StoppageWalk = 7, HuddleHold = 2.2, HuddleRadius = 3.0;
+    /// <summary>Run 566: how long before a free throw goes up everybody stands still in his place (s).</summary>
+    public const double SetBefore = 0.4;
+    /// <summary>Run 566: how long a man who went round the others on the lane takes for the last step onto his mark (s).</summary>
+    public const double RoundTime = 1.3;
     /// <summary>Run 292 (B3): how long the rebounder holds a defensive rebound before the outlet (he lands and turns).</summary>
     public const double OutletHold = 0.25;
 
     public static Choreography Build(PossessionInput input)
+    {
+        var c = WriteOut(input);
+        // Run 566: a free throw waits until the ten are in their places. How long the walk takes is worked out before the men are run, so when somebody
+        // turns out to be still on his way as the ball would go up, the trip is written again with that much more time.
+        for (int again = 0; again < 4 && c.LateToTheLine.Count > 0; again++)
+        {
+            var waits = new Dictionary<int, Choreography.LineUpPlan>(c.LineUpWaits);
+            foreach (var (n, late) in c.LateToTheLine) waits[n] = waits.TryGetValue(n, out var was) ? late with { Walk = was.Walk + 0.4, Hold = was.Hold + 0.2 } : late;
+            c = Write(input, c.Closers, waits);
+        }
+        return c;
+    }
+
+    private static Choreography WriteOut(PossessionInput input)
     {
         var c = Write(input, null);
         // Run 559 (MV4): who closes out is picked before the defence is drawn. When the man picked turns out to be nowhere near and another one is nearer,
@@ -675,7 +698,7 @@ public static class PossessionChoreographer
     /// <summary>Run 559: a closeout this much further off than the engine's own contest is looked at again (ft).</summary>
     public const double ShortOf = 2;
 
-    private static Choreography Write(PossessionInput input, IReadOnlyDictionary<int, int>? closers)
+    private static Choreography Write(PossessionInput input, IReadOnlyDictionary<int, int>? closers, IReadOnlyDictionary<int, Choreography.LineUpPlan>? waits = null)
     {
         var ev = input.Events;
         var firstBall = ev.FirstOrDefault(e => e.Kind != PlayKind.PeriodEnd);
@@ -697,7 +720,7 @@ public static class PossessionChoreographer
         // K76 (run 467): the full name when the initial is shared too ("Jalen Williams" and "Jaylin Williams").
         var calls = CallNames.For(named);
         string N(Player? p) => calls.Of(p);
-        var c = new Choreography { Input = input, Players = players, HomeOffense = homeOff };
+        var c = new Choreography { Input = input, Players = players, HomeOffense = homeOff, Closers = closers, LineUpWaits = waits ?? new Dictionary<int, Choreography.LineUpPlan>() };
         // Run 553 (MV1), run 555 (MV2): the half-court plays, each planned whole (see HalfCourt), and when each starts. No dice in them.
         var plays = new List<(double From, HalfCourt P)>();
         var closeouts = new List<(int N, double At, int Shooter, double Room, int Closer)>();   // run 559
@@ -1415,11 +1438,109 @@ public static class PossessionChoreographer
         double clockNow = input.StartClock;
         bool firstChance = true;
         bool inFreeThrows = false;
+        // Run 566: who stands on the lane for the free throws, and each trip to the line: when the first one goes up and everybody's place.
+        var onLane = new HashSet<int>();
+        var lineUps = new List<(double Whistle, double Up, Spot[] At)>();
         int passesSaid = 0;   // K25: the first pass of a possession is called, the second folds, the rest go unsaid
         Spot shotFrom = rim;   // run 553: where the last shot was taken
         Spot? landed = null;   // run 295: where an airball came down (its rebound starts there)
         double? releaseAt = null;   // D91 C (run 412): when the last shot from the field left his hand (the clock runs on from there)
         double? rimAt = null;       // D91 C: when a missed last free throw came off the rim (the clock starts there)
+        // Run 566: when a man starts his walk to the line-up (the defence a moment later: it was still guarding).
+        double SetsOff(int k, double whistle) => whistle + (k / 5 == offBase / 5 ? 0.3 : 0.9);
+        // Run 566 (Danny, Dec 27: "send them to proper locations"): the walk to the line. The rebounders take the marks on both sides of the lane, the
+        // defence nearest the basket and the shooter's side next to it: three and two in the NBA and under FIBA rules, four and two in college.
+        // Everyone else waits behind the three-point line, above the free-throw line. With no time left to play the lane stays empty. Gives how
+        // long it takes, from now until the last man is there.
+        double LineUp(int at, int shooter, double clock)
+        {
+            static double FromPath(Spot p, Spot a, Spot b)
+            {
+                double dx = b.X - a.X, dy = b.Y - a.Y, l = dx * dx + dy * dy;
+                return p.DistanceTo(Spot.Lerp(a, b, l < 1e-9 ? 0 : Math.Clamp(((p.X - a.X) * dx + (p.Y - a.Y) * dy) / l, 0, 1)));
+            }
+            int last = at;
+            while (last + 1 < ev.Count && ev[last + 1].Kind == PlayKind.FreeThrow && ev[last + 1].Actor == ev[at].Actor) last++;
+            int gets = last + 1 < ev.Count && ev[last + 1].Kind is PlayKind.OffensiveRebound or PlayKind.DefensiveRebound ? Slot(ev[last + 1].Actor) : -1;
+            bool college = input.Periods == 2;
+            double edge = college ? 6 : 8;
+            var to = new Spot[10];
+            for (int k = 0; k < 10; k++) to[k] = cur[k];
+            // Where a man is about now: a defender has been following his own man since his last key.
+            var plan = waits?.GetValueOrDefault(lineUps.Count);
+            Spot Near(int k) => plan != null ? plan.From[k] : k / 5 == offBase / 5 ? cur[k] : cur[offBase + guard[k - defBase]];
+            onLane.Clear();
+            if (shooter >= 0) to[shooter] = S(15, 25);
+            if (clock > 0.01 || gets >= 0)
+            {
+                // The bigs, and the man who comes down with it if he isn't one of them (a shooter who follows his own shot apart).
+                List<int> Bigs(int side, int n)
+                {
+                    var l = Enumerable.Range(side, 5).Where(k => k != shooter).OrderByDescending(k => k).Take(n).ToList();
+                    if (gets >= 0 && gets / 5 == side / 5 && gets != shooter && !l.Contains(gets)) l[^1] = gets;
+                    return l;
+                }
+                // The spaces along the lane begin at the block; each is three feet long.
+                Spot Mark(int space, bool low) => S(4.25 + 3 * space, low ? 25 - edge - 1.2 : 25 + edge + 1.2);
+                void Pair(int a, int b, int space)
+                {
+                    bool swap = Near(a).DistanceTo(Mark(space, true)) + Near(b).DistanceTo(Mark(space, false)) > Near(a).DistanceTo(Mark(space, false)) + Near(b).DistanceTo(Mark(space, true));
+                    to[a] = Mark(space, !swap); to[b] = Mark(space, swap);
+                    onLane.Add(a); onLane.Add(b);
+                }
+                var d = Bigs(defBase, college ? 4 : 3); var a = Bigs(offBase, 2);
+                Pair(d[0], d[1], 0); Pair(a[0], a[1], 1);
+                if (college) Pair(d[2], d[3], 2);
+                else { to[d[2]] = Mark(2, Near(d[2]).Y < 25); onLane.Add(d[2]); }
+            }
+            // The rest, spread behind the arc in the order they already stand in, so nobody crosses over.
+            foreach (var (side, far, apart) in new[] { (offBase, 25.0, 11.0), (defBase, 30.0, 9.0) })
+            {
+                var rest = Enumerable.Range(side, 5).Where(k => k != shooter && !onLane.Contains(k)).OrderBy(k => Near(k).Y).ThenBy(k => k).ToList();
+                double gap = rest.Count == 2 ? side == offBase ? 30 : 14 : apart;
+                for (int n = 0; n < rest.Count; n++) to[rest[n]] = S(far, 25 + (n - (rest.Count - 1) / 2.0) * gap);
+            }
+            // They set off as the whistle goes (the defence a moment later: it was still guarding) and all get there about together, at a walk or a jog.
+            double whistle = c.Moments.Where(m => m.E.Kind == PlayKind.Foul).Select(m => m.T).DefaultIfEmpty(t).Last();
+            var from = new double[10]; var pace = new double[10]; var via = new Spot?[10];
+            // A man whose way to his mark leads through the others on the lane goes round them, on the side he comes from. (Drawn again and again because two
+            // of them met on the way round: straight there.)
+            if (plan is not { Hold: > 0.3 }) foreach (int k in onLane)
+            {
+                if (!onLane.Any(m => m != k && to[m].Y < 25 == to[k].Y < 25 && FromPath(to[m], Near(k), to[k]) < Motion.OppGap)) continue;
+                double side = to[k].Y < 25 ? -1 : 1;
+                via[k] = new Spot(to[k].X, to[k].Y + side * ((Near(k).Y - to[k].Y) * side > 0 ? 4 : -4));
+            }
+            double there = t + LineUpTime;
+            for (int k = 0; k < 10; k++)
+            {
+                double far = via[k] is { } v0 ? Near(k).DistanceTo(v0) + v0.DistanceTo(to[k]) : Near(k).DistanceTo(to[k]);
+                from[k] = Math.Min(t, SetsOff(k, whistle));
+                pace[k] = far > 35 ? Motion.Run : StoppageJog + 1;
+                there = Math.Max(there, from[k] + far / (0.85 * pace[k] * c.TopSpeed[k] / Motion.Run) + 0.8);
+            }
+            there += plan?.Walk ?? 0;
+            for (int k = 0; k < 10; k++)
+            {
+                // Whoever was still on his way somewhere as the whistle went doesn't finish that run first.
+                if (plan != null)
+                {
+                    var keys = c.Tracks[k];
+                    while (keys.Count > 1 && keys[^1].T > from[k] - 0.1)
+                    {
+                        c.HardKeys.Remove((k, keys.Count - 1)); c.ChopKeys.Remove((k, keys.Count - 1)); c.KeyCaps.Remove((k, keys[^1].T));
+                        keys.RemoveAt(keys.Count - 1);
+                    }
+                    keys.Add((from[k] - 0.05, plan.From[k]));
+                }
+                if (via[k] is { } round) Go(k, from[k], there - RoundTime, round, hard: false, cap: pace[k]);
+                Go(k, via[k] == null ? from[k] : there - RoundTime, there, to[k], hard: false, cap: pace[k]);
+            }
+            double hold = plan?.Hold ?? 0;
+            lineUps.Add((whistle, there + hold + FreeThrowHold, to));
+            shotFrom = S(15, 25);
+            return there + hold - t;
+        }
         // Run 303 (Danny's note `danny-playtest-dec3-v0287`, B: "need whistles to be consistent. out of bounds …"): a miss
         // that ends the trip with nobody's rebound (the engine's team rebound: the ball out of play, the other side's
         // ball) goes over the nearest line, and the whistle goes as it crosses. The line (the baseline behind this basket
@@ -1571,6 +1692,8 @@ public static class PossessionChoreographer
                                     c.HardKeys.RemoveWhere(h => h.Slot == bl && h.Key >= keep);
                                     c.ChopKeys.RemoveWhere(h => h.Slot == bl && h.Key >= keep);
                                     locks.RemoveAll(l => l.Slot == bl && l.From > leaves);
+                                    // Run 566: if that was his place for a free throw, he stands there until he goes.
+                                    if (lineUps.Count > 0 && k[^1].P == lineUps[^1].At[bl] && k[^1].T < leaves - 0.05) k.Add((leaves, k[^1].P));
                                 }
                                 Sprint(bl, leaves, t + 0.2, at);
                             }
@@ -1695,12 +1818,17 @@ public static class PossessionChoreographer
                     // Run 553 (MV1): the bounce comes from the shot: the further out it was taken, the longer it
                     // comes off, and to the far side of the rim from the shooter.
                     double dd = Math.Clamp(2.5 + 0.17 * shotFrom.DistanceTo(rim), 3, 7);
+                    // Run 566: off a free throw, the men on the lane may go once it has left his hands; the shooter and everybody else only when it
+                    // touches the rim. One the shooter gets himself comes a long way back.
+                    bool offLine = i > 0 && ev[i - 1].Kind == PlayKind.FreeThrow;
+                    double Leaves(int k, double usual) => !offLine ? usual : onLane.Contains(k) ? t - (FreeThrowTime - FreeThrowHold) + 0.15 : t + 0.05;
+                    if (offLine && r >= 0 && !onLane.Contains(r)) dd = 9;
                     double jj = Math.Clamp((25 - shotFrom.Y) * 0.3, -6, 6);
                     var at = new Spot(bx + o * dd, 25 + jj).Clamp();
                     // Run 285 (V3): the ball comes off towards the side the rebounder is on (it could land 15 ft from him
                     // with 0.9 s to get there), and he goes for it as the shot comes down.
                     if (r >= 0 && cur[r].DistanceTo(rim) > 1) at = Toward(rim, new Spot(cur[r].X, cur[r].Y + jj * 0.3), dd);
-                    if (r >= 0) Go(r, t - 1.0, t + 0.45, at);
+                    if (r >= 0) Go(r, Leaves(r, t - 1.0), t + 0.45, at);
                     // Everyone else crashes or retreats a little. M3: the offence's glass lever decides how many crash
                     // (high: the wings and bigs go to the rim) or sprint back (low: all but the bigs head for half court).
                     // Run 284 (V2, #1362): graded by the lever: how many of the offence go (the bigs first), from none at
@@ -1710,10 +1838,11 @@ public static class PossessionChoreographer
                     for (int k = offBase; k < offBase + 5; k++)
                     {
                         if (k == r) continue;
-                        if (crashing.Contains(k)) Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.5));
-                        else if (glass <= 30 && k % 5 <= 2) Drift(k, t - 0.4, t + ReboundTime, new Spot(47 + o * 4, cur[k].Y));
-                        else if (k == offBase && crashers < 4 && cur[k].DistanceTo(rim) > 15) Drift(k, t - 0.4, t + ReboundTime, new Spot(bx + o * 30, 25 + (cur[k].Y - 25) * 0.5));
-                        else Drift(k, t - 0.4, t + ReboundTime, Spot.Lerp(cur[k], rim, 0.15));
+                        if (crashing.Contains(k)) Drift(k, Leaves(k, t - 0.4), t + ReboundTime, Spot.Lerp(cur[k], rim, 0.5));
+                        else if (glass <= 30 && k % 5 <= 2) Drift(k, Leaves(k, t - 0.4), t + ReboundTime, new Spot(47 + o * 4, cur[k].Y));
+                        else if (k == offBase && crashers < 4 && cur[k].DistanceTo(rim) > 15) Drift(k, Leaves(k, t - 0.4), t + ReboundTime, new Spot(bx + o * 30, 25 + (cur[k].Y - 25) * 0.5));
+                        else if (offLine && !onLane.Contains(k)) Drift(k, t + 0.05, t + ReboundTime, cur[k]);   // run 566: he isn't going for it, so he stays out of the way
+                        else Drift(k, Leaves(k, t - 0.4), t + ReboundTime, Spot.Lerp(cur[k], rim, 0.15));
                     }
                     // Run 285 (V3): the defence boxes out: each man on a crasher steps between him and the rim (in a zone,
                     // the nearest free man takes him); the rest sink to the paint.
@@ -1722,16 +1851,16 @@ public static class PossessionChoreographer
                     int boxed = 0;
                     foreach (var m in Enumerable.Range(offBase, 5).Where(m => m != r && cur[m].DistanceTo(rim) < 16).OrderBy(m => cur[m].DistanceTo(rim)).ThenBy(m => m))
                     {
-                        int d = zoneBox ? free.OrderBy(x => cur[x].DistanceTo(cur[m])).ThenBy(x => x).FirstOrDefault(-1) : DefOf(m);
+                        int d = zoneBox || offLine ? free.OrderBy(x => cur[x].DistanceTo(cur[m])).ThenBy(x => x).FirstOrDefault(-1) : DefOf(m);
                         if (d < 0 || !free.Contains(d)) continue;
                         free.Remove(d);
                         // He meets the crasher on his way in (about where he'll be as the ball comes down) and holds him there.
                         // Review (run 285): a body's width inside where the crasher ends up (the line to the rim).
                         var meetAt = cur[m];
-                        Drift(d, t - 0.9, t + ReboundTime * 0.8, Toward(rim, meetAt, Math.Max(2.5, meetAt.DistanceTo(rim) - 2.8)), Motion.HardRun);
+                        Drift(d, Leaves(d, t - 0.9), t + ReboundTime * 0.8, Toward(rim, meetAt, Math.Max(2.5, meetAt.DistanceTo(rim) - 2.8)), Motion.HardRun);
                         boxed++;
                     }
-                    foreach (var d in free) if (cur[d].DistanceTo(rim) > 10) Drift(d, t - 0.4, t + ReboundTime, Spot.Lerp(cur[d], rim, 0.15));
+                    foreach (var d in free) if (offLine || cur[d].DistanceTo(rim) > 10) Drift(d, Leaves(d, t - 0.4), t + ReboundTime, Spot.Lerp(cur[d], rim, 0.15));
                     if (boxed > 0) Act(t, "box-out", -1);
                     Act(t, "crashers:" + crashers, -1);
                     if (glass >= 70) Act(t, "crash", -1); else if (glass <= 30) Act(t, "retreat", -1);
@@ -1799,28 +1928,17 @@ public static class PossessionChoreographer
                     {
                         inFreeThrows = true;
                         if (clockNow - evClock > 0.05) { c.ClockPoints.Add((t, evClock)); clockNow = evClock; }
-                        // The line-up: the shooter at the line, two on each side of the lane, the rest behind the arc.
-                        double ft = 15;
-                        if (sh >= 0) Go(sh, t, t + LineUpTime, S(ft, 25));
-                        var lane = new[] { S(7, 19), S(7, 31), S(10, 19), S(10, 31) };
-                        int li = 0;
-                        int shooterSide = sh / 5;
-                        foreach (var k in Enumerable.Range(0, 10).OrderBy(k => k / 5 == shooterSide ? 1 : 0))
-                        {
-                            if (k == sh) continue;
-                            if (li < 4 && (k / 5 != shooterSide || li >= 2)) Drift(k, t, t + LineUpTime, lane[li++]);
-                            else Drift(k, t, t + LineUpTime, S(28, 11 + 7 * (k % 5)));
-                        }
+                        double wait = LineUp(i, sh, evClock);
                         // Review: a college bonus trip may be a one-and-one, whose length would tell the result before the shot:
                         // only the first shot is counted on there.
                         int shots = input.Periods == 2 ? 1 : ev.Skip(i).TakeWhile(x => x.Kind == PlayKind.FreeThrow && x.Actor == e.Actor).Count();
                         c.Lines.Add(new(t, CrunchCalls.ToTheLine(input, e, N(e.Actor), shots) ?? $"{N(e.Actor)} goes to the line", CrunchCalls.On(input, e)));
                         Act(t, "line-up", sh);
-                        if (sh >= 0) c.Ball.Add(new BallSegment(t, t + LineUpTime, BallMode.Held, sh, -1, default, default, 0));
-                        t += LineUpTime;
+                        if (sh >= 0) c.Ball.Add(new BallSegment(t, t + wait, BallMode.Held, sh, -1, default, default, 0));
+                        t += wait;
                     }
-                    if (sh >= 0) c.Ball.Add(new BallSegment(t, t + 0.9, BallMode.Held, sh, -1, default, default, 0));
-                    c.Ball.Add(new BallSegment(t + 0.9, t + FreeThrowTime, BallMode.Shot, sh, -1, S(15, 25), rim, 3.5, FreeThrow: true));
+                    if (sh >= 0) c.Ball.Add(new BallSegment(t, t + FreeThrowHold, BallMode.Held, sh, -1, default, default, 0));
+                    c.Ball.Add(new BallSegment(t + FreeThrowHold, t + FreeThrowTime, BallMode.Shot, sh, -1, S(15, 25), rim, 3.5, FreeThrow: true));
                     t += FreeThrowTime;
                     c.Moments.Add((t, e));
                     if (e.Made) { c.Scores.Add((t, e.HomeScore, e.AwayScore)); c.Bursts.Add(new Burst(t, rim, true)); }
@@ -1949,6 +2067,14 @@ public static class PossessionChoreographer
             double off = c.PositionOf(near, at).DistanceTo(spot) - room;
             c.Short = Math.Max(c.Short, off);
             if (off > ShortOf && near != closer) c.Nearer[n] = near;
+        }
+        // Run 566: is everybody set as the free throw goes up?
+        for (int n = 0; n < lineUps.Count; n++)
+        {
+            var (whistled, up2, at) = lineUps[n];
+            double late = Enumerable.Range(0, 10).Max(k => c.PositionOf(k, up2 - SetBefore).DistanceTo(at[k]));
+            bool moves = Enumerable.Range(0, 10).Any(k => c.PositionOf(k, up2 - 0.15).DistanceTo(c.PositionOf(k, up2)) > 0.1);
+            if (late > 0.5 || moves) c.LateToTheLine[n] = new(0.2, 0, Enumerable.Range(0, 10).Select(k => c.PositionOf(k, SetsOff(k, whistled))).ToArray());
         }
         c.LayBall();
         // The commentary reads in time order (the set's lines are written before the passes', at earlier times).
