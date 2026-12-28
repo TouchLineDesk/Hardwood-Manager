@@ -121,7 +121,7 @@ public class VisualRun10Tests
     {
         var s = GameSession.NewGame(2026, 5, null); var cw = s.World.College!; int year = s.League.Season; int games = 0, shown = 0, pro = 0, proShown = 0, raised = 0; var seniors = new Dictionary<int, int>(); var backs = new List<string>(); var prizes = new List<string>(); var openers = new List<string>(); var welcomed = new HashSet<int>(); (int Year, HashSet<int> Ids) champs = (0, new());
         ArenaNight Of(Team h, Team a, CollegeGame? g) => ArenaNight.For(s, h, a, g, LiveGameViewModel.DressFor(s, h, a, g));
-        for (int day = 0; day < 2600 && (s.League.Season == year || !openers.Any(o => o.StartsWith("2027") && o.Contains("NATIONAL")) && !(s.Phase == SessionPhase.RegularSeason && s.Today.Month == 12)); day++, Next())
+        for (int day = 0; day < 2600 && (s.League.Season == year || !openers.Any(o => o.StartsWith("2027") && o.Contains("Event = NATIONAL,")) && !(s.Phase == SessionPhase.RegularSeason && s.Today.Month == 12)); day++, Next())
         {
             foreach (var g in cw.Season.Games.Where(g => g.Date == s.Today && !g.Played).ToList())
             {
@@ -138,7 +138,7 @@ public class VisualRun10Tests
         }
         _out.WriteLine($"colleges: {games} games looked at, fives introduced in {shown}; NBA: {proShown} of {pro}; {seniors.Count} senior nights; prizes {string.Join(", ", prizes)}"); _out.WriteLine(string.Join("\n", openers)); _out.WriteLine($"{backs.Count} returns: {string.Join("; ", backs.Take(12))}");
         Assert.InRange((double)shown / games, 0.02, 0.4); Assert.InRange((double)proShown / pro, 0.03, 0.4); Assert.All(seniors.Values, v => Assert.InRange(v, 1, 2)); Assert.True(seniors.Count > 50); Assert.Contains("NATIONAL CHAMPIONS", prizes); Assert.Contains("NIT CHAMPIONS", prizes); Assert.True(prizes.Count >= 30);
-        Assert.Contains(openers, o => o.StartsWith("2026") && o.Contains("NBA")); Assert.Contains(openers, o => o.StartsWith("2027") && o.Contains("NBA")); Assert.Contains(openers, o => o.StartsWith("2027") && o.Contains("NATIONAL")); Assert.Equal(openers.Count, openers.Distinct().Count()); Assert.InRange(backs.Count, 1, 30);
+        Assert.Contains(openers, o => o.StartsWith("2026") && o.Contains("Event = NBA,")); Assert.Contains(openers, o => o.StartsWith("2027") && o.Contains("Event = NBA,")); Assert.Contains(openers, o => o.StartsWith("2027") && o.Contains("Event = NATIONAL,")); Assert.Equal(openers.Count, openers.Distinct().Count()); Assert.InRange(backs.Count, 1, 30);
         bool Champion(Team t) { if (champs.Year != s.League.Season) champs = (s.League.Season, cw.Programs.Where(p => cw.PastOf(p).TitleYears.Contains(s.League.Season)).Select(p => p.Id).ToHashSet()); return champs.Ids.Contains(t.Id); }
         void Next() { if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay(); }
         static ArenaNight CollegeArena(GameSession s, Team h, Team a, CollegeGame g) => ArenaNight.For(s, h, a, g, ArenaDress.For(h, g, a, s.World.College));
