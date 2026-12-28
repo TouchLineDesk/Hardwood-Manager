@@ -121,6 +121,8 @@ public sealed class PixelBeats
     public bool Boxing(double t) { foreach (double b in _boxOuts) if (t >= b - 0.1 && t < b + 1.6) return true; return false; }
     /// <summary>A free throw is about to be taken, and not by him.</summary>
     public bool AtTheLine(int slot, double t) { foreach (var (s, by) in _line) if (by != slot && t > s - 2.5 && t < s + 0.15) return true; return false; }
+    /// <summary>Visual run V8: who is at the line about now, from a couple of seconds before a free throw until it is down; −1: nobody.</summary>
+    public int Shooter(double t) { foreach (var (s, by) in _line) if (t > s - 2.2 && t < s + 1) return by; return -1; }
     /// <summary>The clock is stopped.</summary>
     public bool Dead(double t) => Script.ClockAt(t - 0.2) - Script.ClockAt(t + 0.2) < 1e-6 && t < Script.Length - 0.3;
 

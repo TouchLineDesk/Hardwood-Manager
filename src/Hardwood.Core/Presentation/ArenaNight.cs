@@ -10,7 +10,7 @@ namespace Hardwood.Core.Presentation;
 /// Visual run V2 (`claude/danny-pixel-match-view-dec25.md`, PV2): who is in the building tonight and what they hold up, for the pixel view. All of it reads the save: how many came from the other town and why, what the
 /// students' signs say, what the board along the far side shows. Nothing here changes the game, draws a random number or is saved.
 /// </summary>
-public sealed record ArenaNight
+public sealed partial record ArenaNight
 {
     /// <summary>The visitors' share of the seats, 0.01 to 0.46 (a neutral floor is close to half and half).</summary>
     public double AwayShare { get; init; } = 0.03;
@@ -110,8 +110,9 @@ public sealed record ArenaNight
     /// of the two clubs, never far from even.
     /// </summary>
     /// <param name="size">The visitors' following, 0 to 100; <paramref name="homeSize"/> the home side's.</param>
+    /// <param name="won">Visual run V8: the visitors' record, for those who follow a winning side.</param>
     /// <param name="miles">How far they came; null when the game doesn't know (another country's league: a middling trip).</param>
-    public static (double Share, string Why) Travel(double size, double homeSize, double? miles, bool sameTown, bool rival, bool bigNight, int winRun, bool neutral)
+    public static (double Share, string Why) Travel(double size, double homeSize, double? miles, bool sameTown, bool rival, bool bigNight, int winRun, bool neutral, int won = 0, int lost = 0)
     {
         if (neutral) return (Math.Round(Math.Clamp(0.42 + (size - homeSize) / 1000, 0.36, 0.46), 3), "a neutral floor");
         double x = 0.018 + 0.035 * Math.Clamp(size, 0, 100) / 100; string why = "the usual few";
@@ -119,7 +120,7 @@ public sealed record ArenaNight
         else if (miles is { } m) { if (m < 1) { x += 0.05; why = "from the same state"; } else if (m < 260) { x += 0.03; why = "a short trip"; } else if (m > 1300) { x *= 0.45; why = "a long way from home"; } }
         if (rival) { x += 0.03; if (why == "the usual few") why = "a rival"; }
         if (bigNight) x += 0.02;
-        if (winRun >= 5) x += 0.01;
+        double more = Following(won, lost, winRun); x += more; if (more >= 0.018 && why == "the usual few") why = "following a winning side";
         return (Math.Round(Math.Clamp(x, 0.01, 0.18), 3), why);
     }
 
@@ -136,10 +137,12 @@ public sealed record ArenaNight
         var (ours, theirs) = nation ? (new List<Line>(), new List<Line>()) : (GamesOf(s, home), GamesOf(s, away));
         var (w1, l1, run1) = Form(ours, today); var (w2, l2, run2) = Form(theirs, today);
         double Size(Team t) => college ? cw!.Tradition.TryGetValue(t.Id, out var v) ? v : 50 : t.Money.FanBase;
-        var (share, why) = Travel(Size(away), Size(home), nation ? null : Miles(StateOf(s, home), StateOf(s, away)), derby is { SameMetro: true } || !college && !nation && home.City == away.City, rival, big, run2, neutral);
+        var (share, why) = Travel(Size(away), Size(home), nation ? null : Miles(StateOf(s, home), StateOf(s, away)), derby is { SameMetro: true } || !college && !nation && home.City == away.City, rival, big, run2, neutral, w2, l2);
         // The away end has to be told from the home crowd: its own colour, else its second, else white or near-black.
         string h = dress.CrestTeam != null || neutral || nation ? home.PrimaryColor : dress.CrowdColour;
         var theme = NightTheme.For(s, home, away, game, neutral, rival, ours.Select(g => (g.On, g.Opp, g.Home && !g.Neutral, g.League, g.Index)).ToList());
+        var costume = college && !neutral && theme is { Kind: NightKind.Regular, Title: "", Hats: 0 } ? CostumeOn(s, home) : StudentNight.None; theme = Dressed(theme, costume);
+        var (size, spirit) = college ? Section(Size(home), w1, l1, run1) : (0.6, 0.4);
         string house = theme.Kind switch { NightKind.WhiteOut => "#ECE9E2", NightKind.BlackOut => "#1D1B26", _ => h };
         string a = new[] { away.PrimaryColor, away.SecondaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, h) > 105 && Apart(c, house) > 105);
         string aTrim = new[] { away.SecondaryColor, away.PrimaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, a) > 90);
@@ -148,7 +151,8 @@ public sealed record ArenaNight
         {
             HomeArt = nation ? "" : ClubIdentity.ArtOf(home), AwayArt = nation ? "" : ClubIdentity.ArtOf(away), Theme = theme, BoardClubs = clubs,
             AwayShare = share, AwayWhy = why, Split = neutral, HomeColour = h, HomeTrim = Apart(home.SecondaryColor, h) > 60 ? home.SecondaryColor : "#F2F0EA", AwayColour = a, AwayTrim = aTrim, HomeCode = home.Abbreviation, AwayCode = away.Abbreviation,
-            Students = college, Rivalry = rival,
+            Students = college, Rivalry = rival, Costume = costume, AwayName = nation || away.Name.Length == 0 ? away.City : away.Name, StudentSize = size, StudentSpirit = spirit, Banner = feud != null && !neutral ? BannerFor(feud, Short(away, home), run2) : "",
+            Upset = college && !neutral && cw!.Rank(home.Id) == null && cw.Rank(away.Id) <= UpsetRank,
             Signs = Fit(theme.Signs.Take(2).Concat(SignsFor(s, home, away, game, college, nation, neutral, derby, feud, (w1, l1, run1), (w2, l2, run2), ours))),
             AwaySigns = AwaySignsFor(away, home, college, nation, neutral, run2, why),
             Board = board,
