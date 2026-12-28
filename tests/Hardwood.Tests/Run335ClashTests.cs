@@ -16,17 +16,7 @@ public class Run335ClashTests
     private readonly ITestOutputHelper _out;
     public Run335ClashTests(ITestOutputHelper output) => _out = output;
 
-    private static GameSession SpursWithFrance(string? save = null)
-    {
-        var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
-        var s = GameSession.NewGame(2026, league.Teams.First(t => t.Abbreviation == "SAS").Id, save);
-        while (s.Today < new DateOnly(2026, 10, 16)) s.AdvanceDay();
-        var job = s.NationalJobState;
-        job.Offers.Clear();
-        job.Offers.Add(new NationalOffer("FRA", "France", 1, s.Today, s.Today.AddDays(14)));
-        Assert.True(s.AcceptNationalOffer("FRA"));
-        return s;
-    }
+    private static GameSession SpursWithFrance(string? save = null) => WindowDraw.Spurs("FRA", "France", save);
 
     private static FibaEvent November => FibaCalendar.InYear(2026).First(e => e.Kind == FibaEventKind.Window && e.Start.Month == 11);
 

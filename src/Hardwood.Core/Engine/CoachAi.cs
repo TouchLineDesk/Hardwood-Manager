@@ -418,6 +418,12 @@ public static class CoachAi
         if (star != null)
             lines.Add($"Their go-to scorer is {star.Name} ({star.PrimaryPosition}). " + (dbl ? "He dominates their offense: consider doubling him." : "He isn't dominant enough to double; put a stopper on him.")
                       + (stopper != null ? $" Best stopper: {stopper.Name}." : ""));
+        // D99 (run 563): a man who plays in a way his position doesn't, and is used for it.
+        if (oppRot.FirstOrDefault(p => Unicorns.Playing(p, opp.Tactic.Auto ? Roles.Best(p) : opp.Tactic.RoleOf(p)) != null) is { } rare)
+        {
+            var gift = Unicorns.Of(rare)!.Value;
+            lines.Add($"{rare.Name} ({rare.PrimaryPosition}) {Unicorns.Words(gift)}: " + (gift == UnicornGift.Passer ? "his team-mates get open shots while he is on the floor." : "nobody at his position is used to guarding it."));
+        }
         // Run 194: a pressing college opponent is named in the report (the press is chosen from the roster, so it's scoutable).
         if (college && (opp.Tactic.Auto ? Presses(oppRot, true) : opp.Tactic.FullCourtPress))
             lines.Add("Expect them to press full court after every basket: take care of the ball, and a broken press means layups.");

@@ -31,7 +31,7 @@ public class TacticsTests
         Assert.InRange(Roles.Stars(shooter, Role.FloorGeneral), 0, 5);
         // Every player gets a role natural to his position.
         foreach (var p in NewLeague().Teams.SelectMany(t => t.Roster))
-            Assert.True(Roles.Natural(p.PrimaryPosition, Roles.Best(p)));
+            Assert.True(Roles.Natural(p, Roles.Best(p)));
     }
 
     [Fact]

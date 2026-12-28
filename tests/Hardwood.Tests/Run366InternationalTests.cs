@@ -26,16 +26,7 @@ public class Run366InternationalTests
 
     private static readonly FibaEvent November = FibaCalendar.InYear(2026).First(e => e.Kind == FibaEventKind.Window && e.Start.Month == 11);
 
-    private static GameSession Spurs(string code, string name)
-    {
-        var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
-        var s = GameSession.NewGame(2026, league.Teams.First(t => t.Abbreviation == "SAS").Id, null);
-        while (s.Today < new DateOnly(2026, 10, 16)) s.AdvanceDay();
-        s.NationalJobState.Offers.Clear();
-        s.NationalJobState.Offers.Add(new NationalOffer(code, name, 1, s.Today, s.Today.AddDays(14)));
-        Assert.True(s.AcceptNationalOffer(code));
-        return s;
-    }
+    private static GameSession Spurs(string code, string name) => WindowDraw.Spurs(code, name);
 
     private static Player Find(GameSession s, int id) => s.AnyPlayer(id)!;
     /// <summary>H357 (run 391): the pros get hurt about 3.5 times as often, so a test about the call-up's own rules keeps the

@@ -451,6 +451,8 @@ public static class Program
         }
 
         // Run 551: the real players' assists, rebounds and blocks against their real rates.
+        double? Num(string a) => ArgValue(args, a) is { } v ? double.Parse(v, System.Globalization.CultureInfo.InvariantCulture) : null;
+        if (cmd == "unicorns") return UnicornCount.Run(league, gameWorld, seed, int.Parse(ArgValue(args, "--ab") ?? "0"), Num("--pass"), Num("--own"), args.Contains("--nba"));
         if (cmd == "playerlines") return PlayerLines.Run(league, seed, ArgValue(args, "--dump"));
 
         if (cmd == "firstoption")

@@ -884,6 +884,7 @@ public static class PossessionChoreographer
                 var role = RoleAt(offBase + k);
                 bool low = sp[k].Y < 25;
                 if (role is Role.SpotUpShooter or Role.ThreeAndD && k <= 2) sp[k] = S(3, low ? 2.8 : 47.2);
+                else if (k >= 3 && Unicorns.Playing(players[offBase + k], role) == UnicornGift.Passer) sp[k] = S(17, low ? 18 : 32);   // D99 (run 563): the elbow, where he sees the floor
                 else if (role == Role.StretchBig && k >= 3) sp[k] = S(21, low ? 11 : 39);
                 else if (role == Role.RimRunner && k >= 3 && set != OffensiveSystem.PaceAndSpace) sp[k] = S(3, low ? 17 : 33);
             }

@@ -102,6 +102,7 @@ public sealed partial class LiveGameViewModel
             (g.Matchup, Name("struggles to stop him", "they are weak where he is", "they struggle to stop him"), Name("is tough on him", "they are strong where he is", "they defend him well")),
             (g.Skill, "he is good at it", "it isn't his game"),
             (g.Against, $"it works better against {theirs}", $"it works worse against {theirs}"),
+            (g.Finds, "he finds the open man if they take it away", ""),   // D99 (run 563)
             (g.Legs, "", LegsWords(legs)),
             (g.Seen, "", read >= 0.5 ? "they remember your last calls" : "they will load up on him"),
         }.OrderByDescending(x => Math.Abs(x.By)).ToList();

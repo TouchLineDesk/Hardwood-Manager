@@ -547,7 +547,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         foreach (var p in team.Roster.OrderByDescending(p => chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0).ThenByDescending(p => p.CurrentAbility))
         {
             var choices = Roles.All.Select(i => new RoleChoice { Role = i.Role, Stars = Roles.Stars(p, i.Role) })
-                .OrderByDescending(c => Roles.Natural(p.PrimaryPosition, c.Role)).ThenByDescending(c => c.Stars).ToList();
+                .OrderByDescending(c => Roles.Natural(p, c.Role)).ThenByDescending(c => c.Stars).ToList();
             var current = t.RoleOf(p);
             var best = Roles.Best(p);
             var row = new RoleRow

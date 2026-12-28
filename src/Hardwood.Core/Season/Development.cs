@@ -102,6 +102,7 @@ public sealed class DevelopmentEngine
         _focus = focus;
         int age = p.Age(offseasonDate);
         int oldCa = p.CurrentAbility, oldPa = p.PotentialAbility;
+        var gift = Unicorns.Of(p);
 
         // Potential is fixed for life, as in FM (Danny, Nov 10): CA grows toward it and declines with age; late bloomers and
         // busts come from minutes, training, professionalism and luck, not from a moving ceiling.
@@ -116,7 +117,7 @@ public sealed class DevelopmentEngine
         if (p.PotentialAbility < p.CurrentAbility) p.PotentialAbility = p.CurrentAbility;
         Settle(p, age);   // H530: from 33 the ceiling is his ability
 
-        ApplyToAttributes(p, newCa - oldCa, age);
+        ApplyToAttributes(p, newCa - oldCa, age, gift);
         return new DevelopmentReport(p, age, oldCa, newCa, oldPa, p.PotentialAbility, mpg);
     }
 
@@ -147,11 +148,13 @@ public sealed class DevelopmentEngine
     {
         if (caDelta == 0) return;
         _focus = focus;
+        var gift = Unicorns.Of(p);
         p.CurrentAbility = Math.Clamp(p.CurrentAbility + caDelta, 20, Math.Max(20, p.PotentialAbility));
-        ApplyToAttributes(p, caDelta, age);
+        ApplyToAttributes(p, caDelta, age, gift);
     }
 
-    private void ApplyToAttributes(Player p, int caDelta, int age)
+    /// <param name="gift">D99 (run 563): the gift he had before his ability moved (<see cref="Unicorns"/>); he keeps it, and nobody grows into one.</param>
+    private void ApplyToAttributes(Player p, int caDelta, int age, UnicornGift? gift)
     {
         var a = p.Attributes;
         // One CA point ≈ 0.07 attribute points on average (200 CA ↔ 14 attribute points).
@@ -207,6 +210,7 @@ public sealed class DevelopmentEngine
             foreach (var attr in skill)
                 a[attr] = a[attr] + StochasticRound(attr == Attr.Steal && perSkill > 0 && p.CurrentAbility > cap ? 0 : perSkill);
         }
+        Unicorns.Settle(p, gift);
     }
 
     private int StochasticRound(double d)

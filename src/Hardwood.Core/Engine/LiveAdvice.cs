@@ -167,6 +167,7 @@ public static class LiveAdvice
         {
             var p = o[i];
             var zones = ZoneShares(p, off.Tactic, sys, sch, cfg);
+            double edge = Unicorns.Edge(o, off.Tactic, p, cfg);   // D99 (run 563)
             double role = cfg.RoleFitLogit * (Roles.Stars(p, off.Tactic.RoleOf(p)) - 3) - cfg.FatigueBeta * (1 - off.Energy(p));
             // Who has him: his own man, else one of his position, else anybody.
             var man = guards != null && guards.TryGetValue(p.Id, out var g) ? new[] { d.ToList().IndexOf(g) }
@@ -175,7 +176,7 @@ public static class LiveAdvice
             {
                 var zone = (ShotZone)z;
                 double contest = (man.Length == 0 ? any[z] : share * man.Average(k => on[z][k]) + (1 - share) * any[z])
-                    + help * 0.3 + (zone == ShotZone.Rim ? rim : 0) + Tactics.SchemeContest(sch, zone);
+                    + help * 0.3 + (zone == ShotZone.Rim ? rim : 0) + Tactics.SchemeContest(sch, zone) - edge;
                 double logit = cfg.ZoneBaseLogit[z] + role - cfg.ContestBeta * (contest - 11)
                     + cfg.SkillBeta * (zone.IsThree() ? cfg.ThreeSkillShare : 1) * (GameSimulator.KneedSkill(GameSimulator.ShotSkill(p, zone), zone, cfg) - 11);
                 points += use[i] / all * zones[z] * (zone.IsThree() ? 3 : 2) / (1 + Math.Exp(-logit)) * Shots;
@@ -199,7 +200,9 @@ public static class LiveAdvice
     /// <param name="Guard">The defender likeliest to have him, or null in a zone.</param>
     public readonly record struct PlayGain(double Shots, double Matchup, double Skill, double Against, double Legs, double Seen, Player? Guard)
     {
-        public double Total => Shots + Matchup + Skill + Against + Legs + Seen;
+        /// <summary>D99 (run 563): what he gives when they take the play away, because he passes like a guard: the man they left is open (0 for anybody else).</summary>
+        public double Finds { get; init; }
+        public double Total => Shots + Matchup + Skill + Against + Legs + Seen + Finds;
     }
 
     /// <summary>What calling <paramref name="play"/> for <paramref name="man"/> is worth on the next half-court trip.</summary>
@@ -221,7 +224,7 @@ public static class LiveAdvice
         private readonly bool _college;
         private readonly Player _star;
         private readonly double _help, _rim, _loose, _usual;
-        private readonly double[] _any, _share, _late;
+        private readonly double[] _any, _share, _late, _found;
 
         public PlayBench(FloorSide us, FloorSide them, EngineConfig cfg, bool college)
         {
@@ -238,11 +241,11 @@ public static class LiveAdvice
             GameSimulator.SoftCapShare(use, o.Select(p => (cfg.MaxShotShare + cfg.StarShareBonus * GameSimulator.StarTermOf(cfg, p)) * (0.75 + 0.25 * sharp)).ToArray(), cfg.ShotShareOverCap);
             for (int i = 0; i < use.Length; i++) use[i] *= Tactics.SystemUsage(sys, o[i]) * (0.75 + 0.25 * us.Energy(o[i]));
             double all = use.Sum();
-            (_share, _late) = (use.Select(u => u / all).ToArray(), new double[o.Count]);
+            (_share, _late, _found) = (use.Select(u => u / all).ToArray(), new double[o.Count], new double[o.Count]);
             for (int i = 0; i < o.Count; i++)
             {
                 var (zones, guards) = (ZoneShares(o[i], us.Tactic, sys, sch, cfg), GuardsOf(o[i], us, them, _star, cfg));
-                _usual += _share[i] * Of(o[i], zones, guards);
+                _usual += _share[i] * (_found[i] = Of(o[i], zones, guards));
                 _late[i] = Of(o[i], zones, guards, -cfg.CallBrokenLogit);
             }
         }
@@ -253,11 +256,12 @@ public static class LiveAdvice
         {
             var (d, cfg) = (_them.Five, _cfg);
             double add = extra - (fresh ? 0 : cfg.FatigueBeta * (1 - _us.Energy(p))) + cfg.RoleFitLogit * (Roles.Stars(p, _us.Tactic.RoleOf(p)) - 3);
+            double edge = Unicorns.Edge(_us.Five, _us.Tactic, p, cfg);
             double ft = 1 / (1 + Math.Exp(-(cfg.FtBaseLogit + cfg.FtSkillBeta * (p.Attributes[Attr.FreeThrow] - 11)))), worth = 0;
             for (int z = 0; z < 5; z++)
             {
                 var zone = (ShotZone)z;
-                double contest = _help * 0.3 + (zone == ShotZone.Rim ? _rim : 0) + Tactics.SchemeContest(_them.Tactic.Scheme, zone);
+                double contest = _help * 0.3 + (zone == ShotZone.Rim ? _rim : 0) + Tactics.SchemeContest(_them.Tactic.Scheme, zone) - edge;
                 for (int k = 0; k < d.Count; k++)
                     if (guards[k] > 0)
                         contest += guards[k] * (GameSimulator.OnBall(d[k], zone) * 0.7 + (d[k].WingspanCm - 210) / 10.0 * 0.4 - (1 - _them.Energy(d[k])) * 4
@@ -282,12 +286,13 @@ public static class LiveAdvice
             double shots = Of(man, his, _any, fresh: true), guarded = Of(man, his, mine, fresh: true), skilled = Of(man, his, mine, skill, true), fits = Of(man, his, mine, skill + against, true);
             double tired = Of(man, his, mine, skill + against), seen = Of(man, his, mine, skill + against + PlayCalling.Seen(read, _cfg));
             // Covered: one of the other four has to make something.
-            double others = 0, broken = 0;
-            for (int i = 0; i < _share.Length; i++) if (_us.Five[i] != man) { others += _share[i]; broken += _share[i] * _late[i]; }
+            double others = 0, broken = 0, found = 0;
+            for (int i = 0; i < _share.Length; i++) if (_us.Five[i] != man) { others += _share[i]; broken += _share[i] * _late[i]; found += _share[i] * _found[i]; }
             broken /= others;
+            double finds = PlayCalling.FindsTheOpenMan(man, _us.Tactic) ? FirstShots * (1 - now) * (found / others - broken) : 0;
             double total = FirstShots * (now * seen + (1 - now) * broken - _usual);
             return new(k * (shots - _usual), k * (guarded - shots), k * (skilled - guarded), k * (fits - skilled), k * (tired - fits), total - k * (tired - _usual),
-                Tactics.IsZone(sch) ? null : _them.Five[Array.IndexOf(mine, mine.Max())]);
+                Tactics.IsZone(sch) ? null : _them.Five[Array.IndexOf(mine, mine.Max())]) { Finds = finds };
         }
     }
 

@@ -169,6 +169,10 @@ public sealed class EngineConfig
     public double FamiliarityLogit { get; set; } = 0.1;
     /// <summary>Logit per role-suitability star above 3 for the shooter.</summary>
     public double RoleFitLogit { get; set; } = 0.015;
+    /// <summary>D99 (run 563): a rare player used for his gift (<see cref="Unicorns"/>), in contest points: what a big man who passes like a guard is worth
+    /// to each team-mate's shot, and what a man who scores in a way his position isn't guarded for is worth to his own.</summary>
+    public double UnicornPassEdge { get; set; } = 1.5;
+    public double UnicornOwnEdge { get; set; } = 2.5;
     /// <summary>Doubled star: his shot share is multiplied by this; he faces this much extra contest; his teammates this much less.</summary>
     public double DoubleStarUsage { get; set; } = 0.85; // H105 (run 113): 0.65 → 0.85, applied before the shot-share cap, so a capped star loses only a few shots; at 0.65 after the cap, Gilgeous-Alexander (doubled most nights) fell out of the top 10
     public double DoubleStarContest { get; set; } = 2.0;
