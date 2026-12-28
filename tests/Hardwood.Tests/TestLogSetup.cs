@@ -7,6 +7,9 @@ namespace Hardwood.Tests;
 internal static class TestLogSetup
 {
     [ModuleInitializer]
-    internal static void Init() =>
+    internal static void Init()
+    {
         Hardwood.Core.Diagnostics.Log.FilePath = Path.Combine(Path.GetTempPath(), $"hw-tests-{Environment.ProcessId}", "hardwood.log");
+        Hardwood.Desktop.Portraits.PortraitService.Off = true;   // visual run V4: the cards need no face pack now, and every test that opens a career would draw a league of them
+    }
 }

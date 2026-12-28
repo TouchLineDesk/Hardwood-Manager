@@ -25,6 +25,8 @@ public static class Portraits
     /// <summary>Raised (on the UI thread) when portraits on disk changed; avatars and cards redraw.</summary>
     public static event Action? Changed;
 
+    static Portraits() => PixelArt.PixelTones.Changed += () => Avalonia.Threading.Dispatcher.UIThread.Post(() => Changed?.Invoke(), Avalonia.Threading.DispatcherPriority.Background);
+
     /// <summary>Folder used for a save path (created on demand by the card pipeline, not by the app).</summary>
     public static string FolderFor(string savePath) =>
         Path.Combine(Path.GetDirectoryName(Path.GetFullPath(savePath)) ?? ".", Path.GetFileNameWithoutExtension(savePath) + "-portraits");
@@ -43,6 +45,9 @@ public static class Portraits
         foreach (var bmp in ArtCache.Values) bmp?.Dispose();
         ArtCache.Clear();
     }
+
+    /// <summary>Visual run V4: pixel players or faces was chosen: everything on screen is drawn again.</summary>
+    public static void Redraw() => Avalonia.Threading.Dispatcher.UIThread.Post(() => { Reload(); Changed?.Invoke(); }, Avalonia.Threading.DispatcherPriority.Background);
 
     /// <summary>Drop these players' cached images (their files were just redrawn) and tell the UI to redraw.</summary>
     public static void Invalidate(IEnumerable<int> playerIds)
@@ -67,6 +72,9 @@ public static class Portraits
 
     /// <summary>Danny, Dec 3: the badge-free copy the collector card shows (its own CA / PA badge says the potential).</summary>
     public static string ArtFile(int playerId) => playerId + ".art.png";
+    /// <summary>Visual run V4: the pixel cards' own files, beside the ones with faces, so changing the setting shows the other at once.</summary>
+    public static string PixelFile(int playerId) => playerId + ".px.png";
+    public static string PixelArtFile(int playerId) => playerId + ".px.art.png";
     private static readonly Dictionary<int, Bitmap?> ArtCache = new();
 
     /// <summary>The badge-free art, or none (the card then draws the procedural face): falling back to the full portrait would
@@ -78,11 +86,12 @@ public static class Portraits
         Bitmap? bmp = null;
         try
         {
-            var file = Path.Combine(Folder, ArtFile(playerId));
+            var file = Path.Combine(Folder, AppSettings.Current.PixelCards ? PixelArtFile(playerId) : ArtFile(playerId));
             if (File.Exists(file)) { using var fs = File.OpenRead(file); bmp = new Bitmap(fs); }
         }
         catch (Exception) { bmp = null; }
         ArtCache[playerId] = bmp;
+        if (bmp == null && AppSettings.Current.PixelCards) Hardwood.Desktop.Portraits.PortraitService.Instance.Want(playerId);
         return bmp;
     }
 
@@ -93,7 +102,7 @@ public static class Portraits
         Bitmap? bmp = null;
         try
         {
-            var file = Path.Combine(Folder, playerId + ".png");
+            var file = Path.Combine(Folder, AppSettings.Current.PixelCards ? PixelFile(playerId) : playerId + ".png");
             if (File.Exists(file))
             {
                 using var fs = File.OpenRead(file);
@@ -105,6 +114,7 @@ public static class Portraits
             bmp = null; // a half-written or corrupt file falls back to the avatar
         }
         Cache[playerId] = bmp;
+        if (bmp == null && AppSettings.Current.PixelCards) Hardwood.Desktop.Portraits.PortraitService.Instance.Want(playerId);
         return bmp;
     }
 }
