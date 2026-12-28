@@ -22,7 +22,7 @@ public sealed partial class GameSession
         Post($"Expectations for {e.Season}-{(e.Season + 1) % 100:00}",
             Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} ({(MidSeasonGoal ? Jobs.Board.OwnGamesClause(e, ContextOf(HumanTeam), Job.HiredWins!.Value, Job.HiredLosses!.Value) : e.Survive ? Jobs.Board.TargetClause(e, "the board") : $"that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning")})."   // H248 (run 385)
             + (InCollege && World.College?.ScheduleTargetNote(HumanTeam.Id, e.Season) is { } note ? " " + note : "")
-            + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d))) : "")), "Board");
+            + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d, e, HumanTeam))) : "")), "Board");
     }
 
     /// <summary>K7 (run 115): a top-league club's last place is decided by the promotion playoff (run 102), not straight relegation.</summary>

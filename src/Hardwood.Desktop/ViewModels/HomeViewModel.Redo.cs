@@ -343,7 +343,7 @@ public sealed partial class HomeViewModel
     {
         "Rotation" => key.StartsWith("hurt") || key.StartsWith("back-") || key.StartsWith("inelig") ? "Fix rotation" : "Rotation",
         "Tactics" => "Review plan",
-        "Squad" => "Talk to him",
+        "Squad" => key.StartsWith("room-", StringComparison.Ordinal) ? "Squad" : "Talk to him",   // H916 (run 564): five unhappy men aren't "him"
         "Inbox" => "Read",
         "Transactions" => "Transactions",
         "Board" => "Board",

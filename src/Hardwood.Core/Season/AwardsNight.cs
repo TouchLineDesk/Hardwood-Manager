@@ -10,7 +10,7 @@ public static class AwardsNight
 {
     /// <summary>A winner's acceptance line for <paramref name="award"/> ("MVP", "DPOY", "ROY", "Sixth Man", "Coach",
     /// "Player of the Year", "Freshman", "Defensive", "MOP").</summary>
-    /// <param name="noRingLine">Leave out "I want the one that comes with a ring" (he just won it, or has retired).</param>
+    /// <param name="noRingLine">Leave out "I want the one that comes with a ring" (he has won a title, or has retired).</param>
     public static string Speech(string name, string award, int season, string? club, bool noRingLine = false)
     {
         var lines = award switch
@@ -50,12 +50,22 @@ public static class AwardsNight
                 "\"I'll remember this weekend for the rest of my life.\"",
             },
         };
-        if (noRingLine) lines.RemoveAll(l => l.Contains("comes with a ring"));
+        // H913 (run 564): Jalen Duren, a champion two years before, wanted "the one that comes with a ring". The line's place in the
+        // list is kept, so every other speech reads the same with or without it.
+        if (noRingLine && lines.FindIndex(l => l.Contains("comes with a ring")) is var ring and >= 0)
+            lines[ring] = "\"I'll remember who was in the gym with me when nobody was watching.\"";
         if (club != null && award is "MVP" or "Player of the Year") lines.Add($"\"{club}, this is yours. You were loud every night.\"");
         uint h = 2166136261;
-        foreach (char ch in $"{name}:{award}:{season}:awards") { h ^= ch; h *= 16777619; }
-        return lines[(int)(h % (uint)lines.Count)];
+        foreach (char ch in $"{name}:{award}:awards") { h ^= ch; h *= 16777619; }
+        return lines[(int)((h % (uint)lines.Count + (uint)season) % (uint)lines.Count)];   // the next line each season: his 2031 and 2033 speeches were the same words
     }
+
+    /// <summary>H913: he has won a title (this one, or before; a real player's from before the game count too).</summary>
+    public static bool HasRing(Model.League league, int? playerId) => playerId is { } i && league.Careers.TryGetValue(i, out var c) && c.Titles > 0;
+
+    /// <summary>H913: the program won this title or one of the three before it, which a college player may have been part of.</summary>
+    public static bool CollegeRing(College.CollegeWorld cw, int? programId, int year) =>
+        programId is { } id && cw.History.Any(h => h.ChampionId == id && h.Year <= year && h.Year > year - 4);
 
     /// <summary>The night's opening line: "The NBA's awards night: the season's honours were handed out on stage tonight;
     /// Hall of Famer X presented the MVP." (no presenter when the Hall is empty).</summary>

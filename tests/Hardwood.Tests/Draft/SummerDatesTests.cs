@@ -65,8 +65,8 @@ public class SummerDatesTests
             int year = s.League.Season + 1;
 
             // K78: the window's eve is one story, and the shut line doesn't repeat it.
-            var eve = Assert.Single(s.Inbox, m => m.Title == "The window closes tomorrow");
-            Assert.Equal(new DateOnly(year, 1, 31), eve.Date);
+            var eve = Assert.Single(s.Inbox, m => m.Title == "The window closes on January 31");
+            Assert.Equal(new DateOnly(year, 1, 30), eve.Date);
             Assert.DoesNotContain(s.Inbox, m => m.Title == "The January window has shut");
             var vetBids = s.Inbox.Where(m => m.Title.StartsWith("Bid for") && m.Body.Contains("ends this summer")).ToList();
             _out.WriteLine($"eve: {eve.Body}\nveteran bids: {vetBids.Count}");

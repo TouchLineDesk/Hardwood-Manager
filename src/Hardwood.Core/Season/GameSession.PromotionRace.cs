@@ -54,7 +54,7 @@ public sealed partial class GameSession
         var (tellUp, tellDown) = RaceHalves(r);
         bool upFirst = tellUp && (!tellDown || r.First || r.Back <= r.AboveLast);
         string where = upFirst
-            ? r.First ? (r.Back < 0 ? $"top of the {r.Division} by {Games(-r.Back)}" : $"level at the top of the {r.Division}") : $"{Games(r.Back)} back in the {r.Division}"
+            ? r.First ? (r.Back < 0 ? $"top of the {r.Division} by {Games(-r.Back)}" : $"level at the top of the {r.Division}") : r.Back <= 0 ? $"level with the top of the {r.Division}" : $"{Games(r.Back)} back in the {r.Division}"
             : r.Bottom ? $"bottom of the {r.Division}"
             : r.AboveLast <= 0 ? $"level with the bottom of the {r.Division}" : $"{Games(r.AboveLast)} clear of the bottom";
         string kind = upFirst ? "The promotion race" : "The relegation fight";
@@ -72,12 +72,18 @@ public sealed partial class GameSession
         return (title, string.Join("\n\n", lines));
     }
 
+    /// <summary>H900 (run 564): "3 games back of the Knicks", or level with them. Point difference is named only when it decides: the same
+    /// wins and losses (at 24-14 against 25-15 the games are level and the win share isn't).</summary>
+    internal static string BackOf(PromotionRace.State r, string leader) => r.Back > 0 ? $"{Games(r.Back)} back of {leader}"
+        : $"level with {leader}" + (r.Me.W == r.Leader.W && r.Me.L == r.Leader.L ? ", behind on point difference" : " on games");
+
     private string UpLine(PromotionRace.State r, string up, DateOnly asOf)
     {
         int left = r.Me.Left;
         var chief = r.Chief;
         string standing = r.First
             ? r.Back < 0 ? $"You lead {r.Order[1].Team.FullName} by {Games(-r.Back)}." : $"You're level at the top with {r.Order[1].Team.FullName}."
+            : r.Back <= 0 ? $"You're {BackOf(r, r.Leader.Team.FullName)}."   // H900 (run 564): "0 games behind"
             : $"You're {Games(r.Back)} behind {r.Leader.Team.FullName}.";
         if (!r.EvenSchedule) return $"{standing} First place earns {up}.";
         int k = r.WinsToClinch;
@@ -166,7 +172,7 @@ public sealed partial class GameSession
         var bits = new List<string>();
         var (tellUp, tellDown) = RaceHalves(r);
         bool upFirst = tellUp && (!tellDown || r.First || r.Back <= r.AboveLast);
-        string upBit = r.First ? r.Back < 0 ? $"top by {Games(-r.Back)}" : "level at the top" : $"{Games(r.Back)} back of {r.Leader.Team.FullName}";
+        string upBit = r.First ? r.Back < 0 ? $"top by {Games(-r.Back)}" : "level at the top" : BackOf(r, r.Leader.Team.FullName);
         string downBit = r.Bottom ? r.AboveLast == 0 ? $"bottom on point difference, level with {r.Order[^2].Team.FullName}" : $"bottom, {Games(-r.AboveLast)} behind {r.Order[^2].Team.FullName}"
             : r.AboveLast <= 0 ? "level with the bottom" : $"{Games(r.AboveLast)} clear of the bottom";
         if (upFirst) bits.Add(upBit);

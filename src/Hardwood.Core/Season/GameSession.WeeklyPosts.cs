@@ -275,9 +275,20 @@ public sealed partial class GameSession
     /// <param name="on">H402 (run 375): the day it happened, for news the summer's jump passes over (never after today).</param>
     public void Post(string title, string body, string category = "News", DateOnly? on = null)
     {
+        body = OneStop(body);
         // H765 (run 560): a story told late with its own day ("U19 World Cup · Jul 5", posted in October) goes among that day's messages, not on top.
         int at = on is { } day && day < Today ? Inbox.FindIndex(m => m.Date <= day) : 0;
         Inbox.Insert(at < 0 ? Inbox.Count : at, new InboxMessage { Id = _nextMessageId++, Date = on is { } d && d < Today ? d : Today, Title = title, Body = body, Category = category });
         if (Inbox.Count > 400) Inbox.RemoveRange(400, Inbox.Count - 400);
     }
+
+    /// <summary>H916 (run 564): "your bid for Darius Acuff Jr.. Now agree terms": a name that ends in a full stop takes no second one.
+    /// (An ellipsis after it stays.)</summary>
+    internal static string OneStop(string text) => text.Contains("r..", StringComparison.Ordinal) ? DoubleStop().Replace(text, "$1.") : text;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b(Jr|Sr)\.\.(?!\.)")]
+    private static partial System.Text.RegularExpressions.Regex DoubleStop();
+
+    /// <summary>H903 (run 564): "1 day", "12 days".</summary>
+    public static string DayCount(int days) => days == 1 ? "1 day" : $"{days} days";
 }

@@ -182,12 +182,12 @@ public sealed partial class AwardsViewModel
             var cw = s.World.College!;
             champ = w.Club != null && cw.History.FirstOrDefault(h => h.Year == year)?.ChampionId == w.Club.Id;
             city = w.Club?.Name;
-            return AwardsNight.Speech(w.Name, "Player of the Year", year, city, champ);
+            return AwardsNight.Speech(w.Name, "Player of the Year", year, city, champ || AwardsNight.CollegeRing(cw, w.Club?.Id, year));
         }
         var summary = s.League.History.FirstOrDefault(h => h.Season == year);
         champ = w.Club != null && summary?.ChampionTeamId == w.Club.Id;
         city = w.Club?.City;
         // The club he played for that season (as the awards message had it), never where he is today (review, run 511).
-        return AwardsNight.Speech(w.Name, "MVP", year, city, champ || w.Club == null);
+        return AwardsNight.Speech(w.Name, "MVP", year, city, champ || AwardsNight.HasRing(s.League, w.Player?.Id) || w.Club == null);
     }
 }

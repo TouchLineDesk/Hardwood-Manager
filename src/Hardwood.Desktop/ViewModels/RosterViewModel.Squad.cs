@@ -332,7 +332,7 @@ public sealed partial class RosterViewModel
         string note; IBrush noteBrush; string action; string tip; Action act;
         if (mine && p.IsHurt(s.Today))
         {
-            note = $"{p.Injury!.Name}: out {p.Injury.DaysOut(s.Today)} days."; noteBrush = SquadHeaderModel.SoftRed;
+            note = $"{p.Injury!.Name}: out {GameSession.DayCount(p.Injury.DaysOut(s.Today))}."; noteBrush = SquadHeaderModel.SoftRed;
             action = "Go to Rotation"; tip = "Who starts and the minutes"; act = () => Shell.Navigate("Rotation");
         }
         else if (mine && (MoodRow.Band(p.Morale) == 0 || p.TradeRequested))

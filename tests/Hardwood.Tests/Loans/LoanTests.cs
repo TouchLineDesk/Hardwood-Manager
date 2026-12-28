@@ -98,7 +98,9 @@ public class LoanTests
             Assert.Equal(offer.BorrowerPays, lp.Contract!.Salary);
             Assert.Equal(parentPayroll - offer.BorrowerPays, ContractMarket.Payroll(l.FindTeam(parent.Id)!));
 
-            // Our season ends: he goes back on his full wage, with a line.
+            // Our season ends: he goes back on his full wage, with a line. No minutes were promised here: a parent that recalls him for a
+            // broken promise is LoanPart2Tests' (run 564: on seed 2026 he got 17 minutes of the 20 and went home in April).
+            l.ActiveLoans.First(x => x.PlayerId == p.Id).PromisedMinutes = 0;
             int g = 0;
             while (l.OnLoan(lp) && g++ < 260) l.AdvanceDay();
             Assert.False(l.OnLoan(lp));

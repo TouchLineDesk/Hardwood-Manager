@@ -213,7 +213,7 @@ public sealed partial class PlayerCardViewModel : ViewModelBase
         var best = avg.MaxBy(x => x.Avg);
         var worst = avg.MinBy(x => x.Avg);
         string known = p.TeamId == s.HumanTeam.Id ? "Your player." : "His true ratings.";
-        string inj = p.Injury is { } i && i.IsOut(s.Today) ? $" Out {i.DaysOut(s.Today)} days ({i.Name})." : "";
+        string inj = p.Injury is { } i && i.IsOut(s.Today) ? $" Out {GameSession.DayCount(i.DaysOut(s.Today))} ({i.Name})." : "";
         return $"{known} Best at {best.Name.ToLowerInvariant()} ({best.Avg:0.#}), weakest at {worst.Name.ToLowerInvariant()} ({worst.Avg:0.#}).{inj}";
     }
 }

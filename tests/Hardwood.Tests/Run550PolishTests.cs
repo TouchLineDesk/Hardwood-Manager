@@ -231,7 +231,7 @@ public class Run550PolishTests
         // H832: the window's last evening names only what he can do.
         foreach (var p in s.HumanTeam.Roster.Where(p => p.Contract != null).OrderByDescending(p => p.Age(s.Today)).Take(5)) p.Contract!.Years = 1;
         while (s.Today < new DateOnly(2027, 2, 1)) { if (s.Today.Day >= 30) s.IncomingBids.Clear(); Answer(s); s.AdvanceDay(); }
-        var eve = s.Inbox.First(m => m.Title == "The window closes tomorrow").Body;
+        var eve = s.Inbox.First(m => m.Title == "The window closes on January 31").Body;
         _out.WriteLine(eve);
         Assert.Contains("Expiring and 30 or over", eve);
         Assert.DoesNotContain("on the Transactions page", eve);

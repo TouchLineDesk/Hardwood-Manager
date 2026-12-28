@@ -239,8 +239,8 @@ public static class Assistant
         int hurt = live ? 18 : 30, carried = live ? 18 : 28;
         if (theirTop.Points >= hurt) factors.Add((won ? -2 : 4, $"{theirTop.Player.Name} {(live ? "is hurting us" : "hurt us")}: {theirTop.Points} points." + (won ? (live ? " Keep a body on him." : " We survived it.") : live ? " Put a stopper on him." : " Put a stopper on him next time.")));
         if (ourTop.Points >= carried) factors.Add((won ? 4 : 1, $"{ourTop.Player.Name} {(live ? "is carrying us" : "carried us")} with {ourTop.Points}."));
-        int bench = us.Lines.Where(l => l.Minutes > 0).OrderByDescending(l => l.Minutes).Skip(5).Sum(l => l.Points);
-        int theirBench = them.Lines.Where(l => l.Minutes > 0).OrderByDescending(l => l.Minutes).Skip(5).Sum(l => l.Points);
+        // H899 (run 564): the men who didn't start, as the box score and the desk count them (this was everyone outside the five who played most).
+        int bench = Season.PostgameDesk.BenchPoints(us), theirBench = Season.PostgameDesk.BenchPoints(them);
         Add((bench - theirBench) * 0.25, $"The bench outscored theirs {bench}-{theirBench}.", $"Their bench outscored ours {theirBench}-{bench}.");
         if (ended != null) factors.Add((10, ended));   // K86 (run 502): the exit leads the read
         else if (!live && Math.Abs(us.Points - them.Points) <= 4) factors.Add((3, won ? "A coin flip at the end that went our way." : "Lost a coin flip at the end: nothing to panic about."));

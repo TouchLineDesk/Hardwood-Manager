@@ -156,6 +156,16 @@ public sealed partial class ScheduleViewModel : PageViewModel
 
     /// <summary>C5 part 1: a college coach's filter for the games against rivals.</summary>
     public const string RivalryFilter = "Rivalry games";
+    /// <summary>"The league: 41-20"; in college the whole season's record first, then the conference's own (H916, run 564: "Coastal
+    /// Athletic Association: 16-16" stood over a team that went 11-7 in it).</summary>
+    private string SeasonRecord(GameSession s, TeamRecord rec)
+    {
+        if (!s.InCollege) return $"{s.HumanLeagueName}: {rec.Wins}-{rec.Losses}";
+        var conf = _all.Where(g => g.Played && Matches(g, ScheduleFilter.Conference)).ToList();
+        int won = conf.Count(g => g.Won);
+        return $"Season: {rec.Wins}-{rec.Losses} · {s.HumanLeagueName}: {won}-{conf.Count - won}";
+    }
+
     private static bool Matches(MyGame g, string filter) => filter == RivalryFilter ? g.Rivalry != null : ScheduleFilter.Matches(g, filter);
     /// <summary>Run 72: raised at the end of <see cref="Refresh"/> (and a filter change) so the tiles scroll to the game picked.</summary>
     public event Action? Refreshed;
@@ -378,7 +388,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         }
 
         var rec = s.MyRecord;
-        Summary = $"{s.HumanLeagueName}: {rec.Wins}-{rec.Losses} · home {rec.HomeWins}-{rec.HomeLosses} · {rec.PointsFor / Math.Max(1.0, rec.Games):F1} for, {rec.PointsAgainst / Math.Max(1.0, rec.Games):F1} against";
+        Summary = $"{SeasonRecord(s, rec)} · home {rec.HomeWins}-{rec.HomeLosses} · {rec.PointsFor / Math.Max(1.0, rec.Games):F1} for, {rec.PointsAgainst / Math.Max(1.0, rec.Games):F1} against";
         Refreshed?.Invoke();
     }
 }
@@ -433,7 +443,7 @@ public sealed partial class ScheduleViewModel
         }
         else LeagueScores.Add("Nothing drawn yet");
         var rec = s.MyRecord;
-        Summary = $"{s.HumanLeagueName}: {rec.Wins}-{rec.Losses} · {name}: {w}-{l}";
+        Summary = $"{SeasonRecord(s, rec)} · {name}: {w}-{l}";
         Refreshed?.Invoke();
     }
 

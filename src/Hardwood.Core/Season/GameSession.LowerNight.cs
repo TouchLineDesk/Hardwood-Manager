@@ -103,7 +103,7 @@ public sealed partial class GameSession
                     : $"{us} top {div} by {by}. Lose tonight and {Rival(chaser.Team, opp)}{(Could(chaser).Length > 0 ? " can go top with a win" : " go top")}."));
             }
             else if (r.First) lines.Add((1, r.Back < 0 ? $"{us} top {div} by {Games(-r.Back)}, and a win keeps them in {prize}." : $"{us} are level at the top of {div}, and a win tonight is worth more than most."));
-            else if (Worth(r)) lines.Add((1, $"{us} are {AwardsEngine.Ordinal(r.Place)} in {div}, {Games(r.Back)} back of {Rival(r.Leader.Team, opp)}, with {Games(r.Me.Left)} to play."));
+            else if (Worth(r)) lines.Add((1, $"{us} are {AwardsEngine.Ordinal(r.Place)} in {div}, {BackOf(r, Rival(r.Leader.Team, opp))}, with {Games(r.Me.Left)} to play."));
         }
         // The bottom (tiers 2–4 send last down).
         if (r.DownAlive)

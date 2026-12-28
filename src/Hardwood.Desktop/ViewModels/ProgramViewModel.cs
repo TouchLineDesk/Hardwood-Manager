@@ -185,8 +185,8 @@ public sealed partial class ProgramViewModel : PageViewModel
                 (pace.Length > 0 ? pace + ". " : "") + "The white tick is the win target."));
             foreach (var d in e.Demands)
             {
-                bool ok = Board.Meeting(d, ctx, t, s.MyStats, s.Today, rec.Wins, rec.Games, e.Achieved);
-                goals.Add(new ProgramGoal(Board.Describe(d), reviewed ? ok ? "MET" : "MISSED" : ok ? "ON COURSE" : "AT RISK", ok ? RecruitingViewModel.ChipGreenBg : RecruitingViewModel.ChipAmberBg,
+                bool ok = Board.Meeting(d, ctx, t, s.MyStats, s.Today, rec.Wins, rec.Games, e.Achieved, e.WagesSigned);
+                goals.Add(new ProgramGoal(Board.Describe(d, e, t), reviewed ? ok ? "MET" : "MISSED" : ok ? "ON COURSE" : "AT RISK", ok ? RecruitingViewModel.ChipGreenBg : RecruitingViewModel.ChipAmberBg,
                     ok ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber, false, 0, 0, SquadHeaderModel.Green, ""));
             }
         }

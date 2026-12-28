@@ -290,6 +290,7 @@ public sealed partial class GameSession
         if (WagesWontFit(p) is { } wages) return new(BidAnswer.Rejected, 0, wages);
         if (FeeLeavesNoWage(p, fee) is { } spent) return new(BidAnswer.Rejected, 0, spent);   // H732 (run 532)
         var reply = TransferMarket.Answer(p, seller, fee, Today, ScaleOf(seller), League.Finance, PaidFor(p));
+        reply = reply with { Text = OneStop(reply.Text) };
         // H309 (run 381): a counter above what the owner will fund for fees can't be met, so the answer says so instead of
         // reading as an invitation to raise (the owner then refused the raise).
         bool overBudget = reply.Answer == BidAnswer.Countered && reply.Fee > TransferBudgetLeft(p);
@@ -310,7 +311,7 @@ public sealed partial class GameSession
             ClaimPushForFee(p);   // H665 (run 483)
             _talks.Remove(p.Id);
             reply = reply with { Text = reply.Text + (!held && HeldPush?.PlayerId == p.Id ? $" The owner funds the fee from the club's reserve: your one upgrade for the run-in." : "")
-                + $" Now agree personal terms with {p.Name}." };
+                + OneStop($" Now agree personal terms with {p.Name}.") };
             Post($"Fee agreed: {p.Name}", reply.Text + " His row is on the Transactions page, under My bids.", "Transactions");
         }
         SaveNow();
@@ -536,6 +537,7 @@ public sealed partial class GameSession
                 || PaidFor(p) is { } paidBefore && fee > (long)TransferMarket.Anchored(fee, paidBefore, Today)) return;
             back = $" They're back after you turned down ${(before / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M.";
         }
+        if (Today is { Month: 1, Day: 31 }) return;   // H908 (run 564): read on February 1, it could never be answered (the draws are taken as before)
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         // K104 (run 562): his wage there, his wish and the assistant's view, as a star bid gives them (K100's promise included).
         var (wish, view) = BiggerClubSays(bid, p, buyer, myScale);

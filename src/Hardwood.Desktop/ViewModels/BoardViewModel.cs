@@ -346,7 +346,7 @@ public sealed partial class BoardViewModel : PageViewModel
                 foreach (var d in e.Demands)
                 {
                     bool gone = d == Demand.MakePlayoffs && (missedPlayoffs || s.PlayoffsReached == SeasonGoal.PlayIn);   // third place: the playoffs are gone (run 552)
-                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Text = Board.Describe(d), Met = !gone && !before && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved ?? s.PlayoffsReached) });   // H845 (run 552): in the playoffs, "make the playoffs" is done; H287: the result once reviewed
+                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Text = Board.Describe(d, e, t), Met = !gone && !before && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved ?? s.PlayoffsReached, e.WagesSigned) });   // H845 (run 552): in the playoffs, "make the playoffs" is done; H287: the result once reviewed
                 }
             }
             Confidence = job.Confidence;
