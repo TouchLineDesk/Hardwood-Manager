@@ -228,6 +228,7 @@ public sealed partial class GameSession
             var d = from.AddDays(k);
             // Never so late that the next round's night loses its notice.
             if (t.Round < NationalCup.Final && d > NationalCup.Nominal(cup.Season, t.Round + 1).AddDays(-NationalCup.Notice)) continue;
+            if (d is { Month: 2, Day: 14 }) continue;   // H930 (run 570): no NBA club's tie on All-Star Sunday
             if (d < Today.AddDays(NationalCup.Notice) || d >= last || !NationalCup.Clear(h, d) || !NationalCup.Clear(a, d)) continue;
             t.Date = d;
             cup.Ties.Add(t);

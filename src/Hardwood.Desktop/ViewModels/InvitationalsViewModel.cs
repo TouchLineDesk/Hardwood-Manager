@@ -225,9 +225,9 @@ public sealed partial class InvitationalsViewModel : PageViewModel
         _takenKinds = new HashSet<InvitationalKind>();
         if (bracketTaken != null) _takenKinds.Add(InvitationalKind.Bracket);
         if (showcaseTaken != null) _takenKinds.Add(InvitationalKind.Showcase);
-        string nextOpens = $"bidding opens {CollegeWorld.BidsOpen(season + 1):MMM d}";
+        string nextOpens = $"bidding opens {CollegeWorld.BidsOpen(season + 1):MMM d}", nextShort = $"Bidding opens {CollegeWorld.BidsOpen(season + 1):MMM d}";   // H554: the tile's two lines keep the date
         string EmptyValue() => open ? "Open" : "None";
-        string EmptySub(string kind) => open ? $"No {kind} bid" : set ? $"No event this season · {nextOpens}" : $"No {kind} bid · fields set {CollegeWorld.FieldsSetOn(season):MMM d}";
+        string EmptySub(string kind) => open ? $"No {kind} bid" : set ? nextShort : $"No {kind} bid · fields set {CollegeWorld.FieldsSetOn(season):MMM d}";
         Tiles = new[]
         {
             new InvTile("PRESTIGE", $"{prestige:0}", $"{CollegeWorld.PrestigeLetter(prestige)} · {(wantMore == 0 ? "every event's door is open" : $"{wantMore} event{(wantMore == 1 ? "" : "s")} want more")}", Muted, Muted),

@@ -311,13 +311,15 @@ public sealed partial class WorldViewModel : PageViewModel
             "Coming up" => games.Where(g => !g.Played).OrderBy(g => g.Date),
             _ => games.OrderBy(g => g.Date),
         };
+        var four = Session.World.Competitions.FirstOrDefault(c => c.Key == b.Key && c.Profile.FinalFour) is { } fc ? Hardwood.Core.World.FinalFourHost.Of(fc.Season.Year) : null;
         foreach (var g in games.Take(400))
         {
             var box = g.Box;
             Games.Add(new LeagueGameRow
             {
                 Date = g.Date == DateOnly.MinValue ? "" : g.Date.ToString("ddd MMM d"), Home = g.Home, Away = g.Away,
-                Score = g.Played ? $"{g.HomePts} - {g.AwayPts}" : "vs", Stage = g.Stage, Box = box,
+                Score = g.Played ? $"{g.HomePts} - {g.AwayPts}" : "vs", Box = box,
+                Stage = four != null && g.Neutral ? $"{g.Stage} · {four.City}" : g.Stage,   // H934 (run 570)
                 Open = box == null ? null : new RelayCommand(() => Shell.ShowBoxScore(box)),
             });
         }

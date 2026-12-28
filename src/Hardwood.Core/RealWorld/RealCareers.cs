@@ -13,7 +13,7 @@ namespace Hardwood.Core.RealWorld;
 public static class RealCareers
 {
     /// <summary>One player's real totals through 2025-26; null where the source's top-100 list doesn't reach him.</summary>
-    public sealed record Line(int? Games, int? Points, int? Rebounds, int? Assists, int? Steals, int? Blocks);
+    public sealed record Line(int? Games, int? Points, int? Rebounds, int? Assists, int? Steals, int? Blocks, int? Seasons = null);
 
     /// <summary>
     /// H782 (run 540): are his real points on record? For four in ten of these men the source stops short of them, and
@@ -57,7 +57,7 @@ public static class RealCareers
     public static string Checked => _pack.Value.Checked;
     public static string Source => _pack.Value.Source;
 
-    /// <summary>A season's worth of games, for the estimate of how many seasons a career has run.</summary>
+    /// <summary>A season's worth of games, for the estimate of how many seasons a career has run when the data doesn't say.</summary>
     public const int GamesPerSeason = 70;
     /// <summary>The most games a player missing from the games list can have (the list stops at 551).</summary>
     public const int UnlistedGamesMax = 550;
@@ -88,7 +88,7 @@ public static class RealCareers
         {
             PlayerId = playerId,
             Games = games,
-            Seasons = Math.Max(1, (int)Math.Round((double)games / GamesPerSeason)),
+            Seasons = c.Seasons ?? Math.Max(1, (int)Math.Round((double)games / GamesPerSeason)),   // H933 (run 570): the real number (Kawhi Leonard's 798 games are 14 seasons, not 11)
             Points = Of("pts", c.Points), Rebounds = Of("reb", c.Rebounds), Assists = Of("ast", c.Assists),
             Steals = Of("stl", c.Steals), Blocks = Of("blk", c.Blocks),
         };
@@ -132,7 +132,7 @@ public static class RealCareers
         var root = doc.RootElement;
         int? N(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetInt32() : null;
         var players = root.GetProperty("players").EnumerateObject().ToDictionary(p => p.Name,
-            p => new Line(N(p.Value, "g"), N(p.Value, "pts"), N(p.Value, "reb"), N(p.Value, "ast"), N(p.Value, "stl"), N(p.Value, "blk")));
+            p => new Line(N(p.Value, "g"), N(p.Value, "pts"), N(p.Value, "reb"), N(p.Value, "ast"), N(p.Value, "stl"), N(p.Value, "blk"), N(p.Value, "s")));
         var cutoff = root.GetProperty("cutoff").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
         var ladder = root.GetProperty("scoringLadder").EnumerateArray()
             .Select(e => (e.GetProperty("name").GetString()!, e.GetProperty("pts").GetInt32())).OrderByDescending(x => x.Item2).ToList();

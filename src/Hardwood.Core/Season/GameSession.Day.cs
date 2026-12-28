@@ -44,6 +44,8 @@ public sealed partial class GameSession
     public Series? LiveSeries => _liveSeries;
     /// <summary>The live game's competition when it is a world fixture (abroad, or a continental cup), else null.</summary>
     public Hardwood.Core.World.CompetitionProfile? LiveCompetition => _liveWorld?.comp.Profile;
+    /// <summary>H934 (run 570): the host city when tonight's live game is a EuroLeague Final Four game, or null.</summary>
+    public Hardwood.Core.World.FinalFourHost.Host? LiveFinalFour => _liveWorld is { } w ? Hardwood.Core.World.FinalFourHost.Of(w.comp, w.fixture) : null;
     private ScheduledGame? _liveScheduled;
 
     /// <summary>Run 353: what a game day opens with: in college, a Monday's new poll (K35). Continue calls it before the Pre-game

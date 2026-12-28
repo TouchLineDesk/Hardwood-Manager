@@ -16,6 +16,8 @@ public sealed partial class GameSession
     public sealed record SeriesAtTip(string Round, int HomeWins, int AwayWins, int Need, bool Title, PromotionPrize? Promotion = null)
     {
         public int Game => HomeWins + AwayWins + 1;
+        /// <summary>H931 (run 570): the series for third place: it has a winner, but no champion.</summary>
+        public bool ForThird => Round == Postseason.ThirdFinal;
     }
 
     /// <summary>K82: tonight's live series game (the top league's playoffs, or a league or continental series abroad), as it
@@ -34,7 +36,7 @@ public sealed partial class GameSession
             bool highHome = ss.HighId == home.Id;
             int last = w.comp.Season.Series.Count == 0 ? 0 : w.comp.Season.Series.Max(s => s.RoundIndex);
             return new SeriesAtTip(ss.Round, highHome ? ss.HighWins : ss.LowWins, highHome ? ss.LowWins : ss.HighWins, ss.WinsNeeded,
-                ss.RoundIndex >= last && ss.Round.Contains("Final", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Semi", StringComparison.OrdinalIgnoreCase)
+                ss.RoundIndex >= last && !Postseason.IsThirdPlace(ss.Round) && ss.Round.Contains("Final", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Semi", StringComparison.OrdinalIgnoreCase)
                     && !ss.Round.Contains("Quarter", StringComparison.OrdinalIgnoreCase) && !ss.Round.Contains("Conference", StringComparison.OrdinalIgnoreCase),
                 UsaPyramid.IsPromotion(ss.Round) ? new PromotionPrize($"the {Hardwood.Core.Names.Brand.Top}", Tier2Name, highHome) : null);   // K98 (run 554)
         }
@@ -47,7 +49,7 @@ public sealed partial class GameSession
         : hw > aw ? $"{home} lead the series {hw}-{aw}" : $"{away} lead the series {aw}-{hw}";
 
     /// <summary>"the title", "a place in the NBA" (a promotion playoff), or "the series".</summary>
-    private static string Prize(SeriesAtTip s) => s.Promotion is { } p ? $"a place in {p.Up}" : s.Title ? "the title" : "the series";
+    private static string Prize(SeriesAtTip s) => s.Promotion is { } p ? $"a place in {p.Up}" : s.Title ? "the title" : s.ForThird ? "third place" : "the series";
 
     /// <summary>K98 (run 554): what winning a promotion playoff does for a side: "go up to the NBA", or "stay in the NBA".</summary>
     private static string Fate(PromotionPrize p, bool home) => home == p.HomeFromBelow ? $"go up to {p.Up}" : $"stay in {p.Up}";
@@ -85,10 +87,10 @@ public sealed partial class GameSession
         bool homeAhead = homePts > awayPts;
         string lead = homeAhead ? home : away, trail = homeAhead ? away : home;
         int lw = (homeAhead ? s.HomeWins : s.AwayWins) + 1, tw = homeAhead ? s.AwayWins : s.HomeWins;
-        string what = lw >= s.Need ? (s.Promotion != null ? Prize(s) : s.Title ? "the title" : $"winning the series {lw}-{tw}")
+        string what = lw >= s.Need ? (s.Promotion != null ? Prize(s) : s.Title || s.ForThird ? Prize(s) : $"winning the series {lw}-{tw}")
             : lw == tw ? $"levelling the series {lw}-{tw}"
             : lw > tw ? $"a {lw}-{tw} series lead" : $"cutting it to {tw}-{lw}";
-        string tail = tw == s.Need - 1 && lw < s.Need ? $" {trail} are five minutes from {(s.Promotion != null ? Prize(s) : s.Title ? "the title" : "the next round")} the other way." : "";
+        string tail = tw == s.Need - 1 && lw < s.Need ? $" {trail} are five minutes from {(s.Promotion != null ? Prize(s) : s.Title || s.ForThird ? Prize(s) : "the next round")} the other way." : "";
         return $"Five minutes to play in Game {s.Game}, and {lead} are five minutes from {what}." + (lw >= s.Need ? $" {trail} need a run." : tail);
     }
 
@@ -104,7 +106,8 @@ public sealed partial class GameSession
                 ? ($"{w} win the promotion playoff {ww}-{lw} and go up to {p.Up}; {l} go down to {p.Down}", "are going up")
                 : ($"{w} win the promotion playoff {ww}-{lw} and stay in {p.Up}; {l} stay in {p.Down}", "stay up");
         if (ww >= s.Need)
-            return s.Title ? ($"{w} win the {s.Round} {ww}-{lw}; {Possessive(l)} season is over", "are champions")
+            return s.ForThird ? ($"{w} win the {s.Round.ToLowerInvariant()} {ww}-{lw} and finish third; {Possessive(l)} season is over", null)
+                : s.Title ? ($"{w} win the {s.Round} {ww}-{lw}; {Possessive(l)} season is over", "are champions")
                 : ($"{w} win the series {ww}-{lw}; {Possessive(l)} season is over", null);
         if (hw == aw) return ($"The series is tied {hw}-{aw}, first to {s.Need}", null);
         string leader = hw > aw ? home : away;

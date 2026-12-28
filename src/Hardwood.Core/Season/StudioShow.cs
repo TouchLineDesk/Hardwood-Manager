@@ -189,6 +189,9 @@ public sealed partial class GameSession
             name = "HSN NBA Cup";
             line = cupTie.Neutral ? $"NBA Cup {cupTie.Round.ToLowerInvariant()} · {NbaCup.Venue}" : $"NBA Cup {cupTie.Round.ToLowerInvariant()}";
         }
+        // H934 (run 570): a EuroLeague Final Four game isn't called from the better seed's arena.
+        string finalFour = !InCollege && mine.FirstOrDefault(g => g.Date == date && g.Opponent == them && g.Venue.Length > 0) is { } ff ? ff.Venue : "";
+        if (finalFour != "") { neutralFloor = true; line = $"{mine.First(g => g.Date == date && g.Venue == finalFour).Competition} Final Four · {finalFour}"; }
         // K48 (run 250): a cup group night is named on the show, leads with the group and says what's at stake.
         var cupNight = cupTie == null && series == null ? CupGroupNight(home, away, date) : null;
         if (cupNight != null)
@@ -229,7 +232,7 @@ public sealed partial class GameSession
         // Run 359: Vern Haskell also joins for the national holidays, as drawn.
         if (set is StudioSet.Playoffs or StudioSet.Finals or StudioSet.ThirdPlace or StudioSet.Christmas or StudioSet.Thanksgiving or StudioSet.NewYear or StudioSet.MlkDay) panel.Add(StudioShow.Coach);
         else panel.Add(MonthGuest(date)); // run 234 (2c): the month's guest takes the chair on every other night
-        string venue = cupTie is { Neutral: true } ? "" : RealWorld.RealWorldData.IsReal(League) ? (League.Teams.Contains(home) ? RealWorld.RealWorldData.Teams.FirstOrDefault(r => r.Abbr == home.Abbreviation)?.Arena : null) ?? // run 353: a college program or a club abroad can share an NBA club's code
+        string venue = finalFour != "" ? finalFour : cupTie is { Neutral: true } ? "" : RealWorld.RealWorldData.IsReal(League) ? (League.Teams.Contains(home) ? RealWorld.RealWorldData.Teams.FirstOrDefault(r => r.Abbr == home.Abbreviation)?.Arena : null) ?? // run 353: a college program or a club abroad can share an NBA club's code
                          Hardwood.Core.World.RealClubs.ArenaOf(home) ?? "" : "";
         // H468 (run 384): a college home game is at the program's arena, not at "UCLA" (a program's city is its school).
         if (venue == "" && InCollege && !neutralFloor && cupTie is not { Neutral: true }) venue = Hardwood.Core.College.CollegeWorld.ArenaInWords(home) ?? "";

@@ -94,19 +94,19 @@ public class CareerTiesStoriesTests
         Assert.Null(s.PlayedForYou(local)); // a pro coach with no college book: no label
     }
 
-    /// <summary>A real college career (seed 9, George Mason) through its first season and graduation: every homecoming told
+    /// <summary>A real college career (seed 77, Appalachian State; run 570: George Mason's only homecoming on seed 9 was a night without a point) through its first season and graduation: every homecoming told
     /// is true (a player of yours, as a visitor, in his home state, which isn't your program's), and once the seniors have
     /// left they read "Played for you" while the players still on your roster don't. Seeded results don't move (stories only).</summary>
     [Fact]
     public void A_college_season_tells_true_homecomings_and_its_graduates_played_for_you()
     {
-        var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(9, 2026, GameSession.DefaultFullSim);
-        var me = world.College!.Programs.First(t => t.FullName.StartsWith("George Mason"));
+        var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(77, 2026, GameSession.DefaultFullSim);
+        var me = world.College!.Programs.First(t => t.FullName.StartsWith("Appalachian State"));
         var dir = Path.Combine(Path.GetTempPath(), $"hw-ties2-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
         try
         {
-            var s = GameSession.NewGame(9, me.Id, Path.Combine(dir, "career.hwsave"));
+            var s = GameSession.NewGame(77, me.Id, Path.Combine(dir, "career.hwsave"));
             s.Job.Current!.TargetWins = 0;
             var cw = s.World.College!;
             var seniors = s.HumanTeam.Roster.Where(p => cw.ClassYearOf(p, s.Today)?.Final == true).ToList();
@@ -126,7 +126,7 @@ public class CareerTiesStoriesTests
                     Assert.Single(cw.Stories.Told, t => t.PlayerId == h.PlayerId && t.Key == "homecoming");
                     var g = s.MyGames().Single(x => x.Date == h.Date && x.Played && !x.Home && !x.Neutral);
                     var line = g.Result!.Away.Lines.Concat(g.Result.Home.Lines).Single(l => l.Player.Id == h.PlayerId);
-                    Assert.True(line.Seconds > 0);
+                    Assert.True(line.Points >= GameSession.CollegeHomecomingMinPoints && line.Minutes >= GameSession.CollegeHomecomingMinMinutes);
                     var r = s.RootsOf(line.Player);
                     Assert.True(GameSession.IsHome(r, s.PlaceOf(g.Opponent)));
                     Assert.False(GameSession.IsHome(r, own));

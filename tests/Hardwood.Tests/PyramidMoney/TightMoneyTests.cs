@@ -112,14 +112,14 @@ public class TightMoneyTests
         mm.Balance = was;
     }
 
-    /// <summary>Review (PR #566): a real promotion out of tier 3 (seed 31's top two, as H414's test finds one): the moves happen
+    /// <summary>Review (PR #566): a real promotion out of tier 3 (the first of seed 31's best clubs to go up): the moves happen
     /// at the end of free agency, so the message's "before" money is captured there, and the jump to the G League shows.</summary>
     [Fact]
     public void A_real_promotion_names_the_money_jump()
     {
         var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31);
         GameSession? up = null;
-        foreach (var club in world[UsaPyramid.Tier3].Clubs.OrderByDescending(t => QuickSim.Strength(t)).Take(2))
+        foreach (var club in world[UsaPyramid.Tier3].Clubs.OrderByDescending(t => QuickSim.Strength(t)).Take(8))   // run 570: any club that goes up will do, not one of two favourites
         {
             var s = GameSession.NewGame(31, club.Id, null);
             int guard = 0;
