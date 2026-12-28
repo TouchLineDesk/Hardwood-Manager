@@ -16,7 +16,7 @@ namespace Hardwood.Desktop.ViewModels;
 public sealed record TeamTile(string Label, string Value, string Note, IBrush Fg, string Tip = "");
 
 /// <summary>Run 362: a man in THE CORE (most minutes). The ability numbers are tier-coloured by <see cref="AbilityBadge"/>.</summary>
-public sealed record CoreCard(Player Player, string Initials, string Sub, string Line, string Ca, string Pa)
+public sealed record CoreCard(Player Player, Team Team, string Sub, string Line, string Ca, string Pa)
 {
     public IBrush Edge => new Avalonia.Media.Immutable.ImmutableSolidColorBrush(AbilityBadge.CaColor(Ca));
 }
@@ -200,7 +200,7 @@ public sealed partial class TeamViewModel
         {
             stats.TryGetValue(p.Id, out var st);
             double k = knowledge(p);
-            return new CoreCard(p, Initials(p.Name), $"{p.PrimaryPosition} · {p.Age(today)} · {p.Nationality}",
+            return new CoreCard(p, t, $"{p.PrimaryPosition} · {p.Age(today)} · {p.Nationality}",
                 st is { G: > 0 } ? $"{st.Ppg:F1} ppg · {st.Rpg:F1} rpg · {st.Apg:F1} apg" : $"{(p.Contract is { } c ? Budgets.Money(c.Salary) : prospect ? s.World.College!.ClassYearOf(p, today)?.Long ?? "" : "no deal")}",
                 Scouting.Ability(p, k).ToString(), PotentialOf(s, p, k, prospect));
         }).ToList();
@@ -225,7 +225,6 @@ public sealed partial class TeamViewModel
         BuildClubIdentity(t);
     }
 
-    private static string Initials(string name) => string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w => w[0]));
     /// <summary>A college player's potential is exact (run 289); a pro's is what your scouts believe.</summary>
     private static string PotentialOf(GameSession s, Player p, double k, bool prospect)
         => (prospect ? s.CollegePotentialOf(p)?.ToString() : null) ?? Scouting.Potential(p, k).ToString();

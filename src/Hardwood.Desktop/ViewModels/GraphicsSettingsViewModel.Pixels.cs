@@ -8,6 +8,7 @@ public sealed partial class GraphicsSettingsViewModel
     public bool PixelCards => AppSettings.Current.PixelCards;
     public bool FaceCards => !PixelCards;
     public string CardsNote => PixelCards ? "Drawn by the game, the same men as in the pixel match. A photo or face on this PC sets a player's skin tone; without one, a real player's is a guess."
+        : !Core.Portraits.FaceLibrary.LooksLikePack(FaceFolder) ? "No face pack was found, so whoever has no face yet stays a pixel player. Choose the pack's folder below to see real faces."
         : "Faces from your face pack, and photos from your graphics folders.";
 
     [RelayCommand]

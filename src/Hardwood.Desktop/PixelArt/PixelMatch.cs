@@ -202,10 +202,11 @@ public sealed partial class PixelMatch
         if (i != f.Holder && i < 5 == f.HomeOffense && m.Watches && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
         // A shooter looks at the rim; a man throwing it, at the man he throws it to.
         if (shoots) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = beat!.Value.Act == Act.Shoot ? rim : ((rim.X < 0 ? -1 : 1) * (beat.Value is { Act: Act.Dunk, Style: DunkStyle.Reverse } r && t > r.At - 0.24 ? -1 : 1), 0); }   // (a reverse: his back to the rim)
-        else if (beat is { Act: Act.Pass, With: >= 0 } p) (wx, wy) = Towards(at, f.Players[p.With]);
-        else if (beat is { Act: Act.Catch or Act.Reach or Act.Rebound } && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
+        else if (beat is { Act: Act.Post }) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = (-rim.X, -rim.Y); }   // his back to the rim
+        else if (beat is { Act: Act.Pass or Act.Inbound, With: >= 0 } p) (wx, wy) = Towards(at, f.Players[p.With]);
+        else if (beat is { Act: Act.Catch or Act.Reach or Act.Rebound or Act.Call or Act.Scoop } && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
         // (The man with the ball never turns his back on it: he backs up with it instead.)
-        if (ball is { } b0 && !shoots && Math.Abs(b0.X) > 3 && wx * b0.X < 0) (wx, wy) = (Math.Sign(b0.X), 0);
+        if (ball is { } b0 && !shoots && beat is not { Act: Act.Post } && Math.Abs(b0.X) > 3 && wx * b0.X < 0) (wx, wy) = (Math.Sign(b0.X), 0);
         int was = SideOf(m.Fx, m.Fy), now = Turned(was, wx, wy); bool first = !m.Known; (m.Known, m.Left) = (true, null);
         if (first || beat is { Act: Act.Dunk or Act.Layup }) { m.Turned = Clock; (m.Fx, m.Fy) = (wx, wy); }
         // (He turns when a new side has been the right one for a moment; the half-way side of a man turning about goes by quicker.)
@@ -224,7 +225,7 @@ public sealed partial class PixelMatch
         if (beat is { } b && !(b.Act is Act.Cheer or Act.Screen && speed > 6) && !(b.Act == Act.Cheer && i == f.Holder) && !(b.Act == Act.Catch && i == f.Holder))
         {
             (act, when, air) = (b.Act, b.Act is Act.Shoot or Act.Dunk or Act.Layup ? PixelMan.Release + t - b.At : t - b.At, PixelBeats.Air(b, t));
-            if (act is Act.Catch or Act.Reach) { double x = (f.Ball.X - at.X) * PixelArena.FootX, y = (f.Ball.Y - at.Y) * PixelArena.FootY; hands = (x, y); }
+            if (act is Act.Catch or Act.Reach or Act.Scoop && ball == null) { double x = (f.Ball.X - at.X) * PixelArena.FootX, y = (f.Ball.Y - at.Y) * PixelArena.FootY; hands = (x, act == Act.Scoop ? y - Lift(f.BallZ, m.Art.WaistAt, m.Art.ReachAt + 2) : y); }
             else if (act == Act.Dunk) hands = AtTheRim(f, i, b, ball, air);
         }
         else if (i == f.Holder) { act = _beats?.Dribbles(i, t) == true ? Act.Dribble : Act.Hold; when = (f.Ball.Y - at.Y) * PixelArena.FootY; }
@@ -248,8 +249,12 @@ public sealed partial class PixelMatch
             (vx, vy) = s.VelocityOf(i, t);
             var (a, z) = (s.VelocityOf(i, Math.Max(0, t - 0.08)), s.VelocityOf(i, Math.Min(s.Length, t + 0.08))); (px, py) = ((z.X - a.X) / 0.16, (z.Y - a.Y) / 0.16);
         }
-        m.Gait.Step(PixelArena.Sx(at.X), PixelArena.Sy(at.Y), vx, vy, px, py, m.Fx, m.Fy, PixelMan.StandWide(act), act is Act.Guard or Act.Seal, air > 0, dt);
-        return new Pose(act, when, air, 0, Math.Clamp(speed / 11, 0, 1), m.Fx, m.Fy, hands, m.Gait, Eyes: (m.Ex, m.Ey));
+        m.Gait.Step(PixelArena.Sx(at.X), PixelArena.Sy(at.Y), vx, vy, px, py, m.Fx, m.Fy, PixelMan.StandWide(act), act is Act.Guard or Act.Seal or Act.Post or Act.Call, air > 0, dt);
+        return new Pose(act, when, air, 0, Math.Clamp(speed / 11, 0, 1), m.Fx, m.Fy, hands, m.Gait, Eyes: (m.Ex, m.Ey))
+        {
+            Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
+            Points = act is Act.Idle or Act.Guard && _beats?.PointsAt(i, t) is >= 0 and var him ? Towards(at, f.Players[him]) : null,
+        };
     }
 
     private static double Nearest(ChoreoFrame f, int i) { double near = 99; for (int k = 0; k < 5; k++) near = Math.Min(near, f.Players[i < 5 ? 5 + k : k].DistanceTo(f.Players[i])); return near; }
@@ -270,7 +275,7 @@ public sealed partial class PixelMatch
                 bool first = va.X * va.X + va.Y * va.Y < vb.X * vb.X + vb.Y * vb.Y; var hit = men[first ? i : j];
                 if (Clock - hit.Bumped > 0.6) (hit.Bumped, hit.Hit) = (Clock, first ? -Math.Sign(nx) : Math.Sign(nx));
             }
-            else if (closing > -2 && Math.Abs(nx) > 0.3 && (poses[i].Act is Act.Seal or Act.Screen || poses[j].Act is Act.Seal or Act.Screen || i == f.Holder && poses[i].Act == Act.Dribble || j == f.Holder && poses[j].Act == Act.Dribble))
+            else if (closing > -2 && Math.Abs(nx) > 0.3 && (poses[i].Act is Act.Seal or Act.Screen || poses[j].Act is Act.Seal or Act.Screen || i == f.Holder && poses[i].Act is Act.Dribble or Act.Post || j == f.Holder && poses[j].Act is Act.Dribble or Act.Post))
                 (rock[i], rock[j]) = (1.2 * Math.Sign(nx), -1.2 * Math.Sign(nx));
         }
         for (int i = 0; i < 10; i++)
@@ -297,6 +302,13 @@ public sealed partial class PixelMatch
         {
             var m = men[f.Holder]; var at = f.Players[f.Holder]; double fx = PixelArena.Sx(at.X), fy = PixelArena.Sy(at.Y);
             double air = _beats?.Of(f.Holder, t) is { } b ? PixelBeats.Air(b, t) : 0, h = Lift(f.BallZ, m.Art.WaistAt, m.Art.ReachAt + 2) + air;
+            // Visual run V11: over his head for a throw-in; on the far side of him from the man he is backing in.
+            if (_beats?.Of(f.Holder, t) is { Act: Act.Inbound } inb) { double over = PixelMoves.Over(inb, t); h += (m.Art.ReachAt + 1 - h) * over; if (PixelMan.IsSide(m.Fx, m.Fy)) x += Math.Sign(m.Fx) * 7 * over; }   // (a little in front of him, so his arms show)
+            else if (_beats?.Of(f.Holder, t) is { Act: Act.Post } post)
+            {
+                double rx = (f.Holder < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft) - at.X, ry = 25 - at.Y, far = Math.Max(0.5, Math.Sqrt(rx * rx + ry * ry)), way = ((f.Ball.X - at.X) * rx + (f.Ball.Y - at.Y) * ry) / far;
+                if (way > 0) { double k = 2 * way * PixelMoves.Shield(post, t) / far; x -= rx * k * PixelArena.FootX; y -= ry * k * PixelArena.FootY; }
+            }
             if (_beats?.Of(f.Holder, t) is { Act: Act.Dunk } up) { var (sx, sy) = PixelDunk.Swing(up.Style, (t - up.From) / (up.At - up.From)); x += sx * (f.Holder < 5 ? 1 : -1); h += sy; }
             poses[f.Holder] = Strike(f, f.Holder, m, _dt, (x - fx, y - fy - h + air));
             return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 && y < fy + 1.5 ? -1 : 1);   // (his back to us: the ball is in front of him, so behind him in the picture)
@@ -315,7 +327,9 @@ public sealed partial class PixelMatch
                     double high = from + (PixelArena.Rim + 3 - from) * u + Math.Sin(Math.PI * u) * (dunk ? 5 : s.Arc * 6.5); if (dunk) _slam = (s.Holder, x, y, high);
                     return ((x, y), high, 1);
                 }
-        return ((x, y), Lift(f.BallZ, 13, PixelArena.Rim + 3), 1);
+        double high0 = Lift(f.BallZ, 13, PixelArena.Rim + 3);
+        if (_beats?.ThrowIn is { } thrown && t > thrown.At && t < thrown.End) { double over = PixelMoves.Over(thrown, t); var by = men[thrown.Slot]; high0 += Math.Max(0, by.Art.ReachAt + 1 - high0) * over; if (PixelMan.IsSide(by.Fx, by.Fy)) x += Math.Sign(by.Fx) * 7 * over; }
+        return ((x, y), high0, 1);
     }
 
     private static readonly uint Orange = Hex("#E8752A"), OrangeD = Hex("#A84A18"), OrangeL = Hex("#FFB25E");
@@ -423,15 +437,22 @@ public sealed partial class PixelMatch
 
     /// <summary>How many "+2"s the last frame drew (tests read it).</summary>
     public int Popped { get; private set; }
+    /// <summary>Where the last frame's words over the play are (tests read them).</summary>
+    public List<(int X, int Y, int W, int H)> PopAt { get; } = new();
+    private (string Key, int Up) _lifted = ("", 0);
     private void Pops(PixelCanvas c, ChoreoFrame f)
     {
-        void Word(string s, double x, double y, uint col, int k)
+        void Word(string key, string s, double x, double y, uint col, int k)
         {
-            int X = R(x) - PixelFont.Width(s, true, k) / 2, Y = R(y);
+            int w = PixelFont.Width(s, true, k), h = PixelFont.Height(true, k), X = R(x) - w / 2, Y = R(y);
+            // Visual run V11 (H946): over the names, not on them: it goes up as far as it must, and doesn't come down again.
+            if (_lifted.Key != key) _lifted = (key, 0); int lift = _lifted.Up;
+            for (bool on = true; on && lift < 60;) { on = false; foreach (var n in Marks.Names) if (X - 2 < n.X + n.W && n.X < X + w + 2 && Y - lift - 2 < n.Y + n.H && n.Y < Y - lift + h + 3) { lift = Y - (n.Y - h - 4); on = true; } }
+            _lifted = (key, lift); Y -= lift; PopAt.Add((X, Y, w, h));
             for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 2; dy++) PixelFont.Draw(c, s, X + dx, Y + dy, PixelHead.Ink, true, k);
             PixelFont.Draw(c, s, X, Y, col, true, k);
         }
-        if (f.Script is not { } sc) return;
+        PopAt.Clear(); if (f.Script is not { } sc) return;
         // (One at a time: the next basket's takes the last one's place.)
         var last = double.MinValue; foreach (var (t, e) in sc.Moments) if (e.Made && t <= f.Time && e.Kind is PlayKind.Shot or PlayKind.FreeThrow) last = Math.Max(last, t);
         Popped = 0;
@@ -440,8 +461,8 @@ public sealed partial class PixelMatch
             if (t < last) continue;
             double age = (f.Time - t) / Math.Max(1, Pace); if (!e.Made || age is < 0 or > 1.1) continue;
             int pts = e.Kind == PlayKind.FreeThrow ? 1 : e.Kind != PlayKind.Shot ? 0 : e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree ? 3 : 2; if (pts == 0) continue; Popped++;
-            Word("+" + pts, PixelArena.Sx(e.Home ? 88.75 : 5.25) + (e.Home ? -16 : 16), PixelArena.Sy(25) - PixelArena.Rim - 30 - age * 12, Hex("#FFD35C"), 2);
+            Word($"{sc.Input.Index}|{t:0.00}", "+" + pts, PixelArena.Sx(e.Home ? 88.75 : 5.25) + (e.Home ? -16 : 16), PixelArena.Sy(25) - PixelArena.Rim - 30 - age * 12, Hex("#FFD35C"), 2);
         }
-        if ((Marks.Show & Controls.CourtMarks.Flashes) != 0 && f.Stop is { } stop && f.StopAge < 1) Word(stop.Kind == FlashKind.Block ? "BLOCK" : "STEAL", PixelArena.Sx(f.StopAt.X), PixelArena.Sy(f.StopAt.Y) - 52 - f.StopAge * 8, PixelHead.White, 1);
+        if ((Marks.Show & Controls.CourtMarks.Flashes) != 0 && f.Stop is { } stop && f.StopAge < 1) Word($"{sc.Input.Index}|{stop.T:0.00}|{stop.Kind}", stop.Kind == FlashKind.Block ? "BLOCK" : "STEAL", PixelArena.Sx(f.StopAt.X), PixelArena.Sy(f.StopAt.Y) - 52 - f.StopAge * 8, PixelHead.White, 1);
     }
 }

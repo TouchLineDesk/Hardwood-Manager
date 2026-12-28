@@ -21,7 +21,11 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>Visual run V6: the speed of play, for the crowd's own clock. (Key moments changes it from one trip to the next, so it is read with each frame.)</summary>
     public double PixelPace { get; private set; } = 1;
-    partial void OnMatchFrameChanged(Hardwood.Core.Presentation.ChoreoFrame? value) { if (_live.Complete && !_peopleAtEnd) { _peopleAtEnd = true; if (PixelView) ReadPeople(); } if (PixelPace == Rate) return; PixelPace = Rate; OnPropertyChanged(nameof(PixelPace)); }
+    partial void OnMatchFrameChanged(Hardwood.Core.Presentation.ChoreoFrame? value) { NoteFive(value); if (_live.Complete && !_peopleAtEnd) { _peopleAtEnd = true; if (PixelView) ReadPeople(); } if (PixelPace == Rate) return; PixelPace = Rate; OnPropertyChanged(nameof(PixelPace)); }
+
+    /// <summary>Visual run V11: who was on the floor in which trip, kept in either view, so the bench is right when the pixel one is opened in the middle of a game.</summary>
+    private readonly Dictionary<Hardwood.Core.Model.Player, int> _lastOn = new(); private int _notedTrip = -1;
+    private void NoteFive(Hardwood.Core.Presentation.ChoreoFrame? f) { if (f?.Script is not { Input: { Events.Count: > 0 } input } || input.Index == _notedTrip) return; _notedTrip = input.Index; foreach (var p in f.Who) _lastOn[p] = input.Index; }
 
     private Hardwood.Core.Presentation.CourtPeople? _pixelPeople; private bool _peopleAtEnd;
     /// <summary>Visual run V7: who is captain, who is hot, who has been on and (once the game is over) who was hurt. Read as each trip begins, before the engine plays it, so it is never ahead of the picture.</summary>
@@ -30,7 +34,7 @@ public sealed partial class LiveGameViewModel
     private void ReadPeople()
     {
         var r = _live.Result; var was = _pixelPeople;
-        _pixelPeople = Hardwood.Core.Presentation.CourtPeople.Read(HomeTeam, AwayTeam, r.Plays.Take(_playsShown).ToList(), r.Home.Lines.Concat(r.Away.Lines), r.Injuries, Session.Today, _live.Complete && r.Plays.Count > 0 ? r.Plays[^1] : null);
+        _pixelPeople = Hardwood.Core.Presentation.CourtPeople.Read(HomeTeam, AwayTeam, r.Plays.Take(_playsShown).ToList(), r.Home.Lines.Concat(r.Away.Lines), r.Injuries, Session.Today, _live.Complete && r.Plays.Count > 0 ? r.Plays[^1] : null) with { LastOn = new Dictionary<Hardwood.Core.Model.Player, int>(_lastOn) };
         if (_peopleAtEnd && was != null) _pixelPeople = was with { Hurt = _pixelPeople.Hurt, End = _pixelPeople.End };   // (the box is a trip ahead by then)
         OnPropertyChanged(nameof(PixelPeople));
     }
