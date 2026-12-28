@@ -67,7 +67,9 @@ public static class CourtSoundProbe
             // The ball is live while it's held, passed, shot or loose, but not on a free-throw trip.
             // A period's end (the buzzer) ends live ball for the rest of the trip.
             double over = c.Moments.Where(m => m.E.Kind == PlayKind.PeriodEnd).Select(m => m.T).DefaultIfEmpty(double.MaxValue).First();
-            foreach (var b in c.Ball.Where(b => !b.FreeThrow && b.T1 > b.T0 && b.T0 < over)) liveSpans.Add((clock + b.T0, clock + Math.Min(b.T1, over)));
+            // Run 566: nor on the walk to the line before it.
+            bool ToTheLine(BallSegment b) => c.Actions.Any(x => x.Tag == "line-up" && b.T0 >= x.T - 0.01 && b.T0 < c.Ball.First(q => q.FreeThrow && q.T0 > x.T).T0);
+            foreach (var b in c.Ball.Where(b => !b.FreeThrow && !ToTheLine(b) && b.T1 > b.T0 && b.T0 < over)) liveSpans.Add((clock + b.T0, clock + Math.Min(b.T1, over)));
             if (Debug != null)
             {
                 var ts = cues.Select(q => q.T).Append(0).Append(c.Length).OrderBy(x => x).ToList();
