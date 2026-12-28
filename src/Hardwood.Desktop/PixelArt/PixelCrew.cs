@@ -168,12 +168,19 @@ public sealed class PixelSign
 }
 
 /// <summary>Visual run V2: a flag on a pole, waving gently, harder when its side is up.</summary>
-public sealed record PixelFlag(int X, int Y, uint Colour, uint Trim, bool Home, string Code)
+public sealed class PixelFlag
 {
+    private const int W = 26, H = 15;
+    private static readonly uint Pole = Hex("#C9B48A"); private readonly PixelCanvas _face = new(W, H), _fold = new(W, H);
+    public int X { get; } public int Y { get; } public bool Home { get; }
+    public PixelFlag(int x, int y, uint colour, uint trim, bool home, string code)
+    {
+        (X, Y, Home) = (x, y, home); _face.Rect(0, 0, W, H, colour); _face.Rect(0, 0, W, 3, trim); _face.Rect(0, H - 3, W, 3, trim); PixelFont.Draw(_face, code, (W - PixelFont.Width(code)) / 2, 5, Luma(colour) > 0.55 ? PixelHead.Ink : PixelHead.White);
+        for (int i = 0; i < _face.Px.Length; i++) _fold.Px[i] = Shade(_face.Px[i], 0.86);
+    }
     public void Draw(PixelCanvas to, double joy, double clock)
     {
-        const int w = 26, h = 15; double go = 2.2 + (joy > 0.2 ? 3 : 0); to.Rect(X, Y - 34, 1, 34, Hex("#C9B48A"));
-        int tw = PixelFont.Width(Code), tx = (w - tw) / 2; var face = new PixelCanvas(w, h); face.Rect(0, 0, w, h, Colour); face.Rect(0, 0, w, 3, Trim); face.Rect(0, h - 3, w, 3, Trim); PixelFont.Draw(face, Code, tx, 5, Luma(Colour) > 0.55 ? PixelHead.Ink : PixelHead.White);
-        for (int i = 0; i < w; i++) { int dy = R(Math.Sin(clock * go + i * 0.32) * i / 11.0); bool fold = Math.Cos(clock * go + i * 0.32) > 0.4; for (int j = -1; j <= h; j++) to.Set(X + 1 + i, Y - 34 + j + dy, j < 0 || j == h || i == w - 1 ? PixelHead.Ink : fold ? Shade(face.Get(i, j), 0.86) : face.Get(i, j)); }
+        double go = 2.2 + (joy > 0.2 ? 3 : 0); to.Rect(X, Y - 34, 1, 34, Pole);
+        for (int i = 0; i < W; i++) { int dy = R(Math.Sin(clock * go + i * 0.32) * i / 11.0); var from = Math.Cos(clock * go + i * 0.32) > 0.4 ? _fold : _face; for (int j = -1; j <= H; j++) to.Set(X + 1 + i, Y - 34 + j + dy, j < 0 || j == H || i == W - 1 ? PixelHead.Ink : from.Get(i, j)); }
     }
 }

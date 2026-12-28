@@ -198,7 +198,7 @@ public sealed class PixelArena
         SeatCount = seats.Count;
         var theirs = new HashSet<int>();
         if (split) for (int i = 0; i < seats.Count; i++) { if (seats[i].X < W / 2) theirs.Add(i); }
-        else if (night != null) foreach (int i in Enumerable.Range(0, seats.Count).Where(i => seats[i].From == Seat.Facing && seats[i].X < FarAisles[1]).OrderBy(i => seats[i].Row * 52 + Math.Abs(seats[i].X - 246) + (seats[i].X < FarAisles[0] ? 90 : 0)).ThenBy(i => i).Take(R(night.AwayShare * seats.Count))) theirs.Add(i);
+        else if (night != null) foreach (int i in Enumerable.Range(0, seats.Count).Where(i => seats[i].From == Seat.Facing && seats[i].X < W / 2).OrderBy(i => seats[i].Row * 52 + Math.Abs(seats[i].X - 246) + (seats[i].X < FarAisles[0] ? 90 : seats[i].X > FarAisles[1] ? 1000 : 0)).ThenBy(i => i).Take(R(night.AwayShare * seats.Count))) theirs.Add(i);
         else if (h.AwayFans != null) for (int i = 0; i < seats.Count; i++) if (seats[i] is { From: Seat.Facing, Row: < 4, X: > 164 and < 328 }) theirs.Add(i);
         AwaySeats = theirs.Count;
         for (int i = 0; i < seats.Count; i++)

@@ -167,9 +167,12 @@ public class VisualRun2Tests
             if (s.MyGames().FirstOrDefault(g => g.Date == s.Today && !g.Played && g.Home) is not { } g) continue;
             var (home, away) = (s.HumanTeam, g.Opponent); var cg = s.InCollege ? s.World.College!.GameOn(home.Id, s.Today) : null;
             var n = ArenaNight.For(s, home, away, cg, LiveGameViewModel.DressFor(s, home, away, cg)); nights++;
-            var past = s.InCollege ? s.World.College!.GamesOf(away.Id).Where(x => x.Played && x.Date < s.Today).OrderBy(x => x.Date).Select(x => x.WinnerId == away.Id).ToList()
-                : s.Schedule.Where(x => (x.Home == away || x.Away == away) && x.Date < s.Today && s.Results.ContainsKey(x.Index)).OrderBy(x => x.Date).Select(x => s.Results[x.Index] is var r && (r.Home.Team == away) == r.Home.Points > r.Away.Points).ToList();
-            int lost = 0; for (int i = past.Count - 1; i >= 0 && !past[i]; i--) lost++;
+            // Every game of theirs so far, the two cups' knockouts too; the record on a sign is the league's alone.
+            var past = s.InCollege ? s.World.College!.GamesOf(away.Id).Where(x => x.Played && x.Date < s.Today).OrderBy(x => x.Date).Select(x => (x.Date, Won: x.WinnerId == away.Id, League: true)).ToList()
+                : s.Schedule.Where(x => (x.Home == away || x.Away == away) && x.Date < s.Today && s.Results.ContainsKey(x.Index)).Select(x => (x.Date, Won: s.Results[x.Index] is var r && (r.Home.Team == away) == r.Home.Points > r.Away.Points, League: true))
+                    .Concat(s.League.Cup.Current!.Ties.Where(x => x.Played && x.Date < s.Today && (x.HomeId == away.Id || x.AwayId == away.Id)).Select(x => (x.Date, Won: x.HomeId == away.Id == x.HomePoints > x.AwayPoints, League: false)))
+                    .Concat(s.NationalCupNow!.Ties.Where(x => x.Played && x.Date < s.Today && x.Has(away.Id)).Select(x => (x.Date, Won: x.HomeId == away.Id == x.HomePoints > x.AwayPoints, League: false))).OrderBy(x => x.Date).ToList();
+            int lost = 0; for (int i = past.Count - 1; i >= 0 && !past[i].Won; i--) lost++;
             var ours = s.MyGames().Where(x => x.Opponent == away && x.Played && x.Date < s.Today).OrderBy(x => x.Date).LastOrDefault();
             foreach (var sign in n.Signs.Concat(n.AwaySigns))
             {
@@ -177,7 +180,7 @@ public class VisualRun2Tests
                 if (lines[0].EndsWith("LOSSES")) { Assert.Equal($"{lost} LOSSES", lines[0]); runs++; }
                 if (lines[^1] == "REMEMBER?") { Assert.Equal($"{ours!.Us}-{ours.Them}", lines[0]); Assert.True(ours.Won); met++; }
                 if (lines[0] == "WE OWE") Assert.False(ours!.Won);
-                if (lines[^1] == "REALLY?") Assert.Equal($"{past.Count(w => w)}-{past.Count(w => !w)}", lines[0]);
+                if (lines[^1] == "REALLY?") Assert.Equal($"{past.Count(w => w.League && w.Won)}-{past.Count(w => w.League && !w.Won)}", lines[0]);
                 // Nobody on the other side is named.
                 Assert.DoesNotContain(away.Roster.Concat<object>(new object[0]).Cast<Player>(), p => p.LastName.Length > 3 && !home.Roster.Any(q => q.LastName == p.LastName) && !away.City.Contains(p.LastName, StringComparison.OrdinalIgnoreCase) && !away.Name.Contains(p.LastName, StringComparison.OrdinalIgnoreCase) && lines.Any(l => l.Split(' ').Contains(p.LastName.ToUpperInvariant())));
             }
@@ -208,8 +211,11 @@ public class VisualRun2Tests
         Assert.True(S(size: 20) < S(size: 90) && S() < S(rival: true) && S() < S(big: true) && S() < S(run: 6));
         Assert.Equal(S(miles: null), S());
         for (int size = 0; size <= 100; size += 20) { Assert.InRange(ArenaNight.Travel(size, 100 - size, null, false, false, true, 0, true).Share, 0.36, 0.46); Assert.InRange(S(size, 0, true, true, true, 9), 0.01, 0.18); }
-        var l = RealWorldData.NewWorld(2026, 2026).League.Teams; Team T(string a) => l.First(t => t.Abbreviation == a);
-        Assert.InRange(ArenaNight.Miles(T("BOS"), T("LAL"))!.Value, 2300, 2900); Assert.Equal(0, ArenaNight.Miles(T("DAL"), T("HOU")));
+        var s = GameSession.NewGame(2026, 5, null); Team T(string a) => s.League.Teams.First(t => t.Abbreviation == a); double? M(Team a, Team b) => ArenaNight.Miles(ArenaNight.StateOf(s, a), ArenaNight.StateOf(s, b));
+        Assert.InRange(M(T("BOS"), T("LAL"))!.Value, 2300, 2900); Assert.Equal(0, M(T("DAL"), T("HOU")));
+        // The NBA's Washington is the capital, the college the state; Athens is in Greece.
+        Assert.InRange(M(T("WAS"), T("PHI"))!.Value, 50, 260); Assert.Equal("WA", ArenaNight.StateOf(s, s.World.College!.Programs.First(p => p.City == "Washington")));
+        Assert.Null(ArenaNight.StateOf(s, s.World.Competitions.SelectMany(c => c.Clubs).First(t => t.FullName == "Panathinaikos")));
     }
 
     [Fact]
@@ -223,5 +229,31 @@ public class VisualRun2Tests
         Assert.Equal(MascotKind.Dog, college.First(x => x.p.City == "Gonzaga").Kind); Assert.Equal(MascotKind.Cat, college.First(x => x.p.City == "Kentucky").Kind); Assert.NotEqual(MascotKind.Tree, college.First(x => x.p.City == "Stanford").Kind);
         _out.WriteLine(string.Join(", ", league.Teams.Concat(college.Select(x => x.p)).Concat(world.Competitions.SelectMany(c => c.Clubs)).Distinct().GroupBy(Mascots.Of).OrderByDescending(g => g.Count()).Select(g => $"{g.Key} {g.Count()}")));
         Assert.True(college.GroupBy(x => x.Kind).Max(g => g.Count()) < college.Count / 5);
+    }
+
+    /// <summary>In the playoffs the runs, the last meeting and the board follow the series, not the season before it.</summary>
+    [Fact]
+    public void In_the_playoffs_the_signs_know_last_night()
+    {
+        var teams = RealWorldData.NewWorld(2026, 2026).League.Teams; var s = GameSession.NewGame(2026, teams.OrderByDescending(t => t.Roster.OrderByDescending(p => p.CurrentAbility).Take(8).Sum(p => p.CurrentAbility)).ThenBy(t => t.Id).First().Id, null);
+        int nights = 0, said = 0, days = 0;
+        while (nights < 6 && ++days < 290)
+        {
+            if (s.PlayoffSeries.FirstOrDefault(x => !x.Complete && x.Games.Count > 0 && (x.Higher == s.HumanTeam || x.Lower == s.HumanTeam)) is { } se)
+            {
+                var them = se.Higher == s.HumanTeam ? se.Lower : se.Higher; var last = se.Games.Where(r => r.Date < s.Today).OrderBy(r => r.Date).LastOrDefault();
+                if (last != null)
+                {
+                    var n = ArenaNight.For(s, s.HumanTeam, them, null, LiveGameViewModel.DressFor(s, s.HumanTeam, them, null)); nights++;
+                    var (us, they) = last.Home.Team == s.HumanTeam ? (last.Home.Points, last.Away.Points) : (last.Away.Points, last.Home.Points);
+                    Assert.Contains($"LAST: {s.HumanTeam.Abbreviation} {us}, {them.Abbreviation} {they}", n.Board);
+                    if (us > they) { Assert.Contains($"{us}-{they}|REMEMBER?", n.Signs); Assert.DoesNotContain("WE OWE|YOU ONE", n.Signs); } else Assert.Contains("WE OWE|YOU ONE", n.Signs);
+                    int lost = se.Games.Where(r => r.Date < s.Today).OrderByDescending(r => r.Date).TakeWhile(r => (r.Home.Team == them) != r.Home.Points > r.Away.Points).Count();
+                    foreach (var sign in n.Signs.Where(x => x.Contains("LOSSES"))) { said++; if (lost < se.Games.Count(r => r.Date < s.Today)) Assert.Equal($"{lost} LOSSES|IN A ROW", sign); }
+                }
+            }
+            s.AdvanceDay();
+        }
+        _out.WriteLine($"{nights} playoff nights, {said} losing-run signs"); Assert.True(nights >= 3);
     }
 }

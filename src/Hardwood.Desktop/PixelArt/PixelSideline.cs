@@ -17,7 +17,7 @@ public sealed class PixelSideline
     /// <summary>Seconds of play a set of the board's panels stays up.</summary>
     public const double BoardHold = 10;
 
-    private readonly PixelHouse _h; private readonly ArenaNight? _n; private readonly PixelMan[] _coach = new PixelMan[2], _camera = new PixelMan[2]; private readonly PixelMan _seller; private readonly List<PixelFan> _staff = new(), _desk = new(), _press = new();
+    private readonly PixelHouse _h; private readonly PixelMan[] _coach = new PixelMan[2], _camera = new PixelMan[2]; private readonly PixelMan _seller; private readonly List<PixelFan> _staff = new(), _desk = new(), _press = new();
     public List<PixelCheer> Cheer { get; } = new(); private readonly List<bool> _cheerHome = new();
     public List<PixelMascot> Mascots { get; } = new();
     public IReadOnlyList<PixelFan> Staff => _staff; public IReadOnlyList<PixelFan> Writers => _press; public IReadOnlyList<PixelFan> Commentators => _desk;
@@ -33,9 +33,12 @@ public sealed class PixelSideline
         return woman ? l with { Beard = BeardCut.None, Cut = id % 2 == 0 ? HairCut.Long : HairCut.Bun } : l;
     }
 
+    private static readonly uint Metal = Hex("#8389AE"), Steel = Hex("#5B6184"), Red = Hex("#FF5A48"), CoolerO = Hex("#E8752A"), CoolerD = Hex("#A84A18"), Navy = Hex("#1F2A44"), Case = Hex("#4B5170"), CaseL = Hex("#6E7596"), Glass = Hex("#9FD8FF"), Screen = Hex("#CDEBFF"), Typing = Hex("#5B7C9A"), Tray = Hex("#C9A06A"), Pop = Hex("#D8323E"), Corn = Hex("#FFE9A8"), BoardDark = Hex("#0D0B16"), Amber = Hex("#FFD35C"), BoardRim = Hex("#54597F");
+    private readonly PixelCanvas _board = new(PixelArena.CourtW, BoardDeep); private string _boardKey = ""; private readonly string[] _panels;
+
     public PixelSideline(PixelArena arena)
     {
-        var h = _h = arena.House; var n = _n = h.Night; int seed = h.Seed; uint black = Hex("#24202E");
+        var h = _h = arena.House; var n = h.Night; _panels = (n?.Board is { Count: > 0 } said ? said : new[] { h.Table }).Select(PixelFont.Plain).ToArray(); int seed = h.Seed; uint black = Hex("#24202E");
         uint home = n != null ? Hex(n.HomeColour) : h.Crowd, homeTrim = n != null ? Hex(n.HomeTrim) : h.Trim, away = n != null ? Hex(n.AwayColour) : h.AwayFans ?? PixelHead.White, awayTrim = n != null ? Hex(n.AwayTrim) : black;
         // The coaches: a dark suit, or a pullover in the club's colour. Real or not, the look is only a steady guess.
         uint[] suits = { Hex("#2A2E3E"), Hex("#1F2A44"), Hex("#3C3F4A"), Hex("#4A3B36") };
@@ -78,16 +81,16 @@ public sealed class PixelSideline
         Seller(c, clock); Board(c, shout, clock);
         for (int i = 0; i < _staff.Count; i++) { int side = i < 3 ? 0 : 1; _staff[i].Draw(c, 0, 0, joy[side] * 0.8, gloom[side] * 0.6, clock); }
         // Water at the end of each bench.
-        foreach (int x in new[] { PixelArena.X0 + 6, PixelArena.X0 + PixelArena.CourtW - 6 }) { int y = BenchY; c.Rect(x - 5, y - 14, 11, 15, PixelHead.Ink); c.Rect(x - 4, y - 12, 9, 12, Hex("#E8752A")); c.Rect(x - 4, y - 13, 9, 2, PixelHead.White); c.Rect(x + 2, y - 10, 2, 10, Hex("#A84A18")); c.Rect(x - 1, y - 4, 2, 2, PixelHead.White); }
+        foreach (int x in new[] { PixelArena.X0 + 6, PixelArena.X0 + PixelArena.CourtW - 6 }) { int y = BenchY; c.Rect(x - 5, y - 14, 11, 15, PixelHead.Ink); c.Rect(x - 4, y - 12, 9, 12, CoolerO); c.Rect(x - 4, y - 13, 9, 2, PixelHead.White); c.Rect(x + 2, y - 10, 2, 10, CoolerD); c.Rect(x - 1, y - 4, 2, 2, PixelHead.White); }
         // The commentators' desk.
         foreach (var d in _desk) d.Draw(c, 0, 0, 0, 0, clock);
-        int l = PixelArena.X0 - 60, w = 56, top = BenchY - 13; c.Rect(l, top, w, 15, PixelHead.Ink); c.Rect(l + 1, top + 1, w - 2, 3, Hex("#8389AE")); c.Rect(l + 1, top + 4, w - 2, 10, Hex("#1F2A44")); PixelFont.Draw(c, "ON AIR", l + w / 2 - PixelFont.Width("ON AIR") / 2, top + 6, Hex("#FF5A48"));
-        foreach (int m in new[] { l + 14, l + 38 }) { c.Rect(m, top - 3, 1, 4, PixelHead.Ink); c.Set(m, top - 4, Hex("#5B6184")); }
+        int l = PixelArena.X0 - 60, w = 56, top = BenchY - 13; c.Rect(l, top, w, 15, PixelHead.Ink); c.Rect(l + 1, top + 1, w - 2, 3, Metal); c.Rect(l + 1, top + 4, w - 2, 10, Navy); PixelFont.Draw(c, "ON AIR", l + w / 2 - PixelFont.Width("ON AIR") / 2, top + 6, Red);
+        foreach (int m in new[] { l + 14, l + 38 }) { c.Rect(m, top - 3, 1, 4, PixelHead.Ink); c.Set(m, top - 4, Steel); }
         // The camera at the far right looks along the floor.
-        int cx = PixelArena.X0 + PixelArena.CourtW + 30; _camera[0].Draw(c, cx + 11, BenchY - 1, new Pose(Act.Idle, 0, 0, 0, 0, -1, 0), clock, 0.9); Lens(c, cx, BenchY - 22, -1); foreach (int k in new[] { -5, 0, 5 }) c.Line(cx, BenchY - 15, cx + k, BenchY, Hex("#5B6184"));
+        int cx = PixelArena.X0 + PixelArena.CourtW + 30; _camera[0].Draw(c, cx + 11, BenchY - 1, new Pose(Act.Idle, 0, 0, 0, 0, -1, 0), clock, 0.9); Lens(c, cx, BenchY - 22, -1); foreach (int k in new[] { -5, 0, 5 }) c.Line(cx, BenchY - 15, cx + k, BenchY, Steel);
     }
 
-    private static void Lens(PixelCanvas c, int x, int y, int dir) { c.Rect(x - 7, y - 1, 14, 9, PixelHead.Ink); c.Rect(x - 6, y, 12, 7, Hex("#4B5170")); c.Rect(x - 6, y, 12, 2, Hex("#6E7596")); c.Rect(dir < 0 ? x - 11 : x + 7, y + 1, 4, 6, PixelHead.Ink); c.Rect(dir < 0 ? x - 11 : x + 9, y + 2, 2, 4, Hex("#9FD8FF")); c.Set(x + 3 * -dir, y + 3, Hex("#FF5A48")); }
+    private static void Lens(PixelCanvas c, int x, int y, int dir) { c.Rect(x - 7, y - 1, 14, 9, PixelHead.Ink); c.Rect(x - 6, y, 12, 7, Case); c.Rect(x - 6, y, 12, 2, CaseL); c.Rect(dir < 0 ? x - 11 : x + 7, y + 1, 4, 6, PixelHead.Ink); c.Rect(dir < 0 ? x - 11 : x + 9, y + 2, 2, 4, Glass); c.Set(x + 3 * -dir, y + 3, Red); }
 
     /// <summary>The two coaches, on their feet between their bench and the table: arms folded, waving a play in, or up for a basket.</summary>
     public void Coaches(PixelCanvas c, ChoreoFrame f, double[] joy, double[] gloom, double clock)
@@ -106,8 +109,8 @@ public sealed class PixelSideline
     public void Near(PixelCanvas c, ChoreoFrame f, double[] joy, bool stopped, double clock)
     {
         int n = _press.Count, l = WriterX(0, n) - 18, w = WriterX(n - 1, n) + 14 - l, y = NearY - 22;
-        c.Rect(l, y, w, 13, PixelHead.Ink); c.Rect(l + 1, y + 1, w - 2, 4, Hex("#8389AE")); c.Rect(l + 1, y + 5, w - 2, 7, Shade(_h.Paint, 0.7));
-        for (int i = 0; i < n; i++) { int x = WriterX(i, n) - 15; c.Rect(x - 1, y - 4, 8, 7, PixelHead.Ink); c.Rect(x, y - 3, 6, 5, Hex("#CDEBFF")); int typed = (int)(clock * 3 + i * 5) % 4; c.Rect(x + 1, y - 2, 1 + typed, 1, Hex("#5B7C9A")); c.Rect(x + 1, y, 3, 1, Hex("#5B7C9A")); }
+        c.Rect(l, y, w, 13, PixelHead.Ink); c.Rect(l + 1, y + 1, w - 2, 4, Metal); c.Rect(l + 1, y + 5, w - 2, 7, Shade(_h.Paint, 0.7));
+        for (int i = 0; i < n; i++) { int x = WriterX(i, n) - 15; c.Rect(x - 1, y - 4, 8, 7, PixelHead.Ink); c.Rect(x, y - 3, 6, 5, Screen); int typed = (int)(clock * 3 + i * 5) % 4; c.Rect(x + 1, y - 2, 1 + typed, 1, Typing); c.Rect(x + 1, y, 3, 1, Typing); }
         foreach (var p in _press) p.Draw(c, 0, 0, 0, 0, clock);
         for (int i = 0; i < Cheer.Count; i++) Cheer[i].Draw(c, joy[_cheerHome[i] ? 0 : 1], stopped, clock);
         for (int i = 0; i < Mascots.Count; i++) Mascots[i].Draw(c, joy[i], stopped, clock);
@@ -121,29 +124,33 @@ public sealed class PixelSideline
     {
         double u = clock * 2.4 % 100, y = PixelArena.FarFirst - (u < 50 ? u : 100 - u); int x = PixelArena.FarAisles[1] + 16; bool up = u < 50;
         _seller.Draw(c, x, y, new Pose(Act.Idle, 0, 0, clock * 2, 0.35, 0, up ? -1 : 1), clock, 0.8);
-        if (up) return; int t = R(y) - 13; c.Rect(x - 8, t, 16, 6, PixelHead.Ink); c.Rect(x - 7, t + 1, 14, 4, Hex("#C9A06A")); for (int i = 0; i < 4; i++) { c.Rect(x - 6 + i * 3, t - 3, 2, 4, i % 2 == 0 ? Hex("#D8323E") : PixelHead.White); c.Rect(x - 6 + i * 3, t - 4, 2, 1, Hex("#FFE9A8")); }
+        if (up) return; int t = R(y) - 13; c.Rect(x - 8, t, 16, 6, PixelHead.Ink); c.Rect(x - 7, t + 1, 14, 4, Tray); for (int i = 0; i < 4; i++) { c.Rect(x - 6 + i * 3, t - 3, 2, 4, i % 2 == 0 ? Pop : PixelHead.White); c.Rect(x - 6 + i * 3, t - 4, 2, 1, Corn); }
     }
 
-    /// <summary>The one board, no wider than the floor: four panels that change together, or one word for a dunk or a three.</summary>
+    /// <summary>The one board, no wider than the floor: four panels that change together, or one word for a dunk or a three. A page is painted once and copied.</summary>
     private void Board(PixelCanvas c, string shout, double clock)
     {
-        int l = PixelArena.X0, w = PixelArena.CourtW, y = BoardY; uint dark = Hex("#0D0B16"); uint paint = Luma(_h.Paint) > 0.6 ? Shade(_h.Paint, 0.5) : _h.Paint, amber = Hex("#FFD35C");
-        c.Rect(l - 2, y - 2, w + 4, BoardDeep + 4, Hex("#54597F")); c.Rect(l - 1, y - 1, w + 2, BoardDeep + 2, PixelHead.Ink);
-        var all = _n?.Board is { Count: > 0 } b ? b : new[] { _h.Table }; int page = (int)Math.Floor(clock / BoardHold); double fresh = clock - page * BoardHold;
+        int l = PixelArena.X0, w = PixelArena.CourtW, y = BoardY, wide = w / Panels, page = (int)Math.Floor(clock / BoardHold); string key = shout.Length > 0 ? shout : $"{page}";
+        if (key != _boardKey) { _boardKey = key; PaintBoard(shout, page); }
+        c.Rect(l - 2, y - 2, w + 4, BoardDeep + 4, BoardRim); c.Rect(l - 1, y - 1, w + 2, BoardDeep + 2, PixelHead.Ink); c.Blit(_board, l, y);
+        // New panels come on from the left in a quarter of a second.
+        double fresh = clock - page * BoardHold;
+        if (shout.Length == 0 && fresh < 0.25 && page > 0) { int from = R(fresh / 0.25 * wide); for (int p = 0; p < Panels; p++) c.Rect(l + p * wide + from, y, wide - from, BoardDeep, BoardDark); }
+    }
+
+    private void PaintBoard(string shout, int page)
+    {
+        var c = _board; int w = c.W, wide = w / Panels; uint paint = Luma(_h.Paint) > 0.6 ? Shade(_h.Paint, 0.5) : _h.Paint;
         if (shout.Length > 0)
         {
-            c.Rect(l, y, w, BoardDeep, paint); int step = PixelFont.Width(shout, true) + 26; for (int i = 0; i < Panels; i++) BoardSays[i] = shout;
-            for (int x = l + (w % step) / 2 + 8; x + step - 26 < l + w; x += step) PixelFont.Draw(c, shout, x, y + 3, Luma(paint) > 0.5 ? PixelHead.Ink : PixelHead.White, true);
-            return;
+            c.Rect(0, 0, w, BoardDeep, paint); int step = PixelFont.Width(shout, true) + 26; for (int i = 0; i < Panels; i++) BoardSays[i] = shout;
+            for (int x = w % step / 2 + 8; x + step - 26 < w; x += step) PixelFont.Draw(c, shout, x, 3, Luma(paint) > 0.5 ? PixelHead.Ink : PixelHead.White, true);
         }
-        int wide = w / Panels;
-        for (int p = 0; p < Panels; p++)
+        else for (int p = 0; p < Panels; p++)
         {
-            string s = PixelFont.Plain(all[(page * Panels + p) % all.Count]); BoardSays[p] = s; bool club = (p + page) % 2 == 0; int x = l + p * wide; bool big = PixelFont.Width(s, true) <= wide - 8;
-            c.Rect(x, y, wide, BoardDeep, club ? paint : dark); PixelFont.Draw(c, s, x + (wide - PixelFont.Width(s, big)) / 2, y + (big ? 3 : 4), club ? PixelHead.White : amber, big); c.Rect(x, y, 1, BoardDeep, PixelHead.Ink);
+            string s = _panels[(page * Panels + p) % _panels.Length]; BoardSays[p] = s; bool club = (p + page) % 2 == 0, big = PixelFont.Width(s, true) <= wide - 8; int x = p * wide;
+            c.Rect(x, 0, wide, BoardDeep, club ? paint : BoardDark); PixelFont.Draw(c, s, x + (wide - PixelFont.Width(s, big)) / 2, big ? 3 : 4, club ? PixelHead.White : Amber, big); c.Rect(x, 0, 1, BoardDeep, PixelHead.Ink);
         }
-        // New panels come on from the left in a quarter of a second.
-        if (fresh < 0.25 && page > 0) { int from = R(fresh / 0.25 * wide); for (int p = 0; p < Panels; p++) c.Rect(l + p * wide + from, y, wide - from, BoardDeep, dark); }
-        for (int j = 1; j < BoardDeep; j += 2) for (int x = l; x < l + w; x++) c.Dim(x, y + j, 0.93);
+        for (int j = 1; j < BoardDeep; j += 2) for (int x = 0; x < w; x++) c.Dim(x, j, 0.93);
     }
 }

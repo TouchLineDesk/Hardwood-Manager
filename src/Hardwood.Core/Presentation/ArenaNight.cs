@@ -45,25 +45,40 @@ public sealed record ArenaNight
     /// <summary>The most characters a panel of the board holds.</summary>
     public const int PanelChars = 23;
 
-    /// <summary>One played or coming game of a club: what the signs and the board read.</summary>
-    private readonly record struct Line(DateOnly On, Team? Opp, bool Home, bool Neutral, int? Us, int? Them) { public bool Won => Us > Them; }
+    /// <summary>One played or coming game of a club: what the signs and the board read. <see cref="League"/>: it counts in the club's own table.</summary>
+    private readonly record struct Line(DateOnly On, Team? Opp, bool Home, bool Neutral, int? Us, int? Them, bool League) { public bool Won => Us > Them; }
 
+    /// <summary>Every game of a club's season, in any competition, whoever coaches it (<see cref="GameSession.MyGames"/> is for your own): the league, the playoffs, the cups.</summary>
     private static List<Line> GamesOf(GameSession s, Team t)
     {
         var all = new List<Line>();
-        if (s.League.Teams.Contains(t))
-            foreach (var g in s.Schedule.Where(g => g.Home == t || g.Away == t))
-            {
-                bool home = g.Home == t; int? us = null, them = null;
-                if (s.Results.TryGetValue(g.Index, out var r)) (us, them) = r.Home.Team == t ? (r.Home.Points, r.Away.Points) : (r.Away.Points, r.Home.Points);
-                all.Add(new(g.Date, home ? g.Away : g.Home, home, false, us, them));
-            }
-        else if (s.World.College is { } cw && cw.Programs.Contains(t))
-            foreach (var g in cw.GamesOf(t.Id)) { bool home = g.HomeId == t.Id; all.Add(new(g.Date, cw.Program(home ? g.AwayId : g.HomeId), home, g.IsNeutral(), home ? g.HomePts : g.AwayPts, home ? g.AwayPts : g.HomePts)); }
+        if (s.World.College is { } cw && cw.Programs.Contains(t))
+            foreach (var g in cw.GamesOf(t.Id)) { bool home = g.HomeId == t.Id; all.Add(new(g.Date, cw.Program(home ? g.AwayId : g.HomeId), home, g.IsNeutral(), home ? g.HomePts : g.AwayPts, home ? g.AwayPts : g.HomePts, true)); }
         else
-            foreach (var (_, f) in s.World.FixturesOf(t.Id)) { bool home = f.HomeId == t.Id; all.Add(new(f.Date, s.World.FixtureTeam(home ? f.AwayId : f.HomeId), home, false, home ? f.HomePts : f.AwayPts, home ? f.AwayPts : f.HomePts)); }
+        {
+            if (s.League.Teams.Contains(t))
+            {
+                foreach (var g in s.Schedule.Where(g => g.Home == t || g.Away == t))
+                {
+                    bool home = g.Home == t; int? us = null, them = null;
+                    if (s.Results.TryGetValue(g.Index, out var r)) (us, them) = home ? (r.Home.Points, r.Away.Points) : (r.Away.Points, r.Home.Points);
+                    all.Add(new(g.Date, home ? g.Away : g.Home, home, false, us, them, true));
+                }
+                foreach (var r in s.PlayoffSeries.Where(x => x.Higher == t || x.Lower == t).SelectMany(x => x.Games))
+                    if (r.Date is { } on) { bool home = r.Home.Team == t; all.Add(new(on, home ? r.Away.Team : r.Home.Team, home, false, home ? r.Home.Points : r.Away.Points, home ? r.Away.Points : r.Home.Points, false)); }
+                foreach (var x in s.League.Cup.Current?.Ties.Where(x => x.HomeId == t.Id || x.AwayId == t.Id) ?? Enumerable.Empty<CupTie>())
+                    { bool home = x.HomeId == t.Id; all.Add(new(x.Date, s.FindTeam(home ? x.AwayId : x.HomeId), home, x.Neutral, home ? x.HomePoints : x.AwayPoints, home ? x.AwayPoints : x.HomePoints, false)); }
+            }
+            foreach (var (comp, f) in s.World.FixturesOf(t.Id))
+                { bool home = f.HomeId == t.Id; all.Add(new(f.Date, s.World.FixtureTeam(home ? f.AwayId : f.HomeId), home, false, home ? f.HomePts : f.AwayPts, home ? f.AwayPts : f.HomePts, comp.Profile.Kind == World.CompetitionKind.Domestic && f.Stage == World.CompetitionSeason.RegularSeason)); }
+            foreach (var x in s.NationalCupNow?.Ties.Where(x => x.Has(t.Id) && x.Date != default) ?? Enumerable.Empty<NationalCupTie>())
+                { bool home = x.HomeId == t.Id; all.Add(new(x.Date, s.FindTeam(x.Other(t.Id)), home, false, home ? x.HomePoints : x.AwayPoints, home ? x.AwayPoints : x.HomePoints, false)); }
+        }
         return all.OrderBy(g => g.On).ThenBy(g => g.Opp?.Id ?? 0).ToList();
     }
+
+    /// <summary>The US state a college or an American club plays in; null abroad (Athens is not in Georgia, nor the NBA's Washington in the state).</summary>
+    public static string? StateOf(GameSession s, Team t) => s.IsCollegeProgram(t) ? RealColleges.StateOf(t.City) : s.PyramidLevelOf(t) > 0 ? Derbies.State(t) : null;
 
     /// <summary>The states' middles, near enough to tell a short trip from a long one.</summary>
     private static readonly Dictionary<string, (double Lat, double Lon)> Middle = ("AL 32.8 -86.8|AK 61.4 -150|AZ 33.4 -112|AR 34.8 -92.3|CA 36.5 -119.8|CO 39.5 -105|CT 41.6 -72.7|DC 38.9 -77|DE 39.2 -75.5|FL 28.3 -81.7|GA 33 -83.6|HI 21.3 -157.9|ID 43.8 -115.5|IL 40.6 -88.8|IN 39.9 -86.2|" +
@@ -71,10 +86,9 @@ public sealed record ArenaNight
         "NC 35.7 -79.4|ND 47 -98.5|OH 40.2 -82.9|OK 35.6 -97.2|OR 44.6 -122.7|PA 40.4 -76.8|RI 41.7 -71.5|SC 34 -81|SD 43.9 -97.6|TN 35.8 -86.6|TX 31.2 -97.5|UT 40.7 -111.9|VT 44.3 -72.8|VA 37.5 -77.8|WA 47.5 -121.6|WV 38.7 -80.8|WI 43.3 -89|WY 42 -105.8")
         .Split('|').Select(x => x.Split(' ')).ToDictionary(x => x[0], x => (double.Parse(x[1], System.Globalization.CultureInfo.InvariantCulture), double.Parse(x[2], System.Globalization.CultureInfo.InvariantCulture)));
 
-    /// <summary>Miles between two American clubs or colleges, by their states; null where the game doesn't know. 0: one state.</summary>
-    public static double? Miles(Team a, Team b)
+    /// <summary>Miles between two US states' middles; null where the game doesn't know. 0: one state.</summary>
+    public static double? Miles(string? A, string? B)
     {
-        string? A = RealColleges.StateOf(a.City) ?? Derbies.State(a), B = RealColleges.StateOf(b.City) ?? Derbies.State(b);
         if (A == null || B == null || !Middle.TryGetValue(A, out var p) || !Middle.TryGetValue(B, out var q)) return null;
         if (A == B) return 0;
         double dy = (p.Lat - q.Lat) * 69, dx = (p.Lon - q.Lon) * 69 * Math.Cos((p.Lat + q.Lat) / 2 * Math.PI / 180);
@@ -105,11 +119,11 @@ public sealed record ArenaNight
         bool nation = s.LiveNational != null, college = !nation && cw != null && cw.Programs.Contains(home);
         bool neutral = dress.Neutral || nation && s.LiveTournamentTitle != null || !nation && !college && s.LiveCup is { Neutral: true };
         var derby = nation || college ? null : s.DerbyOf(home, away); var feud = college ? cw!.RivalryOf(home.Id, away.Id) : null;
-        bool rival = derby != null || feud != null, big = s.LiveSeries != null || s.LiveCup != null || s.LiveNationalCup != null || college && game?.Event != null;
+        bool rival = derby != null || feud != null, big = s.LiveSeries != null || s.LiveCup != null || s.LiveNationalCup != null || college && game?.Event != null || !college && !nation && BigAbroad(s, home, away);
         var (ours, theirs) = nation ? (new List<Line>(), new List<Line>()) : (GamesOf(s, home), GamesOf(s, away));
         var (w1, l1, run1) = Form(ours, today); var (w2, l2, run2) = Form(theirs, today);
         double Size(Team t) => college ? cw!.Tradition.TryGetValue(t.Id, out var v) ? v : 50 : t.Money.FanBase;
-        var (share, why) = Travel(Size(away), Size(home), nation ? null : Miles(home, away), derby is { SameMetro: true, Abroad: false }, rival, big, run2, neutral);
+        var (share, why) = Travel(Size(away), Size(home), nation ? null : Miles(StateOf(s, home), StateOf(s, away)), derby is { SameMetro: true } || !college && !nation && home.City == away.City, rival, big, run2, neutral);
         // The away end has to be told from the home crowd: its own colour, else its second, else white or near-black.
         string h = dress.CrestTeam != null || neutral || nation ? home.PrimaryColor : dress.CrowdColour;
         string a = new[] { away.PrimaryColor, away.SecondaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, h) > 105);
@@ -126,12 +140,16 @@ public sealed record ArenaNight
         };
     }
 
-    /// <summary>Wins, losses and the run before today (+4: four wins on end, −3: three defeats).</summary>
+    /// <summary>A continental night, or a knockout or playoff game of a league outside the NBA.</summary>
+    private static bool BigAbroad(GameSession s, Team home, Team away) => s.LiveCompetition?.Kind == World.CompetitionKind.Continental
+        || s.World.FixturesOf(home.Id).Any(x => x.fixture.Date == s.Today && (x.fixture.AwayId == away.Id || x.fixture.HomeId == away.Id) && x.comp.Profile.Kind == World.CompetitionKind.Domestic && x.fixture.Stage != World.CompetitionSeason.RegularSeason);
+
+    /// <summary>Wins and losses in its own league, and the run in every competition before today (+4: four wins on end, −3: three defeats).</summary>
     private static (int W, int L, int Run) Form(List<Line> games, DateOnly today)
     {
         var played = games.Where(g => g.On < today && g.Us != null).ToList(); int run = 0;
         for (int i = played.Count - 1; i >= 0; i--) { if (i < played.Count - 1 && played[i].Won != played[^1].Won) break; run += played[i].Won ? 1 : -1; }
-        return (played.Count(g => g.Won), played.Count(g => !g.Won), run);
+        return (played.Count(g => g.League && g.Won), played.Count(g => g.League && !g.Won), run);
     }
 
     /// <summary>How far apart two colours look, 0 to about 440.</summary>
@@ -173,7 +191,7 @@ public sealed record ArenaNight
         if (derby != null) x.Add(derby.SameMetro ? "OUR CITY" : derby.Abroad ? "OUR HOUSE" : "OUR STATE");
         if (s.LiveSeries is { } se && !college) x.Add(se.WinsNeeded > 1 ? $"GAME {se.GameNumber}|LET'S GO" : "WIN OR|GO HOME");
         if (us.Run >= 4) x.Add($"{us.Run} WINS|IN A ROW");
-        if (college && Miles(home, away) > 900 && !neutral) x.Add("LONG TRIP|HOME");
+        if (college && Miles(StateOf(s, home), StateOf(s, away)) > 900 && !neutral) x.Add("LONG TRIP|HOME");
         x.Add($"BEAT|{they}"); x.Add(college ? "GET LOUD" : $"LET'S GO|{(nick.Length is > 0 and <= SignLine ? nick : we)}"); x.Add(neutral ? $"GO {we}" : college ? "AIRBALL" : "OUR HOUSE"); x.Add("DEFENSE"); x.Add("BRICK");
         return Fit(x.Where(y => college || y != "BRICK"));
     }
@@ -202,7 +220,7 @@ public sealed record ArenaNight
         var night = dress.Boards.Where(b => b.Length >= 5).Append($"{home.Abbreviation} V {away.Abbreviation}").ToList();
         if (!nation && !neutral)
         {
-            string? state = RealColleges.StateOf(home.City) ?? Derbies.State(home);
+            string? state = StateOf(s, home);
             var shops = Town.ToList();
             if (college) shops.AddRange(Campus);
             if (state != null) shops.AddRange(" MA RI CT NJ DE MD VA NC SC FL ME NH HI OR WA CA ".Contains($" {state} ") ? Sea : " CO UT ID MT WY NV AZ NM WV VT AK ".Contains($" {state} ") ? High : " IA KS NE ND SD OK MO IN IL WI MN OH AR ".Contains($" {state} ") ? Farm : Array.Empty<string>());

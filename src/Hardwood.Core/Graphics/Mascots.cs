@@ -34,7 +34,7 @@ public static class Mascots
     {
         bool real = GraphicsPack.ProKey(t) != null || GLeagueClubs.Of(t) != null;
         if (!real) foreach (var w in t.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Reverse()) if (Word.TryGetValue(w, out var k)) return k;
-        string? state = RealColleges.StateOf(t.City) ?? Derbies.State(t);
+        string? state = !real && RealColleges.Programs.Any(p => p.School == t.City && p.Nickname == t.Name) ? RealColleges.StateOf(t.City) : Derbies.State(t);
         var from = General.Where(k => k switch { MascotKind.Crab => state != null && Coast.Contains($" {state} "), MascotKind.Ram => state != null && Hills.Contains($" {state} "), MascotKind.Tree => t.City != "Stanford", _ => true }).ToList();
         uint h = 2166136261; foreach (char c in $"{t.City}|{t.Name}|mascot") h = unchecked((h ^ c) * 16777619);
         h ^= h >> 15; return from[(int)(h % (uint)from.Count)];
