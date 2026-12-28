@@ -59,8 +59,8 @@
                 <DataTemplate x:DataType="vm:RecruitBoardRow">
                   <Button Classes="recruitRow" Command="{Binding Pick}" Background="{Binding RowBg}" BorderBrush="{Binding Edge}" ToolTip.Tip="{Binding Tip}">
                     <Grid ColumnDefinitions="Auto,*,Auto">
-                      <Border Width="34" Height="34" CornerRadius="17" Background="#262C38" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Initials}" FontWeight="ExtraBold" FontSize="11" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <Border Width="34" Height="34" CornerRadius="17" ClipToBounds="True" Background="#262C38" VerticalAlignment="Center" Margin="0,0,10,0">
+                        <c:Avatar Player="{Binding Player}" Width="34" Height="34"/>
                       </Border>
                       <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
                         <WrapPanel>
@@ -108,8 +108,8 @@
           <Border Classes="recruitCard" Padding="14">
             <c:CardGrid MinItemWidth="240" MaxColumns="2">
               <Grid ColumnDefinitions="Auto,*" Margin="0,0,14,0">
-                <Border Width="64" Height="64" CornerRadius="32" Background="#262C38" VerticalAlignment="Top" Margin="0,0,14,0">
-                  <TextBlock Text="{Binding CurInitials}" FontWeight="ExtraBold" FontSize="18" Foreground="#C8CDD6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Border Width="64" Height="64" CornerRadius="32" ClipToBounds="True" Background="#262C38" VerticalAlignment="Top" Margin="0,0,14,0">
+                  <c:Avatar Player="{Binding CurPlayer}" Width="64" Height="64"/>
                 </Border>
                 <StackPanel Grid.Column="1" Spacing="3">
                   <WrapPanel>

@@ -18,8 +18,8 @@
           </LinearGradientBrush>
         </Border.Background>
         <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-          <Border Width="64" Height="64" CornerRadius="32" Background="#262C38" BorderBrush="{Binding CaInk}" BorderThickness="3" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Initials}" FontWeight="Black" FontSize="18" Foreground="#E8EBF0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <Border Width="64" Height="64" CornerRadius="32" ClipToBounds="True" Background="#262C38" BorderBrush="{Binding CaInk}" BorderThickness="3" VerticalAlignment="Center">
+            <c:Avatar Player="{Binding Player}" Team="{Binding Club}" Width="58" Height="58"/>
           </Border>
           <StackPanel Grid.Column="1" Margin="14,0,10,0" Spacing="3" VerticalAlignment="Center">
             <TextBlock x:Name="CardName" Text="{Binding Name}" FontSize="20" FontWeight="Black" TextTrimming="CharacterEllipsis"/>

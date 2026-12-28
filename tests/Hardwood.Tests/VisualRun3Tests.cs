@@ -54,7 +54,7 @@ public class VisualRun3Tests
             for (int i = 0; i < (from + secs) * 30; i++)
             {
                 page.Play(1 / 30.0); if (page.MatchFrame is not { } fr) continue;
-                var p = m.Draw(fr); double want = Math.Clamp(m.BallAt.X + (fr.HomeOffense ? 40 : -40) - W / 2.0, 100, PixelArena.W - W - 100); cam = double.IsNaN(cam) ? want : cam + (want - cam) * 0.083;
+                var p = page.Moment is { } show ? m.Draw(fr, show, page.MomentAt) : m.Draw(fr); double want = Math.Clamp((m.Focus ?? m.BallAt.X + (fr.HomeOffense ? 40 : -40)) - W / 2.0, 100, PixelArena.W - W - 100); cam = double.IsNaN(cam) ? want : cam + (want - cam) * 0.083;
                 if (i < from * 30) continue;
                 if (!ReferenceEquals(trip, fr.Script)) { trip = fr.Script; if (trip != null) log.WriteLine($"frame {k}: " + string.Join("; ", trip.Moments.Select(e => FormattableString.Invariant($"{k + (e.T - fr.Time) * 30:0} {e.E.Kind} {(e.E.Kind == PlayKind.Shot ? e.E.Zone + (e.E.Made ? " in" : " out") : "")}")))); }
                 int x0 = (int)cam, y0 = 68; for (int y = 0; y < H; y++) Buffer.BlockCopy(p.Px, ((y0 + y) * p.W + x0) * 4, bytes, y * W * 4, W * 4);

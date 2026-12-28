@@ -206,7 +206,7 @@ public static class WorldStore
                     col.Prestige[t.Id] = ps.Prestige;
                     if (ps.Tradition > 0) col.Tradition[t.Id] = ps.Tradition; // R3; zero in fictional worlds and older saves
                     if (ParseForm(ps.Form) is { Count: > 0 } form) col.Form[t.Id] = form; // CS7 part 2b (run 173); missing before v0.161.0
-                    if (ParseBids(ps.Bids) is { Count: > 0 } bids) col.Bids[t.Id] = bids; // K91 B (run 571); missing before v0.567.0
+                    if (ParseBids(ps.Bids) is { Count: > 0 } bids) col.Bids[t.Id] = bids; // K91 B (run 571); missing before v0.569.0
                     if (ps.Raised is > 0 and var up) col.Raised[t.Id] = up;
                 }
                 foreach (var (k, v) in cs.Destined ?? new()) col.Destined[k] = v;
@@ -226,7 +226,7 @@ public static class WorldStore
                 col.Legacy.AddRange(cs.Legacy ?? new()); // run 199; missing before v0.187.0
                 col.Benches.AddRange(cs.Benches ?? new()); // run 200; missing before v0.188.0 (the career's load seeds them)
                 col.MyCareer = cs.MyCareer ?? new() { Partial = true }; // run 201; missing before v0.189.0 (counts from the next season, no milestones)
-                // K91 B (run 571): a save from before v0.567.0 kept no program's bids, but your own career knows yours
+                // K91 B (run 571): a save from before v0.569.0 kept no program's bids, but your own career knows yours
                 // (this season's only once the summer has counted it, the review writes it a day earlier; Form is empty only in a world that hasn't had a summer, which has nothing to look back on).
                 if (col.Bids.Count == 0 && col.Form.Count > 0)
                     foreach (var mine in col.MyCareer.Seasons.Where(y => y.Seed > 0 && (y.Year < col.Season.Year || y.Year == col.Season.Year && world.SummerStarted > y.Year) && y.Year > col.Season.Year - 1 - Hardwood.Core.College.CollegeWorld.BidMemory).OrderBy(y => y.Year))

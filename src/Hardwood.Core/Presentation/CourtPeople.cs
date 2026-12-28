@@ -26,6 +26,8 @@ public sealed record CourtPeople
     public PlayEvent? End { get; init; }
     /// <summary>Everybody who has been on the floor tonight.</summary>
     public IReadOnlySet<Player> Played { get; init; } = new HashSet<Player>();
+    /// <summary>Visual run V11: the last trip each man was on the floor for, as far as the picture has shown.</summary>
+    public IReadOnlyDictionary<Player, int> LastOn { get; init; } = new Dictionary<Player, int>();
     /// <summary>Men who dressed with an injury (a side short of bodies).</summary>
     public IReadOnlyDictionary<Player, Knock> Carrying { get; init; } = new Dictionary<Player, Knock>();
     /// <summary>Men the engine found hurt when the game ended (it doesn't say in which play): shown after the last horn only.</summary>

@@ -75,7 +75,17 @@ public sealed class PixelBeats
         foreach (var a in c.Actions) if (a.Tag == "box-out") _boxOuts.Add(a.T);
         foreach (var s in c.Ball) if (s.FreeThrow) _line.Add((s.T0, s.Holder));
         foreach (var a in c.Actions) if (a.Tag == "screen" && a.Slot >= 0) _all.Add(new(a.Slot, Act.Screen, a.T - 0.1, a.T + 0.7, a.T, a.T, 0));
+        // Visual run V11: the rest of a man's trade.
+        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c);
     }
+
+    /// <summary>Visual run V11: the trip's throw-in from over a man's head, if it has one.</summary>
+    public Beat? ThrowIn { get; private set; }
+    private readonly (int Slot, double From, double To)? _caller; private readonly List<(int Slot, double From, double To, int At)> _pointers;
+    /// <summary>Visual run V11: he has a hand up for the play just called.</summary>
+    public bool Calls(int slot, double t) => _caller is { } c && c.Slot == slot && t >= c.From && t < c.To;
+    /// <summary>Visual run V11: the man he points at as they switch, or −1.</summary>
+    public int PointsAt(int slot, double t) { foreach (var p in _pointers) if (p.Slot == slot && t >= p.From && t < p.To) return p.At; return -1; }
 
     /// <summary>The engine's shot a flight of the ball belongs to.</summary>
     public static PlayEvent? ShotOf(Choreography c, BallSegment s)
@@ -91,7 +101,7 @@ public sealed class PixelBeats
         foreach (var b in _all)
         {
             if (b.Slot != slot || t < b.From || t > b.To) continue;
-            int r = b.Act switch { Act.Shoot or Act.Dunk or Act.Layup => 0, Act.Block => 1, Act.Reach => 2, Act.Rebound => 3, Act.Contest => 4, Act.Pass => 5, Act.Catch => 6, Act.Cheer => 7, _ => 8 };
+            int r = b.Act switch { Act.Shoot or Act.Dunk or Act.Layup => 0, Act.Block => 1, Act.Reach => 2, Act.Rebound => 3, Act.Contest => 4, Act.Inbound => 5, Act.Pass => 6, Act.Scoop => 7, Act.Catch => 8, Act.Cheer => 9, Act.Post or Act.Call or Act.Chin => 10, _ => 11 };
             if (r < rank) (best, rank) = (b, r);
         }
         return best;

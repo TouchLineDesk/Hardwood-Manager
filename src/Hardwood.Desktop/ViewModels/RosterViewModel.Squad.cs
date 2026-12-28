@@ -57,7 +57,8 @@ public sealed class SquadCells
     public IBrush SlotBg { get; init; } = OutBg;
     public IBrush SlotFg { get; init; } = OutFg;
     public string SlotTip { get; init; } = "";
-    public string Initials { get; init; } = "";
+    /// <summary>The shirt his picture wears.</summary>
+    public Team? Team { get; init; }
     public string Role { get; init; } = "";
     public IBrush CaInk { get; init; } = SquadHeaderModel.Ink;
     public IBrush PaInk { get; init; } = SquadHeaderModel.Ink;
@@ -162,7 +163,7 @@ public sealed class SquadCells
         return new SquadCells
         {
             Slot = slot, SlotOrder = order, SlotBg = sbg, SlotFg = sfg, SlotTip = stip,
-            Initials = string.Concat(p.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(w => char.IsUpper(w[0])).Take(2).Select(w => w[0])),
+            Team = team,
             Role = role,
             CaInk = B(PortraitTiers.NumberInk(caTier)), PaInk = B(PortraitTiers.NumberInk(paTier)),
             CaTip = $"Ability {row.CA} of 200 · {caTier.Name}", PaTip = $"Potential {row.PA} of 200 · {paTier.Name}",
@@ -185,7 +186,7 @@ public sealed class SquadCells
 public sealed class SquadSummary
 {
     public required Player Player { get; init; }
-    public required string Initials { get; init; }
+    public required Team Team { get; init; }
     public required string Name { get; init; }
     public required string Sub { get; init; }
     public required string Ca { get; init; }
@@ -362,7 +363,7 @@ public sealed partial class RosterViewModel
         }
         return new SquadSummary
         {
-            Player = p, Initials = cells.Initials, Name = p.Name,
+            Player = p, Team = team, Name = p.Name,
             Sub = $"{row.Pos} · age {row.Age}" + (cells.Role.Length > 0 ? $" · {cells.Role}" : ""),
             Ca = row.CA, Pa = row.PA, CaInk = cells.CaInk, PaInk = cells.PaInk,
             CaWidth = Math.Clamp(ca / 200.0, 0, 1) * SquadSummary.BarWidth, PaWidth = Math.Clamp(pa / 200.0, 0, 1) * SquadSummary.BarWidth,

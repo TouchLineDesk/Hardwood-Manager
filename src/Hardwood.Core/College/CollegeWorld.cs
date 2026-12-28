@@ -280,14 +280,14 @@ public sealed partial class CollegeWorld
     // mid-major a top-40 program. Same rule for computer programs").
     /// <summary>The seasons each program was in the March Madness field (the First Four counts), oldest first, going back
     /// <see cref="BidMemory"/> seasons. Kept because nothing else remembers every program's bids. Empty in a fresh world and in
-    /// saves before v0.567.0, whose bids count from their next summer.</summary>
+    /// saves before v0.569.0, whose bids count from their next summer.</summary>
     public Dictionary<int, List<int>> Bids { get; } = new();
     /// <summary>How many seasons back a bid still counts toward the next one's lift.</summary>
     public const int BidMemory = 3;
     /// <summary>How far repeated bids hold each program's usual level (<see cref="Baseline"/>) above its rung on the ladder of
     /// traditions. Climbing a rung uses it up, so it only carries a program across the ladder's gaps (Drake sat under one of 5
     /// points, where the ladder alone gave back every lift), and it fades by <see cref="RaisedKept"/> in a year without a bid.
-    /// Empty in a fresh world and in saves before v0.567.0.</summary>
+    /// Empty in a fresh world and in saves before v0.569.0.</summary>
     public Dictionary<int, double> Raised { get; } = new();
     /// <summary>The share of <see cref="Raised"/> a program keeps over a season without a March bid.</summary>
     public const double RaisedKept = 0.95;
