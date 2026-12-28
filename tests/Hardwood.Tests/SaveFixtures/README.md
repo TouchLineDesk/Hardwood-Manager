@@ -51,8 +51,15 @@ lost, for example `world_meta[international].value.Coaching.LastTwelve: was [...
 
 **The rule for any change to saved state** (a field, a column, a table, or what one of them means):
 - **A new optional field** needs no change here: what only the new save has isn't a loss.
-- **A renamed, retyped or removed field** fails the test. Keep reading the old name.
-- **A value a load now changes on purpose** goes in `ChangedOnPurpose` in the test, with the reason.
-- **When the new state matters to a career,** add fixtures that hold it, so the next change can't lose it: once it is merged,
-  run `Make_the_career_fixtures_when_asked` with `HW_MAKE_CAREER_FIXTURES=<folder>` (about two minutes; have the maker leave
-  the new state in the save first) and keep the older ones. All four are about 15 MB, so add only the kinds that hold it.
+- **A renamed, retyped or removed field** fails the test. Best not to. If it must be, keep reading the old name, and add a
+  pattern for it to `ChangedOnPurpose` in the test with the reason (the old key is no longer written, so the test still sees
+  it go) and a test of its own that the old value arrives.
+- **A value a load now changes on purpose** (a corrected club colour, say) goes in `ChangedOnPurpose` too.
+- **When the new state matters to a career,** add fixtures that hold it, so the next change can't lose it: made by the build
+  that first writes it, before anything changes it again. Run `Make_the_career_fixtures_when_asked` with
+  `HW_MAKE_CAREER_FIXTURES=<folder>` (about two minutes; have the maker leave the new state in the save first) and keep the
+  older ones. All four are about 15 MB, so add only the kinds that hold it.
+
+**Not covered yet.** A list that is empty in every fixture protects its own name but not the fields inside it: the Hall of
+Fame, retired numbers, deals running out in the summer, waived players, agreed fees, the draft board, open jobs, the Olympics
+and the continental championships. No fixture is saved during the NBA playoffs or out of work. A playoffs save would add most.

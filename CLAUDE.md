@@ -80,7 +80,7 @@ All of the simulation uses `Rng` (`src/Hardwood.Core/Rng.cs`). Never `new Random
 
 ## 5. Saves
 
-- **A career must never stop loading.** `SaveCompatibilityTests`, `CollegeSaveCompatibilityTests` and `CareerSaveCompatibilityTests` (pro, abroad, summer, national team) load every file in `SaveFixtures/`. The last one compares whole save files, so a stored field that no longer comes back fails by name.
+- **A career must never stop loading.** `SaveCompatibilityTests`, `CollegeSaveCompatibilityTests` and `CareerSaveCompatibilityTests` (pro, abroad, summer, national team) load every file in `SaveFixtures/`. The last one compares whole save files, so a stored field they hold that no longer comes back fails by name (what they don't hold is listed in the README there).
 - `SaveNow` writes five stores in one transaction (`SaveAllStore`): `SaveFile`, `SessionStore`, `WorldStore`, `PeopleStore`, `CareerStore`.
 - **Prefer an optional field** on a record already stored as JSON: a safe default, plus a test that loads it with the field missing. No format bump. Don't rename, retype or remove a stored field.
 - **A real format change.** The main save: bump `SaveFile.SchemaVersion`, keep the older `real-v*.hwsave` files and add a `real-v<new>.hwsave` (a test wants one for every format up to the current one). The college record: bump `CollegeMigrations.Current`, add a `Step`, and add a fixture made with the *previous* build (`SaveFixtures/README.md`).

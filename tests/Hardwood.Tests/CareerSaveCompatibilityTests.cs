@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO.Compression;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Hardwood.Core.International;
 using Hardwood.Core.Model;
 using Hardwood.Core.Persistence;
@@ -29,14 +30,19 @@ public class CareerSaveCompatibilityTests
         Directory.GetFiles(FixtureDir, "career-*.hwsave.gz").OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { Path.GetFileName(f) });
 
     /// <summary>
-    /// Values a load and a save change on purpose: a path as <see cref="SaveDiff"/> prints it, and why. Add a line here only for
-    /// a deliberate change to what an older save means, never to get a lost field past the test.
+    /// Values a load and a save change on purpose: a pattern for the path as <see cref="SaveDiff"/> prints it (the whole path;
+    /// <c>[0-9]+</c> for any player or club), and why. Add a line only for a deliberate change to what an older save means or is
+    /// called, never to get a lost field past the test.
     /// </summary>
-    private static readonly (string Path, string Why)[] ChangedOnPurpose =
+    private static readonly (string Pattern, string Why)[] ChangedOnPurpose =
     {
-        (SavedAt, "the time the file was written"),
-        ("session[1].rng_seed", "every save restarts the session's random stream"),
-        ("world_meta[rng_seed].value", "every save restarts the world's random stream"),
+        (Regex.Escape(SavedAt), "the time the file was written"),
+        (@"session\[1\]\.rng_seed", "every save restarts the session's random stream"),
+        (@"world_meta\[rng_seed\]\.value", "every save restarts the world's random stream"),
+        (@"meta\[schema_version\]\.value", "an older save is upgraded to today's format"),
+        (@"world_meta\[college_format\]\.value", "the same for the college record"),
+        (@"session\[1\]\.next_message_id", "an upgrade posts a message about itself"),
+        (@"meta\[save_card\]\.value.*", "the start screen's card: words written again on every save, never read back into the career"),
     };
 
     private const string SavedAt = "meta[saved_at].value";
@@ -61,7 +67,7 @@ public class CareerSaveCompatibilityTests
     /// <summary>One line for each kind of loss (the same field in 600 players is one kind), so a big one can't hide a small one.</summary>
     private void AssertNone(List<SaveDiff.Difference> found, string what)
     {
-        var kinds = found.Distinct().GroupBy(d => System.Text.RegularExpressions.Regex.Replace(d.Path, "[0-9]+", "#"), StringComparer.Ordinal)
+        var kinds = found.Distinct().GroupBy(d => Regex.Replace(d.Path, "[0-9]+", "#"), StringComparer.Ordinal)
             .Select(g => $"{g.First().Path}: {g.First().What}{(g.Count() > 1 ? $" (and {g.Count() - 1} like it)" : "")}").ToList();
         foreach (var line in kinds.Take(60)) _out.WriteLine(line);
         Assert.True(kinds.Count == 0, $"{what}, {kinds.Count} kinds: {string.Join(" · ", kinds.Take(8))}");
@@ -141,8 +147,10 @@ public class CareerSaveCompatibilityTests
             int season = s.League.Season;
             s.SaveNow();
             var lost = Unexpected(SaveDiff.Lost(old, path));
+            foreach (var (year, rows) in SaveDiff.Count(old, "player_stats", "season"))
+                Assert.Equal(rows, s.Save!.LoadStats(int.Parse(year, CultureInfo.InvariantCulture)).Count()); // still read back, last season's too
             // Again into an empty file: a table or row the game no longer writes would still be lying in the old one. Finished
-            // seasons' player_stats are the exception: they live only in the file, written once (checked in place above).
+            // seasons' player_stats are the exception: they live only in the file, written once and read from it (checked above).
             SqliteConnection.ClearAllPools();
             File.Delete(path);
             s.SaveNow();
@@ -153,7 +161,7 @@ public class CareerSaveCompatibilityTests
     }
 
     private static List<SaveDiff.Difference> Unexpected(IEnumerable<SaveDiff.Difference> found) =>
-        found.Where(d => ChangedOnPurpose.All(c => c.Path != d.Path)).ToList();
+        found.Where(d => ChangedOnPurpose.All(c => !Regex.IsMatch(d.Path, $"^(?:{c.Pattern})$"))).ToList();
 
     /// <summary>A whole row of a season before this one: <c>player_stats[287|2026]</c>.</summary>
     private static bool PastStats(string path, int season) =>
@@ -173,9 +181,10 @@ public class CareerSaveCompatibilityTests
             var copy = Path.Combine(dir, "reloaded.hwsave");
             File.Copy(path, copy);
             var b = GameSession.Load(copy);
-            var from = a.Today;
+            var from = a.Today; bool summer = a.Phase == SessionPhase.Offseason;
             for (int i = 0; i < 7; i++) { Step(a); Step(b); }
-            Assert.True(a.Today > from || a.Phase != SessionPhase.Offseason);
+            if (summer) Assert.True(a.Offseason?.Phase != OffseasonPhase.FreeAgency, "the summer didn't move on");
+            else Assert.Equal(from.AddDays(7), a.Today);
             Assert.Equal(a.Today, b.Today);
             a.SaveNow(); b.SaveNow();
             // Both ways, random streams included: the two files are the same career to the last number.
@@ -209,12 +218,12 @@ public class CareerSaveCompatibilityTests
                 """;
             var old = Make("old", """
                 CREATE TABLE m(key TEXT PRIMARY KEY, value TEXT, note TEXT);
-                INSERT INTO m VALUES('job', '{"Code":"FRA","Picks":[1,2],"Setup":"{\"Pace\":96}","None":null}', NULL), ('gone', 'x', NULL), ('n', '1.5', 'kept');
+                INSERT INTO m VALUES('job', '{"Code":"FRA","Picks":[1,2],"Setup":"{\"Pace\":96}","None":null,"Map":{"5":1}}', NULL), ('gone', 'x', NULL), ('n', '1.5', 'kept');
                 CREATE TABLE empty(id INTEGER PRIMARY KEY);
                 """ + rest);
             var more = Make("more", """
                 CREATE TABLE m(key TEXT PRIMARY KEY, value TEXT, note TEXT, extra TEXT);
-                INSERT INTO m VALUES('n', '1.5', 'kept', 'new'), ('gone', 'x', NULL, NULL), ('job', '{"New":1,"Picks":[1,2],"Code":"FRA","Setup":"{\"Pace\":96,\"Press\":true}"}', 'now', NULL);
+                INSERT INTO m VALUES('n', '1.5', 'kept', 'new'), ('gone', 'x', NULL, NULL), ('job', '{"New":1,"Picks":[1,2,3],"Code":"FRA","None":7,"Map":{"5":1},"Setup":"{\"Pace\":96,\"Press\":true}"}', 'now', NULL);
                 CREATE TABLE line(game INTEGER, pts INTEGER, zone INTEGER); INSERT INTO line VALUES(2, 8, 1), (1, 20, 2), (1, 20, 3);
                 CREATE TABLE dropped(id INTEGER PRIMARY KEY); INSERT INTO dropped VALUES(1);
                 """);
@@ -222,14 +231,14 @@ public class CareerSaveCompatibilityTests
             Assert.Empty(SaveDiff.Lost(old, more));
             var less = Make("less", """
                 CREATE TABLE m(key TEXT PRIMARY KEY, value TEXT);
-                INSERT INTO m VALUES('job', '{"Code":null,"Picks":[1],"Setup":"{\"Pace\":99}"}'), ('n', '1.5');
+                INSERT INTO m VALUES('job', '{"Code":null,"Picks":[1],"Map":[{"Id":5}],"Setup":"{\"Pace\":99}"}'), ('n', '1.5');
                 CREATE TABLE line(game INTEGER, pts INTEGER); INSERT INTO line VALUES(1, 20), (2, 8);
                 """);
-            Assert.Equal(new[] { "dropped", "line[1|20]", "m[gone]", "m[job].value.Code", "m[job].value.Picks", "m[job].value.Setup.Pace", "m[n].note" },
+            Assert.Equal(new[] { "dropped", "line[1|20]", "m[gone]", "m[job].note", "m[job].value.Code", "m[job].value.Map", "m[job].value.None", "m[job].value.Picks", "m[job].value.Setup.Pace", "m[n].note" },
                 SaveDiff.Lost(old, less).Select(d => d.Path).OrderBy(p => p, StringComparer.Ordinal));
             var renamed = Make("renamed", """
                 CREATE TABLE m(key TEXT PRIMARY KEY, value TEXT, note TEXT);
-                INSERT INTO m VALUES('job', '{"Nation":"FRA","Picks":[1,2],"Setup":"{\"Pace\":96}"}', NULL), ('gone', 'x', NULL), ('n', '1.5', 'kept');
+                INSERT INTO m VALUES('job', '{"Nation":"FRA","Picks":[1,2],"Setup":"{\"Pace\":96}","None":null,"Map":{"5":1}}', NULL), ('gone', 'x', NULL), ('n', '1.5', 'kept');
                 """ + rest);
             Assert.Equal("m[job].value.Code", Assert.Single(SaveDiff.Lost(old, renamed)).Path);
         }
@@ -243,7 +252,7 @@ public class CareerSaveCompatibilityTests
 
     /// <summary>
     /// Makes the career fixtures with today's code (not a test; it runs only with <c>HW_MAKE_CAREER_FIXTURES=&lt;folder&gt;</c>, a few
-    /// minutes in Debug). Named by the VERSION file. Commit them from the build <em>before</em> a change to saved state.
+    /// minutes in Debug). Named by the VERSION file. When to make new ones: SaveFixtures/README.md.
     /// </summary>
     [Theory]
     [InlineData("pro")]
@@ -376,6 +385,23 @@ public static class SaveDiff
         return names;
     }
 
+    private static HashSet<string> Columns(SqliteConnection c, string table)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = $"PRAGMA table_info(\"{table}\")";
+        using var r = cmd.ExecuteReader();
+        while (r.Read()) names.Add(r.GetString(1));
+        return names;
+    }
+
+    /// <summary>How many rows a table has for each value of a column.</summary>
+    public static Dictionary<string, int> Count(string path, string table, string column)
+    {
+        using var c = Open(path);
+        return Rows(c, table).GroupBy(row => row[column] ?? "", StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+    }
+
     private static List<string> KeyColumns(SqliteConnection c, string table)
     {
         var keys = new List<(int Order, string Name)>();
@@ -411,9 +437,8 @@ public static class SaveDiff
             if (!now.TryGetValue(Key(row), out var other)) { found.Add(new(at, "the row is gone")); continue; }
             foreach (var (column, value) in row)
             {
-                if (value == null) continue; // nothing was saved
                 if (!other.TryGetValue(column, out var v)) { found.Add(new($"{at}.{column}", "the column is gone")); continue; }
-                if (value != v) Cell($"{at}.{column}", value, v, found);
+                if (value != null && value != v) Cell($"{at}.{column}", value, v, found);
             }
         }
     }
@@ -423,7 +448,10 @@ public static class SaveDiff
     {
         var old = Rows(a, table).ToList();
         if (old.Count == 0) return;
-        var columns = old[0].Keys.ToList();
+        var kept = Columns(b, table);
+        foreach (var gone in old[0].Keys.Where(c => !kept.Contains(c))) found.Add(new($"{table}.{gone}", "the column is gone"));
+        // A column with nothing in it may be filled now; one that is gone is told once, not once a row.
+        var columns = old[0].Keys.Where(c => kept.Contains(c) && old.Any(row => row[c] != null)).ToList();
         string Text(Dictionary<string, string?> row) => string.Join("|", columns.Select(c => row.GetValueOrDefault(c) ?? "null"));
         var left = Rows(b, table).GroupBy(Text, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
         foreach (var row in old.Select(Text))
@@ -451,20 +479,24 @@ public static class SaveDiff
         if (old is JsonObject o && now is JsonObject n)
         {
             foreach (var (key, value) in o)
-                if (value is null) continue;
-                else if (!n.ContainsKey(key)) found.Add(new($"{at}.{key}", $"was {Short(value.ToJsonString())}, no longer kept"));
+                // An empty field is written as null, so its key says the field was there: a missing one is a loss too.
+                if (!n.ContainsKey(key)) found.Add(new($"{at}.{key}", $"was {Short(value?.ToJsonString() ?? "null")}, no longer kept"));
                 else Walk($"{at}.{key}", value, n[key], found);
         }
         else if (old is JsonArray x && now is JsonArray y)
         {
-            if (x.Count != y.Count) { found.Add(new(at, $"had {x.Count} entries, now {y.Count}")); return; }
+            // A row of plain numbers may grow at the end (a box line's zones did); any other list keeps its length.
+            bool grew = y.Count > x.Count && y.All(v => v?.GetValueKind() == System.Text.Json.JsonValueKind.Number);
+            if (x.Count != y.Count && !grew) { found.Add(new(at, $"had {x.Count} entries, now {y.Count}")); return; }
             for (int i = 0; i < x.Count; i++) Walk($"{at}[{i}]", x[i], y[i], found);
         }
-        else if (old.ToJsonString() is var was && now.ToJsonString() is var @is && was != @is) Cell(at, Text(old), Text(now), found);
+        else if (old.ToJsonString() is var was && now.ToJsonString() is var @is && was != @is)
+        {
+            // Only a string can hold JSON of its own (a program's tactic). Anything else, or a changed kind, is a difference as it is.
+            if (old is JsonValue ov && ov.TryGetValue<string>(out var os) && now is JsonValue nv && nv.TryGetValue<string>(out var ns)) Cell(at, os, ns, found);
+            else found.Add(new(at, $"was {Short(was)}, now {Short(@is)}"));
+        }
     }
-
-    /// <summary>A string holding JSON of its own (a program's tactic) is read as JSON; anything else as written.</summary>
-    private static string Text(JsonNode node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : node.ToJsonString();
 
     private static string Short(string s) => s.Length <= 60 ? s : s[..57] + "...";
 }
