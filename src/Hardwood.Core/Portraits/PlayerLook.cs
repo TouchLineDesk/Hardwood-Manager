@@ -136,7 +136,7 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
         return new PlayerLook(skin, hair, cut, beard, gray, Math.Clamp((bmi - 21.5) / 7, 0, 1), inches, Hash(id, 9), Hash(id, 11))
         {
             Dye = dyed ? Pick(Unit(id, 12), (0, 0.42), (1, 0.18), (2, 0.14), (3, 0.08), (4, 0.10), (5, 0.08)) : -1,
-            DyedTips = dyed && Unit(id, 13) < 0.5,
+            DyedTips = dyed && (Unit(id, 13) < 0.5 || cut == HairCut.Puff),   // (V4: a whole platinum puff looked like a cook's hat)
         };
     }
 }

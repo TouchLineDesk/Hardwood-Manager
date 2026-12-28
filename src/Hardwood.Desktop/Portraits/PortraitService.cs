@@ -82,9 +82,7 @@ public sealed partial class PortraitService
         var prospects = session.Phase == SessionPhase.Offseason ? session.Offseason?.Prospects : null;
         var world = session.World;
         var college = world.College?.Programs ?? new List<Core.Model.Team>();
-        var shown = league.Teams.SelectMany(t => t.Roster).Concat(league.FreeAgents).Concat(prospects ?? new List<Player>()).Concat(world.Players)
-            .Concat(college.SelectMany(t => t.Roster)).ToList();
-        lib.AssignMissing(shown.Concat(league.Retired), shown);
+        AssignFaces(session, lib);
         var cards = PortraitCard.For(league, prospects, world.Clubs.Concat(college), Graphics.LogoPackService.FileFor,
             jerseys: AppSettings.Current.CardJerseys, photoOf: Graphics.GraphicsPackService.PhotoFor);
         // Your own squad first, then your league, then everyone else: a new world has ~13,000 cards to draw, and at a
@@ -102,6 +100,16 @@ public sealed partial class PortraitService
         });
         var (drawn, failed) = await Task.Run(() => RenderChanged(cards, folder, lib, progress, () => AppSettings.Current.PixelCards));
         SetStatus(failed > 0 ? $"Portraits: {failed} face file{(failed == 1 ? "" : "s")} missing" : "");
+    }
+
+    /// <summary>UI thread: a face for everyone who shows a portrait and has none. The pixel cards do it too, for the skin tones: else choosing Real faces once would give every man a face, and another skin when he is drawn in pixels again.</summary>
+    private static void AssignFaces(GameSession session, FaceLibrary lib)
+    {
+        var league = session.League; var world = session.World;
+        var prospects = session.Phase == SessionPhase.Offseason ? session.Offseason?.Prospects : null;
+        var shown = league.Teams.SelectMany(t => t.Roster).Concat(league.FreeAgents).Concat(prospects ?? new List<Player>()).Concat(world.Players)
+            .Concat((world.College?.Programs ?? new List<Core.Model.Team>()).SelectMany(t => t.Roster)).ToList();
+        lib.AssignMissing(shown.Concat(league.Retired), shown);
     }
 
     /// <summary>

@@ -24,7 +24,7 @@ public sealed partial class PortraitService
     private readonly HashSet<int> _retired = new();
     private string _pixelFolder = "";
     private string? _pixelRoot;
-    private bool _pixelsRunning, _look;
+    private bool _pixelsRunning, _look, _scanning;
     /// <summary>What each card in <c>_bookFolder</c> was drawn as (its key), read from the state file once and handed to the background work a batch at a time.</summary>
     private Dictionary<string, string> _book = new();
     private string _bookFolder = "";
@@ -44,6 +44,13 @@ public sealed partial class PortraitService
     {
         // UI thread: a copy of what every card shows, so nothing below reads the game while it plays on.
         bool pack = FaceLibrary.LooksLikePack(faceFolder);
+        if (pack && (_library == null || _libraryRoot != faceFolder))
+        {
+            _next = session;
+            if (!_scanning) { _scanning = true; CurrentPixels = ScanFirst(faceFolder); }
+            return;
+        }
+        if (pack) AssignFaces(session, _library!);
         var league = session.League; var world = session.World;
         var prospects = session.Phase == SessionPhase.Offseason ? session.Offseason?.Prospects : null;
         var college = world.College?.Programs ?? new List<Team>();
@@ -65,6 +72,24 @@ public sealed partial class PortraitService
         StartPixels();
     }
 
+    private Task _loop = Task.CompletedTask;
+    /// <summary>The career waiting for the face pack to be read (once, in the background).</summary>
+    private GameSession? _next;
+    private async Task ScanFirst(string root)
+    {
+        try
+        {
+            SetStatus("Portraits: scanning faces…");
+            _library = await Task.Run(() => FaceLibrary.Scan(root)); _libraryRoot = root;
+        }
+        catch (Exception ex) { Hardwood.Core.Diagnostics.Log.Caught("PortraitService.Pixels", ex); SetStatus("Portraits: " + ex.Message); return; }
+        finally { _scanning = false; }
+        SetStatus("");
+        var session = _next; _next = null;
+        Request(session);
+        await _loop;   // (not CurrentPixels: that may be this very task)
+    }
+
     /// <summary>A retired man wears the shirt of the club he played most for, and stays the age players retire at.</summary>
     private static PortraitCard RetiredCard(GameSession session, Player p)
     {
@@ -82,7 +107,8 @@ public sealed partial class PortraitService
     {
         if (_pixelsRunning) return;
         _pixelsRunning = true;
-        CurrentPixels = PixelLoop();
+        _loop = PixelLoop();
+        if (!_scanning) CurrentPixels = _loop;
     }
 
     private async Task PixelLoop()
@@ -96,7 +122,7 @@ public sealed partial class PortraitService
                 string folder = _pixelFolder;
                 if (folder != _bookFolder)
                 {
-                    var file = Path.Combine(folder, PixelStateFile); var read = await Task.Run(() => LoadState(file));
+                    var file = Path.Combine(folder, PixelStateFile); var read = await Task.Run(() => ReadBook(folder, file));
                     if (folder != _pixelFolder) continue;
                     (_book, _bookFolder) = (read, folder);
                 }
@@ -107,9 +133,10 @@ public sealed partial class PortraitService
                     var (cards, early, retired, root) = (_pixelCards, _early, _retired.ToHashSet(), _pixelRoot);
                     var stale = await Task.Run(() =>
                     {
-                        // Your league, then whoever has a card already and would look different now. A retired man keeps the card he retired with.
+                        // Your league, then whoever has a card already and would look different now. A retired man keeps the card he retired with, until the drawing itself changes.
                         var ids = early.Select(c => c.PlayerId).ToHashSet();
-                        var had = state.Keys.Select(k => int.TryParse(k, out int id) ? id : -1).Where(id => !ids.Contains(id) && !retired.Contains(id) && cards.ContainsKey(id)).Select(id => cards[id]);
+                        var had = state.Keys.Select(k => int.TryParse(k, out int id) ? id : -1).Where(id => !ids.Contains(id) && cards.ContainsKey(id)
+                            && (!retired.Contains(id) || !state[id.ToString(System.Globalization.CultureInfo.InvariantCulture)].StartsWith($"{PixelCards.Style}{PixelCards.Version}|", StringComparison.Ordinal))).Select(id => cards[id]);
                         return early.Concat(had).Where(c => Stale(c, folder, state, root != null)).ToList();
                     });
                     if (_look) continue;
@@ -123,9 +150,9 @@ public sealed partial class PortraitService
                 var drawn = await Task.Run(() => DrawPixels(now, folder, state, faces));
                 failed += now.Count - drawn.Count;
                 Controls.Portraits.Invalidate(drawn);
-                SetStatus(done < total ? $"Portraits: drawing {done}/{total}" : "");
+                if (AppSettings.Current.PixelCards) SetStatus(done < total ? $"Portraits: drawing {done}/{total}" : "");
             }
-            SetStatus(failed > 0 ? $"Portraits: {failed} card{(failed == 1 ? "" : "s")} couldn't be drawn" : "");
+            if (AppSettings.Current.PixelCards) SetStatus(failed > 0 ? $"Portraits: {failed} card{(failed == 1 ? "" : "s")} couldn't be drawn" : "");
         }
         catch (Exception ex) { Hardwood.Core.Diagnostics.Log.Caught("PortraitService.Pixels", ex); SetStatus("Portraits: " + ex.Message); }
         finally { _pixelsRunning = false; }
@@ -148,7 +175,18 @@ public sealed partial class PortraitService
             }
             catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("PortraitService.Pixels", e); }
         }
-        SaveState(Path.Combine(folder, PixelStateFile), state);
+        // (A locked file, by a virus scanner or OneDrive, costs nothing: the book is written again with the next cards, and a card it lacks is drawn again next time.)
+        try { SaveState(Path.Combine(folder, PixelStateFile), state); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Hardwood.Core.Diagnostics.Log.Caught("PortraitService.Pixels", e); }
         return drawn;
+    }
+
+    /// <summary>The state file, and every card on disk it doesn't know (the game closed in between, or the file was lost): those are drawn again.</summary>
+    private static Dictionary<string, string> ReadBook(string folder, string file)
+    {
+        var book = LoadState(file);
+        if (Directory.Exists(folder))
+            foreach (var f in Directory.EnumerateFiles(folder, "*.px.png")) book.TryAdd(Path.GetFileName(f)[..^".px.png".Length], "");
+        return book;
     }
 }

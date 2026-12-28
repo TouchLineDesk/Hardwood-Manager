@@ -138,11 +138,40 @@ public class VisualRun4Tests
             svc.Request(s); await svc.CurrentPixels;
             Assert.Equal(new[] { File1(riser.Id), Art(riser.Id), File1(far.Id), Art(far.Id) }.Order(), stamps.Where(f => File.GetLastWriteTimeUtc(f.Key) != f.Value).Select(f => f.Key).Order());
 
+            // The state file is lost: whoever has a card is still kept up to date, a retired man included when the drawing changes.
+            File.WriteAllText(Path.Combine(folder, PortraitService.PixelStateFile), "{}"); far.CurrentAbility = 40;
+            var before = File.GetLastWriteTimeUtc(File1(far.Id)); var retiredBefore = File.GetLastWriteTimeUtc(File1(old.Id)); await Task.Delay(30);
+            typeof(PortraitService).GetField("_bookFolder", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.SetValue(svc, "");
+            svc.Request(s); await svc.CurrentPixels;
+            Assert.True(File.GetLastWriteTimeUtc(File1(far.Id)) > before && File.GetLastWriteTimeUtc(File1(old.Id)) > retiredBefore);
+
             // Real faces chosen: the pixel files stay for the way back.
             AppSettings.Current.PixelCards = false; svc.Request(s);
             Assert.Equal("Portraits: face pack not found", svc.Status); Assert.True(File.Exists(File1(riser.Id)));
         }
         finally { AppSettings.Use(null); PortraitService.Off = true; Shown.UseSave(null); try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public async Task With_a_face_pack_a_man_has_his_face_from_the_start_so_choosing_Real_faces_and_back_leaves_him_as_he_was()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), $"hw-v4f-{Guid.NewGuid():N}"); var pack = Path.Combine(dir, "pack");
+        using (var b = new SKBitmap(64, 64))
+        {
+            b.Erase(SKColor.Parse(PlayerLook.Skins[5])); using var d = b.Encode(SKEncodedImageFormat.Png, 100); var bytes = d.ToArray();
+            foreach (var e in Enum.GetValues<Ethnicity>()) { var f = EthnicityInfo.FolderName(e); Directory.CreateDirectory(Path.Combine(pack, f)); for (int i = 1; i <= 40; i++) File.WriteAllBytes(Path.Combine(pack, f, $"{f}{i}.png"), bytes); }
+        }
+        AppSettings.Use(new AppSettings { FaceFolder = pack }); PortraitService.Off = false; var svc = PortraitService.Instance; svc.ResetLibrary();
+        try
+        {
+            var s = GameSession.NewGame(2026, 1, Path.Combine(dir, "career.hwsave")); Shown.UseSave(s.Save!.Path);
+            svc.Request(s); await svc.CurrentPixels;
+            var man = s.HumanTeam.Roster.First(p => p.FaceFile != null); var face = man.FaceFile;
+            Assert.True(File.Exists(Path.Combine(Shown.Folder!, Shown.PixelFile(man.Id))));
+            Assert.Equal(5, PixelCards.Look(PortraitCard.One(man, null, null, false, null, s.Today), pack).Tone);
+            svc.Request(s); await svc.CurrentPixels; Assert.Equal(face, man.FaceFile); Assert.Equal("", svc.Status);
+        }
+        finally { AppSettings.Use(null); PortraitService.Off = true; svc.ResetLibrary(); Shown.UseSave(null); try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
 
     [AvaloniaFact]
