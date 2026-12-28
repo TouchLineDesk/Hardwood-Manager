@@ -66,6 +66,11 @@ public sealed partial class ProgramViewModel : PageViewModel
     [ObservableProperty] private Color _approvalColor = Colors.Gray;
     [ObservableProperty] private IBrush _approvalBrush = SquadHeaderModel.Muted;
     [ObservableProperty] private string _approvalSub = "";
+    /// <summary>K91 (run 569): where the conference table has you against your prestige, when it moves the AD (empty otherwise).</summary>
+    [ObservableProperty] private string _tableLine = "";
+    [ObservableProperty] private IBrush _tableBrush = SquadHeaderModel.Muted;
+    public bool HasTableLine => TableLine.Length > 0;
+    partial void OnTableLineChanged(string value) => OnPropertyChanged(nameof(HasTableLine));
     [ObservableProperty] private IReadOnlyList<RecruitTile> _tiles = Array.Empty<RecruitTile>();
     [ObservableProperty] private bool _showHow;
     [ObservableProperty] private IReadOnlyList<ProgramChain> _chains = Array.Empty<ProgramChain>();
@@ -113,6 +118,12 @@ public sealed partial class ProgramViewModel : PageViewModel
         double? last = hist.Count >= 2 ? hist[^2].Confidence : null;
         ApprovalSub = (last is { } l && Math.Abs(job.Confidence - l) >= 0.5 ? $"{(job.Confidence > l ? "▲" : "▼")}{Math.Abs(job.Confidence - l):0} since the last step · " : "")
             + "Under 35 is \"Critical\" when losing";
+        // K91 (run 569): the conference table moves him too, so the page says so while he judges week by week.
+        var outlook = e is not { Achieved: null } || s.HiredAfterSeason() || BoardViewModel.RegularSeasonOver(s) ? null
+            : Board.Outlook(job, ctx, t, rec.Wins, rec.Losses, s.MyStats, s.Today, race: s.MyConferenceRace);
+        TableLine = outlook?.Drivers.FirstOrDefault(d => d.Label == "Conference table") is { } table
+            ? $"{(table.Points < 0 ? "▼" : "▲")} {table.Text}." : "";
+        TableBrush = TableLine.StartsWith('▲') ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber;
 
         // Tiles.
         var ranks = c.PrestigeRanks();
@@ -167,12 +178,12 @@ public sealed partial class ProgramViewModel : PageViewModel
             // out in the Round of 32 against a Sweet 16 goal, read "TARGET MET").
             if (!reviewed && !e.Survive && e.Goal > SeasonGoal.Develop && MarchDone(c, t.Id))
                 met = Board.Judge(e, ctx, Board.Achieved(c, t.Id), rec.Wins, rec.Losses,   // review: the review's own rule (a seed beaten counts)
-                    seed: c.Season.Seeds.TryGetValue(t.Id, out var sd) ? sd : 0, madnessRound: c.MadnessReached(t.Id)).GoalMet;
+                    seed: c.Season.Seeds.TryGetValue(t.Id, out var sd) ? sd : 0, madnessRound: c.MadnessReached(t.Id), marchWins: c.MadnessWins(t.Id)).GoalMet;
             bool marchAhead = !reviewed && !e.Survive && e.Goal > SeasonGoal.Develop && !MarchDone(c, t.Id);
             bool marchOn = marchAhead && c.Season.Games.Any(g => g.Event == CollegeWorld.Madness && g.Played && (g.HomeId == t.Id || g.AwayId == t.Id));
             // Still alive in March and the goal already reached: it is met (review: "MARCH TO COME" from the Elite Eight).
             if (marchOn && Board.Judge(e, ctx, Board.Achieved(c, t.Id), rec.Wins, rec.Losses,
-                    seed: c.Season.Seeds.TryGetValue(t.Id, out var liveSeed) ? liveSeed : 0, madnessRound: c.MadnessReached(t.Id)).GoalMet) met = true;
+                    seed: c.Season.Seeds.TryGetValue(t.Id, out var liveSeed) ? liveSeed : 0, madnessRound: c.MadnessReached(t.Id), marchWins: c.MadnessWins(t.Id)).GoalMet) met = true;
             var (tag, bg, fg) = (reviewed || met != null) && met is { } m ? (m ? ("MET", RecruitingViewModel.ChipGreenBg, SquadHeaderModel.SoftGreen) : ("MISSED", RecruitingViewModel.ChipRedBg, SquadHeaderModel.SoftRed))
                 : rec.Games >= ctx.SeasonGames && marchAhead ? (MarchChip(rec.Wins, e.TargetWins, marchOn), rec.Wins >= e.TargetWins ? RecruitingViewModel.ChipGreenBg : RecruitingViewModel.ChipAmberBg,
                     rec.Wins >= e.TargetWins ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber)

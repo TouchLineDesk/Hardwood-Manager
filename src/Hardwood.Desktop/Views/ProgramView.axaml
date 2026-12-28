@@ -31,6 +31,7 @@
               <TextBlock Text="AD APPROVAL RATING" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding ApprovalWord}" Foreground="{Binding ApprovalBrush}" FontSize="16" FontWeight="ExtraBold" TextWrapping="Wrap"/>
               <TextBlock Text="{Binding ApprovalSub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+              <TextBlock x:Name="ConferenceTableLine" Text="{Binding TableLine}" IsVisible="{Binding HasTableLine}" Foreground="{Binding TableBrush}" FontSize="11" TextWrapping="Wrap"/>
             </StackPanel>
           </Grid>
         </Border>

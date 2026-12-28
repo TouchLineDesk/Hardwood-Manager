@@ -21,6 +21,7 @@ public sealed partial class GameSession
         var o = HumanTeam.Owner;
         Post($"Expectations for {e.Season}-{(e.Season + 1) % 100:00}",
             Boss($"{(InCollege ? "Athletic director " : "")}{o.Name} ({o.Style.ToLower()}) has set your goal: {Jobs.Board.GoalText(e, ContextOf(HumanTeam))} ({(MidSeasonGoal ? Jobs.Board.OwnGamesClause(e, ContextOf(HumanTeam), Job.HiredWins!.Value, Job.HiredLosses!.Value) : e.Survive ? Jobs.Board.TargetClause(e, "the board") : $"that takes about {e.TargetWins} {(InCollege ? "regular-season " : "")}wins, by the board's reckoning")})."   // H248 (run 385)
+            + (e.March switch { Jobs.MarchStep.Return => " You've taken the program there before; now it should be a habit.", Jobs.MarchStep.WinAGame => " A bid alone isn't the goal any more.", _ => "" })   // K91 (run 569)
             + (InCollege && World.College?.ScheduleTargetNote(HumanTeam.Id, e.Season) is { } note ? " " + note : "")
             + (e.Demands.Count > 0 ? "\n\nThe owner also asks you to:\n" + string.Join("\n", e.Demands.Select(d => "• " + Jobs.Board.Describe(d, e, HumanTeam))) : "")), "Board");
     }
@@ -40,7 +41,7 @@ public sealed partial class GameSession
         if (!Employed || ReviewedThisSeason) return;   // U2 (run 478): a reviewed season isn't judged week by week
         if (Job.HiredSeason > League.Season) return;   // H784 (run 540): nor is one that ended before you came
         var rec = MyBoardRecord;
-        var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season, MyLastInDivision);
+        var (title, body, sacked) = Jobs.Board.Weekly(Job, ContextOf(HumanTeam), HumanTeam, rec.Wins, rec.Losses, MyStats, Today, League.Season, MyLastInDivision, MyConferenceRace);
         if (title != null) Post(Boss(title), Boss(body!), "Board");
         if (sacked) Fire();
     }
@@ -157,7 +158,7 @@ public sealed partial class GameSession
                 relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
                 goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
                 continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id),
-                savedByPlayoff: SavedByPlayoff, conferencePlace: InCollege ? MyConferencePlace() : 0);
+                savedByPlayoff: SavedByPlayoff, conferencePlace: InCollege ? MyConferencePlace() : 0, marchWins: InCollege ? World.College!.MadnessWins(HumanTeam.Id) : null);
             // K27 (run 180): the program's arc, said where the season is judged (the summer applies it).
             if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
             if (!InCollege) body += CupReviewLine();   // K95 (run 546)
@@ -180,6 +181,24 @@ public sealed partial class GameSession
         if (cw == null || !cw.ConferenceOf.TryGetValue(HumanTeam.Id, out var key)) return 0;
         int i = cw.ConferenceTable(key).FindIndex(r => r.TeamId == HumanTeam.Id);
         return i < 0 ? 0 : i + 1;
+    }
+
+    /// <summary>K91 (run 569): your place in the conference table and the one the program's prestige puts it at, for the AD's weekly mood;
+    /// null in the pros, without a conference, and before the conference season.</summary>
+    public Jobs.ConferenceRace? MyConferenceRace
+    {
+        get
+        {
+            if (!Employed || !InCollege || World.College is not { } cw || !cw.ConferenceOf.TryGetValue(HumanTeam.Id, out var key) || MyConference is not { } conf) return null;
+            var table = cw.ConferenceTable(key);
+            int i = table.FindIndex(r => r.TeamId == HumanTeam.Id);
+            if (i < 0 || table[i].Wins + table[i].Losses == 0) return null;
+            // Level on wins and losses is level: the best place of those tied with you.
+            int margin = table[i].Wins - table[i].Losses, place = 1 + table.Count(r => r.Wins - r.Losses > margin);
+            double Prestige(int id) => cw.Prestige.GetValueOrDefault(id, 50);
+            int expected = 1 + table.Count(r => Prestige(r.TeamId) > Prestige(HumanTeam.Id));
+            return new(conf.Short, place, table.Count, table[i].Wins, table[i].Losses, expected);
+        }
     }
 
     /// <summary>The promotion playoffs have started (run 102): your own pairing goes to the inbox, the rest to the digest.</summary>

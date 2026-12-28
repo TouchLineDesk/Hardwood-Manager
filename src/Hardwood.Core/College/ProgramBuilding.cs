@@ -103,6 +103,21 @@ public static class ProgramBuilding
     /// <summary>H923 (run 568): the booster fund, without seeding the books: Invitationals said "$0 in the fund" until the Program page was opened.</summary>
     public static long FundOf(Team t, double prestige) => t.Money.Program.Ready ? t.Money.Program.Fund : 2 * Gift(prestige, SeedBoosters(prestige));
 
+    /// <summary>K91 (run 569): the project the fund covers today, or null: the arena first (twice the appeal a level), else the practice
+    /// gym. Reads only: books nobody has opened yet are read as they will be seeded.</summary>
+    public static (FacilityKind Kind, int Level, long Cost)? Affordable(Team t, double prestige)
+    {
+        var b = t.Money.Program;
+        if (b.Ready && b.Pending != null) return null;
+        long fund = FundOf(t, prestige);
+        foreach (var k in new[] { FacilityKind.Arena, FacilityKind.Practice })
+        {
+            int level = b.Ready ? t.Money.Facilities.Get(k).Level : SeedLevel(prestige);
+            if (level < 5 && Cost(k, level) <= fund) return (k, level + 1, Cost(k, level));
+        }
+        return null;
+    }
+
     /// <summary>Levels built past the seeded ones.</summary>
     public static int Built(Team t, FacilityKind k) =>
         t.Money.Facilities.Get(k).Level - (k == FacilityKind.Arena ? t.Money.Program.ArenaBase : t.Money.Program.GymBase);
