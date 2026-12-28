@@ -27,6 +27,8 @@ public sealed class PixelBench
     /// <summary>What the last frame drew (tests read it).</summary>
     public int Leaping { get; private set; } public int Slumped { get; private set; } public int WarmTops { get; private set; } public int Iced { get; private set; } public int Towels { get; private set; }
     public IEnumerable<Player> Seated => _men.Select(m => m.Who);
+    /// <summary>Visual run V10: men out on the floor for a big moment: their chairs are empty.</summary>
+    public HashSet<Player> Out { get; } = new();
     /// <summary>One of theirs dunked.</summary>
     public void Leap(bool home, double clock) => _leapt[home ? 0 : 1] = clock;
     /// <summary>Which seat he sits in, along the picture; the middle of his bench when he has none.</summary>
@@ -59,6 +61,7 @@ public sealed class PixelBench
         }
         foreach (var (who, home, seat, up) in _men)
         {
+            if (Out.Contains(who)) { PixelFan.Chair(c, seat.X, seat.Y, Shade(home ? _arena.House.Paint : _away.Trim)); continue; }
             int side = home ? 0 : 1, behind = home ? f.AwayScore - f.HomeScore : f.HomeScore - f.AwayScore; double since = clock - _leapt[side] - who.Id % 7 * 0.05;
             if (seat.Jacket != 0) WarmTops++; if (seat.Gear == FanGear.Ice) Iced++; if (seat.Gear == FanGear.Towel) Towels++;
             if (since is >= 0 and < LeapFor && seat.Gear != FanGear.Ice && who.Id % 5 != 0)
