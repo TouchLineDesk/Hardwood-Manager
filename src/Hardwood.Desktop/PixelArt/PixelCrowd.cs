@@ -125,10 +125,10 @@ public sealed class PixelCrowd
         for (int y = 0; y < BannerH; y++) for (int x = 0; x < BannerW; x++) if ((x + y) % 34 < 2) c.Set(x, y, Mix(cloth, ink, 0.1));
         c.Frame(2, 2, BannerW - 4, BannerH - 4, trim); c.Frame(3, 3, BannerW - 6, BannerH - 6, trim);
         if (n.HomeArt.Length > 0) { var (a, b) = PixelIcon.Inks(cloth, trim); PixelIcon.Draw(c, n.HomeArt, BannerW / 2 - 14, 8, 29, a, b); }
-        // Lettered from the bottom up, as the baseline beside it is.
+        // Lettered from the bottom up, as the baseline beside it is, from the foot: the page's own tab for the shouts lies across the middle.
         var lines = n.Banner.Split('|').Select(PixelFont.Plain).ToArray(); int room = BannerH - 50, k = lines.Length == 1 ? 3 : 2; while (k > 1 && lines.Max(l => PixelFont.Width(l, true, k)) > room) k--;
         int deep = PixelFont.Height(true, k), all = lines.Length * deep + (lines.Length - 1) * 5, x0 = (BannerW - all) / 2;
-        for (int i = 0; i < lines.Length; i++) { int w = PixelFont.Width(lines[i], true, k); PixelFont.Draw(c, lines[i], x0 + i * (deep + 5), 42 + (room + w) / 2, ink, true, k, -1); }
+        for (int i = 0; i < lines.Length; i++) PixelFont.Draw(c, lines[i], x0 + i * (deep + 5), BannerH - 10, ink, true, k, -1);
         for (int y = 0; y < BannerH; y++) for (int x = 0; x < BannerW; x++) { double fold = Math.Sin(y * 0.11 + x * 0.05); if (fold < -0.6) c.Dim(x, y, 0.9); }
         return c;
     }
