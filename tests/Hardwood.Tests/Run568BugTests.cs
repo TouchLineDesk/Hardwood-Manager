@@ -100,11 +100,14 @@ public class Run568BugTests
         void Rich(Team t) { t.Money.TransferBudget = 200_000_000; t.Money.WageBudget += 200_000_000; while (t.Roster.Count > 10) t.Roster.Remove(t.Roster.MinBy(p => p.CurrentAbility)!); }
         int Bids() => s.IncomingBids.Count(b => b.WageThere > 0);
         int had = Bids();
-        Rich(s.League.Teams.First(s.GoesDown));
+        static int Eighth(Team t) => t.Roster.OrderByDescending(p => p.CurrentAbility).ElementAt(7).CurrentAbility;
+        var down = s.League.Teams.Where(s.GoesDown).OrderBy(Eighth).ThenBy(t => t.Id).First();
+        Assert.True(Eighth(down) <= s.StarsOnShow().Max(p => p.CurrentAbility), "he'd play there: only the rule stops the bid");
+        Rich(down);
         s.StarBidsSummerDay();
         Assert.Equal(had, Bids());
         // As few good men as it takes for a G League star to be its eighth man.
-        var stays = s.League.Teams.Where(t => !s.GoesDown(t) && !s.SummerGoingDown(t)).OrderBy(t => t.Roster.OrderByDescending(p => p.CurrentAbility).ElementAt(7).CurrentAbility).ThenBy(t => t.Id).First();
+        var stays = s.League.Teams.Where(t => !s.GoesDown(t) && !s.SummerGoingDown(t)).OrderBy(Eighth).ThenBy(t => t.Id).First();
         Rich(stays);
         s.StarBidsSummerDay();
         _out.WriteLine($"going up: {s.MyPromotion() != null}; {stays.FullName} with money: {Bids() - had} bids");
@@ -134,7 +137,7 @@ public class Run568BugTests
         Assert.Empty(cw.WaitingCoachesIn(2040));
     }
 
-    /// <summary>You, let go by a program you took to the title: no plaque that spring, a line that says when, and a message the year it comes.</summary>
+    /// <summary>You, let go by a program you took to the title: no plaque that spring, and a line that says when.</summary>
     [Fact]
     public void You_wait_too_when_they_let_you_go()
     {
@@ -148,6 +151,9 @@ public class Run568BugTests
         Assert.False(c.In);
         Assert.Equal(cw.MyCareer.Seasons.Max(x => x.Year) + 1 + CoachingLegacy.LetGoWait, c.GoesIn);
         Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("Hall of Fame"));
+        s.Job.Employed = true;   // hired back: this spell decides, so no year is promised
+        Assert.Null(s.HallCases().Single().GoesIn);
+        s.Job.Employed = false;
         Assert.Single(cw.WaitingCoachesIn(c.GoesIn!.Value));
         Assert.True(s.HallCases().Single().In);
         // A poor second spell takes the old wait with it: he isn't honoured the spring he's let go again.
@@ -285,9 +291,14 @@ public class Run568BugTests
                 page.Refresh(); Settle(win);
             }
             Assert.Equal(OffseasonPhase.FreeAgency, s.Offseason!.Phase);
+            // You drafted a man: the page stays on "PICK IN", and is where the work is the next time you come to it.
+            Assert.Contains(s.Offseason!.Report.Draft, d => d.Team == s.HumanTeam);
+            Assert.True(page.IsDraft);
+            Assert.Equal("PICK IN", page.ClockKicker);
+            vm.Navigate("Home"); vm.Navigate("Offseason"); Settle(win);
             Assert.True(page.IsFreeAgents, $"tab {page.Tab}");
             if (page.SeasonHoldText.Length > 0) Assert.Contains("to start it in the ", page.SeasonHoldText);
-            // You can still go back and read the draft: only the step moves the page.
+            // You can still go back and read the draft: only a new visit moves the page.
             page.Tab = OffseasonViewModel.DraftTab; page.Refresh();
             Assert.True(page.IsDraft);
             page.Tab = OffseasonViewModel.FreeAgentsTab;

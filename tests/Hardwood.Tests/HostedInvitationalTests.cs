@@ -24,7 +24,7 @@ public class HostedInvitationalTests
         var me = c.Programs.Where(t => CollegeWorld.RegionOf(CollegeWorld.HomeState(t)) == "Southeast").OrderBy(t => Math.Abs(c.Prestige[t.Id] - prestige)).First();
         c.ManagedProgramId = me.Id;
         c.Prestige[me.Id] = prestige;
-        me.Money.Program.Fund = fund;
+        ProgramBuilding.Ensure(me, prestige).Fund = fund;   // run 568 (H923): opened books, or the fund reads as the seeded one
         return (c, me);
     }
 

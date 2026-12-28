@@ -260,6 +260,12 @@ public sealed partial class OffseasonViewModel : PageViewModel
     private Player? _boardPick;
     /// <summary>The summer's phase when the page last refreshed (H28).</summary>
     private OffseasonPhase? _talkPhase;
+    /// <summary>H925 (run 568): the page is opened from another one, or Continue is held for a short roster: with free agency open, the
+    /// finished draft isn't where the work is.</summary>
+    public void NewVisit()
+    {
+        if (_talkPhase == OffseasonPhase.FreeAgency && Tab == DraftTab && ShowFreeAgency && Session.Offseason?.Phase == OffseasonPhase.FreeAgency) Tab = FreeAgentsTab;
+    }
     partial void OnSelectedProspectChanged(ProspectRow? oldValue, ProspectRow? newValue)
     {
         if (newValue != null) _boardPick = newValue.Player;
@@ -486,8 +492,10 @@ public sealed partial class OffseasonViewModel : PageViewModel
         // The page opens where the work is: your pick, then free agency once nothing is up.
         if (OnTheClock && _talkPhase != o.Phase) Tab = DraftTab;
         else if (Tab == ContractsTab && !ShowContracts && ShowFreeAgency) Tab = FreeAgentsTab;
-        // H925 (run 568): the draft is over the day free agency opens; the page follows the summer instead of staying on the struck-out board.
-        else if (o.Phase == OffseasonPhase.FreeAgency && _talkPhase is OffseasonPhase.ReSigning or OffseasonPhase.Draft && Tab == DraftTab && ShowFreeAgency) Tab = FreeAgentsTab;
+        // H925 (run 568): the draft is over the day free agency opens: the page follows the summer instead of staying on the struck-out
+        // board. If you drafted somebody it stays for "PICK IN" until your next visit (<see cref="NewVisit"/>).
+        else if (o.Phase == OffseasonPhase.FreeAgency && _talkPhase is OffseasonPhase.ReSigning or OffseasonPhase.Draft && Tab == DraftTab && ShowFreeAgency
+                 && !o.Report.Draft.Any(d => d.Team == team)) Tab = FreeAgentsTab;
         if (Talk.Player == null || (!s.MyExpiring.Contains(Talk.Player) && !s.League.FreeAgents.Contains(Talk.Player) && !Talk.Signed))
             // H280 (run 267): with the roster short, the panel opens on the first card who'd sign (not Jimmy Butler's $20.69M ask).
             Talk.Show(Expiring.FirstOrDefault()?.Player

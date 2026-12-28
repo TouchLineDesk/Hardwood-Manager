@@ -94,7 +94,8 @@ public sealed partial class GameSession
             int n = g.Count(), w = g.Sum(x => x.Wins), l = g.Sum(x => x.Losses), bids = g.Count(x => x.Seed > 0), titles = g.Count(x => x.Reached >= 7);
             bool inHall = cw.LegacyOf(t.Id).Hall.Any(h => h.IsCoach && h.Name == Coach.Name);
             list.Add(new HallCase(t, n, w, l, bids, titles, inHall, !inHall && CoachingLegacy.HallWorthy(n, w, l, bids, titles),
-                inHall ? null : cw.LegacyOf(t.Id).Waiting.FirstOrDefault(h => h.Name == Coach.Name)?.Class));
+                inHall || (Employed && t.Id == HumanTeam.Id) ? null :   // back there: this spell decides
+                    cw.LegacyOf(t.Id).Waiting.FirstOrDefault(h => h.Name == Coach.Name)?.Class));
         }
         return list;
     }
