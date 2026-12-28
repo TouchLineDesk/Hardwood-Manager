@@ -34,11 +34,11 @@ public sealed class PixelSideline
     }
 
     private static readonly uint Metal = Hex("#8389AE"), Steel = Hex("#5B6184"), Red = Hex("#FF5A48"), CoolerO = Hex("#E8752A"), CoolerD = Hex("#A84A18"), Navy = Hex("#1F2A44"), Case = Hex("#4B5170"), CaseL = Hex("#6E7596"), Glass = Hex("#9FD8FF"), Screen = Hex("#CDEBFF"), Typing = Hex("#5B7C9A"), Tray = Hex("#C9A06A"), Pop = Hex("#D8323E"), Corn = Hex("#FFE9A8"), BoardDark = Hex("#0D0B16"), Amber = Hex("#FFD35C"), BoardRim = Hex("#54597F");
-    private readonly PixelCanvas _board = new(PixelArena.CourtW, BoardDeep); private string _boardKey = ""; private readonly string[] _panels;
+    private readonly PixelCanvas _board = new(PixelArena.CourtW, BoardDeep); private string _boardKey = ""; private readonly string[] _panels; private readonly Team?[] _about;
 
     public PixelSideline(PixelArena arena)
     {
-        var h = _h = arena.House; var n = h.Night; _panels = (n?.Board is { Count: > 0 } said ? said : new[] { h.Table }).Select(PixelFont.Plain).ToArray(); int seed = h.Seed; uint black = Hex("#24202E");
+        var h = _h = arena.House; var n = h.Night; _panels = (n?.Board is { Count: > 0 } said ? said : new[] { h.Table }).Select(PixelFont.Plain).ToArray(); _about = (n?.Board is { Count: > 0 } board ? board : new[] { "" }).Select(b => n?.BoardClubs.GetValueOrDefault(b)).ToArray(); int seed = h.Seed; uint black = Hex("#24202E");
         uint home = n != null ? Hex(n.HomeColour) : h.Crowd, homeTrim = n != null ? Hex(n.HomeTrim) : h.Trim, away = n != null ? Hex(n.AwayColour) : h.AwayFans ?? PixelHead.White, awayTrim = n != null ? Hex(n.AwayTrim) : black;
         // The coaches: a dark suit, or a pullover in the club's colour. Real or not, the look is only a steady guess.
         uint[] suits = { Hex("#2A2E3E"), Hex("#1F2A44"), Hex("#3C3F4A"), Hex("#4A3B36") };
@@ -67,8 +67,8 @@ public sealed class PixelSideline
             bool ours = i >= 4 || n is not { Split: true, Students: true };
             Cheer.Add(new PixelCheer(i < 4 ? 238 + i * 25 : PixelArena.W - 238 - (7 - i) * 25, NearY, ours ? home : away, ours ? homeTrim : awayTrim, (seed + i * 137) % 90_000)); _cheerHome.Add(ours);
         }
-        if (n?.Mascot is { } kind) Mascots.Add(new PixelMascot(kind, PixelArena.W - 238 - 114, NearY + 1, home, homeTrim, n.HomeCode));
-        if (n?.AwayMascot is { } theirs) Mascots.Add(new PixelMascot(theirs, 238 + 114, NearY + 1, away, awayTrim, n.AwayCode));
+        if (n?.Mascot is { } kind) Mascots.Add(new PixelMascot(kind, PixelArena.W - 238 - 114, NearY + 1, home, homeTrim, n.HomeCode, n.HomeArt, n.Theme.Hats > 0));
+        if (n?.AwayMascot is { } theirs) Mascots.Add(new PixelMascot(theirs, 238 + 114, NearY + 1, away, awayTrim, n.AwayCode, n.AwayArt, n.Theme.Hats > 0));
     }
 
     public static int SeatX(bool home, int seat) => home ? TableLeft + TableWide + SeatFrom + seat * SeatWide : TableLeft - SeatFrom - seat * SeatWide;
@@ -148,8 +148,10 @@ public sealed class PixelSideline
         }
         else for (int p = 0; p < Panels; p++)
         {
-            string s = _panels[(page * Panels + p) % _panels.Length]; BoardSays[p] = s; bool club = (p + page) % 2 == 0, big = PixelFont.Width(s, true) <= wide - 8; int x = p * wide;
-            c.Rect(x, 0, wide, BoardDeep, club ? paint : BoardDark); PixelFont.Draw(c, s, x + (wide - PixelFont.Width(s, big)) / 2, big ? 3 : 4, club ? ink : Amber, big); c.Rect(x, 0, 1, BoardDeep, PixelHead.Ink);
+            string s = _panels[(page * Panels + p) % _panels.Length]; BoardSays[p] = s; bool club = (p + page) % 2 == 0; int x = p * wide;
+            // Visual run V5: a panel about a club begins with its emblem in its colours.
+            var about = _about[(page * Panels + p) % _panels.Length]; int chip = about != null ? BoardDeep + 4 : 0; bool big = PixelFont.Width(s, true) <= wide - 8 - chip;
+            c.Rect(x, 0, wide, BoardDeep, club ? paint : BoardDark); if (about != null) PixelIcon.Chip(c, about, x + 1, 0, BoardDeep); PixelFont.Draw(c, s, x + chip + (wide - chip - PixelFont.Width(s, big)) / 2, big ? 3 : 4, club ? ink : Amber, big); c.Rect(x, 0, 1, BoardDeep, PixelHead.Ink);
         }
         for (int j = 1; j < BoardDeep; j += 2) for (int x = 0; x < w; x++) c.Dim(x, j, 0.93);
     }

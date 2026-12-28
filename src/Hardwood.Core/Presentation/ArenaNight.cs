@@ -24,9 +24,16 @@ public sealed record ArenaNight
     public string AwayTrim { get; init; } = "#24202E";
     public string HomeCode { get; init; } = "";
     public string AwayCode { get; init; } = "";
+    /// <summary>Visual run V5: each side's emblem (<see cref="ClubIdentity.ArtOf"/>); "" for a national side, whose flag bears its letters.</summary>
+    public string HomeArt { get; init; } = "";
+    public string AwayArt { get; init; } = "";
     /// <summary>A college game: students behind the visitors' basket, a band behind the other.</summary>
     public bool Students { get; init; }
     public bool Rivalry { get; init; }
+    /// <summary>Visual run V5: what sort of night it is (a final, the playoffs, a white-out, the holidays), from the fixture.</summary>
+    public NightTheme Theme { get; init; } = NightTheme.Plain;
+    /// <summary>Visual run V5: the club a panel of the board is about, for its emblem beside the words.</summary>
+    public IReadOnlyDictionary<string, Team> BoardClubs { get; init; } = new Dictionary<string, Team>();
     /// <summary>What the home end holds up, best first; "|" starts a second line. True of tonight, and about the other team, never about a person on it.</summary>
     public IReadOnlyList<string> Signs { get; init; } = Array.Empty<string>();
     public IReadOnlyList<string> AwaySigns { get; init; } = Array.Empty<string>();
@@ -126,15 +133,19 @@ public sealed record ArenaNight
         var (share, why) = Travel(Size(away), Size(home), nation ? null : Miles(StateOf(s, home), StateOf(s, away)), derby is { SameMetro: true } || !college && !nation && home.City == away.City, rival, big, run2, neutral);
         // The away end has to be told from the home crowd: its own colour, else its second, else white or near-black.
         string h = dress.CrestTeam != null || neutral || nation ? home.PrimaryColor : dress.CrowdColour;
-        string a = new[] { away.PrimaryColor, away.SecondaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, h) > 105);
+        var theme = NightTheme.For(s, home, away, game, neutral, rival, ours.Select(g => (g.On, g.Opp, g.Home && !g.Neutral, g.League)).ToList());
+        string house = theme.Kind switch { NightKind.WhiteOut => "#ECE9E2", NightKind.BlackOut => "#1D1B26", _ => h };
+        string a = new[] { away.PrimaryColor, away.SecondaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, h) > 105 && Apart(c, house) > 105);
         string aTrim = new[] { away.SecondaryColor, away.PrimaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, a) > 90);
+        var clubs = new Dictionary<string, Team>(); var board = Panels(s, home, away, dress, ours, college, nation, neutral, theme, clubs);
         return new ArenaNight
         {
+            HomeArt = nation ? "" : ClubIdentity.ArtOf(home), AwayArt = nation ? "" : ClubIdentity.ArtOf(away), Theme = theme, BoardClubs = clubs,
             AwayShare = share, AwayWhy = why, Split = neutral, HomeColour = h, HomeTrim = Apart(home.SecondaryColor, h) > 60 ? home.SecondaryColor : "#F2F0EA", AwayColour = a, AwayTrim = aTrim, HomeCode = home.Abbreviation, AwayCode = away.Abbreviation,
             Students = college, Rivalry = rival,
-            Signs = SignsFor(s, home, away, game, college, nation, neutral, derby, feud, (w1, l1, run1), (w2, l2, run2), ours),
+            Signs = Fit(theme.Signs.Take(2).Concat(SignsFor(s, home, away, game, college, nation, neutral, derby, feud, (w1, l1, run1), (w2, l2, run2), ours))),
             AwaySigns = AwaySignsFor(away, home, college, nation, neutral, run2, why),
-            Board = Panels(s, home, away, dress, ours, college, nation, neutral),
+            Board = board,
             Mascot = nation ? null : Mascots.Of(home), AwayMascot = neutral && college ? Mascots.Of(away) : null,
             Press = Math.Clamp(3 + home.ArenaCapacity / 2500 + (big ? 1 : 0), 3, 10), HomeCoach = $"{home.Id}|{home.CoachName}", AwayCoach = $"{away.Id}|{away.CoachName}",
         };
@@ -207,32 +218,27 @@ public sealed record ArenaNight
     }
 
     // ---- the board
-    /// <summary>Businesses that don't exist, by the kind of place: any town, the coast, the hills and the desert, farm country, a campus.</summary>
-    private static readonly string[] Town = { "TWO OTTERS COFFEE", "GRUBB & DALE TIRES", "PIPWICK'S PIES", "OAFSTEAD MATTRESS", "BRINDLEBY PLUMBING", "THE LEFT SHOE CO.", "MOP & MARLOW CLEANERS", "WIMBLECOTT HARDWARE", "DR. PEBBLEY DENTIST", "NOODLE & SONS NOODLES" },
-        Sea = { "BARNACLE BO'S CHOWDER", "SALTY PIPWICK BOATS", "THE SOGGY GULL GRILL" }, High = { "TUMBLEDOWN CAMP GEAR", "GOATS ON SKIS LODGE", "CACTUS NED'S CHILI" }, Farm = { "HOBBLEY TRACTORS", "BUTTERWICK DAIRY", "THE BIG GOURD MARKET" },
-        Campus = { "MIDNIGHT WAFFLE HUT", "USED BOOK BURROW", "PAGE & PIPWICK COPIES", "SOCK & BUNDLE LAUNDRY" };
-
-    private static IReadOnlyList<string> Panels(GameSession s, Team home, Team away, ArenaDress dress, List<Line> ours, bool college, bool nation, bool neutral)
+    private static IReadOnlyList<string> Panels(GameSession s, Team home, Team away, ArenaDress dress, List<Line> ours, bool college, bool nation, bool neutral, NightTheme theme, Dictionary<string, Team> clubs)
     {
         var x = new List<string>(); var en = System.Globalization.CultureInfo.InvariantCulture;
         void Add(string p) { p = p.ToUpperInvariant(); if (p.Length is > 0 and <= PanelChars && !x.Contains(p)) x.Add(p); }
+        void About(string p, Team t) { Add(p); if (x.Contains(p.ToUpperInvariant())) clubs[p.ToUpperInvariant()] = t; }
+        // Visual run V5: a special night's name and the series' score come first.
+        if (theme.Title.Length > 0) { Add(theme.Title.Length <= PanelChars ? theme.Title : theme.Floor); }
+        Add(theme.Score);
         // The night's own names, then the club's calendar and the town's businesses in turn.
         var night = dress.Boards.Where(b => b.Length >= 5).Append($"{home.Abbreviation} V {away.Abbreviation}").ToList();
         if (!nation && !neutral)
         {
             string? state = StateOf(s, home);
-            var shops = Town.ToList();
-            if (college) shops.AddRange(Campus);
-            if (state != null) shops.AddRange(" MA RI CT NJ DE MD VA NC SC FL ME NH HI OR WA CA ".Contains($" {state} ") ? Sea : " CO UT ID MT WY NV AZ NM WV VT AK ".Contains($" {state} ") ? High : " IA KS NE ND SD OK MO IN IL WI MN OH AR ".Contains($" {state} ") ? Farm : Array.Empty<string>());
-            uint k = 2166136261; foreach (char c in $"{home.City}|{home.Name}|board") k = unchecked((k ^ c) * 16777619);
-            shops = shops.OrderBy(z => { uint q = k; foreach (char c in z) q = unchecked((q ^ c) * 16777619); return q ^ q >> 13; }).ThenBy(z => z, StringComparer.Ordinal).Take(5).ToList();
+            var shops = TownBoard.Shops(home, state, state != null ? "" : TownBoard.CountryOf(home), college);
             Add(night[0]); Add(shops[0]);
-            if (ours.FirstOrDefault(g => g.On > s.Today && g.Home && !g.Neutral && g.Us == null) is { Opp: { } next } n) Add($"NEXT HOME: {next.Abbreviation} {n.On.ToString("MMM d", en)}");
+            if (ours.FirstOrDefault(g => g.On > s.Today && g.Home && !g.Neutral && g.Us == null) is { Opp: { } next } n) About($"NEXT HOME: {next.Abbreviation} {n.On.ToString("MMM d", en)}", next);
             foreach (var b in night.Skip(1)) Add(b);
             Add(shops[1]);
-            if (ours.LastOrDefault(g => g.On < s.Today && g.Us != null) is { Opp: { } last } r) Add($"LAST: {home.Abbreviation} {r.Us}, {last.Abbreviation} {r.Them}");
+            if (ours.LastOrDefault(g => g.On < s.Today && g.Us != null) is { Opp: { } last } r) About($"LAST: {home.Abbreviation} {r.Us}, {last.Abbreviation} {r.Them}", last);
             foreach (var shop in shops.Skip(2)) Add(shop);
-            Add($"GO {(home.Name.Length > 0 ? home.Name : home.City)}"); Add("MAKE SOME NOISE");
+            About($"GO {(home.Name.Length > 0 ? home.Name : home.City)}", home); Add("MAKE SOME NOISE");
         }
         else { foreach (var b in night) Add(b); Add(home.City); Add(away.City); }
         return x;

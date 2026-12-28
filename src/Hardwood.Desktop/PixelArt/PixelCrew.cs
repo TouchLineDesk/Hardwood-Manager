@@ -64,13 +64,14 @@ public sealed class PixelCheer
 }
 
 /// <summary>Visual run V2: the club's mascot: one costume body in the club's shirt under a head of its kind. All original drawings.</summary>
-public sealed class PixelMascot
+public sealed partial class PixelMascot
 {
     public const int W = 52, H = 60, Foot = 56;
     private readonly PixelCanvas?[] _art = new PixelCanvas?[4];
-    private readonly uint _shirt, _trim; private readonly string _code;
+    private readonly uint _shirt, _trim; private readonly string _code, _emblem; private readonly bool _hat;
     public MascotKind Kind { get; } public double X { get; } public double Y { get; }
-    public PixelMascot(MascotKind kind, double x, double y, uint shirt, uint trim, string code) { (Kind, X, Y, _shirt, _trim, _code) = (kind, x, y, shirt, trim, PixelFont.Plain(code)); }
+    /// <param name="art">Visual run V5: the club's emblem for the shirt ("": its letters). <paramref name="hat"/>: in a winter hat.</param>
+    public PixelMascot(MascotKind kind, double x, double y, uint shirt, uint trim, string code, string art = "", bool hat = false) { (Kind, X, Y, _shirt, _trim, _code, _emblem, _hat) = (kind, x, y, shirt, trim, PixelFont.Plain(code), art, hat); }
 
     public void Draw(PixelCanvas to, double joy, bool dance, double clock)
     {
@@ -83,12 +84,12 @@ public sealed class PixelMascot
     private static string FurOf(MascotKind k) => k switch
     {
         MascotKind.Cat => "#E59A3C", MascotKind.Bear => "#7A5236", MascotKind.Dog => "#C9A67C", MascotKind.Wolf => "#8C93A3", MascotKind.Fox => "#D9642C", MascotKind.Eagle => "#6B4630", MascotKind.Owl => "#A07B52", MascotKind.Bull => "#6A3F2C", MascotKind.Ram => "#E6E0D6", MascotKind.Horse => "#9A6238",
-        MascotKind.Deer => "#B57C46", MascotKind.Gator => "#5E9A45", MascotKind.Fish => "#6FA3C4", MascotKind.Knight => "#B9C0CF", MascotKind.Miner => "#E3B08A", MascotKind.Tree => "#2F7A48", MascotKind.Otter => "#7A5236", MascotKind.Crab => "#D8432F", MascotKind.Star => "#FFC933", MascotKind.Robot => "#9FA9BC", MascotKind.Turtle => "#7FB04A", _ => "#4FA58C",
+        MascotKind.Deer => "#B57C46", MascotKind.Gator => "#5E9A45", MascotKind.Fish => "#6FA3C4", MascotKind.Knight => "#B9C0CF", MascotKind.Miner => "#E3B08A", MascotKind.Tree => "#2F7A48", MascotKind.Otter => "#7A5236", MascotKind.Crab => "#D8432F", MascotKind.Star => "#FFC933", MascotKind.Robot => "#9FA9BC", MascotKind.Turtle => "#7FB04A", MascotKind.Dragon => "#4FA58C", _ => NewFur(k),
     };
 
     private PixelCanvas Make(int p)
     {
-        var c = new PixelCanvas(W, H); const int mid = W / 2; uint fur = Hex(FurOf(Kind)), fd = Shade(fur), fl = Lit(fur, 0.3), ink = PixelHead.Ink, white = PixelHead.White, cream = Hex("#F6E6CC"), gold = Hex("#F2C230");
+        var c = new PixelCanvas(W, H); const int mid = W / 2; uint fur = Kind == MascotKind.Songbird ? ClubTone : Hex(FurOf(Kind)), fd = Shade(fur), fl = Lit(fur, 0.3), ink = PixelHead.Ink, white = PixelHead.White, cream = Hex("#F6E6CC"), gold = Hex("#F2C230");
         void E(double x, double y, double a, double b, uint k, bool lit = true) { c.Oval(mid + x, y, a, b, k); if (lit) for (int j = (int)(y - b); j <= y + b; j++) for (int i = (int)(a * 0.45); i <= a; i++) if (c.Get(R(mid + x) + i, j) == k && i * i / (a * a) + (j - y) * (j - y) / (b * b) <= 1) c.Set(R(mid + x) + i, j, Shade(k, 0.86)); }
         void B(int x, int y, int w, int h, uint k) => c.Rect(mid + x, y, w, h, k);
         const int foot = Foot, body = 41, head = 23;
@@ -96,20 +97,21 @@ public sealed class PixelMascot
         if (Kind is MascotKind.Cat or MascotKind.Fox or MascotKind.Wolf or MascotKind.Otter or MascotKind.Dog or MascotKind.Horse) { for (int i = 0; i < 9; i++) E(9 + i * 0.9, 50 - i * 1.6, Kind is MascotKind.Fox or MascotKind.Wolf ? 3 : 1.6, 2, fd, false); if (Kind == MascotKind.Fox) E(17, 36, 2.4, 2.6, white, false); }
         if (Kind is MascotKind.Gator or MascotKind.Dragon) for (int i = 0; i < 9; i++) E(8 + i, 52 - i * 0.7, 3.4 - i * 0.3, 2.4, fd, false);
         if (Kind == MascotKind.Turtle) E(0, body, 12.5, 11, Hex("#8A6A3A"));
-        foreach (int s in new[] { -1, 1 }) { B(s < 0 ? -7 : 2, 49, 5, 6, Kind is MascotKind.Miner or MascotKind.Knight or MascotKind.Star ? Hex("#33507A") : fd); B(s < 0 ? -9 : 2, foot - 3, 8, 4, Kind is MascotKind.Star ? white : Kind is MascotKind.Eagle or MascotKind.Owl ? gold : Kind is MascotKind.Miner or MascotKind.Tree ? Hex("#4A3222") : fur); }
+        Behind(c);
+        foreach (int s in new[] { -1, 1 }) { B(s < 0 ? -7 : 2, 49, 5, 6, Human ? Trousers : Kind is MascotKind.Miner or MascotKind.Knight or MascotKind.Star ? Hex("#33507A") : fd); B(s < 0 ? -9 : 2, foot - 3, 8, 4, Kind is MascotKind.Star ? white : Beaked || Kind is MascotKind.Eagle or MascotKind.Owl ? gold : Human || Kind is MascotKind.Miner or MascotKind.Tree ? Hex("#4A3222") : fur); }
         // The arms: down, one waving, both up.
         void Arm(int s, int lift)
         {
-            for (int i = 0; i <= 9; i++) E(s * (8 + i * 0.75), 37 + (lift == 0 ? i * 0.8 : -i * lift / 9.0), 2.2, 2.2, Kind == MascotKind.Miner ? _shirt : fur, false);
+            for (int i = 0; i <= 9; i++) E(s * (8 + i * 0.75), 37 + (lift == 0 ? i * 0.8 : -i * lift / 9.0), 2.2, 2.2, Human || Kind == MascotKind.Miner ? _shirt : fur, false);
             double X = s * 15.5, Y = 37 + (lift == 0 ? 8 : -lift);
             if (Kind == MascotKind.Crab) { E(X, Y - 2, 5, 5, fur); B(R(X) - 1, R(Y) - 8, 2, 6, 0); }
-            else if (Kind is MascotKind.Eagle or MascotKind.Owl) for (int i = 0; i < 3; i++) B(R(X) - 2 + i * s, R(Y) - 2 + i * 2, 5, 2, i % 2 == 0 ? fd : fl);
+            else if (Winged || Kind is MascotKind.Eagle or MascotKind.Owl) for (int i = 0; i < 3; i++) B(R(X) - 2 + i * s, R(Y) - 2 + i * 2, 5, 2, i % 2 == 0 ? fd : fl);
             else E(X, Y, 3.2, 3.2, Kind is MascotKind.Star or MascotKind.Miner or MascotKind.Robot ? white : fur, false);
         }
         Arm(-1, p == 2 ? 13 : p == 3 ? 9 : 0); Arm(1, p == 1 ? 13 : p == 2 ? 9 : p == 3 ? 13 : 0);
         // The club's shirt.
         E(0, body, 9.6, 9.4, _shirt); B(-9, 47, 19, 2, _trim); B(-6, 32, 3, 5, _trim); B(4, 32, 3, 5, _trim);
-        int w = PixelFont.Width(_code); PixelFont.Draw(c, _code, mid - w / 2, 40, PixelKit.InkOn(_shirt));
+        if (_emblem.Length > 0) { var (ei, ea) = PixelIcon.Inks(_shirt, _trim); PixelIcon.Draw(c, _emblem, mid - 5, 35, 11, ei, ea); } else { int w = PixelFont.Width(_code); PixelFont.Draw(c, _code, mid - w / 2, 40, PixelKit.InkOn(_shirt)); }
         void Eyes(int d, int y, int ew = 3, int eh = 4) { foreach (int s in new[] { -1, 1 }) { int x = s < 0 ? -d - ew + 1 : d; B(x, y, ew, eh, white); B(x + (s < 0 ? 1 : 0), y + 1, 2, eh - 1, ink); c.Set(mid + x + (s < 0 ? 1 : 0), y + 1, white); } }
         void Ears(double x, double y, double a, uint inner) { foreach (int s in new[] { -1, 1 }) { E(s * x, y, a, a, fur, false); E(s * x, y, a - 1.6, a - 1.6, inner, false); } }
         void Points(int x, int tall, uint inner) { foreach (int s in new[] { -1, 1 }) for (int j = 0; j < tall; j++) { B(s * x - j / 2, head - 8 - tall + j + 3, j + 1, 1, fur); if (j > 3) B(s * x - j / 4, head - 8 - tall + j + 3, j / 2, 1, inner); } }
@@ -135,8 +137,10 @@ public sealed class PixelMascot
             case MascotKind.Crab: foreach (int s in new[] { -1, 1 }) { B(s * 5 - 1, head - 9, 2, 8, fur); E(s * 5, head - 10, 3.4, 3.4, white, false); B(s * 5 - 1, head - 11, 2, 3, ink); } E(0, head + 2, 11.5, 7.4, fur); B(-4, head + 4, 9, 2, ink); B(-3, head + 4, 7, 1, white); E(-7, head + 3, 1.6, 1.4, fl, false); E(7, head + 3, 1.6, 1.4, fl, false); break;
             case MascotKind.Star: for (int y = -13; y <= 11; y++) for (int x = -14; x <= 14; x++) { double a = Math.Atan2(x, -y), r = Math.Sqrt(x * x + y * y), k = Math.Abs((a / (Math.PI * 2 / 5) + 10.5) % 1 - 0.5) * 2; if (r <= 6.6 + 7 * Math.Pow(1 - k, 1.1)) c.Set(mid + x, head + y, x > 4 ? Shade(fur, 0.88) : fur); } Eyes(1, head - 4, 3, 5); B(-3, head + 3, 7, 2, ink); B(-2, head + 3, 5, 1, white); break;
             case MascotKind.Robot: B(-1, head - 14, 2, 5, fd); E(0, head - 14, 2, 2, Hex("#E2374F"), false); B(-9, head - 9, 19, 17, fur); B(6, head - 9, 4, 17, fd); B(-12, head - 3, 3, 6, fd); B(10, head - 3, 3, 6, fd); B(-7, head - 5, 15, 6, ink); B(-5, head - 4, 4, 4, Hex("#7FF0E0")); B(2, head - 4, 4, 4, Hex("#7FF0E0")); B(-5, head + 3, 11, 3, ink); for (int i = 0; i < 4; i++) B(-4 + i * 3, head + 3, 1, 3, white); break;
+            default: NewHead(c, fur, fd, fl); break;
             case MascotKind.Turtle: E(0, head, 9, 8.4, fur); E(0, head + 4, 6.4, 3.6, fl, false); B(-4, head + 5, 9, 1, ink); c.Set(mid - 1, head + 2, ink); c.Set(mid + 2, head + 2, ink); Eyes(2, head - 5, 4, 5); B(-9, head - 6, 19, 2, _trim); break;
         }
+        if (_hat && HatTop is { } brim) PixelNight.Hat(c, mid, brim, 7, false);
         c.Outline(ink); return c;
     }
 }
@@ -170,12 +174,12 @@ public sealed class PixelSign
 /// <summary>Visual run V2: a flag on a pole, waving gently, harder when its side is up.</summary>
 public sealed class PixelFlag
 {
-    private const int W = 26, H = 15;
+    private const int W = 26, H = 17;
     private static readonly uint Pole = Hex("#C9B48A"); private readonly PixelCanvas _face = new(W, H), _fold = new(W, H);
     public int X { get; } public int Y { get; } public bool Home { get; }
-    public PixelFlag(int x, int y, uint colour, uint trim, bool home, string code)
+    public PixelFlag(int x, int y, uint colour, uint trim, bool home, string code, string art = "")
     {
-        (X, Y, Home) = (x, y, home); _face.Rect(0, 0, W, H, colour); _face.Rect(0, 0, W, 3, trim); _face.Rect(0, H - 3, W, 3, trim); PixelFont.Draw(_face, code, (W - PixelFont.Width(code)) / 2, 5, PixelKit.InkOn(colour));
+        (X, Y, Home) = (x, y, home); _face.Rect(0, 0, W, H, colour); _face.Rect(0, 0, W, 2, trim); _face.Rect(0, H - 2, W, 2, trim); if (art.Length > 0) { var (ink, accent) = PixelIcon.Inks(colour, trim); PixelIcon.Draw(_face, art, W / 2 - 6, 3, 11, ink, accent); } else PixelFont.Draw(_face, code, (W - PixelFont.Width(code)) / 2, 5, PixelKit.InkOn(colour));
         for (int i = 0; i < _face.Px.Length; i++) _fold.Px[i] = Shade(_face.Px[i], 0.86);
     }
     public void Draw(PixelCanvas to, double joy, double clock)

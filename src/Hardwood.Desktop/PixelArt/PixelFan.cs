@@ -7,7 +7,7 @@ namespace Hardwood.Desktop.PixelArt;
 public enum Seat { Facing, Away, Side }
 public enum FanMood { Sit, Clap, Cheer, Groan }
 /// <summary>Visual run V2: what somebody in the building holds or wears besides his shirt.</summary>
-public enum FanGear { None, Foam, Scarf, Popcorn, Phone, Glasses, Towel, Headset, Trumpet, Trombone, Tuba, Drum }
+public enum FanGear { None, Foam, Scarf, Popcorn, Phone, Glasses, Towel, Headset, Trumpet, Trombone, Tuba, Drum, Rally }
 
 /// <summary>
 /// Visual run V1: somebody in the stands, in a chair: seen from the front along the far side, from the side behind the baskets, from the back along the near side. Each one is
@@ -26,6 +26,8 @@ public sealed class PixelFan
     public FanGear Gear { get; init; }
     /// <summary>On his feet, no chair (the students' end; a side view).</summary>
     public bool Standing { get; init; }
+    /// <summary>Visual run V5: in a red winter hat.</summary>
+    public bool Hat { get; init; }
     /// <summary>A stripe across his face in the club's colour; 0: none.</summary>
     public uint Paint { get; init; }
     /// <summary>Somebody at work (a writer, a commentator): no cheering, no cap.</summary>
@@ -84,6 +86,7 @@ public sealed class PixelFan
         if (Paint != 0) for (int y = PixelHead.Top + 6; y < PixelHead.Top + 8; y++) for (int x = _from == Seat.Side ? 9 : 3; x < (_from == Seat.Side ? 16 : 15); x++) if (head.Get(x, y) is var q && (q == skin || q == skinD || q == Lit(skin, 0.18))) head.Set(x, y, Paint);
         void Cap(int hx, int hy)
         {
+            if (Hat) { PixelNight.Hat(c, hx + 9, hy + 6, 5, _from == Seat.Side); return; }
             if (!_cap || Works) return;
             c.Rect(hx + 4, hy + 6, 10, 1, _trim); c.Rect(hx + 3, hy + 7, 12, 3, _trim);
             if (_from != Seat.Away) c.Rect(hx + (_from == Seat.Side ? 10 : 3), hy + 10, _from == Seat.Side ? 7 : 12, 1, Shade(_trim));
@@ -141,6 +144,15 @@ public sealed class PixelFan
         {
             case FanGear.Scarf when cheer && face: Stripes(mid - 9, beat ? 5 : 7, 18, 3, sh, _trim); break;
             case FanGear.Scarf: if (side) { Stripes(mid - 4, top - 1, 7, 2, _trim, sh); c.Rect(mid + 1, top + 1, 2, 5, _trim); } else { Stripes(mid - 5, top - (face ? 0 : 1), 10, 2, _trim, sh); if (face) { c.Rect(mid - 4, top + 2, 2, 6, _trim); c.Rect(mid - 4, top + 6, 2, 1, sh); } } break;
+            // A towel, whirled over his head for a basket and in his lap otherwise.
+            case FanGear.Rally:
+            {
+                uint cloth = Luma(sh) > 0.75 ? _trim : PixelHead.White; int x = side ? mid + 2 : mid + 5;
+                if (cheer) { c.Rect(beat ? x - 5 : x, 2, 8, 3, cloth); c.Rect(beat ? x - 5 : x, 4, 8, 1, Shade(cloth, 0.85)); c.Rect(beat ? x - 6 : x + 7, 4, 2, 4, cloth); }
+                else if (m == FanMood.Clap) { c.Rect(x, beat ? top - 6 : top - 4, 5, 6, cloth); c.Rect(x + 4, beat ? top - 6 : top - 4, 1, 6, Shade(cloth, 0.85)); }
+                else if (face) c.Rect(mid - 3, top + 7, 6, 3, cloth); else if (side) c.Rect(mid + 1, top + 5, 4, 3, cloth);
+                break;
+            }
             case FanGear.Foam:
             {
                 uint foam = Luma(_trim) > Luma(sh) ? _trim : sh; int x = side ? mid + 3 : mid + 5, y = cheer ? beat ? 1 : 3 : top + 1;
