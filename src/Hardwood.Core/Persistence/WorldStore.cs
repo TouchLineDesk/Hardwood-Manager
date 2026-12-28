@@ -226,6 +226,14 @@ public static class WorldStore
                 col.Legacy.AddRange(cs.Legacy ?? new()); // run 199; missing before v0.187.0
                 col.Benches.AddRange(cs.Benches ?? new()); // run 200; missing before v0.188.0 (the career's load seeds them)
                 col.MyCareer = cs.MyCareer ?? new() { Partial = true }; // run 201; missing before v0.189.0 (counts from the next season, no milestones)
+                // K91 B (run 571): a save from before v0.567.0 kept no program's bids, but your own career knows yours
+                // (Form is empty only in a world that hasn't had a summer, which has nothing to look back on).
+                if (col.Bids.Count == 0 && col.Form.Count > 0)
+                    foreach (var mine in col.MyCareer.Seasons.Where(y => y.Seed > 0 && y.Year <= col.Season.Year && y.Year > col.Season.Year - 1 - Hardwood.Core.College.CollegeWorld.BidMemory).OrderBy(y => y.Year))
+                    {
+                        if (!col.Bids.TryGetValue(mine.ProgramId, out var years)) col.Bids[mine.ProgramId] = years = new();
+                        if (!years.Contains(mine.Year)) years.Add(mine.Year);
+                    }
                 col.Stories = cs.Stories ?? new(); // run 202; missing before v0.190.0 (the session seeds the origins on load)
                 col.ConferenceHonoursList = cs.ConferenceHonours ?? new(); // K74 (run 437); missing before v0.423.0
                 col.ClassRace = cs.ClassRace ?? new(); // K75 B (run 439); missing before v0.425.0 (the race starts next Monday)

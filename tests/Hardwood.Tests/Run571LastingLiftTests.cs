@@ -17,7 +17,7 @@ using Xunit.Abstractions;
 namespace Hardwood.Tests;
 
 /// <summary>Run 571, K91 part 2 (Danny: "a lasting prestige lift for repeated NCAA bids"): a second and a third March bid in four
-/// years lift a program's prestige and the level it drifts back to; one lucky season doesn't; the 365 don't inflate.</summary>
+/// years lift the level a program's prestige drifts back to; one lucky season doesn't; the 365 don't inflate.</summary>
 [Collection(SharedUiState.Name)]
 public class Run571LastingLiftTests
 {
@@ -76,21 +76,22 @@ public class Run571LastingLiftTests
     }
 
     /// <summary>Danny's check: about eight good years take Drake (No. 90) to about the top 40, and it stays up after them. Two worlds,
-    /// so one lucky March doesn't decide it. Measured with `hardwood climb` at two strengths on seeds 31, 2026 and 77: No. 36 to 48
-    /// after the eight (No. 46 to 59 under the old rule).</summary>
+    /// so one lucky March doesn't decide it. Measured with `hardwood climb` at strengths 80 and 84 on seeds 31, 2026 and 77: No. 29
+    /// to 42 after the eight (No. 46 to 59 under the old rule).</summary>
     [Fact]
     public void Eight_good_years_make_Drake_a_known_program_and_one_does_not()
     {
         var years = Enumerable.Range(0, 8).ToHashSet();
         var arcs = new[] { 31UL, 2026UL }.Select(seed => MadnessAudit.Climb(seed, "Drake", 80, years, 11)).ToList();
         foreach (var y in arcs.SelectMany(a => a)) _out.WriteLine(y.ToString());
-        Assert.InRange(arcs.Average(a => a[8].Rank), 20, 50);
+        Assert.InRange(arcs.Average(a => a[8].Rank), 15, 45);
         Assert.True(arcs.Average(a => a[8].UsualLevel - a[0].UsualLevel) >= 8, "the level it returns to climbs too: it moved about 2 before");
         Assert.True(arcs.Average(a => a[^1].Prestige - a[8].Prestige) >= -5, "three ordinary years later it is still up there");
 
-        // One very good season: the level it returns to isn't lifted.
-        var once = MadnessAudit.Climb(31, "Drake", 84, new HashSet<int> { 0 }, 5);
+        // One very good season with a March bid in it, and no other: the level it returns to isn't lifted.
+        var once = MadnessAudit.Climb(2026, "Drake", 84, new HashSet<int> { 0 }, 3);
         foreach (var y in once) _out.WriteLine(y.ToString());
+        Assert.Equal(1, once.Count(y => y.LastBid)); Assert.True(once[1].LastBid);
         Assert.True(once[^1].UsualLevel < once[0].UsualLevel + 3, $"{once[0].UsualLevel:0.0} → {once[^1].UsualLevel:0.0}");
         Assert.True(once[^1].Rank > 60, $"No. {once[^1].Rank}");
     }
@@ -146,6 +147,17 @@ public class Run571LastingLiftTests
             Assert.Empty(old.Bids); Assert.Empty(old.Raised);
             Assert.Equal(old.Tradition[me], Usual(old, me));
             Assert.Contains("a second within 4 years", old.LastingLiftLine(me));
+
+            // A career that has had a summer: your own book knows your bids, wherever you coached.
+            int other = c.Programs.First(p => p.Id != me).Id, now = c.Season.Year;
+            c.Bids.Clear(); c.Raised.Clear(); c.Form[me] = new List<double> { 1, 2 };
+            c.MyCareer.Seasons.Clear();
+            foreach (var (y, id, seed) in new[] { (now - 5, me, 9), (now - 3, other, 12), (now - 2, me, 0), (now - 1, me, 11) })
+                c.MyCareer.Seasons.Add(new CoachSeason { Year = y, ProgramId = id, Seed = seed });
+            s.SaveNow();
+            old = GameSession.Load(path).World.College!;
+            Assert.Equal(new[] { now - 1 }, old.Bids[me]); Assert.Equal(new[] { now - 3 }, old.Bids[other]);
+            Assert.Contains("seasons: 1. Another this season", old.LastingLiftLine(me));
         }
         finally { SqliteConnection.ClearAllPools(); try { Directory.Delete(dir, true); } catch { } }
     }
@@ -156,26 +168,35 @@ public class Run571LastingLiftTests
         var s = Drake(); var c = s.World.College!; int me = s.HumanTeam.Id, year = c.Season.Year;
         Assert.Contains("One March Madness bid fades", c.LastingLiftLine(me));
         c.Bids[me] = new List<int> { year - 1 };
-        Assert.Equal($"March Madness bids in the last 3 seasons: 1. Another this season lifts the program's usual level ({CollegeWorld.Signed(CollegeWorld.LiftOf(c.Prestige[me], 1))}), and that lasts.", c.LastingLiftLine(me));
+        Assert.Equal($"March Madness bids in the last 3 seasons: 1. Another this season lifts the usual level the program drifts back to ({CollegeWorld.Signed(CollegeWorld.LiftOf(c.UsualLevel(me), 1))}).", c.LastingLiftLine(me));
         Assert.Equal(0, c.LastingLift(me)); // not in the field yet
 
         int g = 0;
         while (g++ < 200 && !c.Season.Selected) s.AdvanceDay();
         Assert.True(c.Season.Selected);
-        // In the field for the second time in four years, after a winning season.
+        // In the field for the third time in four years. The regular season decides whether the bid counts, so nothing in March can
+        // take back what the page says (review): play it as 20 wins, then as 15 in 30.
         c.Season.Seeds[me] = 12; c.Bids[me] = new List<int> { year - 2, year - 1 };
-        if (c.SeasonMarkOf(me) > 0)
+        var games = c.Season.Games.Where(x => x.Played && (x.HomeId == me || x.AwayId == me) && CollegeWorld.IsRegularSeason(x)).ToList();
+        void Win(int n)
         {
-            Assert.Equal(CollegeWorld.LiftOf(c.Prestige[me], 2), c.LastingLift(me), 9);
-            Assert.StartsWith("This season's March Madness bid follows others", c.LastingLiftLine(me));
-            Assert.Contains("A 3rd March Madness bid in 4 years lifts the program's usual level", c.PrestigeReviewLine(me));
+            for (int i = 0; i < games.Count; i++) (games[i].HomePts, games[i].AwayPts) = (games[i].HomeId == me) == (i < n) ? (80, 70) : (70, 80);
         }
-        else Assert.Equal(0, c.LastingLift(me)); // a losing season's bid lifts nothing
+        Win(games.Count / 2 + 1);
+        Assert.Equal(CollegeWorld.LiftOf(c.UsualLevel(me), 2), c.LastingLift(me), 9);
+        Assert.True(c.LastingLift(me) > 3);
+        Assert.StartsWith("This season's March Madness bid follows others", c.LastingLiftLine(me));
+        Assert.Contains("A 3rd March Madness bid in 4 years also lifts the usual level it drifts back to", c.PrestigeReviewLine(me));
+        var (before, _, form, after) = c.PrestigeMove(me);
+        Assert.Equal(CollegeWorld.PrestigeAfter(before, form, c.UsualLevel(me) + c.LastingLift(me)), after, 9);
+        Win(games.Count / 2);
+        Assert.Equal(0, c.LastingLift(me)); // a bid stolen after a losing season
+        Assert.DoesNotContain("also lifts", c.PrestigeReviewLine(me));
         // The summer has counted it: the line speaks of next season, with this one among the bids.
         c.Bids[me] = new List<int> { year - 1, year };
         Assert.Contains("seasons: 2. Another next season", c.LastingLiftLine(me));
         // A blue blood gets no lift, so no line.
-        c.Prestige[me] = 90; Assert.Equal("", c.LastingLiftLine(me));
+        c.Tradition[me] = 90; Assert.Equal("", c.LastingLiftLine(me));
     }
 
     [AvaloniaFact]

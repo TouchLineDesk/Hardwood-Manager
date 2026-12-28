@@ -273,8 +273,7 @@ public sealed partial class CollegeWorld
         marks.Add(mark);
         if (marks.Count > PrestigeMemory) marks.RemoveRange(0, marks.Count - PrestigeMemory);
         double form = FormOfMarks(marks);
-        double after = PrestigeAfter(before, form, Baseline(t, conf));
-        return (before, mark, form, Math.Clamp(after + LastingLift(id), 10, 99));
+        return (before, mark, form, PrestigeAfter(before, form, Baseline(t, conf) + LastingLift(id)));
     }
 
     // K91 B, part 2 (run 571, Danny: "a lasting prestige lift for repeated NCAA bids, so about eight good years can make a
@@ -292,25 +291,30 @@ public sealed partial class CollegeWorld
     public Dictionary<int, double> Raised { get; } = new();
     /// <summary>The share of <see cref="Raised"/> a program keeps over a season without a March bid.</summary>
     public const double RaisedKept = 0.95;
-    /// <summary>What a bid adds for good, once a program has two others in the three seasons before it (half with one other,
-    /// nothing with none: one lucky season lifts nothing for good). Measured with `hardwood madness` (100 seasons, seeds 31/2026/77)
-    /// and `hardwood climb`: Drake (47.9, No. 90) after eight good years is No. 36 to 48, was No. 46 to 59; March's rows stay in
-    /// their ranges, the mean of the 365 stays put (35.2 → 35.5) and the first top ten keep 8 to 9 places.
-    /// Not const only so `hardwood madness --lift` can try others in its own process.</summary>
-    public static double LiftPerBid = 4.0; // never set in tests: shared by every test class
-    /// <summary>The lift is whole up to <see cref="LiftFullTo"/> prestige and gone at <see cref="LiftGoneAt"/>: it makes a
-    /// small program a known one, and the blue bloods' order is still settled by March.</summary>
-    public static double LiftFullTo = 65, LiftGoneAt = 85; // never set in tests
-    /// <summary>The lift of one bid. Pure: prestige before the summer, and how many of the <see cref="BidMemory"/> seasons before it had one too.</summary>
-    public static double LiftOf(double prestige, int earlierBids) =>
-        LiftPerBid * Math.Clamp(earlierBids, 0, 2) / 2.0 * Math.Clamp((LiftGoneAt - prestige) / (LiftGoneAt - LiftFullTo), 0, 1);
+    /// <summary>What a bid adds to a program's usual level (<see cref="Baseline"/>), once it has two others in the three seasons before
+    /// it: half with one other, nothing with none (one lucky season lifts nothing). Prestige itself isn't lifted, it settles toward the
+    /// level. Measured with `hardwood climb`: Drake (47.9, No. 90) after eight seasons with a best eight of 80 or 84 (a 7-seed's to a
+    /// 5-seed's) is No. 29 to 42, was No. 46 to 59; at 76 (a bubble team with 3 to 5 bids in 11 years) about No. 62, was No. 65. And with
+    /// `hardwood madness` (100 seasons): March's rows stay in their ranges, 85+ and the first top ten don't move, the mean of the 365
+    /// doesn't rise; the programs at 75+ in the last 25 seasons go from about 52 to 68, because the ones a climber passes stay good.
+    /// Not const only so `--lift` can try others in its own process.</summary>
+    public static double LiftPerBid = 5.0; // never set in tests: shared by every test class
+    /// <summary>The lift is whole while the usual level is up to <see cref="LiftFullTo"/> and gone at <see cref="LiftGoneAt"/>: it makes a
+    /// small program a known one. Read from the level, not from prestige, so a power program with a bid most years isn't lifted too.</summary>
+    public static double LiftFullTo = 55, LiftGoneAt = 72; // never set in tests
+    /// <summary>The lift of one bid. Pure: the program's usual level before the summer, and how many of the <see cref="BidMemory"/> seasons before it had one too.</summary>
+    public static double LiftOf(double level, int earlierBids) =>
+        LiftPerBid * Math.Clamp(earlierBids, 0, 2) / 2.0 * Math.Clamp((LiftGoneAt - level) / (LiftGoneAt - LiftFullTo), 0, 1);
     /// <summary>A program's bids in the <see cref="BidMemory"/> seasons before this one.</summary>
     public int EarlierBids(int id) => Bids.TryGetValue(id, out var years) ? years.Count(y => y < Season.Year && y >= Season.Year - BidMemory) : 0;
-    /// <summary>What this season's bid adds for good this summer: to the program's prestige, and to the level it drifts back to
-    /// (<see cref="MoveTraditions"/>, <see cref="Raised"/>). Nothing without a bid, for a first one, or for a season marked below zero (a bid stolen
-    /// after a losing season). A world without traditions has no lasting level to raise.</summary>
+    /// <summary>What this season's bid adds this summer to the level the program's prestige drifts back to
+    /// (<see cref="MoveTraditions"/>, <see cref="Raised"/>). Nothing without a bid, for a first one, or for a bid stolen
+    /// after a regular season without a winning record (settled by Selection Sunday, so March can't take back what the page said). A world without traditions has no lasting level to raise.</summary>
     public double LastingLift(int id) =>
-        SeedOf(id) > 0 && Tradition.GetValueOrDefault(id) > 0 && EarlierBids(id) is > 0 and var n && SeasonMarkOf(id) > 0 ? LiftOf(Prestige[id], n) : 0;
+        SeedOf(id) > 0 && Tradition.GetValueOrDefault(id) > 0 && EarlierBids(id) is > 0 and var n && RegularSeasonRecord(id) is var (w, l) && w > l ? LiftOf(UsualLevel(id), n) : 0;
+    /// <summary>The level a program's prestige drifts back to (<see cref="Baseline"/>). Crowds and home court keep reading the ladder alone
+    /// (<see cref="Tradition"/>): they grow when the program climbs a rung.</summary>
+    public double UsualLevel(int id) => Baseline(Program(id)!, Conferences.First(c => c.Key == ConferenceOf[id]));
     /// <summary>One summer's prestige from the form: the form moves it (gains shrink near the top), then it drifts toward the
     /// baseline. Pure, so the pace can be checked without a season (K27 A, run 441).</summary>
     public static double PrestigeAfter(double before, double form, double baseline)
@@ -339,7 +343,7 @@ public sealed partial class CollegeWorld
         string league = cw + cl > 0 ? $", {cw}-{cl} in the {conf.Name}" : "";
         return $"Program prestige: {before:0.0} \u2192 {after:0.0} {letters} this summer. Form {Signed(form)}: this season's mark is {Signed(mark)}{league}, "
             + "and it moves prestige most; the two seasons before it add a little."
-            + (LastingLift(id) is >= 0.05 and var lift ? $" A {Ordinal(EarlierBids(id) + 1)} March Madness bid in {BidMemory + 1} years lifts the program's usual level too ({Signed(lift)}), so the gain lasts." : "");
+            + (LastingLift(id) is >= 0.05 and var lift ? $" A {Ordinal(EarlierBids(id) + 1)} March Madness bid in {BidMemory + 1} years also lifts the usual level it drifts back to ({Signed(lift)})." : "");
     }
     /// <summary>K64 part 2 (run 419): the share of the gap to this summer's prestige that tradition (the baseline) closes each summer.</summary>
     /// <remarks>0.04 and 0.08 measured (`hardwood madness` seed 31, 100 seasons): 85+ programs 18 and 16 at season 100 (17
@@ -351,7 +355,7 @@ public sealed partial class CollegeWorld
     /// traditions in that order: the rungs never change, only who holds them. A program that keeps winning climbs past
     /// neighbours on the ladder within its lean each summer (a dense ladder in the middle, so years of winning add up; a wide
     /// gap near the top holds it, review Low) and raises its own floor (before, it could never pass its tradition plus its form over the drift),
-    /// a blue blood's slump costs it a rung only slowly, and the elite tier can't swell (the ladder is the same every summer).
+    /// a blue blood's slump costs it a rung only slowly, and the ladder itself can't swell (its rungs are the same every summer).
     /// No random numbers. A world without traditions (fictional, older saves) is left alone.
     /// K91 B (run 571): a repeated March bid moves a program's level up by its <see cref="LastingLift"/> as well. What the climb on
     /// the ladder doesn't use is kept in <see cref="Raised"/>.
@@ -378,16 +382,17 @@ public sealed partial class CollegeWorld
     /// </summary>
     public string LastingLiftLine(int id)
     {
-        double prestige = Prestige.GetValueOrDefault(id);
-        if (Tradition.GetValueOrDefault(id) <= 0 || LiftOf(prestige, 2) < 0.05) return "";
+        if (Tradition.GetValueOrDefault(id) <= 0) return "";
+        double level = UsualLevel(id);
+        if (LiftOf(level, 2) < 0.05) return "";
         bool counted = Bids.TryGetValue(id, out var years) && years.Contains(Season.Year);
-        if (!counted && LastingLift(id) is >= 0.05 and var now) return $"This season's March Madness bid follows others, so it lifts the program's usual level this summer ({Signed(now)}) and the gain lasts.";
+        if (!counted && LastingLift(id) is >= 0.05 and var now) return $"This season's March Madness bid follows others, so this summer lifts the usual level the program drifts back to ({Signed(now)}).";
         // The season the next bid can come in: this one, or the next when this season's field is already picked.
         int next = counted || Season.Selected ? Season.Year + 1 : Season.Year;
         int earlier = (years?.Count(y => y < next && y >= next - BidMemory) ?? 0) + (!counted && next > Season.Year && SeedOf(id) > 0 ? 1 : 0);
         string when = next == Season.Year ? "this season" : "next season";
-        return earlier == 0 ? $"One March Madness bid fades; a second within {BidMemory + 1} years lifts the program's usual level, and that lasts."
-            : $"March Madness bids in the last {BidMemory} seasons: {earlier}. Another {when} lifts the program's usual level ({Signed(LiftOf(prestige, earlier))}), and that lasts.";
+        return earlier == 0 ? $"One March Madness bid fades; a second within {BidMemory + 1} years lifts the usual level the program drifts back to."
+            : $"March Madness bids in the last {BidMemory} seasons: {earlier}. Another {when} lifts the usual level the program drifts back to ({Signed(LiftOf(level, earlier))}).";
     }
     /// <summary>Where prestige drifts back to each summer.</summary>
     public double Baseline(Team t, ConferenceInfo conf) => Tradition.TryGetValue(t.Id, out var b) ? b + Raised.GetValueOrDefault(t.Id) : conf.Power ? 68 : 42;

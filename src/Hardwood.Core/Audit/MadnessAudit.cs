@@ -65,6 +65,9 @@ public sealed class MadnessTally
     /// rank after. And one with a single bid in that time: its prestige four summers after the bid against before it.</summary>
     public List<(double Before, double After, int Rank)> EightGoodYears { get; } = new();
     public List<double> OneBidAfterFour { get; } = new();
+    /// <summary>Programs at prestige 75+ (an A grade), season by season: the mean hides a swelling top, because the bottom sits on its floor.</summary>
+    public List<double> ProgramsAt75 { get; } = new();
+    public List<double> FortiethPrestige { get; } = new();
     private HashSet<int>? _firstHundred;
     private readonly Dictionary<int, List<(double Before, bool Bid, double After, int Rank)>> _bidRuns = new();
     private HashSet<int> _inField = new();
@@ -139,6 +142,8 @@ public sealed class MadnessTally
         var forty = cw.Programs.OrderByDescending(t => cw.Prestige[t.Id]).Take(40).ToList();
         TopFortyFromBelow100.Add(forty.Count(t => !_firstHundred.Contains(t.Id)));
         TopFortyOutsidePower.Add(forty.Count(t => !CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[t.Id]).Power));
+        ProgramsAt75.Add(cw.Programs.Count(t => cw.Prestige[t.Id] >= 75));
+        FortiethPrestige.Add(cw.Prestige[forty[^1].Id]);
         MeanPrestige.Add(cw.Programs.Average(t => cw.Prestige[t.Id]));
         Champions.Add(champ);
         var ladder = cw.Programs.Select(t => cw.Prestige[t.Id]).OrderByDescending(x => x).ToList();
@@ -335,7 +340,7 @@ public static class MadnessAudit
         void Read(CollegeWorld cw, bool good)
         {
             var me = cw.Programs.First(p => p.City == school);
-            arc.Add((cw.Season.Year, cw.Prestige[me.Id], cw.Baseline(me, CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[me.Id])), cw.PrestigeRanks()[me.Id], good, bidLast));
+            arc.Add((cw.Season.Year, cw.Prestige[me.Id], cw.UsualLevel(me.Id), cw.PrestigeRanks()[me.Id], good, bidLast));
         }
         var was = new Dictionary<Player, int>();
         var (_, _, after) = RunWorld(seed, seasons, null, (cw, t) =>
@@ -383,8 +388,10 @@ public static class MadnessAudit
             if (t.PrestigeMoveSize.Count > 0)
                 sb.AppendLine($"Prestige moves: biggest one-summer rise {CollegeWorld.Signed(t.BiggestRise)}, biggest fall {CollegeWorld.Signed(t.BiggestFall)}; four-bad-year runs counted {t.FourBadYears.Count}");
             sb.AppendLine("Prestige of the 1st/5th/10th/20th/30th/40th program in the last season: " + string.Join(" / ", t.LastLadder.Select(x => x.ToString("0.0"))));
-            sb.AppendLine("Mean prestige / top 40 from outside the first top 100 by season: " + string.Join(", ",
-                at.Select(i => $"{i}: {t.MeanPrestige[i - 1]:0.0}/{t.TopFortyFromBelow100[i - 1]:0}")));
+            sb.AppendLine("Mean prestige / programs at 75+ / prestige of the 40th / top 40 from outside the first top 100 by season: " + string.Join(", ",
+                at.Select(i => $"{i}: {t.MeanPrestige[i - 1]:0.0}/{t.ProgramsAt75[i - 1]:0}/{t.FortiethPrestige[i - 1]:0.0}/{t.TopFortyFromBelow100[i - 1]:0}")));
+            if (t.MeanPrestige.Count >= 50)
+                sb.AppendLine($"The last 25 seasons: 75+ {t.ProgramsAt75.TakeLast(25).Average():0.0}, 85+ {t.ProgramsAt85.TakeLast(25).Average():0.0}, the 40th {t.FortiethPrestige.TakeLast(25).Average():0.0}, first top ten kept {t.FirstTopTenKept.TakeLast(25).Average():0.0}, top 20 from below 75 {t.TopTwentyFromBelow75.TakeLast(25).Average():0.0}, top 40 from outside the first top 100 {t.TopFortyFromBelow100.TakeLast(25).Average():0.0}");
             if (t.EightGoodYears.Count > 0)
                 sb.AppendLine($"Six or more bids in eight seasons from below 60: {t.EightGoodYears.Count} runs, {t.EightGoodYears.Count(x => x.Rank <= 40)} ended in the top 40; "
                     + string.Join(", ", t.EightGoodYears.Take(12).Select(x => $"{x.Before:0}→{x.After:0} (No. {x.Rank})")));
