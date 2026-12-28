@@ -120,6 +120,7 @@ public sealed partial class ProfileViewModel
         var next = RepBands.FirstOrDefault(b => b.From > r);
         RepNext = (next.Word != null ? $"{Math.Max(1, (int)Math.Ceiling(next.From - r))} more to “{next.Word}”. " : "") + (s.InCollege ? "A title, a final or a long March adds most; a sacking costs 5." : "A title, a final or a deep run adds most; a sacking costs 5.");
 
+        BuildLook();   // visual run V7
         BuildCareer();
         BuildGrowth();
         AttrLines = Enum.GetValues<CoachAttr>().Select(a =>

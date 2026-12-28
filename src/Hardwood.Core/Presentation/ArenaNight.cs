@@ -47,6 +47,9 @@ public sealed record ArenaNight
     /// <summary>Who coaches each side, for one steady look each.</summary>
     public string HomeCoach { get; init; } = "";
     public string AwayCoach { get; init; } = "";
+    /// <summary>Visual run V7: the look you chose, on the side you coach.</summary>
+    public Jobs.CoachLook? HomeCoachLook { get; init; }
+    public Jobs.CoachLook? AwayCoachLook { get; init; }
 
     public const int SignLine = 11, SignsMost = 9;
     /// <summary>The most characters a panel of the board holds.</summary>
@@ -120,6 +123,9 @@ public sealed record ArenaNight
         return (Math.Round(Math.Clamp(x, 0.01, 0.18), 3), why);
     }
 
+    /// <summary>Your look, when this is the side you coach tonight (a national game's sides are made for the game, so yours is known by its code).</summary>
+    private static Jobs.CoachLook? Mine(GameSession s, Team t) => (s.LiveNational != null ? s.NationalJobState.Code is { } code && t.Abbreviation == code : s.Employed && ReferenceEquals(t, s.HumanTeam)) ? Jobs.CoachLook.Of(s.Coach, s.Today) : null;
+
     public static ArenaNight For(GameSession s, Team home, Team away, CollegeGame? game, ArenaDress dress)
     {
         var cw = s.World.College; var today = s.Today;
@@ -147,7 +153,7 @@ public sealed record ArenaNight
             AwaySigns = AwaySignsFor(away, home, college, nation, neutral, run2, why),
             Board = board,
             Mascot = nation ? null : Mascots.Of(home), AwayMascot = neutral && college ? Mascots.Of(away) : null,
-            Press = Math.Clamp(3 + home.ArenaCapacity / 2500 + (big ? 1 : 0), 3, 10), HomeCoach = $"{home.Id}|{home.CoachName}", AwayCoach = $"{away.Id}|{away.CoachName}",
+            Press = Math.Clamp(3 + home.ArenaCapacity / 2500 + (big ? 1 : 0), 3, 10), HomeCoach = $"{home.Id}|{home.CoachName}", AwayCoach = $"{away.Id}|{away.CoachName}", HomeCoachLook = Mine(s, home), AwayCoachLook = Mine(s, away),
         };
     }
 
