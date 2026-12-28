@@ -342,6 +342,7 @@ public sealed partial class LiveGameViewModel
             BallWith = _ballWith, AfterSteal = _afterSteal,   // run 379
             HomeRan = _homeRan.ToList(), AwayRan = _awayRan.ToList(),   // run 555
             Neutral = NeutralFloor,   // K61 C (run 440): no home crowd
+            FarBenches = PixelView,   // visual run V7
             StartVelocity = _velocities,
             // Run 237: the most the home side trailed by before this possession (the crowd goes quiet once a game).
             ShotClock = ShotClockRules.For(_live.Rules), HomeGuards = (d, o) => GuardsOf(HomeTeam, d, o), AwayGuards = (d, o) => GuardsOf(AwayTeam, d, o),   // run 542

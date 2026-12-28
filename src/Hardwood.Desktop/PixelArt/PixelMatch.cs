@@ -11,7 +11,7 @@ namespace Hardwood.Desktop.PixelArt;
 /// the frame says, and the picture adds poses only (the one exception: a dunker in the air leans up to 8 pixels, 1.3 feet, to an arm's length from the rim). It reads the game and never writes to it or draws from its random
 /// streams. No UI types: <see cref="Frame"/> is a plain picture for a control to show.
 /// </summary>
-public sealed class PixelMatch
+public sealed partial class PixelMatch
 {
     private sealed class Man { public double Vx, Vy; public required PixelMan Art; public double Stride, Turned = -9; public double Fx, Fy = 1, Ex, Ey = 1, Glanced = -9, Bumped = -9, Hit, Rock, Guarded = -9, Wanted, Held; public int Want = -1; public Act Was; public Spot? Left; public bool Known, Watches, Half; public readonly PixelGait Gait = new(); }
 
@@ -24,7 +24,6 @@ public sealed class PixelMatch
     private readonly PixelSideline _side; private string _shout = ""; private double _shoutAt = -9;
     /// <summary>Visual run V2: the people at work round the floor.</summary>
     public PixelSideline Sideline => _side;
-    private List<PixelFan> _bench = new(); private string _benchKey = "";
     private PixelBeats? _beats; private double _last, _dt; private string _cheered = "";
     private readonly double[] _joy = new double[2], _gloom = new double[2];
 
@@ -56,7 +55,7 @@ public sealed class PixelMatch
         int i = 0;
         foreach (int dir in new[] { 1, -1 }) foreach (int y in new[] { 170, 186, 292, 308 })
             _photographers.Add(new PixelFan(dir > 0 ? PixelArena.X0 - PixelArena.ApronX - 11 : PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 11, y, dir, Hex("#343A63"), arena.House.Seed + 31 * ++i));
-        _side = new PixelSideline(arena); Marks = new PixelMarks(arena.House, home, away);
+        _side = new PixelSideline(arena); Marks = new PixelMarks(arena.House, home, away); _benches = new PixelBench(arena, home, away, look, number);
     }
 
     /// <summary>The man on the floor nearest a point of the picture, within half a body of it; null on the empty floor.</summary>
@@ -71,7 +70,7 @@ public sealed class PixelMatch
 
     private readonly (double X, double Y, double Air, int Tall)[] _drawn = new (double, double, double, int)[10];
 
-    private Man Of(Player p, bool home) => _men.TryGetValue(p, out var m) ? m : _men[p] = new Man { Art = new PixelMan(_look(p), home ? _home : _away, _number(p)) };
+    private Man Of(Player p, bool home) => _men.TryGetValue(p, out var m) ? m : _men[p] = new Man { Art = new PixelMan(_look(p), home ? _home : _away, _number(p)) { Captain = People.Captains.Contains(p.Id) } };
 
     /// <summary>The height of the ball above the floor, in art pixels, for the choreography's own heights (0 the floor, 0.6 a man's waist, 1 over his head or at the rim).</summary>
     private static double Lift(double z, double waist, double top) => z <= 0.6 ? 3 + z / 0.6 * (waist - 3) : z <= 1 ? waist + (z - 0.6) / 0.4 * (top - waist) : top + (z - 1) * 13;
@@ -83,7 +82,7 @@ public sealed class PixelMatch
         double t = f.Time;
         bool same = _beats != null && ReferenceEquals(_beats.Script, f.Script);
         double dt = same ? Math.Clamp(t - _last, 0, 0.25) : f.Script == null ? 0 : 1 / 60.0;
-        if (!same) _beats = f.Script == null ? null : new PixelBeats(f.Script);
+        if (!same) { _beats = f.Script == null ? null : new PixelBeats(f.Script); NewTrip(f); }
         bool skipped = !same || Math.Abs(t - _last) > 1;
         _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
         React(f, real);
@@ -95,7 +94,7 @@ public sealed class PixelMatch
         foreach (var p in _photographers) p.Draw(to, 0, 0, 0, 0, RealClock);
         foreach (var sign in a.Signs) if (sign.Up(_joy[sign.Home ? 0 : 1], RealClock, a.Signs.Count / 2)) sign.Draw(to, _joy[sign.Home ? 0 : 1], RealClock);
         _side.Far(to, f, _joy, _gloom, RealClock - _shoutAt < 2.2 ? _shout : "", RealClock);
-        Bench(to, f);
+        _benches.Draw(to, f, People, _been, _joy, Over(f), RealClock); Table(to);
         _side.Coaches(to, f, _joy, _gloom, RealClock);
 
         // ---- everybody on the floor
@@ -103,7 +102,7 @@ public sealed class PixelMatch
         for (int i = 0; i < 10; i++) { men[i] = Of(f.Who[i], i < 5); }
         var (ball, bz, order) = Ball(f, men, poses);
         for (int i = 0; i < 10; i++) if (i != f.Holder) poses[i] = Strike(f, i, men[i], dt, null);
-        Touch(f, men, poses, dt);
+        Touch(f, men, poses, dt); Condition(f, men, poses);
         Poses = poses;
         for (int i = 0; i < 10; i++)
         {
@@ -125,11 +124,12 @@ public sealed class PixelMatch
         draw.Add((PixelArena.Sy(25) - 13, 20)); draw.Add((PixelArena.Sy(25) + 1, 21));
         if (f.Holder < 0) draw.Add((ball.Y + 0.1, 30));
         foreach (var x in f.Exits) draw.Add((PixelArena.Sy(x.At.Y), 40 + IndexOf(f.Exits, x)));
+        Helpers(f, dt); for (int s = 0; s < 2; s++) if (_help[s].Out) draw.Add((_help[s].Y, 60 + s));
         foreach (var (_, what) in draw.OrderBy(d => d.Y).ThenBy(d => d.What))
         {
             if (what < 10)
             {
-                double lean = Lean(f, what, poses[what]);
+                double lean = Lean(f, what, poses[what].Act, poses[what].Air);
                 bool behind = what == f.Holder && order < 0;
                 if (behind) Leather(to, ball.X, ball.Y - bz, t);
                 men[what].Art.Draw(to, Feet[what].X + lean, Feet[what].Y, poses[what], Clock);
@@ -140,6 +140,7 @@ public sealed class PixelMatch
             else if (what == 20) { Hoop(to, false, f); Hoop(to, true, f); }
             else if (what == 21) { Net(to, false, f); Net(to, true, f); }
             else if (what == 30) Leather(to, ball.X, ball.Y - bz, t);
+            else if (what >= 60) Help(to, what - 60, dt);
             else
             {
                 var x = f.Exits[what - 40]; var m = Of(x.Who, x.Home);
@@ -163,7 +164,7 @@ public sealed class PixelMatch
         // (A name never hides the ball.)
         bool hidden = f.Holder >= 0 && order < 0; for (int i = 0; i < 10 && f.Holder >= 0; i++) hidden |= i != f.Holder && _drawn[i].Y > Feet[f.Holder].Y && Math.Abs(_drawn[i].X - ball.X) < 9 && ball.Y - bz > _drawn[i].Y - _drawn[i].Air - _drawn[i].Tall && ball.Y - bz < _drawn[i].Y;   // (a man in front of it does)
         if (!hidden) foreach (var n in Marks.Names) if (ball.X > n.X - 4 && ball.X < n.X + n.W + 4 && ball.Y - bz > n.Y - 4 && ball.Y - bz < n.Y + n.H + 4) { Leather(to, ball.X, ball.Y - bz, t); break; }
-        Pops(to, f);
+        Tosses(to, f); Pops(to, f);
         return to;
     }
 
@@ -193,7 +194,7 @@ public sealed class PixelMatch
         m.Watches = speed < (m.Watches ? 4.5 : 3);
         if (i != f.Holder && i < 5 == f.HomeOffense && m.Watches && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
         // A shooter looks at the rim; a man throwing it, at the man he throws it to.
-        if (shoots) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = beat!.Value.Act == Act.Shoot ? rim : (rim.X < 0 ? -1 : 1, 0); }
+        if (shoots) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = beat!.Value.Act == Act.Shoot ? rim : ((rim.X < 0 ? -1 : 1) * (beat.Value is { Act: Act.Dunk, Style: DunkStyle.Reverse } r && t > r.At - 0.24 ? -1 : 1), 0); }   // (a reverse: his back to the rim)
         else if (beat is { Act: Act.Pass, With: >= 0 } p) (wx, wy) = Towards(at, f.Players[p.With]);
         else if (beat is { Act: Act.Catch or Act.Reach or Act.Rebound } && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
         // (The man with the ball never turns his back on it: he backs up with it instead.)
@@ -217,20 +218,21 @@ public sealed class PixelMatch
         {
             (act, when, air) = (b.Act, b.Act is Act.Shoot or Act.Dunk or Act.Layup ? PixelMan.Release + t - b.At : t - b.At, PixelBeats.Air(b, t));
             if (act is Act.Catch or Act.Reach) { double x = (f.Ball.X - at.X) * PixelArena.FootX, y = (f.Ball.Y - at.Y) * PixelArena.FootY; hands = (x, y); }
+            else if (act == Act.Dunk) hands = AtTheRim(f, i, b, ball, air);
         }
         else if (i == f.Holder) { act = _beats?.Dribbles(i, t) == true ? Act.Dribble : Act.Hold; when = (f.Ball.Y - at.Y) * PixelArena.FootY; }
         else if (f.HandsUp.Length > i && f.HandsUp[i]) act = Act.Contest;
         else if (f.Holder < 0 && _beats?.Boxing(t) == true && speed < 7 && at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 15 && Nearest(f, i) < 5) act = Act.Seal;
-        else if (_beats?.AtTheLine(i, t) == true && speed < 2) act = at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 17 ? Act.Ready : f.Who[i].Id % 3 == 0 ? Act.Rest : Act.Idle;
+        else if (_beats?.AtTheLine(i, t) == true && speed < 2) act = at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 17 ? Act.Ready : Breath(f, i);
         else
         {
             // He gets down into his stance near the ball, and stays in it a moment when play moves off.
             if (f.Guard == i || defends && speed < 9 && at.DistanceTo(f.Ball) < 13) m.Guarded = Clock;
             if (defends && speed < 11 && Clock - m.Guarded < 0.35) act = Act.Guard;
-            else if (speed < 1.2 && f.Who[i].Id % 5 < 2 && _beats?.Dead(t) == true && !_beats.Stops(t)) act = Act.Rest;
+            else if (speed < 1.2 && _beats?.Dead(t) == true && !_beats.Stops(t)) act = Breath(f, i);
         }
         // (What he does between two of the game's moments isn't changed for less than a blink.)
-        if (m.Was is Act.Idle or Act.Guard or Act.Contest or Act.Rest or Act.Ready && beat == null && i != f.Holder && Clock - m.Held < 0.2) act = m.Was;
+        if (m.Was is Act.Idle or Act.Guard or Act.Contest or Act.Rest or Act.Hips or Act.Ready && beat == null && i != f.Holder && Clock - m.Held < 0.2) act = m.Was;
         if (act != m.Was) (m.Was, m.Held) = (act, Clock);
         // His feet: the simulation's own speed and change of speed at this moment.
         double vx = 0, vy = 0, px = 0, py = 0;
@@ -272,22 +274,23 @@ public sealed class PixelMatch
     }
 
     /// <summary>In the air at the rim a dunker's body is drawn an arm's length from it (moved at most 8 pixels, and back as he comes down).</summary>
-    private static double Lean(ChoreoFrame f, int i, in Pose p)
+    private static double Lean(ChoreoFrame f, int i, Act act, double air)
     {
-        if (p.Act != Act.Dunk || p.Air <= 0) return 0;
+        if (act != Act.Dunk || air <= 0) return 0;
         // An arm's length short of the rim, on the floor's side of it.
         double gap = PixelArena.Sx(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft) - (i < 5 ? 12 : -12) - PixelArena.Sx(f.Players[i].X);
-        return Math.Clamp(gap, -8, 8) * Math.Min(1, p.Air / 9);
+        return Math.Clamp(gap, -8, 8) * Math.Min(1, air / 9);
     }
 
     // ---- the ball
     private ((double X, double Y) At, double Height, int Order) Ball(ChoreoFrame f, Man[] men, Pose[] poses)
     {
-        double x = PixelArena.Sx(f.Ball.X), y = PixelArena.Sy(f.Ball.Y), t = f.Time;
+        double x = PixelArena.Sx(f.Ball.X), y = PixelArena.Sy(f.Ball.Y), t = f.Time; _slam = null;
         if (f.Holder is >= 0 and < 10)
         {
             var m = men[f.Holder]; var at = f.Players[f.Holder]; double fx = PixelArena.Sx(at.X), fy = PixelArena.Sy(at.Y);
             double air = _beats?.Of(f.Holder, t) is { } b ? PixelBeats.Air(b, t) : 0, h = Lift(f.BallZ, m.Art.WaistAt, m.Art.ReachAt + 2) + air;
+            if (_beats?.Of(f.Holder, t) is { Act: Act.Dunk } up) { var (sx, sy) = PixelDunk.Swing(up.Style, (t - up.From) / (up.At - up.From)); x += sx * (f.Holder < 5 ? 1 : -1); h += sy; }
             poses[f.Holder] = Strike(f, f.Holder, m, _dt, (x - fx, y - fy - h + air));
             return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 && y < fy + 1.5 ? -1 : 1);   // (his back to us: the ball is in front of him, so behind him in the picture)
         }
@@ -302,7 +305,8 @@ public sealed class PixelMatch
                         dunk = hit is { Act: Act.Dunk };
                         from = men[s.Holder].Art.ReachAt + 2 + (hit is { } b ? PixelBeats.Air(b, s.T0) : 0);
                     }
-                    return ((x, y), from + (PixelArena.Rim + 3 - from) * u + Math.Sin(Math.PI * u) * (dunk ? 5 : s.Arc * 6.5), 1);
+                    double high = from + (PixelArena.Rim + 3 - from) * u + Math.Sin(Math.PI * u) * (dunk ? 5 : s.Arc * 6.5); if (dunk) _slam = (s.Holder, x, y, high);
+                    return ((x, y), high, 1);
                 }
         return ((x, y), Lift(f.BallZ, 13, PixelArena.Rim + 3), 1);
     }
@@ -390,28 +394,14 @@ public sealed class PixelMatch
             var e = c.Moments.Where(m => m.E.Made && Math.Abs(m.T - b.T) < 0.02).Select(m => m.E).FirstOrDefault();
             bool home = e?.Home ?? f.HomeOffense, big = e != null && (Choreography.IsDunk(e) || e.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree);
             _joy[home ? 0 : 1] = big ? 1.15 : e?.Kind == PlayKind.FreeThrow ? 0.3 : 0.62; _gloom[home ? 1 : 0] = big ? 0.8 : 0;
+            if (e != null && Choreography.IsDunk(e)) _benches.Leap(home, RealClock);
             if (big && home) (_shout, _shoutAt) = (Choreography.IsDunk(e!) ? "DUNK!" : "THREE!", RealClock);
         }
     }
 
-    private void Bench(PixelCanvas c, ChoreoFrame f)
+    private void Table(PixelCanvas c)
     {
         var h = _arena.House; int y = PixelArena.Y0 - PixelArena.ApronY - 1;
-        if (f.Script?.Input is { Dressed: { } all, HomeDressed: { } ours })
-        {
-            var off = f.Exits.Select(x => x.Who).ToHashSet();
-            string key = string.Join(",", f.Who.Select(p => p.Id)) + "|" + string.Join(",", off.Select(p => p.Id));
-            if (key != _benchKey)
-            {
-                _benchKey = key; _bench = new();
-                foreach (bool home in new[] { false, true })
-                {
-                    var men = all.Where(p => ours.Contains(p) == home && Array.IndexOf(f.Who, p) < 0 && !off.Contains(p)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(8).ToList();
-                    for (int i = 0; i < men.Count; i++) _bench.Add(new PixelFan(PixelSideline.SeatX(home, i + 2), y, _look(men[i]), home ? _home : _away, _number(men[i]), Shade(home ? h.Paint : _away.Trim), men[i].Id));
-                }
-            }
-        }
-        foreach (var b in _bench) b.Draw(c, 0, 0, _joy[b.X > PixelArena.X0 + PixelArena.CourtW / 2 ? 0 : 1] * 0.95, 0, RealClock);
         // The scorer's table, with three people at it.
         int l = R(PixelArena.Sx(37.5)), w = 19 * PixelArena.FootX;
         _desk ??= Enumerable.Range(0, 3).Select(i => new PixelFan(l + 20 + i * 37, y - 1, PlayerLook.Of(9_200_000 + h.Seed % 997 * 3 + i, i == 1 ? Ethnicity.Caucasian : Ethnicity.African, 45, 180, 85), new PixelKit(Hex("#3B4058"), h.Paint, h.Paint, Suit: true), -1, Hex("#24202E"), i)).ToList();

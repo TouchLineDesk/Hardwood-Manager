@@ -41,6 +41,8 @@ public sealed class Coach
     public List<CoachCup> CupsWon { get; set; } = new();
     /// <summary>The first season <see cref="CupsWon"/> was kept from its start (0: an older save, until its next season).</summary>
     public int CupsKeptFrom { get; set; }
+    /// <summary>Visual run V7: how you look on the sideline in the pixel match (null: not chosen, and in older saves).</summary>
+    public CoachLook? Look { get; set; }
 
     public int this[CoachAttr a] => Attributes.TryGetValue(a, out var v) ? v : 10;
     public int Age(DateOnly on) => on.Year - BirthDate.Year - (on < BirthDate.AddYears(on.Year - BirthDate.Year) ? 1 : 0);

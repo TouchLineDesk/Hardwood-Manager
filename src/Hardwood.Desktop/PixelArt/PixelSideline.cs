@@ -33,6 +33,22 @@ public sealed class PixelSideline
         return woman ? l with { Beard = BeardCut.None, Cut = id % 2 == 0 ? HairCut.Long : HairCut.Bun } : l;
     }
 
+    /// <summary>Visual run V7: a coach in the look he chose; the clothes are the club's colour or his own.</summary>
+    public static (PlayerLook Look, PixelKit Kit) Chosen(Hardwood.Core.Jobs.CoachLook l, uint club, uint trim)
+    {
+        uint own = l.Colour == 0 ? club : Hex(Hardwood.Core.Jobs.CoachLook.Colours[l.Colour].Hex), black = Hex("#24202E"), white = Hex("#F4F1EA");
+        bool shirt = l.Wear == Hardwood.Core.Jobs.CoachWear.ShirtAndTie; uint coat = shirt ? white : own;
+        // The tie or the collar: the club's trim or its colour, whichever shows on what is behind it (a jacket's tie lies on a white shirt).
+        uint behind = l.Wear == Hardwood.Core.Jobs.CoachWear.Suit ? PixelHead.White : coat, tie = shirt ? own : new[] { trim, club, black, PixelHead.White }.First(c => c is var x && PixelKit.Contrast(x, behind) >= 1.8);
+        if (shirt && PixelKit.Contrast(tie, white) < 1.8) tie = black;
+        uint legs = l.Wear == Hardwood.Core.Jobs.CoachWear.Suit ? Shade(coat, 0.86) : l.Wear == Hardwood.Core.Jobs.CoachWear.Polo ? Hex("#B8A488") : black;
+        return (l.Person(), new PixelKit(coat, tie, black, Suit: true, Shorts: legs) { Wear = l.Wear });
+    }
+    /// <summary>The athletic trainers (home, away), when one is on his feet helping a man off; their chairs are empty then.</summary>
+    public PixelMan[] Trainers { get; } = new PixelMan[2];
+    public bool[] TrainerOut { get; } = new bool[2];
+    public static int TrainerSeat(bool home) => SeatX(home, 10);
+
     private static readonly uint Metal = Hex("#8389AE"), Steel = Hex("#5B6184"), Red = Hex("#FF5A48"), CoolerO = Hex("#E8752A"), CoolerD = Hex("#A84A18"), Navy = Hex("#1F2A44"), Case = Hex("#4B5170"), CaseL = Hex("#6E7596"), Glass = Hex("#9FD8FF"), Screen = Hex("#CDEBFF"), Typing = Hex("#5B7C9A"), Tray = Hex("#C9A06A"), Pop = Hex("#D8323E"), Corn = Hex("#FFE9A8"), BoardDark = Hex("#0D0B16"), Amber = Hex("#FFD35C"), BoardRim = Hex("#54597F");
     private readonly PixelCanvas _board = new(PixelArena.CourtW, BoardDeep); private string _boardKey = ""; private readonly string[] _panels; private readonly Team?[] _about;
 
@@ -47,10 +63,12 @@ public sealed class PixelSideline
             int id = Hash(side == 0 ? n?.HomeCoach is { Length: > 0 } a ? a : $"{seed}|home" : n?.AwayCoach is { Length: > 0 } b ? b : $"{seed}|away"); uint club = side == 0 ? home : away, trim = side == 0 ? homeTrim : awayTrim;
             bool pullover = id % 5 < 2 && Luma(club) < 0.6; uint coat = pullover ? club : suits[id / 5 % suits.Length];
             _coach[side] = new PixelMan(Person(id, 41 + id % 24, 183 + id % 9, 86 + id % 14), new PixelKit(coat, pullover ? PixelHead.White : trim == PixelHead.White ? club : trim, black, Suit: true, Shorts: black), -1);
+            if ((side == 0 ? n?.HomeCoachLook : n?.AwayCoachLook) is { } mine) { var (look, kit) = Chosen(mine, club, trim); _coach[side] = new PixelMan(look, kit, -1); }
             // Two assistants by the table, the athletic trainer at the far end with a towel over his shoulders.
             for (int i = 0; i < 3; i++)
             {
                 int who = Hash($"{id}|staff{i}"), seat = i < 2 ? i : 10; bool woman = who % 4 == 0;
+                if (i == 2) Trainers[side] = new PixelMan(Person(who, 30 + who % 25, woman: woman), new PixelKit(PixelHead.White, club, black, Suit: true, Shorts: black) { Wear = Hardwood.Core.Jobs.CoachWear.Polo }, -1);
                 _staff.Add(new PixelFan(SeatX(side == 0, seat), BenchY, Person(who, 30 + who % 25, woman: woman), new PixelKit(i == 2 ? PixelHead.White : i == 0 ? coat : club, i == 2 ? club : trim, black, Suit: true), -1, Shade(club), who) { Gear = i == 2 ? FanGear.Towel : who % 3 == 0 ? FanGear.Glasses : FanGear.None });
             }
         }
@@ -79,7 +97,7 @@ public sealed class PixelSideline
     public void Far(PixelCanvas c, ChoreoFrame f, double[] joy, double[] gloom, string shout, double clock)
     {
         Seller(c, clock); Board(c, shout, clock);
-        for (int i = 0; i < _staff.Count; i++) { int side = i < 3 ? 0 : 1; _staff[i].Draw(c, 0, 0, joy[side] * 0.8, gloom[side] * 0.6, clock); }
+        for (int i = 0; i < _staff.Count; i++) { int side = i < 3 ? 0 : 1; if (i % 3 == 2 && TrainerOut[side]) { PixelFan.Chair(c, _staff[i].X, _staff[i].Y, Navy); continue; } _staff[i].Draw(c, 0, 0, joy[side] * 0.8, gloom[side] * 0.6, clock); }
         // Water at the end of each bench.
         foreach (int x in new[] { PixelArena.X0 + 6, PixelArena.X0 + PixelArena.CourtW - 6 }) { int y = BenchY; c.Rect(x - 5, y - 14, 11, 15, PixelHead.Ink); c.Rect(x - 4, y - 12, 9, 12, CoolerO); c.Rect(x - 4, y - 13, 9, 2, PixelHead.White); c.Rect(x + 2, y - 10, 2, 10, CoolerD); c.Rect(x - 1, y - 4, 2, 2, PixelHead.White); }
         // The commentators' desk.

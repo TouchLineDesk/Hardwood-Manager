@@ -10,7 +10,11 @@ namespace Hardwood.Desktop.PixelArt;
 public sealed class PixelBeats
 {
     /// <summary>One man's act over [From, To]; <see cref="At"/> is the moment it turns on (the release, the catch, the block) and <see cref="End"/> when a dunk's ball reaches the rim. <see cref="With"/>: the man a pass goes to or comes from, or the one a hand reaches at.</summary>
-    public readonly record struct Beat(int Slot, Act Act, double From, double To, double At, double End, double Leap, bool Floor = false, int With = -1);
+    public readonly record struct Beat(int Slot, Act Act, double From, double To, double At, double End, double Leap, bool Floor = false, int With = -1, DunkStyle Style = DunkStyle.OneHand)
+    {
+        /// <summary>Visual run V7: how long after the ball is through he holds on to the rim.</summary>
+        public double Hangs { get; init; }
+    }
 
     private readonly List<Beat> _all = new();
     public Choreography Script { get; }
@@ -34,7 +38,12 @@ public sealed class PixelBeats
             if (s.Mode != BallMode.Shot) continue;
             var shot = ShotOf(c, s);
             if (s.FreeThrow) _all.Add(new(s.Holder, Act.Shoot, s.T0 - 0.45, s.T0 + 0.5, s.T0, s.T1, 0, true));
-            else if (shot is { } d && Choreography.IsDunk(d)) _all.Add(new(s.Holder, Act.Dunk, s.T0 - 0.3, s.T1 + 0.32, s.T0, s.T1, 13));
+            else if (shot is { } d && Choreography.IsDunk(d)) {
+                var style = PixelDunk.Of(d.Actor!, d); double hangs = 0;
+                // (He hangs only while the choreography leaves him under the rim.)
+                if (style == DunkStyle.Hang) { var under = c.PositionOf(s.Holder, s.T1); while (hangs < PixelDunk.HangFor && s.T1 + hangs + 0.3 < c.Length && c.PositionOf(s.Holder, s.T1 + hangs + 0.2).DistanceTo(under) < 1.5) hangs += 0.05; }
+                _all.Add(new(s.Holder, Act.Dunk, s.T0 - PixelDunk.Lead(style), s.T1 + 0.32 + hangs, s.T0, s.T1, 13, Style: style) { Hangs = hangs });
+            }
             else if (shot is { Zone: ShotZone.Rim }) _all.Add(new(s.Holder, Act.Layup, s.T0 - 0.32, s.T0 + 0.42, s.T0, s.T1, 10));
             else _all.Add(new(s.Holder, Act.Shoot, s.T0 - 0.42, s.T0 + 0.5, s.T0, s.T1, 8));
             // A three or a dunk that goes in: his arms go up for a moment, if he isn't already running back.
@@ -94,11 +103,13 @@ public sealed class PixelBeats
         if (b.Leap <= 0) return 0;
         var (up, down) = b.Act switch
         {
-            Act.Dunk => (b.At - 0.1, b.End + 0.3),
+            Act.Dunk => (b.At - PixelDunk.Jump(b.Style), b.End + 0.3),
             Act.Layup => (b.At - 0.2, b.At + 0.4),
             Act.Shoot => (b.At - 0.24, b.At + 0.3),
             _ => (b.At - 0.26, b.At + 0.26),
         };
+        // (Hanging, he stays where he was as the ball went through, and drops from there.)
+        if (b.Hangs > 0 && t > b.End) t = Math.Max(b.End, t - b.Hangs);
         double u = (t - up) / (down - up);
         if (u is <= 0 or >= 1) return 0;
         double h = Math.Sin(Math.PI * u);

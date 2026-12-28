@@ -52,6 +52,8 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
     /// <summary>−1: his own colour; else one of <see cref="Dyes"/>, all of it or (<see cref="DyedTips"/>) only the ends.</summary>
     public int Dye { get; init; } = -1;
     public bool DyedTips { get; init; }
+    /// <summary>Visual run V7: spectacles (your coach's choice; players wear <see cref="Goggles"/>).</summary>
+    public bool Glasses { get; init; }
     private int Worn(int what, int n) { unchecked { uint h = (Gear + (uint)what * 0x9E3779B9u) * 2654435761u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return (int)(h % (uint)n); } }
     /// <summary>The first choice whose share (in 100) holds the roll; 0 past them all.</summary>
     private static int Share(int roll, params (int What, int Share)[] all) { foreach (var (what, share) in all) { if (roll < share) return what; roll -= share; } return 0; }

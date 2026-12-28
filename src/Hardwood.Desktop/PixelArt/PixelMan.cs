@@ -4,7 +4,7 @@ using static Hardwood.Desktop.PixelArt.PixelCanvas;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>What a man is doing, as a pose. The simulation decides it; the picture only strikes it.</summary>
-public enum Act { Idle, Dribble, Hold, Shoot, Dunk, Layup, Pass, Guard, Contest, Block, Rebound, Cheer, Screen, Signal, Catch, Reach, Ready, Rest, Seal }
+public enum Act { Idle, Dribble, Hold, Shoot, Dunk, Layup, Pass, Guard, Contest, Block, Rebound, Cheer, Screen, Signal, Catch, Reach, Ready, Rest, Seal, Hips, Nurse }
 
 /// <summary>One man at one moment.</summary>
 /// <param name="T">Seconds into the act (a shot leaves the hand at <see cref="PixelMan.Release"/>).</param>
@@ -16,11 +16,25 @@ public enum Act { Idle, Dribble, Hold, Shoot, Dunk, Layup, Pass, Guard, Contest,
 /// <param name="Gait">Visual run V3: his feet, for a man on the move; without it his legs follow <paramref name="Stride"/>.</param>
 /// <param name="Rock">How far a bump or a man leaning on him has moved his shoulders across the picture (art pixels).</param>
 /// <param name="Eyes">Where he looks, a unit vector on the picture, when it isn't the way his body faces.</param>
-public readonly record struct Pose(Act Act, double T, double Air, double Stride, double Speed, double FaceX, double FaceY, (double X, double Y)? Ball = null, PixelGait? Gait = null, double Rock = 0, (double X, double Y)? Eyes = null);
+public readonly record struct Pose(Act Act, double T, double Air, double Stride, double Speed, double FaceX, double FaceY, (double X, double Y)? Ball = null, PixelGait? Gait = null, double Rock = 0, (double X, double Y)? Eyes = null)
+{
+    // Visual run V7.
+    public DunkStyle Style { get; init; }
+    /// <summary>One leg hurts: he is off it as soon as he is on it.</summary>
+    public bool Limps { get; init; }
+    /// <summary>His arm over somebody on that side of the picture (−1 or 1); 0: nobody.</summary>
+    public int Over { get; init; }
+    /// <summary>How much of a warm-up top he still has on: 1 all of it, 0 none.</summary>
+    public double Jacket { get; init; }
+}
 
 /// <summary>A side's clothes.</summary>
 public sealed record PixelKit(uint Shirt, uint Trim, uint Number, bool Suit = false, bool Stripes = false, uint Shorts = 0)
 {
+    /// <summary>Visual run V7: a coach's clothes, when <see cref="Suit"/> isn't one.</summary>
+    public Hardwood.Core.Jobs.CoachWear Wear { get; init; }
+    /// <summary>The top a sub sits in: the shirt's colour a shade away, so it is his side's and isn't the shirt.</summary>
+    public uint WarmUp => Luma(Shirt) > 0.55 ? Mix(Shirt, Trim, 0.35) : Mix(Shirt, PixelHead.Ink, 0.4);
     public uint Legs => Shorts == 0 ? Shirt : Shorts;
     /// <summary>How well one colour reads on another (WCAG, 1 to 21).</summary>
     public static double Contrast(uint a, uint b) { double x = Lin(a) + 0.05, y = Lin(b) + 0.05; return Math.Max(x, y) / Math.Min(x, y); }
@@ -52,6 +66,10 @@ public sealed class PixelMan
     public PlayerLook Look { get; }
     public PixelKit Kit { get; }
     public string Number { get; }
+    /// <summary>Visual run V7: he wears the armband.</summary>
+    public bool Captain { get; init; }
+    /// <summary>A light round him in this colour; 0: none.</summary>
+    public uint Glow { get; set; }
     /// <summary>His height in art pixels, feet to hair.</summary>
     public int Tall => _leg + _torso + PixelHead.Chin - PixelHead.Top + 3;
     /// <summary>Where his hands are at his waist and over his head, above his feet.</summary>
@@ -95,7 +113,7 @@ public sealed class PixelMan
     {
         _b.Clear(); _sub = (x - R(x), y - R(y));
         Compose(p, clock);
-        _b.Outline(PixelHead.Ink);
+        _b.Outline(PixelHead.Ink); if (Glow != 0) _b.Outline(Glow);
         to.Blit(_b, R(x) - OX, R(y) - OY - R(p.Air), dim: dim);
     }
 
@@ -120,6 +138,29 @@ public sealed class PixelMan
     private void Box(double x, double y, int w, int h, uint c) => _b.Rect(R(x) + OX, R(y) + OY, w, h, c);
     private void Limb(double x0, double y0, double x1, double y1, uint c, int w) => _b.Line(x0 + OX, y0 + OY, x1 + OX, y1 + OY, c, w);
 
+    private static readonly uint Armband = Hex("#FFD84A");
+    private static double Contrast(uint a, uint b) => PixelKit.Contrast(a, b);
+
+    /// <summary>Visual run V7: a coach's collar, tie or zip.</summary>
+    private void Casual(bool side, bool back, double top, double x1, int tw, double lean)
+    {
+        if (back) return; double mid = side ? x1 + tw / 2.0 + lean : -1 + lean;
+        switch (Kit.Wear)
+        {
+            case Hardwood.Core.Jobs.CoachWear.ShirtAndTie: if (side) Box(mid + 1, top + 1, 1, _torso - 2, Kit.Trim); else { Box(mid, top, 2, 1, PixelHead.White); Box(mid, top + 1, 2, _torso - 2, Kit.Trim); } break;
+            case Hardwood.Core.Jobs.CoachWear.Pullover: Box(mid - (side ? 0 : 1), top, side ? 2 : 4, 1, Shade(Kit.Shirt)); if (!side) Box(mid, top + 1, 1, 3, Kit.Trim); break;
+            default: Box(mid - (side ? 0 : 1), top, side ? 2 : 4, 1, Kit.Trim); if (!side) Box(mid, top + 1, 1, 2, Shade(Kit.Shirt)); break;
+        }
+    }
+
+    /// <summary>What is left of a warm-up top as he pulls it over his head: from the collar down, then a bundle in his hands.</summary>
+    private void WarmTop(double left, bool side, bool back, double top, double x1, int tw, double lean, bool gait)
+    {
+        uint c = Kit.WarmUp, d = Shade(c); int rows = R((left - 0.35) / 0.65 * (_torso + 1));
+        for (int j = 0; j < rows; j++) { double off = lean * (1 - j / (double)_torso) * (gait ? 1 : 0.6); int n = j == 0 ? 1 : 0; Box(x1 + off + n, top + j, tw - 2 * n, 1, c); Box(x1 + off + tw - 1 - n, top + j, 1, 1, d); if (!back && !side) Box(-1 + off, top + j, 1, 1, Kit.Trim); }
+        if (left < 0.5) { Box(-6, top - 13, 12, 4, c); Box(-5, top - 14, 10, 1, c); Box(-6, top - 10, 12, 1, d); }
+    }
+
     /// <summary>How far apart his feet are set for what he is doing (art pixels from the middle).</summary>
     public static double StandWide(Act a) => a switch { Act.Guard or Act.Screen or Act.Seal => 3.2, Act.Ready or Act.Catch or Act.Reach or Act.Contest => 2.4, Act.Shoot or Act.Hold or Act.Dribble => 2, _ => 1.4 };
 
@@ -128,10 +169,11 @@ public sealed class PixelMan
         bool side = IsSide(p.FaceX, p.FaceY), back = !side && p.FaceY < 0, air = p.Air > 1.5;
         int dir = p.FaceX < 0 ? -1 : 1;
         double run = Math.Clamp(p.Speed, 0, 1), ph = p.Stride, id = Look.Extras % 63;
-        var a = p.Act; double t = p.T;
+        var a = p.Act; double t = p.T; bool warm = p.Jacket > 0.35;
         bool stance = a is Act.Guard;
         var g = p.Gait;
         double crouch = g != null ? air ? 0 : Math.Max(g.Bend, a is Act.Shoot && t < Release - 0.2 ? 2.4 * Math.Clamp((t - 0.02) / 0.12, 0, 1) : a is Act.Screen or Act.Catch or Act.Dribble ? 1 : a is Act.Ready or Act.Seal or Act.Reach ? 2 : 0) : stance ? 2 : a is Act.Shoot && t < Release - 0.2 ? 2 * Math.Clamp((t - 0.05) / 0.12, 0, 1) : a == Act.Screen ? 1 : 0;
+        if (p.Limps && g != null && !air) crouch += g.At(0).Down && !g.At(1).Down ? 1.8 : 0.6;
         double bob = air ? 0 : g != null ? -g.Bob : run > 0.25 ? -Math.Abs(Math.Sin(ph)) * 1.4 : 0;
         double breathe = run < 0.1 && !air && Math.Sin(clock * 2.6 + id) > 0.35 ? 1 : 0;
         double hip = -_leg + crouch + bob, top = hip - _torso + breathe;
@@ -155,6 +197,8 @@ public sealed class PixelMan
                 // Off one foot with the other knee up for a layup, both heels tucked behind him for a dunk, legs straight under a jump shot.
                 if (g != null && a == Act.Layup && i == 1) { kx = hx + (side ? dir * 4 : 1.5); fx = hx + (side ? dir * 2.5 : 1.5); fy = -4.5; }
                 else if (g != null && a == Act.Layup) { fx = hx - (side ? dir * 1.5 : 0); fy = 0; }
+                else if (g != null && a == Act.Dunk && p.Style == DunkStyle.Hang && t > Release) { double sway = Math.Sin(t * 9 + i) * 2.5; kx = hx + (side ? dir * 1.5 : i == 1 ? 1 : -1); fx = hx + (side ? sway + dir * 1.5 : i == 1 ? 2 : -2); fy = -1.5; }
+                else if (g != null && a == Act.Dunk && p.Style is DunkStyle.OneHand or DunkStyle.Windmill) { kx = hx + (side ? dir * (i == 1 ? 4 : -0.5) : i == 1 ? 2.5 : -1); fx = hx + (side ? dir * (i == 1 ? 1.5 : -4) : i == 1 ? 1.5 : -1); fy = i == 1 ? -5 : -1.5; }
                 else if (g != null && a == Act.Dunk) { kx = hx + (side ? dir * 2.5 : i == 1 ? 2 : -2); fx = hx - (side ? dir * (i == 1 ? 3.5 : 1.5) : 0); fy = i == 1 ? -4 : -2; }
                 else if (g != null && a == Act.Shoot) { fx = side ? hx - dir * (i == 1 ? 1.5 : 0.5) : hx; fy = i == 1 ? -0.8 : 0; kx = (hx + fx) / 2; }
             }
@@ -231,6 +275,14 @@ public sealed class PixelMan
                 if (t > Release) { Rt = (Rt.X + (side ? dir * 2 : 0), Rt.Y + 1); }   // the wrist follows through
                 up = u > 0.5; break;
             }
+            case Act.Dunk when g != null:
+            {
+                // Visual run V7: the hand goes with the ball until it is through, then the rim or the follow-through.
+                bool two = p.Style is DunkStyle.TwoHand or DunkStyle.Hang; up = true;
+                var h = ball ?? (dir * 7, top - 7 + Math.Min(8, (t - Release) * 14)); Rt = (h.X - dir * 2, h.Y + (ball != null && t < Release ? 3 : 1));
+                L = two ? (Rt.X + (side ? dir * 3 : -5), Rt.Y + 1) : p.Style == DunkStyle.Reverse ? (dir * 6, top + 3) : (-dir * 7, top + 1);
+                break;
+            }
             case Act.Dunk or Act.Layup:
             {
                 double u = Math.Clamp(t / Release, 0, 1);
@@ -258,9 +310,15 @@ public sealed class PixelMan
             case Act.Reach when ball is { } rb: { double q = Math.Max(1, Math.Sqrt(rb.X * rb.X + rb.Y * rb.Y)), u = Math.Sin(Math.PI * Math.Clamp((t + 0.22) / 0.47, 0, 1)); Rt = (lean + rb.X / q * (3 + 8 * u), top + 5 + rb.Y / q * 4 * u); L = side ? (lean - dir * 4, top + 3) : (rb.X > 0 ? -ex - 3 : lean - 3, top + 3); if (!side && rb.X < 0) (L, Rt) = (Rt, (ex + 2, top + 3)); break; }
             case Act.Ready: L = side ? (lean + dir * 4, hip + 2) : (-half - 1, hip + 2); Rt = side ? (lean + dir * 3, hip + 3) : (half, hip + 2); break;
             case Act.Rest: L = side ? (lean + dir * 1, hip - 0.5) : (-half - 1, hip - 0.5); Rt = side ? (lean - dir * 0.5, hip - 0.5) : (half, hip - 0.5); break;
+            case Act.Hips: L = side ? (lean - dir * 1.5, hip - 1) : (-half - 1, hip - 1.5); Rt = side ? (lean + dir * 1, hip - 1) : (half, hip - 1.5); break;
+            case Act.Nurse: L = side ? (lean + dir * 4, top + 6) : (0, top + 6); Rt = side ? (lean + dir * 5, top + 5) : (2, top + 5); break;
             case Act.Seal: L = (-half - 6, top + 5); Rt = (half + 5, top + 5); break;
             case Act.Screen: Rt = (-1.5, top + 5); L = (0.5, top + 5); break;
         }
+        // Visual run V7: pulling the warm-up top over his head; a hand on the leg that hurts; an arm over the man helping him.
+        if (p.Jacket is > 0 and < 1) { double off = 1 - p.Jacket; up = true; L = (-3, top + _torso - off * (_torso + 14)); Rt = (2, top + _torso - off * (_torso + 14)); }
+        if (p.Limps && ball == null && a is Act.Idle or Act.Rest or Act.Hips) { if (side) Rt = (lean + dir * 2, hip + 2.5); else L = (-half, hip + 2.5); }
+        if (p.Over != 0) { if (p.Over > 0) Rt = (half + 6, top + 1); else L = (-half - 7, top + 1); }
 
         if (g != null)
         {
@@ -271,11 +329,16 @@ public sealed class PixelMan
         void Arm(double x0, (double X, double Y) h, bool far, bool left)
         {
             uint skin = far ? _skinD : _skin;
-            uint sl = Kit.Suit || Kit.Stripes ? (far ? Shade(Kit.Shirt) : Kit.Shirt) : Look.Sleeves > (left ? 0 : 1) ? Cloth(Look.SleeveInk) : skin;
+            uint coat = far ? Shade(Kit.WarmUp) : Kit.WarmUp; bool polo = Kit.Suit && Kit.Wear == Hardwood.Core.Jobs.CoachWear.Polo;
+            uint sl = warm ? coat : polo ? skin : Kit.Suit || Kit.Stripes ? (far ? Shade(Kit.Shirt) : Kit.Shirt) : Look.Sleeves > (left ? 0 : 1) ? Cloth(Look.SleeveInk) : skin;
             double mx = (x0 + h.X) / 2 + (side ? -dir * 1.2 : left ? -1.2 : 1.2), my = (sy + h.Y) / 2 + (h.Y < sy - 4 ? 0 : 0.8);
             if (g != null && pump > 0 && a == Act.Idle && side) (mx, my) = (x0 - dir * 2.4 + (h.X - x0) * 0.35, sy + 3.6);      // the elbow stays behind him
+            else if (a == Act.Hips) (mx, my) = side ? (x0 - dir * 4, sy + 3.5) : (x0 + (left ? -4 : 4), sy + 3.5);
             else if (a == Act.Rest) (mx, my) = side ? (x0 - dir * 3, sy + 3) : (x0 + (left ? -3 : 3), sy + 3);
-            Limb(x0, sy, mx, my, sl, 2); Limb(mx, my, h.X, h.Y, sl, 2);
+            Limb(x0, sy, mx, my, polo ? far ? Shade(Kit.Shirt) : Kit.Shirt : sl, 2); Limb(mx, my, h.X, h.Y, sl, 2);
+            // (The armband: on the arm nearer the camera, in white or yellow, whichever shows.)
+            if (Captain && !left && !warm) { uint cloth = Contrast(Armband, sl) > 1.7 ? Armband : PixelHead.Ink; Box((x0 + mx) / 2, (sy + my) / 2 + 0.5, 2, 2, cloth); Box((x0 + mx) / 2 + (side ? 0 : 1), (sy + my) / 2 + 0.5, 1, 2, Shade(cloth, 0.8)); }
+            if (warm) { Box(h.X, h.Y, 2, 2, Mix(skin, PixelHead.White, 0.06)); return; }
             if (!_covered && sl == skin && Look.Ink > (left ? 1 : 0)) { Set(mx, my, _ink); Set(mx + 1, my - 1, _ink); Set((mx + h.X) / 2, (my + h.Y) / 2, _ink); Set((x0 + mx) / 2 + 1, (sy + my) / 2 + 1, _ink); }
             if (!_covered && sl == skin && !left && Look.Elbow) Box(mx, my - 1, 2, 3, far ? Shade(Cloth(Look.SleeveInk)) : Cloth(Look.SleeveInk));
             if (!_covered && Look.Undershirt) Limb(x0, sy, (x0 + mx) / 2, (sy + my) / 2, far ? Shade(Cloth(Look.SleeveInk)) : Cloth(Look.SleeveInk), 2);
@@ -295,7 +358,8 @@ public sealed class PixelMan
             if (j > 0) Set(x1 + off, top + j, shL);
             Box(x1 + off + tw - 1 - n, top + j, 1, 1, shD);
         }
-        if (Kit.Suit)
+        if (Kit.Suit && Kit.Wear != Hardwood.Core.Jobs.CoachWear.Suit) Casual(side, back, top, x1, tw, side ? lean * (g != null ? 1 : 0.6) : lean);
+        else if (Kit.Suit)
         {
             if (!side && !back) { Box(-1, top, 2, _torso - 1, PixelHead.White); Box(-1, top + 1, 1, _torso - 2, Kit.Trim); Box(0, top + 1, 1, _torso - 3, Kit.Trim); }
         }
@@ -311,6 +375,7 @@ public sealed class PixelMan
             }
             else Box(x1 + tw / 2.0 - 1 + lean * 0.3, top + 2, 1, _torso - 2, Kit.Trim);
         }
+        if (p.Jacket > 0) WarmTop(p.Jacket, side, back, top, x1, tw, lean, g != null);
 
         // ---- the head
         var (ex0, ey0) = p.Eyes ?? (p.FaceX, p.FaceY); bool sideHead = p.Eyes is { } ? IsSide(ex0, ey0) : side, backHead = !sideHead && ey0 < 0; int faces = p.Eyes is { } ? ex0 < 0 ? -1 : 1 : dir;

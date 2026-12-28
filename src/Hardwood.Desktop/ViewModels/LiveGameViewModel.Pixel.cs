@@ -7,7 +7,7 @@ namespace Hardwood.Desktop.ViewModels;
 /// save. The two draw the same frame, so changing over in the middle of a play changes nothing else.</summary>
 public sealed partial class LiveGameViewModel
 {
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight))] private bool _pixelView = AppSettings.Current.PixelMatch;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight), nameof(PixelPeople))] private bool _pixelView = AppSettings.Current.PixelMatch;
     partial void OnPixelViewChanged(bool value) { if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
     public bool DiscView => !PixelView;
     /// <summary>The Filters list's two buttons (one way, as on the Settings page).</summary>
@@ -21,7 +21,19 @@ public sealed partial class LiveGameViewModel
 
     /// <summary>Visual run V6: the speed of play, for the crowd's own clock. (Key moments changes it from one trip to the next, so it is read with each frame.)</summary>
     public double PixelPace { get; private set; } = 1;
-    partial void OnMatchFrameChanged(Hardwood.Core.Presentation.ChoreoFrame? value) { if (PixelPace == Rate) return; PixelPace = Rate; OnPropertyChanged(nameof(PixelPace)); }
+    partial void OnMatchFrameChanged(Hardwood.Core.Presentation.ChoreoFrame? value) { if (_live.Complete && !_peopleAtEnd) { _peopleAtEnd = true; if (PixelView) ReadPeople(); } if (PixelPace == Rate) return; PixelPace = Rate; OnPropertyChanged(nameof(PixelPace)); }
+
+    private Hardwood.Core.Presentation.CourtPeople? _pixelPeople; private bool _peopleAtEnd;
+    /// <summary>Visual run V7: who is captain, who is hot, who has been on and (once the game is over) who was hurt. Read as each trip begins, before the engine plays it, so it is never ahead of the picture.</summary>
+    public Hardwood.Core.Presentation.CourtPeople? PixelPeople { get { if (_pixelPeople == null && PixelView) ReadPeople(); return _pixelPeople; } }
+    partial void OnCourtEnergyChanged(IReadOnlyDictionary<Hardwood.Core.Model.Player, double>? value) { if (PixelView) ReadPeople(); else _pixelPeople = null; }
+    private void ReadPeople()
+    {
+        var r = _live.Result; var was = _pixelPeople;
+        _pixelPeople = Hardwood.Core.Presentation.CourtPeople.Read(HomeTeam, AwayTeam, r.Plays.Take(_playsShown), r.Home.Lines.Concat(r.Away.Lines), r.Injuries, Session.Today);
+        if (_peopleAtEnd && was != null) _pixelPeople = was with { Hurt = _pixelPeople.Hurt };   // (the box is a trip ahead by then)
+        OnPropertyChanged(nameof(PixelPeople));
+    }
 
     /// <summary>The day of the game, for how old everybody looks.</summary>
     public DateOnly PixelDay => Session.Today;
