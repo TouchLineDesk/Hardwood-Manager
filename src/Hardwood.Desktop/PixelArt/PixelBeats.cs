@@ -77,6 +77,9 @@ public sealed class PixelBeats
         return b.Leap * (b.Act == Act.Dunk ? Math.Pow(h, 0.7) : h);
     }
 
+    /// <summary>Visual run V2: play has stopped and the sides are in their huddles, which is when the cheerleaders are up.</summary>
+    public bool Stops(double t) { foreach (var a in Script.Actions) if (a.Tag == "huddle" && t >= a.T) return true; return false; }
+
     /// <summary>He has the ball on the bounce about now.</summary>
     public bool Dribbles(int slot, double t)
     {

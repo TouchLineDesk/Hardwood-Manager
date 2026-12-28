@@ -79,7 +79,7 @@ public static class PixelPortrait
         if (tired > 0) { c.Line(R(Cx) - mouth - 3, 45, R(Cx) - mouth - 4, 49, dark); c.Line(R(Cx) + mouth + 2, 45, R(Cx) + mouth + 3, 49, deep); }
 
         Hair(c, l, hair, hairD, hairL, skin, dark, Face, Half, seed);
-        if (band != 0 && l.Cut is not (HairCut.SideSweep or HairCut.Messy))
+        if (band != 0 && l.Cut is not (HairCut.SideSweep or HairCut.Messy or HairCut.Curtains))
             for (int y = 25; y < 30; y++) for (int x = 0; x < W; x++) if (Math.Abs(x - Cx) <= Half(y) + 1.2) c.Set(x, y, y == 25 ? Lit(band) : y == 29 || x > Cx + cheek * 0.55 ? Shade(band) : band);
         if (l.DyedTips)
             for (int x = 0; x < W; x++)
@@ -103,10 +103,11 @@ public static class PixelPortrait
     {
         double wide = 31 + l.Build * 4, neck = 8.5 + l.Build * 2;
         uint sh = kit.Shirt, shD = Shade(sh, 0.8), shDD = Shade(sh, 0.62), shL = Lit(sh, 0.1);
+        // The neck runs down into the shoulders, which round off at the arms.
+        double Half(int y) => y < 61 ? neck : neck + 2 + (wide - neck - 2) * Math.Sin(Math.Clamp((y - 61) / 13.0, 0, 1) * Math.PI / 2);
         for (int y = 50; y < H; y++)
         {
-            // The neck runs down into the shoulders, which round off at the arms.
-            double v = Math.Clamp((y - 61) / 13.0, 0, 1), half = y < 61 ? neck : neck + 2 + (wide - neck - 2) * Math.Sin(v * Math.PI / 2);
+            double half = Half(y);
             for (int x = R(Cx - half); x <= R(Cx + half); x++)
             {
                 double nx = (x - Cx) / wide; uint s = y < 63 && Math.Abs(x - Cx) < neck + 1 ? (y < 60 ? deep : dark) : nx < -0.55 && nx > -0.8 ? lit : nx > 0.72 ? deep : nx > 0.42 || nx < -0.93 ? dark : skin;
@@ -125,7 +126,7 @@ public static class PixelPortrait
         {
             double dx = Math.Abs(x - Cx), scoop = y < 63 ? 11 : 9.5 * Math.Sqrt(Math.Max(0, 1 - Math.Pow((y - 63) / 11.0, 2))) + Math.Max(0, 65 - y) * 0.7, wideTop = 26.5 + l.Build * 2.5;
             double arm = y < 82 ? wideTop - Math.Sin(Math.Clamp((y - 66) / 16.0, 0, 1) * Math.PI * 0.62) * 4.2 : wideTop - 3.9 + (y - 82) * 0.12;
-            if (dx < scoop || dx > arm || c.Get(x, y) == 0) continue;
+            if (dx < scoop || dx > arm || c.Get(x, y) == 0 || x < R(Cx - Half(y)) || x > R(Cx + Half(y))) continue;   // (long hair hangs beside the neck: the straps stay on his body)
             bool edge = dx < scoop + 2 && y < 77 || dx > arm - 1.9 || y is 74 or 75 && dx < 5;
             double nx = (x - Cx) / 27; bool top = c.Get(x, y - 1) == 0;
             c.Set(x, y, edge ? (nx > 0.5 ? Shade(kit.Trim) : kit.Trim) : nx > 0.72 ? shDD : nx > 0.36 || (x + y * 2) % 23 == 0 && y > 82 ? shD : top || nx < -0.5 && nx > -0.72 ? shL : sh);
@@ -225,6 +226,16 @@ public static class PixelPortrait
             case HairCut.Bun:
                 c.Oval(Cx, 7, 6.6, 6, h); c.Oval(Cx - 2, 5, 2, 1.6, hl); for (int x = 34; x < 43; x++) c.Set(x, 13, hd);
                 Over(3, 1, line - 1, 36, (x, y) => (int)(Math.Abs(x - Cx) * 0.9 + 100 - y * 0.55) % 5 == 0 ? hd : (int)(Math.Abs(x - Cx) * 0.9 + 100 - y * 0.55) % 5 == 2 && x < Cx ? hl : h); break;
+            case HairCut.Mohawk:   // visual run V2: these four
+                Over(0.8, 0.5, line, 36, (x, y) => y > 28 ? Mix(h, skin, 0.62) : Mix(h, skin, 0.42));
+                for (int x = R(Cx - 7); x <= Cx + 7; x++) { int t = 4 + Noise(x / 2, 5, seed) % 4 + (Math.Abs(x - Cx) > 5 ? 2 : 0); for (int y = t; y < line + 1; y++) c.Set(x, y, x > Cx + 4 || Noise(x / 2, y / 2, seed) < 20 ? hd : y < t + 2 ? hl : h); } break;
+            case HairCut.Puff:
+                Over(1.4, 0.6, line, 36, (x, y) => (x * 2 + y) % 7 == 0 ? hd : Noise(x, y, seed) < 10 ? hl : h);
+                for (int y = 0; y < 16; y++) for (int x = 0; x < W; x++) { double q = (x - Cx) * (x - Cx) / 210 + (y - 8.0) * (y - 8) / 62; if (q < 1 - Noise(x, y, seed) % 9 * 0.02) c.Set(x, y, x > Cx + 7 || Noise(x / 2, y / 2, seed) < 22 ? hd : Noise(x / 2 + 9, y / 2, seed) < 16 ? hl : h); } c.Rect(R(Cx) - 8, 15, 17, 2, hd); break;
+            case HairCut.SlickBack:
+                Over(4.5, 1.2, line - 2, 38, (x, y) => x > Cx + 12 || (x + 60) % 5 == 0 ? hd : (x + 60) % 5 == 2 && y < 23 ? hl : h, x => line - 3 + Math.Abs(x - Cx) * 0.28); break;
+            case HairCut.Curtains:
+                Over(6, 2.4, line, 44, Straight, x => line - 5 + Math.Abs(x - Cx) * 0.95); c.Rect(R(Cx), 12, 1, 8, hd); break;
             case HairCut.Messy:
                 Over(5, 2, line, 38, Straight, x => line + Noise(x / 4, 8, seed) % 6);
                 for (int i = 0; i < 13; i++) { double a = Math.PI * (0.04 + 0.92 * i / 12.0); int x = R(Cx - Math.Cos(a) * 16), y = R(24 - Math.Sin(a) * 13), tall = 3 + Noise(i, 2, seed) % 5; for (int j = 0; j < tall; j++) c.Rect(x - (tall - j) / 3 + (Noise(i, 9, seed) % 3 - 1) * j / 3, y - j, 1 + (tall - j) / 2, 1, j > tall - 2 ? hl : h); } break;

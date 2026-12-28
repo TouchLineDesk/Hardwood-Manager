@@ -3,7 +3,7 @@ using Hardwood.Core.Model;
 namespace Hardwood.Core.Portraits;
 
 /// <summary>A drawn haircut. Each has a front, a side and a back.</summary>
-public enum HairCut { Bald, Buzz, Fade, Waves, Afro, HighTop, Twists, Cornrows, Locs, Crop, SideSweep, Curls, Long, Bun, Messy }
+public enum HairCut { Bald, Buzz, Fade, Waves, Afro, HighTop, Twists, Cornrows, Locs, Crop, SideSweep, Curls, Long, Bun, Messy, Mohawk, Puff, SlickBack, Curtains }
 public enum BeardCut { None, Stubble, Goatee, Full, Moustache }
 
 /// <summary>
@@ -42,8 +42,11 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
     public int Ink => Share(Worn(8, 100), (2, 20), (1, 20));
     public bool Wristband => Bits(9, 3) == 0;
     /// <summary>The shoes' colour way and their second colour.</summary>
-    public int Shoe => Worn(9, 12);
+    public int Shoe => Worn(9, 16);
     public int ShoeAccent => Worn(10, 8);
+    /// <summary>Visual run V2: a short sleeve on one elbow; sleeves on both calves.</summary>
+    public bool Elbow => Worn(12, 100) < 10;
+    public bool Calves => Worn(13, 100) < 11;
     /// <summary>How high the socks come: 1 to 3.</summary>
     public int SockHigh => 1 + Worn(11, 3);
     /// <summary>−1: his own colour; else one of <see cref="Dyes"/>, all of it or (<see cref="DyedTips"/>) only the ends.</summary>
@@ -109,8 +112,8 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
         bool dark = tone is { } known ? known >= 4 : group == Ethnicity.African;
         double u = Unit(id, 2);
         var cut = dark
-            ? Pick(u, (HairCut.Fade, 0.17), (HairCut.Waves, 0.11), (HairCut.Buzz, 0.09), (HairCut.Afro, 0.11), (HairCut.HighTop, 0.045), (HairCut.Twists, 0.14), (HairCut.Cornrows, 0.10), (HairCut.Locs, 0.11), (HairCut.Bald, 0.05), (HairCut.Curls, 0.05))
-            : Pick(u, (HairCut.Crop, 0.22), (HairCut.SideSweep, 0.20), (HairCut.Messy, 0.16), (HairCut.Curls, 0.12), (HairCut.Buzz, 0.12), (HairCut.Long, 0.07), (HairCut.Bun, 0.06), (HairCut.Bald, 0.05));
+            ? Pick(u, (HairCut.Fade, 0.17), (HairCut.Waves, 0.11), (HairCut.Buzz, 0.09), (HairCut.Afro, 0.11), (HairCut.HighTop, 0.045), (HairCut.Twists, 0.14), (HairCut.Cornrows, 0.10), (HairCut.Locs, 0.11), (HairCut.Bald, 0.05), (HairCut.Curls, 0.05), (HairCut.Mohawk, 0.05), (HairCut.Puff, 0.05))
+            : Pick(u, (HairCut.Crop, 0.22), (HairCut.SideSweep, 0.20), (HairCut.Messy, 0.16), (HairCut.Curls, 0.12), (HairCut.Buzz, 0.12), (HairCut.Long, 0.07), (HairCut.Bun, 0.06), (HairCut.Bald, 0.05), (HairCut.SlickBack, 0.10), (HairCut.Curtains, 0.10), (HairCut.Mohawk, 0.02));
         // It thins: some men past 32 shave it.
         if (age >= 32 && Unit(id, 3) < (age - 31) * 0.055) cut = Unit(id, 4) < 0.5 ? HairCut.Bald : HairCut.Buzz;
         double c = Unit(id, 5);
