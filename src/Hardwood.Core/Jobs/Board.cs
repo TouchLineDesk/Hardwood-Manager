@@ -261,6 +261,7 @@ public static class Board
         var names = new OwnerNames();
         foreach (var t in league.Teams.Concat(world.Clubs).Concat(world.College?.Programs ?? Enumerable.Empty<Team>()))
             names.Hold(t.Owner.Name, OwnerCountry(world, t));
+        foreach (var p in league.Teams.Concat(world.Clubs).SelectMany(t => t.Roster).Concat(league.FreeAgents)) names.Players.Add(p.Name);   // H939
         EnsureOwnersAndCoaches(league.Teams, seed, _ => "USA", names);
         EnsureOwnersAndCoaches(world.Clubs, seed, t => OwnerCountry(world, t), names);
         if (world.College != null) EnsureOwnersAndCoaches(world.College.Programs, seed, _ => "USA", names);
@@ -286,7 +287,8 @@ public static class Board
                     Patience = Math.Clamp((int)Math.Round(rng.NextGaussian(10.5, 4)), 1, 20),
                     Ambition = Math.Clamp((int)Math.Round(rng.NextGaussian(11, 4)), 1, 20),
                 };
-            if (string.IsNullOrEmpty(t.CoachName)) t.CoachName = LocalCoachName(NewCoachName(rng), countryOf?.Invoke(t) ?? "USA", t.Id);
+            if (string.IsNullOrEmpty(t.CoachName)) t.CoachName = LocalCoachName(NewCoachName(rng), countryOf?.Invoke(t) ?? "USA", t.Id, names.Taken);
+            names.HoldFull(t.CoachName);
         }
     }
 
@@ -305,8 +307,8 @@ public static class Board
     /// <summary>
     /// H939 (run 570): a computer coach's name for a club in <paramref name="country"/>. The American name drawn as always (so no stream
     /// moves) stays in the USA and, abroad, on one bench in ten; the other nine get a name from the club's own country, as its owner
-    /// does. Every rival coach in Spain was a Kyle Gentry or a Herb Paxton. Never a real player's or coach's name, nor one
-    /// <paramref name="taken"/>.
+    /// does. Every rival coach in Spain was a Kyle Gentry or a Herb Paxton. Never a real NBA name, nor one <paramref name="taken"/>
+    /// (a bench's, a player's or an owner's: the lists are the players' own).
     /// </summary>
     public static string LocalCoachName(string drawn, string country, int teamId, Func<string, bool>? taken = null)
     {
@@ -342,7 +344,7 @@ public static class Board
 
     /// <summary>H203 (run 200): give every computer coach on a college or club bench his own name. The first holder of a name
     /// (by team id) keeps it; the NBA's real coaches and your own are never renamed. Seeded from the team, no shared draw.</summary>
-    public static int UniqueBenchNames(IEnumerable<Team> fixedTeams, IEnumerable<Team> renamable, ulong seed, Func<Team, string>? countryOf = null)
+    public static int UniqueBenchNames(IEnumerable<Team> fixedTeams, IEnumerable<Team> renamable, ulong seed, Func<Team, string>? countryOf = null, Func<string, bool>? other = null)
     {
         var taken = new HashSet<string>(fixedTeams.Select(t => t.Coach?.Name ?? t.CoachName), StringComparer.Ordinal);
         int renamed = 0;
@@ -350,7 +352,7 @@ public static class Board
         {
             if (t.Coach != null || t.CoachName is "" or "Interim coach") continue;
             if (taken.Add(t.CoachName)) continue;
-            t.CoachName = LocalCoachName(NewCoachName(new Rng(seed ^ (ulong)(t.Id * 104729 + 31)), taken.Contains), countryOf?.Invoke(t) ?? "USA", t.Id, taken.Contains);
+            t.CoachName = LocalCoachName(NewCoachName(new Rng(seed ^ (ulong)(t.Id * 104729 + 31)), taken.Contains), countryOf?.Invoke(t) ?? "USA", t.Id, n => taken.Contains(n) || other?.Invoke(n) == true);
             taken.Add(t.CoachName);
             renamed++;
         }
@@ -2223,6 +2225,10 @@ internal sealed class OwnerNames
     private readonly HashSet<string> _full = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<string>> _lastByCountry = new(StringComparer.Ordinal);
     private const int Tries = 24;
+    /// <summary>H939 (run 570): today's professionals, whose names a coach doesn't share.</summary>
+    public HashSet<string> Players { get; } = new(StringComparer.Ordinal);
+    /// <summary>H939: a name an owner or a player has.</summary>
+    public bool Taken(string name) => _full.Contains(name) || Players.Contains(name);
 
     public void Hold(string? name, string country)
     {
@@ -2231,6 +2237,9 @@ internal sealed class OwnerNames
         int sp = name.IndexOf(' ');
         if (sp > 0) Lasts(country).Add(name[(sp + 1)..]);
     }
+
+    /// <summary>H939: a coach's name: no later owner takes the whole of it (his surname stays free).</summary>
+    public void HoldFull(string name) => _full.Add(name);
 
     private HashSet<string> Lasts(string country) =>
         _lastByCountry.TryGetValue(country, out var l) ? l : _lastByCountry[country] = new HashSet<string>(StringComparer.Ordinal);

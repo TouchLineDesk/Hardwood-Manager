@@ -296,18 +296,19 @@ public sealed partial class GameSession
             for (int i = 3; i < near.Count; i++) if (near[i].DayNumber - near[i - 3].DayNumber < 5) return false;
             return true;
         }
-        // H930 (run 570): the All-Star break stays empty. The cups moved 25 to 30 league games into it each season, one of them on
-        // All-Star Sunday. Only a game with nowhere else to go may take the break's first or last day.
-        // (About 12 a season do; a wider search saved two or three of them.)
-        bool breakEdge = false;
-        bool Open(DateOnly d) => d > Today && d <= lastDay && !koNights.Contains(d) && (!ScheduleBuilder.AllStarBreak(d) || breakEdge && d.Day is 13 or 17 && d.Month == 2);
+        // H930 (run 570): the cups moved 25 to 30 league games into the All-Star break each season, two or three of them on All-Star
+        // Sunday. A game now looks everywhere else first; then the break's first and last day, then the 15th and 16th, and the
+        // Sunday only when a club's limit (no game beside a cup tie) would go otherwise: 3 games in 13 seasons.
+        int breakDays = 0;
+        bool Open(DateOnly d) => d > Today && d <= lastDay && !koNights.Contains(d)
+            && (!ScheduleBuilder.AllStarBreak(d) || breakDays >= d.Day switch { 13 or 17 => 1, 14 => 3, _ => 2 });
         void Take(ScheduledGame g) { Of(g.Home.Id).Remove(g.Date); Of(g.Away.Id).Remove(g.Date); }
         void Put(ScheduledGame g, DateOnly d) { Of(g.Home.Id).Add(d); Of(g.Away.Id).Add(d); }
         for (int i = 0; i < Schedule.Count; i++)
         {
             var g = Schedule[i];
             if (Results.ContainsKey(g.Index) || g.Date <= Today || !(NearTie(g.Home.Id, g.Date) || NearTie(g.Away.Id, g.Date))) continue;
-            if (!Move(i)) { breakEdge = true; Move(i); breakEdge = false; }
+            for (breakDays = 0; breakDays <= 3 && !Move(i); breakDays++) { }
         }
         return moves;
 

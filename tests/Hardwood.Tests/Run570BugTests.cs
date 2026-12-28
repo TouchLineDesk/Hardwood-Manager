@@ -72,13 +72,15 @@ public class Run570BugTests
     {
         var s = GameSession.NewGame(seed, club == "" ? 1 : ClubId(seed, club), null);
         while (s.Today < new DateOnly(2027, 2, 12)) s.AdvanceDay();
+        var known = s.Schedule.ToDictionary(g => g.Index, g => g.Date);
         var games = s.Schedule.Where(g => g.Date.Month == 2 && g.Date.Day is >= 13 and <= 17).GroupBy(g => g.Date.Day).ToDictionary(g => g.Key, g => g.Count());
         _out.WriteLine($"seed {seed}: " + (games.Count == 0 ? "none" : string.Join(", ", games.OrderBy(x => x.Key).Select(x => $"Feb {x.Key}: {x.Value}"))));
-        Assert.False(games.Keys.Any(d => d is 14 or 15 or 16));
-        Assert.InRange(games.Values.Sum(), 0, 15);   // 25 to 30 before, and in the middle of it too
+        Assert.False(games.ContainsKey(14) || games.ContainsKey(15));
+        Assert.InRange(games.Values.Sum(), 0, 18);   // 25 to 30 before
         var nba = s.League.Teams.Select(t => t.Id).ToHashSet();
         Assert.DoesNotContain(s.League.NationalCup.Current!.Ties, t => t.Date == new DateOnly(2027, 2, 14) && (nba.Contains(t.HomeId) || nba.Contains(t.AwayId)));
-        // The moves still find every game a day that keeps the calendar's limits.
+        // Danny's calendar comes before the break (review): no club's game beside its cup tie, nor four in five days.
+        Assert.Empty(CalendarCheck.Breaches(s).Select(b => b.ToString()));
         var by = s.Schedule.SelectMany(g => new[] { (g.Home, g.Date), (g.Away, g.Date) }).GroupBy(x => x.Item1).ToList();
         Assert.All(by, t => Assert.Equal(82, t.Count()));
         foreach (var t in by)
@@ -87,6 +89,11 @@ public class Run570BugTests
             Assert.DoesNotContain(Enumerable.Range(1, d.Count - 1), i => d[i] == d[i - 1]);
             Assert.DoesNotContain(Enumerable.Range(2, d.Count - 2), i => d[i] - d[i - 2] == 2);
         }
+        while (s.Today < new DateOnly(2027, 4, 8)) s.AdvanceDay();   // the cup's later rounds move games too
+        // Detroit's Round of 16 finds no clear night in the Stockton world, in the build before run 570 too (5 breaches there).
+        Assert.InRange(CalendarCheck.Breaches(s).Count, 0, club == "" ? 0 : 5);
+        Assert.All(s.Schedule.Where(g => g.Date.Month == 2 && g.Date.Day == 14), g => Assert.Fail($"{g.Away.Abbreviation} at {g.Home.Abbreviation} on All-Star Sunday"));
+        Assert.All(known, k => Assert.Contains(s.Schedule, g => g.Index == k.Key));
         if (club == "") return;
 
         while (!s.ReviewedThisSeason && s.Phase != SessionPhase.Offseason) s.AdvanceDay();
@@ -213,6 +220,7 @@ public class Run570BugTests
         _out.WriteLine(show.SetLine);
         WithWindow(s, (win, vm) =>
         {
+            foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);   // a question would hold the game
             vm.LiveGames = true; vm.Continue().GetAwaiter().GetResult(); Settle(win);
             var pre = Assert.IsType<PreGameViewModel>(vm.CurrentPage);
             _out.WriteLine($"{pre.UsRecord} | {pre.ThemRecord} | {pre.Venue}");
@@ -265,6 +273,9 @@ public class Run570BugTests
         Assert.InRange(s.World[Competitions.Spain].Clubs.Count(t => Local(t.CoachName, "Spain")), s.World[Competitions.Spain].Clubs.Count / 2 + 1, 99);
         var benches = s.League.Teams.Concat(s.World.Clubs).Select(t => t.CoachName).Where(n => n != "").ToList();
         Assert.Equal(benches.Count, benches.Distinct().Count());
+        // Review: drawn from the players' own lists, but nobody's namesake: no player's (54 clubs had one) and no owner's.
+        var people = s.League.Teams.Concat(s.World.Clubs).SelectMany(t => t.Roster.Select(p => p.Name).Append(t.Owner.Name)).ToHashSet();
+        Assert.DoesNotContain(s.World.Clubs, t => people.Contains(t.CoachName));
         // America's benches are as they were, and a name follows from the draw, the club and the country alone.
         Assert.Equal("Herb Paxton", Board.LocalCoachName("Herb Paxton", "USA", 7));
         Assert.Equal(Board.LocalCoachName("Herb Paxton", "Spain", 1007), Board.LocalCoachName("Herb Paxton", "Spain", 1007));
@@ -272,6 +283,7 @@ public class Run570BugTests
         var hires = s.World[Competitions.Spain].Clubs.Select(t => s.FreshCoachName(new Rng((ulong)t.Id), t)).ToList();
         _out.WriteLine("hired: " + string.Join(", ", hires));
         Assert.True(hires.Count(n => Local(n, "Spain")) > hires.Count / 2);
+        Assert.DoesNotContain(hires, people.Contains);
     }
 
     // ---- H554, H936, H938: Appalachian State in the hunter's world

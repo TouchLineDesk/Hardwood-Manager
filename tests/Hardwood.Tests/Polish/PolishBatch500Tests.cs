@@ -79,7 +79,9 @@ public class PolishBatch500Tests
         {
             Assert.Equal(b[t.Id].Owner.Patience, t.Owner.Patience);
             Assert.Equal(b[t.Id].Owner.Ambition, t.Owner.Ambition);
-            Assert.Equal(b[t.Id].CoachName, t.CoachName);
+            // H939 (run 570): abroad his name is then made from that draw, his country and his club; the draw itself is the same.
+            string country = Board.OwnerCountry(world, t);
+            if (country == "USA") Assert.Equal(b[t.Id].CoachName, t.CoachName);
         }
     }
 
