@@ -123,7 +123,8 @@ public sealed class DevelopmentEngine
     }
 
     /// <summary>D100 (run 565, review): a real star's shot habit was set beside the engine's star bonus, so it is often low. As he declines the
-    /// bonus goes; the habit takes back what the bonus loses, up to the usual 100, or he would end up shooting less than an ordinary man of his ratings.</summary>
+    /// bonus goes; the habit takes back what the bonus loses, up to the usual 100, or he would end up shooting less than an ordinary man of his ratings.
+    /// A man who became a star later keeps some of the bonus the same way: once you have been the first option you go on shooting.</summary>
     internal static void KeepShots(Player p, int oldCa)
     {
         if (p.CurrentAbility >= oldCa || p.Tendencies.ShotHabit >= Tendencies.NormalShotHabit) return;

@@ -114,12 +114,13 @@ public class Run565ShotHabitTests
             // The men this is about: few shots in real life, more minutes here than there.
             var raised = both.Where(x => x.real.Rates["FGA"] < 11 && x.mpg >= x.real.Minutes + 4).ToList();
             double over = raised.Average(x => x.per36 - x.real.Rates["FGA"]);
+            // 50 games, as `hardwood playerlines` counts and the 19 to 23 the target was set against was counted. From 40 games it is 19 to 23 (24 before). Really 12 from 50 games, 13 from 40.
             int eight = men.Count(x => x.n >= 50 && x.threes >= 8);
             _out.WriteLine($"r {r:F3}; {raised.Count} role players with more minutes, {over:+0.0;-0.0} shots per 36 against their own; {eight} men at eight threes");
             Assert.True(r >= 0.88, $"shots per 36 against real: r {r:F2}");       // was 0.71
             Assert.True(raised.Count >= 8, $"{raised.Count} men");
             Assert.InRange(over, -1.0, 1.0);                                      // see the A/B in run 565's file
-            Assert.InRange(eight, 8, 18);                                         // was 20; 13 in the real 2025-26
+            Assert.InRange(eight, 8, 18);                                         // was 20; 12 in the real 2025-26
         }
         finally { Brand.Real = false; }
     }

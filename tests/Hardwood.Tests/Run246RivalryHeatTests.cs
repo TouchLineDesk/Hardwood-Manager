@@ -126,7 +126,7 @@ public class Run246RivalryHeatTests
         try
         {
             var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026);
-            int club = probe.Teams.OrderBy(t => QuickSim.Strength(t)).ElementAt(20).Id;
+            int club = probe.Teams.OrderBy(t => QuickSim.Strength(t)).ElementAt(28).Id;   // (run 565: was the 20th, which can go down now)
             var s = GameSession.NewGame(31, club, savePath: null);
             s.Job.Current!.TargetWins = 0;
             int guard = 0;
@@ -170,8 +170,8 @@ public class Run246RivalryHeatTests
             // star-left heat is only for clubs still in your league).
             var rivalNow = back.FindTeam(rival.Id)!;
             _out.WriteLine($"star still there: {rivalNow.Roster.Any(p => p.Id == star.Id)} · {back.RivalryHeatLine(rivalNow)}");
-            // Run 565: and so may your own club (on this seed it lost the promotion playoff).
-            if (back.League.Teams.Contains(back.HumanTeam) && back.League.Teams.Contains(rivalNow) && rivalNow.Roster.Any(p => p.Id == star.Id))
+            Assert.True(back.League.Teams.Contains(back.HumanTeam), "your club went down: pick another, or nothing below is checked");
+            if (back.League.Teams.Contains(rivalNow) && rivalNow.Roster.Any(p => p.Id == star.Id))
             {
                 Assert.Equal(before + RivalryRules.StarLeft, rv.Heat, 3);
                 Assert.Equal($"summer {back.League.Season}: {star.Name}, one of your best players, left for them", rv.Latest!.Line);
