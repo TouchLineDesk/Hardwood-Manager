@@ -19,12 +19,14 @@ public sealed class StoppagePictureTests
     // Run 482 (H666): seed 3 → 5. Seed 3's game now has no timeout at all (stretch bigs make it another game), and this
     // test needs one to draw; seeds 5, 7 and 11 each have some.
     [Theory]
-    [InlineData(5)]
-    [InlineData(7)]
-    public void Dead_balls_and_timeouts_play_out_on_the_court(int seed)
+    [InlineData(5, false)]
+    [InlineData(7, false)]
+    [InlineData(5, true)]   // visual run V7: the pixel view's benches, along the far sideline
+    [InlineData(7, true)]
+    public void Dead_balls_and_timeouts_play_out_on_the_court(int seed, bool farBenches)
     {
-        var before = StoppagePicture.Measure(seed, stoppages: false);
-        var after = StoppagePicture.Measure(seed, stoppages: true);
+        var before = StoppagePicture.Measure(seed, stoppages: false, farBenches);
+        var after = StoppagePicture.Measure(seed, stoppages: true, farBenches);
         _out.WriteLine("before: " + before);
         _out.WriteLine("after:  " + after);
 
@@ -70,7 +72,7 @@ public static class StoppagePicture
             $"inbounder at most {InbounderOffLine:0.0} ft inside the line; stopped-clock time on screen {StoppedSeconds / 60:0.0} min; markers: {Moves}";
     }
 
-    public static Stats Measure(int seed, bool stoppages)
+    public static Stats Measure(int seed, bool stoppages, bool farBenches = false)
     {
         int dead = 0, toStarts = 0, timeouts = 0, inbounds = 0, huddles = 0;
         double jumpMax = 0, jumpSum = 0, clock = 0, offLine = 0, stopped = 0;
@@ -107,12 +109,13 @@ public static class StoppagePicture
                 bool all = Enumerable.Range(0, 10).All(k =>
                 {
                     var hub = new Spot(47 + (k < 5 ? -12 : 12), 44.0 + PossessionChoreographer.HuddleRadius * 0.6 - PossessionChoreographer.HuddleRadius * 0.5);
+                    hub = c.Input.ByBench(hub);
                     return c.PositionOf(k, mid).DistanceTo(hub) < PossessionChoreographer.HuddleRadius + 3;
                 });
                 if (all) huddles++;
             }
             prev = c;
-        }, stoppages: stoppages);
+        }, stoppages: stoppages, farBenches: farBenches);
         return new Stats(moves, dead, toStarts, timeouts, inbounds, huddles, jumpMax, jumpN == 0 ? 0 : jumpSum / jumpN, clock, offLine, stopped);
     }
 }

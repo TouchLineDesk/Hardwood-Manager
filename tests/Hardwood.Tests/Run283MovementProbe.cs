@@ -30,7 +30,7 @@ public static class MovementProbe
     /// <summary>A marker's radius on the court is 1.05 ft (MatchCourt), so two touch when their centres are closer than 2.1.</summary>
     public const double Touch = 2.1;
 
-    public static Stats Play(int seed, Action<Choreography>? check = null, Action<GameResult>? result = null, EngineConfig? cfg = null, bool stoppages = false, Rules? rules = null, Action<GameSimulator.LiveGame>? coach = null)
+    public static Stats Play(int seed, Action<Choreography>? check = null, Action<GameResult>? result = null, EngineConfig? cfg = null, bool stoppages = false, Rules? rules = null, Action<GameSimulator.LiveGame>? coach = null, bool farBenches = false)
     {
         var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1));
         var h = l.Teams[seed % 10]; var a = l.Teams[(seed % 10) + 1];
@@ -71,7 +71,7 @@ public static class MovementProbe
                 HomePace = h.Tactic.Pace, AwayPace = a.Tactic.Pace,
                 StartVelocity = vel, Called = r.CalledPlays.Count > called ? r.CalledPlays[^1] : null,
                 // Run 414 (D91 C part 2): the dead balls played out, as the live view draws them.
-                ShowStoppages = stoppages, Timeout = r.Timeouts.Count + r.MediaTimeouts.Count > timeoutsBefore, DeadBallAt = deadAt,
+                ShowStoppages = stoppages, FarBenches = farBenches, Timeout = r.Timeouts.Count + r.MediaTimeouts.Count > timeoutsBefore, DeadBallAt = deadAt,
             };
             var c = PossessionChoreographer.Build(input);
             check?.Invoke(c);
