@@ -49,6 +49,12 @@ public sealed class PixelCourt : Control
     public static readonly StyledProperty<CourtPeople?> PeopleProperty = AvaloniaProperty.Register<PixelCourt, CourtPeople?>(nameof(People));
     public CourtPeople? People { get => GetValue(PeopleProperty); set => SetValue(PeopleProperty, value); }
 
+    /// <summary>Visual run V10: a big moment on the floor (the fives introduced, a trophy) and how far into it the picture is (seconds); null: the game.</summary>
+    public static readonly StyledProperty<PixelProgram?> MomentProperty = AvaloniaProperty.Register<PixelCourt, PixelProgram?>(nameof(Moment));
+    public static readonly StyledProperty<double> MomentAtProperty = AvaloniaProperty.Register<PixelCourt, double>(nameof(MomentAt));
+    public PixelProgram? Moment { get => GetValue(MomentProperty); set => SetValue(MomentProperty, value); }
+    public double MomentAt { get => GetValue(MomentAtProperty); set => SetValue(MomentAtProperty, value); }
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -63,7 +69,7 @@ public sealed class PixelCourt : Control
 
     static PixelCourt()
     {
-        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty, EnergyProperty, ShotsProperty, PeopleProperty);
+        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty, EnergyProperty, ShotsProperty, PeopleProperty, MomentProperty, MomentAtProperty);
         ClipToBoundsProperty.OverrideDefaultValue<PixelCourt>(true);
     }
 
@@ -92,7 +98,7 @@ public sealed class PixelCourt : Control
             var size = new PixelSize(Math.Max(1, (int)Math.Round(Bounds.Width * dpi)), Math.Max(1, (int)Math.Round(Bounds.Height * dpi)));
             var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace; match.People = People ?? CourtPeople.None;
             (marks.Show, marks.Energy, marks.Shots, marks.Letters, marks.HolderOnly) = (Marks, Energy, Shots, PixelMarks.LettersFor(scale, dpi), scale / dpi < NamesFrom);
-            var pic = match.Draw(f);
+            var pic = Moment is { } show ? match.Draw(f, show, MomentAt) : match.Draw(f);
             if (_bmp == null || _bmp.PixelSize != size) { _bmp?.Dispose(); _bmp = new WriteableBitmap(size, new Vector(96 * dpi, 96 * dpi), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque); }
             Aim(size, match, f);
             using (var to = _bmp.Lock()) Show(pic, to);
@@ -125,7 +131,7 @@ public sealed class PixelCourt : Control
     /// <summary>The player drawn at a point of this control, or null on the empty floor.</summary>
     public Player? PlayerAt(Point at)
     {
-        if (Match is not { } m || Frame is not { } f || Scale <= 0) return null;
+        if (Match is not { } m || Frame is not { } f || Scale <= 0 || Moment != null) return null;
         double dpi = Dpi();
         int i = m.ManAt(Shown.X + at.X * dpi / Scale, Shown.Y + at.Y * dpi / Scale);
         return i < 0 || i >= f.Who.Length ? null : f.Who[i];
@@ -212,7 +218,7 @@ public sealed class PixelCourt : Control
         {
             // It looks a little ahead of the ball, towards the basket under attack, and never past the stands behind it.
             double reach = Math.Max(0, PixelArena.CourtW / 2.0 + PixelArena.ApronX + 74 - w / 2);
-            wantX = Math.Clamp(match.BallAt.X + (f.HomeOffense ? 40 : -40), centre - reach, centre + reach);
+            wantX = Math.Clamp(match.Focus ?? match.BallAt.X + (f.HomeOffense ? 40 : -40), centre - reach, centre + reach);
         }
         double now = match.Clock, dt = Math.Clamp(now - _camAt, 0, 0.25); _camAt = now;
         // Play that was skipped (a step, a trip finished at once) moves it straight to the ball: a paused game draws no more frames to follow it with.

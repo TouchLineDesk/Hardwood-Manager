@@ -80,7 +80,7 @@ public sealed partial class PixelMatch
     /// <summary>Draws the moment.</summary>
     public PixelCanvas Draw(ChoreoFrame f)
     {
-        var to = Frame; var a = _arena;
+        var to = Frame; var a = _arena; LeaveStage();
         double t = f.Time;
         bool same = _beats != null && ReferenceEquals(_beats.Script, f.Script);
         double dt = same ? Math.Clamp(t - _last, 0, 0.25) : f.Script == null ? 0 : 1 / 60.0;
@@ -417,7 +417,7 @@ public sealed partial class PixelMatch
         string s = PixelFont.Plain(h.Table); bool big = PixelFont.Width(s, true) <= w - 8;
         PixelFont.Draw(c, s, l + w / 2 - PixelFont.Width(s, big) / 2, y - (big ? 9 : 8), h.Lettering, big);
         for (int i = 0; i < 3; i++) { c.Rect(l + 30 + i * 37, y - 18, 8, 5, PixelHead.Ink); c.Rect(l + 31 + i * 37, y - 17, 6, 3, Hex("#9FD8FF")); }
-        PixelNight.Trophy(c, h.Night?.Theme);
+        if (_stage is not { TrophyOut: true }) PixelNight.Trophy(c, h.Night?.Theme);
     }
     private List<PixelFan>? _desk;
 

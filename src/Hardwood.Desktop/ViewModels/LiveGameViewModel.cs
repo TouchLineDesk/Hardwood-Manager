@@ -410,7 +410,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void StepOne()
     {
         if (Complete || Running) return;
-        ClosePregame();
+        ClosePregame(); PassIntro();   // visual run V10
         EndBreakCard();
         string said = LeaveTimeout();   // run 549
         // M1: finish the possession on screen, or play the next one straight to its end.
@@ -433,6 +433,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
             _timer.Stop(); Running = false; Complete = true;
             RestoreRead();
             Status = $"Final: {AwayName} {AwayScore}, {HomeName} {HomeScore}. Continue to record the result and move on.";
+            if (OpenTrophy()) return;   // visual run V10: the boards come up after it
             ShowBreakCard(final: true);
             OpenFinal();   // run 513
         }
@@ -794,7 +795,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     [RelayCommand]
     public void SimToEnd()
     {
-        _timer.Stop(); Running = false;
+        _timer.Stop(); Running = false; PassIntro();
         LeaveTimeout(); _open = null;   // run 549
         SkipSound();
         ClearPop();   // run 514
@@ -809,6 +810,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         Status = $"Final: {AwayName} {AwayScore}, {HomeName} {HomeScore}.";
         CallTheResult();
         UpdatePanel();
+        if (OpenTrophy(simmed: true)) return;   // visual run V10
         ShowBreakCard(final: true);
         OpenFinal();   // run 513
     }
@@ -816,7 +818,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     [RelayCommand]
     public void Continue()
     {
-        _timer.Stop();
+        _timer.Stop(); PassIntro(); Moment = null;
         while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(simmed: true); if (!_live.Step()) break; }
         if (!_live.Complete) _live.Finish();
         RestoreRead();
