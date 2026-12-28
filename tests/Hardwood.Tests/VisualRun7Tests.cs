@@ -170,6 +170,19 @@ public class VisualRun7Tests
         Sheet("bench", pics, 1, 2);
     }
 
+    [Fact]
+    public void The_armband_shows_from_every_side()
+    {
+        var all = new List<PixelCanvas>(); int k = 0;
+        foreach (var (kit, trim) in new[] { (0xFF00539Bu, 0xFFFFFFFFu), (0xFFF2F4F8u, 0xFF00538Cu), (0xFFFDB927u, 0xFF552583u) }) foreach (var (act, x, y) in new[] { (Act.Idle, 0.0, 1.0), (Act.Idle, 1.0, 0.0), (Act.Idle, -1.0, 0.0), (Act.Idle, 0.0, -1.0), (Act.Guard, 0.0, 1.0), (Act.Hips, 0.0, 1.0) })
+        {
+            var look = PlayerLook.Of(100 + k, k % 2 == 0 ? Ethnicity.African : Ethnicity.Caucasian, 21, 200, 95) with { Gear = 0 }; k++;
+            PixelCanvas Man(bool captain) { var c = new PixelCanvas(48, 52); c.Rect(0, 0, 48, 52, 0xFFDDB077); new PixelMan(look, PixelKit.Of(kit, trim), 12) { Captain = captain }.Draw(c, 24, 46, new Pose(act, 1, 0, 0, 0, x, y, Gait: new PixelGait()), 0); return c; }
+            var (with, plain) = (Man(true), Man(false)); all.Add(with); Assert.True(with.Px.Where((c, i) => c != plain.Px[i]).Count() >= 6, $"{act} {x} {y}");
+        }
+        Sheet("armband", all, 6, 4);
+    }
+
     // ---------------------------------------------------------------- your own look
     [Fact]
     public void An_older_save_s_coach_has_the_look_the_game_gives_him_and_a_chosen_one_is_kept()

@@ -138,7 +138,7 @@ public sealed class PixelMan
     private void Box(double x, double y, int w, int h, uint c) => _b.Rect(R(x) + OX, R(y) + OY, w, h, c);
     private void Limb(double x0, double y0, double x1, double y1, uint c, int w) => _b.Line(x0 + OX, y0 + OY, x1 + OX, y1 + OY, c, w);
 
-    private static readonly uint Armband = Hex("#FFD84A");
+    private static readonly uint[] Bands = { Hex("#FFD84A"), Hex("#E2374F"), PixelHead.White };
     private static double Contrast(uint a, uint b) => PixelKit.Contrast(a, b);
 
     /// <summary>Visual run V7: a coach's collar, tie or zip.</summary>
@@ -326,6 +326,7 @@ public sealed class PixelMan
             _left = (_left.X + (L.X - _left.X) * k, _left.Y + (L.Y - _left.Y) * k); _right = (_right.X + (Rt.X - _right.X) * k, _right.Y + (Rt.Y - _right.Y) * k); (L, Rt) = (_left, _right);
         }
         double lx0 = side ? lean * (g != null ? 1 : 0.6) - 0.5 : -half - 1 + (g != null ? lean : 0), rx0 = side ? lean * (g != null ? 1 : 0.6) - 0.5 : -half + _wide - 1 + (g != null ? lean : 0);
+        (double X, double Y, uint On)? band = null;
         void Arm(double x0, (double X, double Y) h, bool far, bool left)
         {
             uint skin = far ? _skinD : _skin;
@@ -336,8 +337,7 @@ public sealed class PixelMan
             else if (a == Act.Hips) (mx, my) = side ? (x0 - dir * 4, sy + 3.5) : (x0 + (left ? -4 : 4), sy + 3.5);
             else if (a == Act.Rest) (mx, my) = side ? (x0 - dir * 3, sy + 3) : (x0 + (left ? -3 : 3), sy + 3);
             Limb(x0, sy, mx, my, polo ? far ? Shade(Kit.Shirt) : Kit.Shirt : sl, 2); Limb(mx, my, h.X, h.Y, sl, 2);
-            // (The armband: on the arm nearer the camera, in white or yellow, whichever shows.)
-            if (Captain && !left && !warm) { uint cloth = Contrast(Armband, sl) > 1.7 ? Armband : PixelHead.Ink; Box((x0 + mx) / 2, (sy + my) / 2 + 0.5, 2, 2, cloth); Box((x0 + mx) / 2 + (side ? 0 : 1), (sy + my) / 2 + 0.5, 1, 2, Shade(cloth, 0.8)); }
+            if (Captain && !left && !warm) band = ((x0 + mx) / 2, (sy + my) / 2 + 0.5, sl);
             if (warm) { Box(h.X, h.Y, 2, 2, Mix(skin, PixelHead.White, 0.06)); return; }
             if (!_covered && sl == skin && Look.Ink > (left ? 1 : 0)) { Set(mx, my, _ink); Set(mx + 1, my - 1, _ink); Set((mx + h.X) / 2, (my + h.Y) / 2, _ink); Set((x0 + mx) / 2 + 1, (sy + my) / 2 + 1, _ink); }
             if (!_covered && sl == skin && !left && Look.Elbow) Box(mx, my - 1, 2, 3, far ? Shade(Cloth(Look.SleeveInk)) : Cloth(Look.SleeveInk));
@@ -387,5 +387,11 @@ public sealed class PixelMan
         _b.Blit(head, hx0, hy, flip: sideHead && faces < 0);
 
         if (!up && !back) Arm(rx0, Rt, false, false);
+        // The armband, over the shirt's edge: in the colour that shows best on his arm and beside the shirt.
+        if (band is { } tape)
+        {
+            uint cloth = Bands.MaxBy(c => Math.Min(Contrast(c, tape.On), Contrast(c, sh))); double bx = side ? tape.X - 1 : tape.X + 1;   // (clear of his number)
+            Box(bx, tape.Y - 0.5, 3, 3, cloth); Box(bx, tape.Y + 1.5, 3, 1, Shade(cloth, 0.8));
+        }
     }
 }
