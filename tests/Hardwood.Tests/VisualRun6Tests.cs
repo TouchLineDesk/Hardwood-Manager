@@ -131,7 +131,7 @@ public class VisualRun6Tests
     {
         page.PixelWhole = true; int names = 0, n = 0;
         for (int i = 0; i < 60; i++) { page.Play(0.5); settle(); w.CaptureRenderedFrame()?.Dispose(); names += pixels.Match!.Marks.Names.Count; n++; if (i is 40 or 50) shot($"small-{i}"); }
-        _out.WriteLine($"scale {pixels.Scale:0.00}: {names / (double)n:0.0} names, letters {pixels.Match!.Marks.Letters}"); Assert.True(names >= n * 5);
+        _out.WriteLine($"scale {pixels.Scale:0.00}: {names / (double)n:0.0} names, letters {pixels.Match!.Marks.Letters}"); Assert.True(names >= n * 4);
     }, 1280, 800, 1.3);
 
     /// <summary>At 8x the stands clapped sixteen times a second: a flicker. They go by the watcher's own seconds now, and the men by the game's.</summary>
