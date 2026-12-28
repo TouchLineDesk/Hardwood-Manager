@@ -198,7 +198,8 @@ public class VisualRun4Tests
             row.Children.Add(new Avatar { Player = t.Roster[6], Width = 180, Height = 180 });
             var win = new Window { Content = row, Width = 620, Height = 200 }; win.Show(); win.UpdateLayout();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-            using var shot = win.CaptureRenderedFrame()!; if (Dir is { } d) { Directory.CreateDirectory(d); shot.Save(Path.Combine(d, "v4-avatars.png")); }
+            // (Painted straight into a picture: on a busy runner the window's own frame can be missing, and CaptureRenderedFrame then gives null.)
+            using var shot = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(620, 200)); shot.Render(row); if (Dir is { } d) { Directory.CreateDirectory(d); shot.Save(Path.Combine(d, "v4-avatars.png")); }
             // His eyes are the pixel man's whites.
             using var ms = new MemoryStream(); shot.Save(ms); ms.Position = 0; using var bmp = SKBitmap.Decode(ms);
             int whites = 0; for (int y = 0; y < bmp.Height; y++) for (int x = bmp.Width - 260; x < bmp.Width; x++) if (bmp.GetPixel(x, y) is { Red: 0xF6, Green: 0xF1, Blue: 0xEA }) whites++;
