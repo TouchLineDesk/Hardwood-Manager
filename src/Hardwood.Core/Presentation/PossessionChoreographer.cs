@@ -680,7 +680,7 @@ public static class PossessionChoreographer
         for (int again = 0; again < 4 && c.LateToTheLine.Count > 0; again++)
         {
             var waits = new Dictionary<int, Choreography.LineUpPlan>(c.LineUpWaits);
-            foreach (var (n, late) in c.LateToTheLine) waits[n] = waits.TryGetValue(n, out var was) ? was with { Walk = was.Walk + 0.4, Hold = was.Hold + 0.2 } : late;
+            foreach (var (n, late) in c.LateToTheLine) waits[n] = waits.TryGetValue(n, out var was) ? late with { Walk = was.Walk + 0.4, Hold = was.Hold + 0.2 } : late;
             c = Write(input, c.Closers, waits);
         }
         return c;
@@ -1503,8 +1503,9 @@ public static class PossessionChoreographer
             // They set off as the whistle goes (the defence a moment later: it was still guarding) and all get there about together, at a walk or a jog.
             double whistle = c.Moments.Where(m => m.E.Kind == PlayKind.Foul).Select(m => m.T).DefaultIfEmpty(t).Last();
             var from = new double[10]; var pace = new double[10]; var via = new Spot?[10];
-            // A man whose way to his mark leads through the others on the lane goes round them, on the side he comes from.
-            foreach (int k in onLane)
+            // A man whose way to his mark leads through the others on the lane goes round them, on the side he comes from. (Drawn again and again because two
+            // of them met on the way round: straight there.)
+            if (plan is not { Hold: > 0.3 }) foreach (int k in onLane)
             {
                 if (!onLane.Any(m => m != k && to[m].Y < 25 == to[k].Y < 25 && FromPath(to[m], Near(k), to[k]) < Motion.OppGap)) continue;
                 double side = to[k].Y < 25 ? -1 : 1;
@@ -1691,6 +1692,8 @@ public static class PossessionChoreographer
                                     c.HardKeys.RemoveWhere(h => h.Slot == bl && h.Key >= keep);
                                     c.ChopKeys.RemoveWhere(h => h.Slot == bl && h.Key >= keep);
                                     locks.RemoveAll(l => l.Slot == bl && l.From > leaves);
+                                    // Run 566: if that was his place for a free throw, he stands there until he goes.
+                                    if (lineUps.Count > 0 && k[^1].P == lineUps[^1].At[bl] && k[^1].T < leaves - 0.05) k.Add((leaves, k[^1].P));
                                 }
                                 Sprint(bl, leaves, t + 0.2, at);
                             }
