@@ -29,8 +29,8 @@ public sealed partial class PixelMatch
         foreach (var p in People.Played) _been.Add(p);
         // (A picture with no play in it, before the tip or at your timeout, puts nobody on: a man in it who is only about to come on has his top.)
         bool still = f.Script is not { Input.Events.Count: > 0 }; _trip = still ? null : (f.Who.ToArray(), f.Script!.Input.Index); _strips.Clear(); _tops.Clear();
-        if (still && _been.Count > 0) foreach (var p in f.Who) if (!_been.Contains(p)) _tops.Add(p);
-        if (f.Script is { } s) foreach (var a in s.Actions) if (a.Tag == "sub" && a.Slot >= 0 && f.Who[a.Slot] is var on && !_been.Contains(on)) { _strips.Add(on); _tossTo[on] = _benches.SeatOf(on, a.Slot < 5); }
+        if (still && _been.Count > 0) foreach (var p in f.Who) if (!_been.Contains(p)) { _tops.Add(p); _tossTo[p] = _benches.SeatOf(p, Array.IndexOf(f.Who, p) < 5); }   // (his seat, before the bench is drawn without him)
+        if (f.Script is { } s) foreach (var a in s.Actions) if (a.Tag == "sub" && a.Slot >= 0 && f.Who[a.Slot] is var on && !_been.Contains(on)) { _strips.Add(on); _tossTo.TryAdd(on, _benches.SeatOf(on, a.Slot < 5)); }
         _help[0].Out = _help[1].Out = false;
     }
 
