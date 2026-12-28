@@ -77,8 +77,13 @@
     <Border Classes="recruitCard">
       <StackPanel Spacing="4">
         <TextBlock Classes="drawnHead" Text="PLAYER CARDS AND LOGOS"/>
+        <WrapPanel x:Name="CardFaces">
+          <RadioButton x:Name="PixelCardSetting" GroupName="CardFaces" IsChecked="{Binding PixelCards, Mode=OneWay}" Command="{Binding ChooseCardsCommand}" CommandParameter="pixel" Content="Pixel players" Margin="0,0,20,0"/>
+          <RadioButton x:Name="FaceCardSetting" GroupName="CardFaces" IsChecked="{Binding FaceCards, Mode=OneWay}" Command="{Binding ChooseCardsCommand}" CommandParameter="faces" Content="Real faces"/>
+        </WrapPanel>
+        <TextBlock Classes="small" Text="{Binding CardsNote}" Margin="0,0,0,6"/>
         <Grid ColumnDefinitions="Auto,*"><ToggleSwitch IsChecked="{Binding CardJerseys}" AutomationProperties.Name="Players wear their club's jersey"/><TextBlock Grid.Column="1" Text="Players wear their club's jersey on their cards" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
-        <Grid ColumnDefinitions="Auto,*"><ToggleSwitch IsChecked="{Binding RealPlayerPhotos}" AutomationProperties.Name="Real player photos"/><TextBlock Grid.Column="1" Text="Real player photos on NBA players' cards" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding FaceCards}"><ToggleSwitch IsChecked="{Binding RealPlayerPhotos}" AutomationProperties.Name="Real player photos"/><TextBlock Grid.Column="1" Text="Real player photos on NBA players' cards" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
         <Grid ColumnDefinitions="Auto,*"><ToggleSwitch IsChecked="{Binding UseGraphicsPack}" AutomationProperties.Name="Use the graphics folders"/><TextBlock Grid.Column="1" Text="Use the prographics and collegegraphics folders (logos, banners, jerseys)" FontWeight="Bold" VerticalAlignment="Center" TextWrapping="Wrap"/></Grid>
         <TextBlock Classes="small" Text="Card art: HOLOFOIL foils by FRZ Designs · gem facets Vecteezy.com"/>
       </StackPanel>

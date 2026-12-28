@@ -43,6 +43,13 @@ public static class PixelTones
         return null;
     }
 
+    /// <summary>Visual run V4: the same tone, read now if it hasn't been (the cards are drawn in the background already), so a man's card and the match agree.</summary>
+    public static int? ReadNow(string file, bool photo)
+    {
+        if (Read.TryGetValue(file, out var tone)) return tone;
+        return Read[file] = File.Exists(file) ? FromFile(file, photo) : null;
+    }
+
     public static int? FromFile(string file, bool photo)
     {
         try

@@ -4,9 +4,9 @@ using static Hardwood.Desktop.PixelArt.PixelCanvas;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>
-/// Visual run V1, the sample sheet for the pixel player cards (slice PVC): a man's head and shoulders in his club's jersey, a drawing of its own (not the match's little man made larger) from the same <see cref="PlayerLook"/>, so the two
+/// The pixel player cards (sample sheet in visual run V1, in the game from V4): a man's head and shoulders in his club's jersey, a drawing of its own (not the match's little man made larger) from the same <see cref="PlayerLook"/>, so the two
 /// can't disagree. The shape of his face (jaw, eyes, nose, brows, mouth) comes from his id too: general features, never a real man's.
-/// Nothing in the game uses it yet: the cards keep today's faces until Danny has seen the sheet.
+/// <see cref="Hardwood.Desktop.Portraits.PixelCards"/> puts him on his card. Changing a pixel here needs its <c>Version</c> bumped, or the cards already drawn stay as they were.
 /// </summary>
 public static class PixelPortrait
 {
@@ -20,7 +20,8 @@ public static class PixelPortrait
     {
         var c = new PixelCanvas(W, H);
         uint seed = l.Extras; int Bits(int at, int n) => (int)((seed >> at) % (uint)n);
-        uint skin = PixelHead.SkinOf(l), lit = Lit(skin, 0.2), glow = Lit(skin, 0.38), dark = Shade(skin, 0.8), deep = Shade(skin, 0.6);
+        // (The light on dark skin is a warm brown: the cream that suits a pale face turned it gray.)
+        uint skin = PixelHead.SkinOf(l), lit = l.Tone > 3 ? Mix(skin, Hex("#E09A5C"), 0.2) : Lit(skin, 0.2), glow = l.Tone > 3 ? Mix(skin, Hex("#EDAA6C"), 0.36) : Lit(skin, 0.38), dark = Shade(skin, 0.8), deep = Shade(skin, 0.6);
         uint hair = PixelHead.HairOf(l), hairD = Shade(hair, 0.62), hairL = l.DyedTips ? Hex(PlayerLook.Dyes[l.Dye]) : Mix(hair, Hex("#FFE2BE"), Luma(hair) > 0.35 ? 0.35 : 0.17), own = PixelHead.BeardOf(l), ownD = Shade(own, 0.62);
         // The shape of his face.
         double cheek = 15 + Bits(3, 3) * 0.7 + l.Build, jaw = 9.5 + Bits(7, 4) * 0.8 + l.Build * 1.5; int eyes = 7 + Bits(11, 2), nose = 3 + Bits(15, 3) / 2 + (l.Tone > 3 ? 1 : 0), brow = 1 + Bits(18, 2), mouth = 5 + Bits(23, 2);
@@ -69,6 +70,12 @@ public static class PixelPortrait
             int arch = Bits(20, 3);
             for (int i = -1; i < 7; i++) { int up = arch == 1 ? (i is 2 or 3 or 4 ? 1 : 0) : arch == 2 ? (s < 0 ? i < 2 ? 0 : 0 : i > 4 ? 0 : 0) + (s < 0 == i < 3 ? 1 : 0) : 0; c.Rect(x0 + i, y - 5 - up, 1, 1 + brow, browInk); }
         }
+        // Small things that tell men apart: narrow eyes, a cut in the brow, freckles or a mole, studs in the ears.
+        if (Bits(4, 4) == 0) foreach (int s in new[] { -1, 1 }) { int x0 = R(Cx + s * eyes) - 3 + (s > 0 ? 1 : 0); c.Rect(x0, 34, 6, 1, dark); c.Rect(x0, 35, 6, 1, Hex("#221821")); }
+        if (Bits(5, 11) == 0) { int x0 = R(Cx + eyes) + 3; c.Rect(x0, 28, 1, 5, dark); }
+        if (l.Tone < 3 && Bits(9, 5) == 0) for (int i = 0; i < 11; i++) { int x = 25 + Noise(i, 31, seed) % 26, y = 41 + Noise(i, 32, seed) % 4; if (Math.Abs(x - Cx) > nose + 1 && Face(x, y)) c.Set(x, y, Mix(skin, Hex("#9A5A34"), 0.45)); }
+        else if (Bits(9, 7) == 1) c.Rect(R(Cx + (Bits(12, 2) == 0 ? -9 : 9)), 46, 1, 1, deep);
+        if (Bits(14, 6) == 0) foreach (int s in new[] { -1, 1 }) { int x = R(Cx + s * (cheek + 1.2)); c.Rect(x - (s < 0 ? 1 : 0), 42, 2, 2, s < 0 ? PixelHead.White : Hex("#C9D6E2")); }
         // ---- the nose and the mouth
         c.Rect(R(Cx) - 1, 34, 2, 9, lit); c.Rect(R(Cx) + 1, 36, 1, 7, dark); c.Rect(R(Cx) - nose, 43, nose * 2, 2, skin); c.Rect(R(Cx) - 2, 42, 3, 2, glow);
         c.Rect(R(Cx) - nose, 45, nose * 2, 1, dark); c.Rect(R(Cx) - nose + 1, 45, 2, 1, deep); c.Rect(R(Cx) + nose - 3, 45, 2, 1, deep); c.Set(R(Cx) + nose - 1, 44, dark);
@@ -124,24 +131,47 @@ public static class PixelPortrait
         // (Danny, Dec 27: the straps lie on the shoulders. They start at the shoulder's own edge, so no skin shows between it and the shirt, and reach out to the arm.)
         for (int y = 61; y < H; y++) for (int x = 0; x < W; x++)
         {
-            double dx = Math.Abs(x - Cx), scoop = y < 63 ? 11 : 9.5 * Math.Sqrt(Math.Max(0, 1 - Math.Pow((y - 63) / 11.0, 2))) + Math.Max(0, 65 - y) * 0.7, wideTop = 26.5 + l.Build * 2.5;
+            double dx = Math.Abs(x - Cx), scoop = y < 63 ? 11 : 9.5 * Math.Sqrt(Math.Max(0, 1 - Math.Pow((y - 63) / 10.0, 2))) + Math.Max(0, 65 - y) * 0.7, wideTop = 26.5 + l.Build * 2.5;
             double arm = y < 82 ? wideTop - Math.Sin(Math.Clamp((y - 66) / 16.0, 0, 1) * Math.PI * 0.62) * 4.2 : wideTop - 3.9 + (y - 82) * 0.12;
             if (dx < scoop || dx > arm || c.Get(x, y) == 0 || x < R(Cx - Half(y)) || x > R(Cx + Half(y))) continue;   // (long hair hangs beside the neck: the straps stay on his body)
-            bool edge = dx < scoop + 2 && y < 77 || dx > arm - 1.9 || y is 74 or 75 && dx < 5;
+            bool edge = dx < scoop + 2 && y < 75 || dx > arm - 1.9 || y is 73 or 74 && dx < 5;
             double nx = (x - Cx) / 27; bool top = c.Get(x, y - 1) == 0;
             c.Set(x, y, edge ? (nx > 0.5 ? Shade(kit.Trim) : kit.Trim) : nx > 0.72 ? shDD : nx > 0.36 || (x + y * 2) % 23 == 0 && y > 82 ? shD : top || nx < -0.5 && nx > -0.72 ? shL : sh);
         }
-        int k = 2, w = PixelFont.Width(number, true, k), nx0 = R(Cx) - w / 2, ny = 78;
-        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) PixelFont.Draw(c, number, nx0 + a, ny + b, shDD, true, k);
-        PixelFont.Draw(c, number, nx0, ny, kit.Number, true, k);
+        int k = 2, w = PixelFont.Width(number, true, k), nx0 = R(Cx) - w / 2, ny = 76;
+        // A trim that is hard to read on the shirt goes round a white or a dark number instead.
+        bool reads = PixelKit.Contrast(kit.Number, sh) >= 4.5; uint ink = reads ? kit.Number : PixelKit.InkOn(sh), round = reads ? shDD : PixelKit.Contrast(ink, kit.Number) >= 3 ? kit.Number : shDD;
+        for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) PixelFont.Draw(c, number, nx0 + a, ny + b, round, true, k);
+        PixelFont.Draw(c, number, nx0, ny, ink, true, k);
     }
 
     private static int Noise(int x, int y, uint seed) { unchecked { uint h = (uint)(x * 374761393 + y * 668265263) ^ seed * 2246822519u; h = (h ^ h >> 13) * 1274126177; return (int)((h ^ h >> 16) % 100); } }
 
+    /// <summary>One loc: three pixels wide, twisted, lit on its left, with a narrow end.</summary>
+    private static void Rope(PixelCanvas c, int x, int top, int end, int i, uint h, uint hd)
+    {
+        uint light = Mix(h, Hex("#FFE2BE"), Luma(h) > 0.35 ? 0.3 : 0.2);
+        for (int y = top; y < end; y++)
+        {
+            int at = x + ((y / 6 + i) % 3 == 0 ? 1 : 0); bool twist = (y + i * 2) % 5 == 0;
+            if (y < end - 2) { c.Set(at - 1, y, twist ? hd : light); c.Set(at + 1, y, hd); }
+            c.Set(at, y, twist ? hd : h);
+        }
+    }
+
     private static void Behind(PixelCanvas c, PlayerLook l, uint h, uint hd, uint seed)
     {
         if (l.Cut == HairCut.Long) for (int y = 22; y < 70; y++) for (int x = 0; x < W; x++) { double d = Math.Abs(x - Cx), w = 19 + (y > 30 ? 1.6 : (y - 22) * 0.2) - (y > 60 ? (y - 60) * 0.7 : 0); if (d < w) c.Set(x, y, x % 4 == 0 || d > w - 2 ? hd : h); }
-        if (l.Cut == HairCut.Locs) for (int x = 0; x < W; x++) { double d = Math.Abs(x - Cx); if (d is < 12 or > 22) continue; int len = 62 + Noise(x / 3, 1, seed) % 9; for (int y = 24; y < len; y++) c.Set(x, y, (x + (y / 3 + x / 3) % 2) % 3 == 0 ? hd : h); }
+        // Ropes of hair, each its own length, with the dark between them.
+        if (l.Cut == HairCut.Locs)
+        {
+            int hang = seed % 5 < 2 ? 51 : 64;   // to the jaw, or to the shoulders
+            foreach (int side in new[] { -1, 1 })
+            {
+                for (int y = 24; y < hang - 7; y++) for (int d = 9; d < 20; d++) c.Set(R(Cx + side * d), y, Shade(hd, 0.7));
+                for (int i = 0; i < 4; i++) Rope(c, R(Cx + side * (10 + i * 3.7)), 22 + i, hang - i / 3 * 5 + Noise(i, side + 7, seed) % 8, i, h, hd);
+            }
+        }
     }
 
     private static void Beard(PixelCanvas c, PlayerLook l, uint hair, uint hairD, uint skin, Func<int, int, bool> face, double jaw, uint seed)
@@ -212,8 +242,9 @@ public static class PixelPortrait
                 Over(1, 0.5, line, 36, (x, y) => { double d = (x - Cx) / Math.Max(2, y - 6.0) * 9; int m = (int)Math.Floor(d * 1.15 + 60) % 4; return m == 0 ? Mix(skin, h, 0.3) : (y + x) % 4 == 0 ? hl : m == 3 ? hd : h; });
                 foreach (int s in new[] { -1, 1 }) for (int y = 42; y < 68; y++) for (int w = 0; w < 4; w++) { int x = R(Cx + s * 18) - 2 + w; c.Set(x, y, y > 64 ? hl : (y + w) % 4 == 0 ? hd : h); } break;
             case HairCut.Locs:
-                Over(4.5, 2.2, line, 44, (x, y) => (x + (y / 4 + x / 3) % 2) % 3 == 0 ? hd : Noise(x / 3, y / 7, seed) < 14 ? hl : h);
-                foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 3; i++) { int x = R(Cx + s * (13 + i * 2.6)), len = 40 + i * 9 + Noise(i, s + 5, seed) % 5; for (int y = 22; y < len; y++) { c.Set(x, y, h); c.Set(x + 1, y, (y / 2) % 2 == 0 ? hd : h); } } break;
+                // They fall from the crown to both sides, then hang in front of the ears.
+                Over(4.5, 2.2, line, 44, (x, y) => { double a = Math.Atan2(x - Cx, y - 4.0) * 7.5 + 60; double f = a - Math.Floor(a); return f < 0.3 ? Shade(hd, 0.8) : (y + (int)a * 2) % 5 == 0 ? hd : f < 0.62 && x < Cx + 9 ? Mix(h, hl, 0.7) : h; });
+                foreach (int s in new[] { -1, 1 }) for (int i = 0; i < 2; i++) Rope(c, R(Cx + s * (14.5 + i * 3.6)), 24, 40 + i * 6 + Noise(i, s + 5, seed) % 6, i, h, hd); break;
             case HairCut.Crop:
                 Over(4.5, 1, line, 37, Straight, x => line - 1 + Noise(x / 3, 4, seed) % 4 + Math.Max(0, Math.Abs(x - Cx) - 10) * 0.4); break;
             case HairCut.SideSweep:

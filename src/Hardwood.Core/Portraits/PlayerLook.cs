@@ -58,6 +58,9 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
     public int Sock => Bits(21, 3);
     private int Bits(int from, int n) => (int)((Extras >> from) % (uint)n);
 
+    /// <summary>Visual run V4: changes when his picture would, in steps a person could see (his gray by tenths), so his card is not drawn again on every birthday.</summary>
+    public string Key => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Tone}.{Hair}.{(int)Cut}.{(int)Beard}.{Gray:0.0}.{Build:0.0}.{Dye}{(DyedTips ? "t" : "")}");
+
     private static uint Hash(int id, int salt)
     {
         unchecked

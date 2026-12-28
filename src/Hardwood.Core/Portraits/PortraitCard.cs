@@ -26,11 +26,18 @@ public sealed record JerseySpec(string PrimaryColor, string SecondaryColor, int 
     public static JerseySpec Of(Team t, int playerId) => new(t.PrimaryColor, t.SecondaryColor, NumberFor(playerId));
 }
 
+/// <summary>Visual run V4: what a pixel card's man is worked out from (<see cref="PlayerLook"/>), copied on the game's thread so the card can be drawn on another.</summary>
+public sealed record LookSeed(Ethnicity Group, int Age, int HeightCm, int WeightKg)
+{
+    public static LookSeed Of(Player p, DateOnly on) => new(p.Ethnicity, p.Age(on), p.HeightCm, p.WeightKg);
+}
+
 /// <summary>Everything that decides how one player's portrait card looks.</summary>
+/// <param name="Seed">Visual run V4: set on a pixel card, which needs no face; null on a card with a face or a photo.</param>
 /// <param name="Photo">A real photo (Danny's graphics pack) used instead of the generated face; it already shows the jersey.</param>
 /// <param name="FirstName">The name plate's small line (#1036); with <paramref name="LastName"/> and <paramref name="Position"/>.</param>
 public sealed record PortraitCard(int PlayerId, int CurrentAbility, int PotentialAbility, CrestSpec? Crest, DraftRecord? Draft, string FaceFile,
-    JerseySpec? Jersey = null, string? Photo = null, string? FirstName = null, string? LastName = null, string? Position = null)
+    JerseySpec? Jersey = null, string? Photo = null, string? FirstName = null, string? LastName = null, string? Position = null, LookSeed? Seed = null)
 {
     /// <summary>
     /// Changes whenever the rendered image would change: body/badge tier, the POT number, crest,
@@ -63,28 +70,32 @@ public sealed record PortraitCard(int PlayerId, int CurrentAbility, int Potentia
     /// </summary>
     /// <param name="jerseys">Dress rostered players in their club's jersey (#351).</param>
     /// <param name="photoOf">A real photo for a player, if any (#350).</param>
+    /// <param name="pixelsOn">Visual run V4: draw them in pixels, as old as they are that day. Everyone gets a card then, with a face or without.</param>
     public static List<PortraitCard> For(League league, IEnumerable<Player>? prospects, IEnumerable<Team>? worldClubs = null, Func<Team, string?>? logoOf = null,
-        bool jerseys = false, Func<Player, string?>? photoOf = null)
+        bool jerseys = false, Func<Player, string?>? photoOf = null, DateOnly? pixelsOn = null)
     {
         var cards = new List<PortraitCard>();
-        PortraitCard Card(Player p, CrestSpec? crest, Team? t) =>
-            new(p.Id, p.CurrentAbility, p.PotentialAbility, crest, p.Draft, p.FaceFile!, jerseys && t != null ? JerseySpec.Of(t, p.Id) : null, photoOf?.Invoke(p),
-              p.FirstName, p.LastName, p.PrimaryPosition.ToString());
+        PortraitCard Card(Player p, CrestSpec? crest, Team? t) => One(p, crest, t, jerseys, photoOf, pixelsOn);
         foreach (var t in league.Teams)
         {
             var crest = CrestSpec.Of(t, logoOf);
             foreach (var p in t.Roster)
-                if (p.FaceFile != null) cards.Add(Card(p, crest, t));
+                if (p.FaceFile != null || pixelsOn != null) cards.Add(Card(p, crest, t));
         }
         foreach (var p in league.FreeAgents.Concat(prospects ?? Enumerable.Empty<Player>()))
-            if (p.FaceFile != null) cards.Add(Card(p, null, null));
+            if (p.FaceFile != null || pixelsOn != null) cards.Add(Card(p, null, null));
         // Clubs outside the NABL come last, so your own league's cards are drawn first.
         foreach (var t in worldClubs ?? Enumerable.Empty<Team>())
         {
             var crest = CrestSpec.Of(t, logoOf);
             foreach (var p in t.Roster)
-                if (p.FaceFile != null) cards.Add(Card(p, crest, t));
+                if (p.FaceFile != null || pixelsOn != null) cards.Add(Card(p, crest, t));
         }
         return cards;
     }
+
+    /// <summary>One man's card: in his club's jersey, or (no club) a plain one.</summary>
+    public static PortraitCard One(Player p, CrestSpec? crest, Team? t, bool jerseys, Func<Player, string?>? photoOf, DateOnly? pixelsOn) =>
+        new(p.Id, p.CurrentAbility, p.PotentialAbility, crest, p.Draft, p.FaceFile ?? "", jerseys && t != null ? JerseySpec.Of(t, p.Id) : null, photoOf?.Invoke(p),
+          p.FirstName, p.LastName, p.PrimaryPosition.ToString(), pixelsOn is { } on ? LookSeed.Of(p, on) : null);
 }

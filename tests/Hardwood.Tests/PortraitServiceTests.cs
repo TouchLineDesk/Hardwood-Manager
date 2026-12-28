@@ -39,7 +39,7 @@ public class PortraitServiceTests
         Directory.CreateDirectory(dir);
         MakePack(pack, 400);
         var savePath = Path.Combine(dir, "career.hwsave");
-        AppSettings.Use(new AppSettings { FaceFolder = pack });
+        AppSettings.Use(new AppSettings { FaceFolder = pack, PixelCards = false }); PortraitService.Off = false;
         var svc = PortraitService.Instance;
         svc.ResetLibrary();
         try
@@ -88,7 +88,7 @@ public class PortraitServiceTests
         }
         finally
         {
-            AppSettings.Use(null);
+            AppSettings.Use(null); PortraitService.Off = true;
             svc.ResetLibrary();
             try { Directory.Delete(dir, true); } catch (IOException) { }
         }
@@ -99,7 +99,7 @@ public class PortraitServiceTests
     {
         var dir = Path.Combine(Path.GetTempPath(), $"hw-nopack-{Guid.NewGuid():N}");
         Directory.CreateDirectory(dir);
-        AppSettings.Use(new AppSettings { FaceFolder = Path.Combine(dir, "missing") });
+        AppSettings.Use(new AppSettings { FaceFolder = Path.Combine(dir, "missing"), PixelCards = false }); PortraitService.Off = false;
         try
         {
             var session = GameSession.NewGame(7, 1, Path.Combine(dir, "career.hwsave"));
@@ -110,7 +110,7 @@ public class PortraitServiceTests
         }
         finally
         {
-            AppSettings.Use(null);
+            AppSettings.Use(null); PortraitService.Off = true;
             Directory.Delete(dir, true);
         }
     }

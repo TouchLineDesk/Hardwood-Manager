@@ -26,6 +26,9 @@ public sealed class AppSettings
     /// <summary>Player cards show the player in his club's jersey (#351).</summary>
     public bool CardJerseys { get; set; } = true;
 
+    /// <summary>Visual run V4 (Danny, Dec 27): the player cards and the small portraits show pixel players. Off: the face pack's faces and the real photos, as before.</summary>
+    public bool PixelCards { get; set; } = true;
+
     /// <summary>The pre-game studio show before a game you watch (#446); "Skip the show" turns it off.
     /// Run 353: it airs first by itself on a big night only; other nights it is a link on the Pre-game page.</summary>
     public bool StudioShow { get; set; } = true;

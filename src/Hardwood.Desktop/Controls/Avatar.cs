@@ -6,7 +6,7 @@ using Hardwood.Core.Model;
 namespace Hardwood.Desktop.Controls;
 
 /// <summary>Stylised procedural portrait: features are drawn from a hash of the player id so each face is stable.
-/// If a rendered portrait exists for the player (see <see cref="Portraits"/>), that image is shown instead.</summary>
+/// If a rendered portrait exists for the player (see <see cref="Portraits"/>), that image is shown instead; with pixel cards on, the pixel man is (<see cref="PixelFace"/>).</summary>
 public sealed class Avatar : Control
 {
     public static readonly StyledProperty<Player?> PlayerProperty = AvaloniaProperty.Register<Avatar, Player?>(nameof(Player));
@@ -98,6 +98,8 @@ public sealed class Avatar : Control
                     ctx.DrawImage(portrait, src, dst);
             return;
         }
+
+        if (AppSettings.Current.PixelCards) { PixelFace.Draw(ctx, p, Team, Bounds.Size, ground: !ArtOnly); return; }   // visual run V4
 
         var skin = Skins[Pick(id, 1, Skins.Length)];
         var hair = Hairs[Pick(id, 2, Hairs.Length)];
