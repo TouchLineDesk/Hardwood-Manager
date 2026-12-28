@@ -9,6 +9,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hardwood.Core.Model;
 using Hardwood.Core.Season;
+using Hardwood.Desktop;
 using Hardwood.Desktop.ViewModels;
 using Hardwood.Desktop.Views;
 
@@ -98,12 +99,21 @@ internal sealed class BugFinder
         {
             var team = _vm.Session is { Employed: true } s0 ? s0.HumanTeam : null;
             var keep = nav.Name == "Rotation" && team != null ? CopyOf(team.DepthChart) : null;
+            bool pixelCards = AppSettings.Current.PixelCards;
             SweepPage(nav.Name, when, press && !_pressed.Contains($"{Career}|{nav.Name}|{_vm.Session?.Phase}"));
             if (nav.Name == "Rotation" && team != null && _vm.Session?.HumanTeam == team)
             {
                 var pressed = Mins();
                 team.DepthChart = keep;
                 if (star != null && pressed != Mins()) Log?.Invoke($"{when}: Rotation's presses took {star.Name} to {pressed}; the rotation is put back ({Mins()})");
+            }
+            // Bug hunt 121: pressing Settings' "Real faces" left the rest of the career with the old drawn faces (the finder has no face pack),
+            // so every later screenshot showed other men than the pixel cards a player sees. The press is still made; the choice is put back.
+            if (AppSettings.Current.PixelCards != pixelCards)
+            {
+                AppSettings.Current.PixelCards = pixelCards;
+                Hardwood.Desktop.Controls.Portraits.Redraw(); Settle();
+                Log?.Invoke($"{when}: {nav.Name}'s presses changed the player cards; put back to {(pixelCards ? "pixel players" : "real faces")}");
             }
             var after = Mins();
             if (star != null && after != before)
