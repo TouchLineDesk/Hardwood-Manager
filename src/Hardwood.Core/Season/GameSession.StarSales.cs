@@ -28,7 +28,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>The summer's star bids, the day free agency opens.</summary>
-    private void StarBidsSummerDay()
+    internal void StarBidsSummerDay()
     {
         if (StarBidsOn) BidForStars(StarBids.SummerBids, salt: 33, summer: true);
     }
@@ -52,6 +52,7 @@ public sealed partial class GameSession
     private (string Wish, string View) BiggerClubSays(IncomingBid bid, Player p, Team buyer, double myScale)
     {
         if (GoesDown(buyer) || SummerGoingDown(buyer)) return ("", "");   // H918: no step up to a club going down
+        myScale = Math.Max(myScale, MyTalksScale);   // nor to a club in the league yours has just gone up to
         if (!BiggerClubsCall || ScaleOf(buyer) < myScale * StarBids.BiggerBy || p.Contract is not { } c) return ("", "");
         bool summer = Phase == SessionPhase.Offseason;
         bid.WageThere = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, false, floor: FloorAt(p, buyer)).Wage;

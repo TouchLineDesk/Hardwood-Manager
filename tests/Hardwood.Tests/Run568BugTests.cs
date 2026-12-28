@@ -94,6 +94,21 @@ public class Run568BugTests
             Assert.False(s.GoesDown(buyer) || s.SummerGoingDown(buyer), buyer.FullName);
         }
         Assert.Contains(s.League.Teams, t => s.GoesDown(t));   // the case is there to be got wrong
+
+        // Most Julys nobody has the wages left, so the rule is asked directly: money for a club going down brings no bid, money for one
+        // that stays up does (unless you are going up to its league yourself, and it is no step up).
+        void Rich(Team t) { t.Money.TransferBudget = 200_000_000; t.Money.WageBudget += 200_000_000; while (t.Roster.Count > 10) t.Roster.Remove(t.Roster.MinBy(p => p.CurrentAbility)!); }
+        int Bids() => s.IncomingBids.Count(b => b.WageThere > 0);
+        int had = Bids();
+        Rich(s.League.Teams.First(s.GoesDown));
+        s.StarBidsSummerDay();
+        Assert.Equal(had, Bids());
+        // As few good men as it takes for a G League star to be its eighth man.
+        var stays = s.League.Teams.Where(t => !s.GoesDown(t) && !s.SummerGoingDown(t)).OrderBy(t => t.Roster.OrderByDescending(p => p.CurrentAbility).ElementAt(7).CurrentAbility).ThenBy(t => t.Id).First();
+        Rich(stays);
+        s.StarBidsSummerDay();
+        _out.WriteLine($"going up: {s.MyPromotion() != null}; {stays.FullName} with money: {Bids() - had} bids");
+        if (s.MyPromotion() != null) Assert.Equal(had, Bids()); else Assert.True(Bids() > had);
     }
 
     [Fact]
@@ -116,6 +131,28 @@ public class Run568BugTests
         Assert.Empty(cw.WaitingCoachesIn(2032));
         // Never honoured while he coaches there again.
         Assert.Null(cw.InductCoach(p.Id, p.CoachName, 2015, 2027, 13, 280, 130, 8, 1, 2028, letGo: true));
+        Assert.Empty(cw.WaitingCoachesIn(2040));
+    }
+
+    /// <summary>You, let go by a program you took to the title: no plaque that spring, a line that says when, and a message the year it comes.</summary>
+    [Fact]
+    public void You_wait_too_when_they_let_you_go()
+    {
+        var s = GameSession.NewGame(9, ClubId(9, "Drake"), null);
+        var cw = s.World.College!; var me = s.HumanTeam;
+        for (int y = 2019; y < 2026; y++)
+            cw.MyCareer.Seasons.Add(new CoachSeason { Year = y, ProgramId = me.Id, Program = me.FullName, Wins = 28, Losses = 7, Seed = 3, Reached = y == 2025 ? 7 : 3 });
+        Assert.True(s.HallCases().Single().Earned);
+        s.Fire();
+        var c = s.HallCases().Single();
+        Assert.False(c.In);
+        Assert.Equal(cw.MyCareer.Seasons.Max(x => x.Year) + 1 + CoachingLegacy.LetGoWait, c.GoesIn);
+        Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("Hall of Fame"));
+        Assert.Single(cw.WaitingCoachesIn(c.GoesIn!.Value));
+        Assert.True(s.HallCases().Single().In);
+        // A poor second spell takes the old wait with it: he isn't honoured the spring he's let go again.
+        cw.InductCoach(me.Id, "Pat Long", 2015, 2027, 13, 280, 130, 8, 1, 2028, letGo: true);
+        Assert.Null(cw.InductCoach(me.Id, "Pat Long", 2015, 2031, 17, 290, 230, 8, 0, 2032, letGo: true));
         Assert.Empty(cw.WaitingCoachesIn(2040));
     }
 
@@ -200,6 +237,19 @@ public class Run568BugTests
             Assert.Equal($"{CollegeWorld.Money(s.MyProgramBooks.Fund)} in the fund", first);
             Shot(win, "invitationals");
         });
+    }
+
+    /// <summary>Review: an appearance fee paid before the books were ever opened stays in the fund.</summary>
+    [Fact]
+    public void An_appearance_fee_is_not_lost_to_books_opened_later()
+    {
+        var s = GameSession.NewGame(77, ClubId(77, "Duke"), null);
+        long seeded = ProgramBuilding.FundOf(s.HumanTeam, s.World.College!.Prestige[s.HumanTeam.Id]);
+        int g = 0;
+        bool Paid() => s.Inbox.Any(m => m.Body.Contains("appearance fee into the program fund"));
+        while (!Paid() && g++ < 90) s.AdvanceDay();
+        Assert.True(Paid(), "no fee paid by January");
+        Assert.True(s.MyProgramBooks.Fund > seeded, $"{s.MyProgramBooks.Fund} v {seeded}");
     }
 
     // ---- H924 to H926, one NBA season
