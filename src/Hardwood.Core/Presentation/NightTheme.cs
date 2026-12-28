@@ -18,6 +18,8 @@ public sealed record NightTheme(NightKind Kind)
 {
     /// <summary>The night's name for the board ("PLAYOFFS · GAME 5"), or "".</summary>
     public string Title { get; init; } = "";
+    /// <summary>The same in fewer letters, for a competition whose name is too long for a panel of the board.</summary>
+    public string Short { get; init; } = "";
     /// <summary>The board's second line: the series' score ("SERIES TIED 2-2") or the round, or "".</summary>
     public string Score { get; init; } = "";
     /// <summary>The word painted on the floor's two wings, 10 letters at most, or "".</summary>
@@ -31,8 +33,8 @@ public sealed record NightTheme(NightKind Kind)
 
     public static readonly NightTheme Plain = new(NightKind.Regular);
 
-    /// <param name="ours">The home club's season, in date order: the day, the other side, whether it is at home, and whether it is the league's own regular season.</param>
-    internal static NightTheme For(GameSession s, Team home, Team away, CollegeGame? game, bool neutral, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League)> ours)
+    /// <param name="ours">The home club's season, in date order: the day, the other side, whether it is at home, whether it is the league's own regular season, and its place in the fixture list as it was drawn up.</param>
+    internal static NightTheme For(GameSession s, Team home, Team away, CollegeGame? game, bool neutral, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League, int Index)> ours)
     {
         var night = Occasion(s, home, away, game, neutral, rival, ours);
         if (neutral || night.Kind is NightKind.Final or NightKind.Playoffs or NightKind.Cup) return night;
@@ -40,40 +42,48 @@ public sealed record NightTheme(NightKind Kind)
         string country = CountryOf(s, home); var day = s.MyGames().FirstOrDefault(g => g.Date == s.Today && (g.Opponent == home || g.Opponent == away)) is { } mine ? s.HolidayOf(mine) : null;
         double hats = Winter(s.Today, country);
         var signs = night.Signs.Concat(DaySigns(day, hats)).ToList();
-        return night with { Hats = hats, Signs = signs, Title = night.Title.Length > 0 || day == null ? night.Title : day.Greeting, Floor = night.Floor.Length > 0 || day == null ? night.Floor : Word(day) };
+        return night with { Hats = hats, Signs = signs, Title = night.Title.Length > 0 || day == null || Word(day).Length == 0 ? night.Title : day.Greeting, Floor = night.Floor.Length > 0 || day == null ? night.Floor : Word(day) };
     }
 
-    private static NightTheme Occasion(GameSession s, Team home, Team away, CollegeGame? game, bool neutral, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League)> ours)
+    private static NightTheme Occasion(GameSession s, Team home, Team away, CollegeGame? game, bool neutral, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League, int Index)> ours)
     {
         // A national side's night.
         if (s.LiveNational is { } nat)
-            return s.LiveTournamentTitle is { } tour ? RivalryRules.IsFinal(nat.Group) ? Final($"{tour} FINAL", "FINAL") : new(NightKind.Cup) { Title = tour } : new(NightKind.Cup) { Title = "FIBA QUALIFIERS", Floor = "QUALIFIERS" };
+            return s.LiveTournamentTitle is { } tour ? RivalryRules.IsFinal(nat.Group) ? Final($"{tour} FINAL", "FINAL") with { Short = "THE FINAL" } : new(NightKind.Cup) { Title = tour } : new(NightKind.Cup) { Title = "FIBA QUALIFIERS", Floor = "QUALIFIERS" };
         if (game?.Event is { } ev && s.World.College is { } cw)
         {
             if (ev == CollegeWorld.Madness)
                 return game.Round >= 6 ? Final("NATIONAL CHAMPIONSHIP", "FINAL", "ONE MORE|WIN") : new(NightKind.Playoffs) { Title = game.Round == 5 ? "NATIONAL SEMIFINAL" : CollegeWorld.RoundName(game.Round), Floor = "", Signs = Knockout };
             string round = cw.EventRound(game);
-            if (game.Stage == "Conference tournament") return round == "Final" ? Final($"{ev} FINAL", "FINAL", "ONE MORE|WIN") : new(NightKind.Playoffs) { Title = ev, Score = round, Signs = Knockout };
-            if (ev == CollegeWorld.Nit) return new(NightKind.Playoffs) { Title = ev, Signs = Knockout };
+            if (game.Stage == "Conference tournament") return round == "Final" ? Final($"{ev} FINAL", "FINAL", "ONE MORE|WIN") with { Short = $"{ev.Replace(" tournament", "")} FINAL" } : new(NightKind.Playoffs) { Title = ev, Score = round };   // (no "go home": a good side that loses here may still dance)
+            if (ev == CollegeWorld.Nit) return game.Round >= 4 ? Final("NIT FINAL", "FINAL", "ONE MORE|WIN") : new(NightKind.Playoffs) { Title = "NIT", Score = CollegeWorld.NitRoundName(game.Round), Signs = Knockout };
             return game.IsNeutral() ? new(NightKind.Cup) { Title = ev } : Campus(s, home, away, rival, ours);
         }
         // A series: its game, its score, and what tonight can do.
-        if (s.LiveSeriesAtTip(home, away) is { } se) return Series(se.Title ? NightKind.Final : NightKind.Playoffs, se.Round, se.Game, se.HomeWins, se.AwayWins, se.Need, home.Abbreviation, away.Abbreviation);
-        if (s.LiveSeries is { } one) return Postseason.IsThirdPlace(one.Round) ? new(NightKind.Cup) { Title = one.Round, Floor = "3RD PLACE" } : new(NightKind.Playoffs) { Title = one.Round, Floor = "PLAYOFFS", Signs = Knockout };
+        if (s.LiveSeriesAtTip(home, away) is { } se) return Postseason.IsThirdPlace(se.Round) ? Third(se.Round, se.Game, se.HomeWins, se.AwayWins, se.Need, home.Abbreviation, away.Abbreviation) : Series(se.Title ? NightKind.Final : NightKind.Playoffs, se.Round, se.Game, se.HomeWins, se.AwayWins, se.Need, home.Abbreviation, away.Abbreviation);
+        if (s.LiveSeries is { } one) return Postseason.IsThirdPlace(one.Round) ? new(NightKind.Cup) { Title = "3RD PLACE", Floor = "3RD PLACE" } : RivalryRules.IsPlayIn(one.Round) ? new(NightKind.Playoffs) { Title = one.Round, Floor = "PLAY-IN", Signs = GoesHome(one.Round) ? Knockout : Array.Empty<string>() } : new(NightKind.Playoffs) { Title = one.Round, Floor = "PLAYOFFS", Signs = Knockout };
         if (s.LiveCup is { } tie) return RivalryRules.IsFinal(tie.Round) ? Final($"{NbaCup.Name} {tie.Round}", "CUP FINAL") : new(NightKind.Cup) { Title = NbaCup.Name, Score = tie.Round, Floor = "CUP NIGHT", Signs = Knockout };
         if (s.LiveNationalCup is { } nt) return RivalryRules.IsFinal(NationalCup.Rounds[nt.Round]) ? Final($"{NationalCup.Name} FINAL", "CUP FINAL") : new(NightKind.Cup) { Title = NationalCup.Name, Score = NationalCup.Rounds[nt.Round], Floor = "CUP NIGHT", Signs = Knockout };
         // A league abroad or the pyramid, or a continental night: the fixture's own stage.
         if (s.World.FixturesOf(home.Id).FirstOrDefault(x => x.fixture.Date == s.Today && (x.fixture.AwayId == away.Id || x.fixture.HomeId == away.Id)) is { comp: { } comp } w)
         {
             string stage = w.fixture.Stage; bool league = stage == CompetitionSeason.RegularSeason;
-            if (comp.Profile.Kind == CompetitionKind.Continental) return !league && RivalryRules.IsFinal(stage) ? Final($"{comp.Profile.Name} FINAL", "FINAL") : new(NightKind.Cup) { Title = comp.Profile.Name, Score = league ? "" : stage };
-            if (!league) return RivalryRules.IsFinal(stage) ? Final($"{comp.Profile.Short} FINAL", "FINAL") : new(NightKind.Playoffs) { Title = "PLAYOFFS", Score = stage, Floor = "PLAYOFFS", Signs = Knockout };
+            if (comp.Profile.Kind == CompetitionKind.Continental) return !league && RivalryRules.IsFinal(stage) ? Final($"{comp.Profile.Name} FINAL", "FINAL") with { Short = $"{comp.Profile.Short} FINAL" } : new(NightKind.Cup) { Title = comp.Profile.Name, Short = comp.Profile.Short, Score = league ? "" : stage };
+            if (!league) return Postseason.IsThirdPlace(stage) ? new(NightKind.Cup) { Title = "3RD PLACE", Floor = "3RD PLACE" } : RivalryRules.IsFinal(stage) ? Final($"{comp.Profile.Short} FINAL", "FINAL") : new(NightKind.Playoffs) { Title = "PLAYOFFS", Score = stage, Floor = "PLAYOFFS", Signs = GoesHome(stage) ? Knockout : Array.Empty<string>() };
         }
         if (s.InNabl && s.CupGroupNight(home, away, s.Today) is { } group) return new(NightKind.Cup) { Title = NbaCup.Name, Score = group.Group.Name, Floor = "CUP NIGHT" };
         return neutral ? Plain : Campus(s, home, away, rival, ours);
     }
 
     private static readonly string[] Knockout = { "WIN OR|GO HOME" };
+    /// <summary>Whether losing a single game ends it: not in the first play-in game (7 against 8), whose loser plays again.</summary>
+    public static bool GoesHome(string round) => !round.Contains("7/8", StringComparison.Ordinal);
+    /// <summary>The third-place series: its own games and score, but nobody's playoffs and no trophy.</summary>
+    public static NightTheme Third(string round, int game, int homeWins, int awayWins, int need, string homeCode, string awayCode)
+    {
+        var t = Series(NightKind.Playoffs, round, game, homeWins, awayWins, need, homeCode, awayCode);
+        return t with { Kind = NightKind.Cup, Title = $"3RD PLACE · GAME {game}", Floor = "3RD PLACE", Signs = t.Signs.Where(x => x != "PLAYOFFS|BABY").ToList() };
+    }
     private static NightTheme Final(string title, string floor, params string[] signs) => new(NightKind.Final) { Title = title, Floor = floor, Trophy = true, Signs = signs.Append("BRING IT|HOME").ToArray() };
 
     /// <summary>A playoff game's night: whoever can finish it or go out tonight is what the results say.</summary>
@@ -90,7 +100,7 @@ public sealed record NightTheme(NightKind Kind)
     }
 
     /// <summary>An ordinary home night of the league season, or a special one.</summary>
-    private static NightTheme Campus(GameSession s, Team home, Team away, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League)> ours)
+    private static NightTheme Campus(GameSession s, Team home, Team away, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League, int Index)> ours)
     {
         if (OutNight(s, home, ours) == s.Today)
             return WearsBlack(home) ? new(NightKind.BlackOut) { Title = "BLACK OUT", Floor = "BLACK OUT", Signs = new[] { "LIGHTS|OUT", "BLACK|OUT" } } : new(NightKind.WhiteOut) { Title = "WHITE OUT", Floor = "WHITE OUT", Signs = new[] { "WHITE|OUT", "SO LOUD" } };
@@ -99,17 +109,17 @@ public sealed record NightTheme(NightKind Kind)
     }
 
     /// <summary>
-    /// The one night a season a college or a club of the USA's leagues asks everybody to dress alike: its biggest home game after New Year, a rival first, then the school with the longest tradition (in the pros the biggest
-    /// house). Worked out from the fixture list, which is known from the start, so the night never moves.
+    /// The one night a season a college or a club of the USA's leagues asks everybody to dress alike: its biggest home game of the second half (in college from January), a rival first, then the school with the longest tradition (in the pros the biggest
+    /// house). Chosen by a game's place in the fixture list, not its day: an NBA game can be given another day for a cup tie, and then the night goes with it.
     /// </summary>
-    internal static DateOnly? OutNight(GameSession s, Team home, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League)> ours)
+    internal static DateOnly? OutNight(GameSession s, Team home, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League, int Index)> ours)
     {
         if (s.World.College is { } cw && cw.Programs.Contains(home))
-            return cw.GamesOf(home.Id).Where(g => g.HomeId == home.Id && !g.IsNeutral() && CollegeWorld.IsRegularSeason(g) && g.Date.Month is 1 or 2 or 3 && g.HomeId == home.Id)
+            return cw.GamesOf(home.Id).Where(g => g.HomeId == home.Id && !g.IsNeutral() && CollegeWorld.IsRegularSeason(g) && g.Date.Month is 1 or 2 or 3)
                 .OrderByDescending(g => (cw.RivalryOf(home.Id, g.AwayId) != null ? 1000 : 0) + cw.Tradition.GetValueOrDefault(g.AwayId)).ThenBy(g => g.Date).Select(g => (DateOnly?)g.Date).FirstOrDefault();
         if (!s.League.Teams.Contains(home) && s.PyramidLevelOf(home) <= 0) return null;
-        return ours.Where(g => g.Home && g.League && g.Opp != null && g.On.Month is 1 or 2 or 3 && g.Home && g.League)
-            .OrderByDescending(g => (s.DerbyOf(home, g.Opp!) != null ? 1_000_000 : 0) + g.Opp!.ArenaCapacity).ThenBy(g => g.On).Select(g => (DateOnly?)g.On).FirstOrDefault();
+        return ours.Where(g => g.Home && g.League && g.Opp != null && g.Index >= 0).OrderBy(g => g.Index).ToList() is { Count: > 3 } all ? all.Skip(all.Count * 9 / 20).Take(all.Count * 9 / 20)
+            .OrderByDescending(g => (s.DerbyOf(home, g.Opp!) != null ? 1_000_000 : 0) + g.Opp!.ArenaCapacity).ThenBy(g => g.Index).Select(g => (DateOnly?)g.On).FirstOrDefault() : null;
     }
 
     /// <summary>A club in dark colours may choose black; everybody else wears white.</summary>

@@ -113,6 +113,25 @@ public class VisualRun5Tests
         Assert.False(NightTheme.Series(NightKind.Final, "Finals", 3, 1, 1, 4, "BOS", "NYK").Trophy); Assert.Contains("WINNER|TAKES ALL", NightTheme.Series(NightKind.Final, "Finals", 7, 3, 3, 4, "BOS", "NYK").Signs);
     }
 
+    /// <summary>Review: a third-place series is nobody's Finals, whatever its last round is called, and the first play-in game sends nobody home.</summary>
+    [Fact]
+    public void A_third_place_series_is_not_the_finals_and_a_first_play_in_game_sends_nobody_home()
+    {
+        var t = NightTheme.Third("Third-place final", 3, 1, 1, 2, "BOS", "NYK"); Assert.Equal((NightKind.Cup, "3RD PLACE · GAME 3", "SERIES TIED 1-1", "3RD PLACE", false), (t.Kind, t.Title, t.Score, t.Floor, t.Trophy)); Assert.Equal(new[] { "WINNER|TAKES ALL" }, t.Signs);
+        Assert.False(NightTheme.GoesHome("East Play-In 7/8")); Assert.True(NightTheme.GoesHome("East Play-In 9/10"));
+    }
+
+    /// <summary>Review: a game moved to another day takes its white-out along, so there is one a season, never two or none.</summary>
+    [Fact]
+    public void The_white_out_goes_with_its_game_when_the_game_is_moved()
+    {
+        var s = GameSession.NewGame(2026, 5, null); var home = s.HumanTeam; var ours = s.Schedule.Where(g => g.Home == home).OrderBy(g => g.Date).Select(g => (On: g.Date, Opp: (Team?)g.Away, Home: true, League: true, g.Index)).ToList();
+        var night = NightTheme.OutNight(s, home, ours)!.Value; int pick = ours.First(g => g.On == night).Index; Assert.InRange(night, new DateOnly(2026, 12, 15), new DateOnly(2027, 4, 15));
+        foreach (int days in new[] { -40, -3, 9, 45 }) { var moved = ours.Select(g => g.Index == pick ? (g.On.AddDays(days), g.Opp, g.Home, g.League, g.Index) : g).OrderBy(g => g.Item1).ToList(); Assert.Equal(night.AddDays(days), NightTheme.OutNight(s, home, moved)); }
+        // Another rival's game brought forward changes nothing.
+        foreach (var other in ours.Where(g => g.Index != pick)) Assert.Equal(night, NightTheme.OutNight(s, home, ours.Select(g => g.Index == other.Index ? (new DateOnly(2027, 3, 28), g.Opp, g.Home, g.League, g.Index) : g).ToList()));
+    }
+
     [Fact]
     public void The_red_hats_come_out_only_where_and_when_christmas_is_kept()
     {
@@ -137,7 +156,7 @@ public class VisualRun5Tests
             var n = ArenaNight.For(s, home, away, cg, LiveGameViewModel.DressFor(s, home, away, cg)); var t = n.Theme; kinds[t.Kind] = kinds.GetValueOrDefault(t.Kind) + 1; nights++; if (t.Hats > 0) { hats++; Assert.InRange(s.Today.Month * 100 + s.Today.Day, 1215, 1226); }
             Assert.True(t.Floor.Length <= 10, t.Floor); Assert.All(n.Signs.Concat(n.AwaySigns), x => Assert.True(x.Split('|').All(l => l.Length <= ArenaNight.SignLine), x)); Assert.All(n.Board, b => Assert.True(b.Length <= ArenaNight.PanelChars, b));
             foreach (var b in n.BoardClubs.Keys) Assert.Contains(b, n.Board);
-            if (t.Kind is NightKind.WhiteOut or NightKind.BlackOut) { planned = s.Today; Assert.True(s.Today.Month <= 3 && !g.Neutral); }
+            if (t.Kind is NightKind.WhiteOut or NightKind.BlackOut) { planned = s.Today; Assert.True(s.Today.Month is < 5 or 12 && !g.Neutral); }
             if (g.Neutral) Assert.False(t.Kind is NightKind.WhiteOut or NightKind.BlackOut or NightKind.Opener or NightKind.Rivalry); if (t.Kind == NightKind.Rivalry) Assert.True(n.Rivalry);
             if (t.Kind != NightKind.Regular || t.Title.Length > 0) _out.WriteLine($"{s.Today:MMM d} {away.Abbreviation} at {home.Abbreviation}: {t.Kind}, \"{t.Title}\" \"{t.Score}\" floor \"{t.Floor}\", hats {t.Hats:0.00}, {string.Join(" / ", n.Signs.Take(3))}; {string.Join(" / ", n.Board)}");
         }

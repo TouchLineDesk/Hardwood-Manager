@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>
-/// Visual run V5 (PV3): a club's emblem as an icon of a few whole pixels, for the board, the flags, the hoop's stand and the mascot's shirt. It is the game's own drawing (<see cref="ClubIdentity.ArtOf"/>), the one on the
+/// Visual run V5 (PV3): a club's emblem as an icon of a few whole pixels, for the board, the flags and the mascot's shirt. It is the game's own drawing (<see cref="ClubIdentity.ArtOf"/>), the one on the
 /// club's badge, so every club has one and none is a real logo. Each pixel takes the ink that covers most of it.
 /// </summary>
 public static class PixelIcon

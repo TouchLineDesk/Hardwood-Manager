@@ -6,7 +6,8 @@ namespace Hardwood.Desktop.PixelArt;
 /// <summary>Visual run V5 (PV3): what a special night (<see cref="NightTheme"/>) changes in the building: what the crowd wears and waves, the words and the cup on the floor, the lights along the rail, the trophy by the scorers.</summary>
 public static class PixelNight
 {
-    private static readonly uint White = Hex("#ECE9E2"), Black = Hex("#1D1B26"), Gold = Hex("#F2C230"), GoldL = Hex("#FFE58A"), GoldD = Hex("#B07A16");
+    private static readonly uint White = Hex("#ECE9E2"), Black = Hex("#1D1B26"), Gold = Hex("#F2C230"), GoldL = Hex("#FFE58A"), GoldD = Hex("#B07A16"), Wire = Hex("#1F3B2A");
+    private static readonly PixelCanvas Prize = MakeCup(Gold, GoldD, PixelHead.Ink);
     private static readonly uint[] Bulbs = { Hex("#FF5A48"), Hex("#FFD35C"), Hex("#5BE08A"), Hex("#6FC3FF") };
 
     /// <summary>The shirt the home crowd is asked to wear and the share who do; null on an ordinary night.</summary>
@@ -38,14 +39,15 @@ public static class PixelNight
     }
 
     /// <summary>A two-handled cup, 19 across and 20 high, standing on <paramref name="y"/>: nobody's real trophy.</summary>
-    public static void Cup(PixelCanvas c, int x, int y, uint gold, uint shade, uint edge)
+    private static void Cup(PixelCanvas c, int x, int y, uint gold, uint shade, uint edge) => c.Blit(MakeCup(gold, shade, edge), x - 11, y - 20);
+    private static PixelCanvas MakeCup(uint gold, uint shade, uint edge)
     {
         var a = new PixelCanvas(23, 24); const int m = 11;
         for (int j = 0; j < 11; j++) { int w = j < 5 ? 6 : 6 - (j - 4); if (w < 1) w = 1; a.Rect(m - w, 1 + j, w * 2 + 1, 1, gold); a.Rect(m + w - 1, 1 + j, 2, 1, shade); }
         foreach (int s in new[] { -1, 1 }) { a.Rect(s < 0 ? m - 9 : m + 6, 2, 4, 2, gold); a.Rect(m + s * 9 - (s > 0 ? 1 : 0), 3, 2, 4, s < 0 ? gold : shade); a.Rect(s < 0 ? m - 8 : m + 5, 7, 4, 1, s < 0 ? gold : shade); }
         a.Rect(m - 1, 11, 3, 4, gold); a.Rect(m - 3, 15, 7, 2, gold); a.Rect(m - 5, 17, 11, 3, shade); a.Rect(m - 5, 17, 11, 1, gold);
         if (edge != 0) { a.Rect(m - 4, 2, 2, 5, GoldL); a.Outline(edge); }
-        c.Blit(a, x - m, y - 20);
+        return a;
     }
 
     /// <summary>The coloured lights along the far rail in the holidays, going on and off in turn.</summary>
@@ -55,13 +57,13 @@ public static class PixelNight
         int y = PixelArena.FarFirst - 3, turn = (int)Math.Floor(clock * 1.5);
         for (int x = 4, i = 0; x < PixelArena.W; x += 11, i++)
         {
-            int sag = i % 4 is 1 or 2 ? 2 : i % 4 == 3 ? 1 : 1; c.Line(x - 11, y + 1, x, y + sag, Hex("#1F3B2A")); uint b = Bulbs[i % 4]; bool lit = (i + turn) % 4 != 0;
+            int sag = i % 4 is 1 or 2 ? 2 : i % 4 == 3 ? 1 : 1; c.Line(x - 11, y + 1, x, y + sag, Wire); uint b = Bulbs[i % 4]; bool lit = (i + turn) % 4 != 0;
             c.Rect(x - 1, y + sag, 3, 3, lit ? b : Shade(b, 0.55)); if (lit) c.Set(x, y + sag, White);
         }
     }
 
     /// <summary>The trophy on show at the end of the scorers' table.</summary>
-    public static void Trophy(PixelCanvas c, NightTheme? t) { if (t is { Trophy: true }) Cup(c, PixelSideline.TableLeft + PixelSideline.TableWide - 12, PixelSideline.BenchY - 14, Gold, GoldD, PixelHead.Ink); }
+    public static void Trophy(PixelCanvas c, NightTheme? t) { if (t is { Trophy: true }) c.Blit(Prize, PixelSideline.TableLeft + PixelSideline.TableWide - 23, PixelSideline.BenchY - 34); }
 
     /// <summary>The red hat with its white band, on a head whose hair begins at <paramref name="top"/>.</summary>
     public static void Hat(PixelCanvas c, int x, int top, int half, bool side)

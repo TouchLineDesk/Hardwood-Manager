@@ -53,7 +53,7 @@ public sealed record ArenaNight
     public const int PanelChars = 23;
 
     /// <summary>One played or coming game of a club: what the signs and the board read. <see cref="League"/>: it counts in the club's own table.</summary>
-    private readonly record struct Line(DateOnly On, Team? Opp, bool Home, bool Neutral, int? Us, int? Them, bool League) { public bool Won => Us > Them; }
+    private readonly record struct Line(DateOnly On, Team? Opp, bool Home, bool Neutral, int? Us, int? Them, bool League, int Index = -1) { public bool Won => Us > Them; }
 
     /// <summary>Every game of a club's season, in any competition, whoever coaches it (<see cref="GameSession.MyGames"/> is for your own): the league, the playoffs, the cups.</summary>
     private static List<Line> GamesOf(GameSession s, Team t)
@@ -69,7 +69,7 @@ public sealed record ArenaNight
                 {
                     bool home = g.Home == t; int? us = null, them = null;
                     if (s.Results.TryGetValue(g.Index, out var r)) (us, them) = home ? (r.Home.Points, r.Away.Points) : (r.Away.Points, r.Home.Points);
-                    all.Add(new(g.Date, home ? g.Away : g.Home, home, false, us, them, true));
+                    all.Add(new(g.Date, home ? g.Away : g.Home, home, false, us, them, true, g.Index));
                 }
                 foreach (var r in s.PlayoffSeries.Where(x => x.Higher == t || x.Lower == t).SelectMany(x => x.Games))
                     if (r.Date is { } on) { bool home = r.Home.Team == t; all.Add(new(on, home ? r.Away.Team : r.Home.Team, home, false, home ? r.Home.Points : r.Away.Points, home ? r.Away.Points : r.Home.Points, false)); }
@@ -77,7 +77,7 @@ public sealed record ArenaNight
                     { bool home = x.HomeId == t.Id; all.Add(new(x.Date, s.FindTeam(home ? x.AwayId : x.HomeId), home, x.Neutral, home ? x.HomePoints : x.AwayPoints, home ? x.AwayPoints : x.HomePoints, false)); }
             }
             foreach (var (comp, f) in s.World.FixturesOf(t.Id))
-                { bool home = f.HomeId == t.Id; all.Add(new(f.Date, s.World.FixtureTeam(home ? f.AwayId : f.HomeId), home, false, home ? f.HomePts : f.AwayPts, home ? f.AwayPts : f.HomePts, comp.Profile.Kind == World.CompetitionKind.Domestic && f.Stage == World.CompetitionSeason.RegularSeason)); }
+                { bool home = f.HomeId == t.Id; all.Add(new(f.Date, s.World.FixtureTeam(home ? f.AwayId : f.HomeId), home, false, home ? f.HomePts : f.AwayPts, home ? f.AwayPts : f.HomePts, comp.Profile.Kind == World.CompetitionKind.Domestic && f.Stage == World.CompetitionSeason.RegularSeason, f.Index)); }
             foreach (var x in s.NationalCupNow?.Ties.Where(x => x.Has(t.Id) && x.Date != default) ?? Enumerable.Empty<NationalCupTie>())
                 { bool home = x.HomeId == t.Id; all.Add(new(x.Date, s.FindTeam(x.Other(t.Id)), home, false, home ? x.HomePoints : x.AwayPoints, home ? x.AwayPoints : x.HomePoints, false)); }
         }
@@ -133,7 +133,7 @@ public sealed record ArenaNight
         var (share, why) = Travel(Size(away), Size(home), nation ? null : Miles(StateOf(s, home), StateOf(s, away)), derby is { SameMetro: true } || !college && !nation && home.City == away.City, rival, big, run2, neutral);
         // The away end has to be told from the home crowd: its own colour, else its second, else white or near-black.
         string h = dress.CrestTeam != null || neutral || nation ? home.PrimaryColor : dress.CrowdColour;
-        var theme = NightTheme.For(s, home, away, game, neutral, rival, ours.Select(g => (g.On, g.Opp, g.Home && !g.Neutral, g.League)).ToList());
+        var theme = NightTheme.For(s, home, away, game, neutral, rival, ours.Select(g => (g.On, g.Opp, g.Home && !g.Neutral, g.League, g.Index)).ToList());
         string house = theme.Kind switch { NightKind.WhiteOut => "#ECE9E2", NightKind.BlackOut => "#1D1B26", _ => h };
         string a = new[] { away.PrimaryColor, away.SecondaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, h) > 105 && Apart(c, house) > 105);
         string aTrim = new[] { away.SecondaryColor, away.PrimaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, a) > 90);
@@ -200,7 +200,7 @@ public sealed record ArenaNight
             if (home.Available(s.Today).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).FirstOrDefault() is { } star) x.Add($"IN {star.LastName.ToUpperInvariant()}|WE TRUST");
         }
         if (derby != null) x.Add(derby.SameMetro ? "OUR CITY" : derby.Abroad ? "OUR HOUSE" : "OUR STATE");
-        if (s.LiveSeries is { } se && !college) x.Add(se.WinsNeeded > 1 ? $"GAME {se.GameNumber}|LET'S GO" : "WIN OR|GO HOME");
+        if (s.LiveSeries is { } se && !college) x.Add(se.WinsNeeded > 1 ? $"GAME {se.GameNumber}|LET'S GO" : NightTheme.GoesHome(se.Round) ? "WIN OR|GO HOME" : null);
         if (us.Run >= 4) x.Add($"{us.Run} WINS|IN A ROW");
         if (college && Miles(StateOf(s, home), StateOf(s, away)) > 900 && !neutral) x.Add("LONG TRIP|HOME");
         x.Add($"BEAT|{they}"); x.Add(college ? "GET LOUD" : $"LET'S GO|{(nick.Length is > 0 and <= SignLine ? nick : we)}"); x.Add(neutral ? $"GO {we}" : college ? "AIRBALL" : "OUR HOUSE"); x.Add("DEFENSE"); x.Add("BRICK");
@@ -224,7 +224,7 @@ public sealed record ArenaNight
         void Add(string p) { p = p.ToUpperInvariant(); if (p.Length is > 0 and <= PanelChars && !x.Contains(p)) x.Add(p); }
         void About(string p, Team t) { Add(p); if (x.Contains(p.ToUpperInvariant())) clubs[p.ToUpperInvariant()] = t; }
         // Visual run V5: a special night's name and the series' score come first.
-        if (theme.Title.Length > 0) { Add(theme.Title.Length <= PanelChars ? theme.Title : theme.Floor); }
+        if (theme.Title.Length > 0) { Add(new[] { theme.Title, theme.Short }.FirstOrDefault(x => x.Length is > 0 and <= PanelChars) ?? theme.Floor); }
         Add(theme.Score);
         // The night's own names, then the club's calendar and the town's businesses in turn.
         var night = dress.Boards.Where(b => b.Length >= 5).Append($"{home.Abbreviation} V {away.Abbreviation}").ToList();
