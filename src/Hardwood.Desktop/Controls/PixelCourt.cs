@@ -37,6 +37,14 @@ public sealed class PixelCourt : Control
     public static readonly StyledProperty<ArenaNight?> NightProperty = AvaloniaProperty.Register<PixelCourt, ArenaNight?>(nameof(Night));
     public ArenaNight? Night { get => GetValue(NightProperty); set => SetValue(NightProperty, value); }
 
+    /// <summary>Visual run V6: your players' energy, the shots so far, and how many seconds of play go by in one real one.</summary>
+    public static readonly StyledProperty<IReadOnlyDictionary<Player, double>?> EnergyProperty = MatchCourt.EnergyProperty.AddOwner<PixelCourt>();
+    public static readonly StyledProperty<IReadOnlyList<CourtShot>?> ShotsProperty = MatchCourt.ShotsProperty.AddOwner<PixelCourt>();
+    public static readonly StyledProperty<double> PaceProperty = AvaloniaProperty.Register<PixelCourt, double>(nameof(Pace), 1);
+    public IReadOnlyDictionary<Player, double>? Energy { get => GetValue(EnergyProperty); set => SetValue(EnergyProperty, value); }
+    public IReadOnlyList<CourtShot>? Shots { get => GetValue(ShotsProperty); set => SetValue(ShotsProperty, value); }
+    public double Pace { get => GetValue(PaceProperty); set => SetValue(PaceProperty, value); }
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -51,7 +59,7 @@ public sealed class PixelCourt : Control
 
     static PixelCourt()
     {
-        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty);
+        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty, EnergyProperty, ShotsProperty);
         ClipToBoundsProperty.OverrideDefaultValue<PixelCourt>(true);
     }
 
@@ -76,10 +84,11 @@ public sealed class PixelCourt : Control
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var match = Ready();
-            match.Names = (Marks & CourtMarks.Names) != 0; match.Rings = (Marks & CourtMarks.Ball) != 0; match.Words = (Marks & CourtMarks.Flashes) != 0;
-            var pic = match.Draw(f);
             double dpi = Dpi();
             var size = new PixelSize(Math.Max(1, (int)Math.Round(Bounds.Width * dpi)), Math.Max(1, (int)Math.Round(Bounds.Height * dpi)));
+            var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace;
+            (marks.Show, marks.Energy, marks.Shots, marks.Letters, marks.HolderOnly) = (Marks, Energy, Shots, PixelMarks.LettersFor(scale, dpi), scale / dpi < NamesFrom);
+            var pic = match.Draw(f);
             if (_bmp == null || _bmp.PixelSize != size) { _bmp?.Dispose(); _bmp = new WriteableBitmap(size, new Vector(96 * dpi, 96 * dpi), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque); }
             Aim(size, match, f);
             using (var to = _bmp.Lock()) Show(pic, to);
@@ -167,6 +176,8 @@ public sealed class PixelCourt : Control
     /// <summary>The top of what both show when there is just room: the front row of fans, the benches, the floor and the first heads this side of it.</summary>
     private const double Middle = 208;
 
+    /// <summary>Below this many of the page's pixels to one of the picture's, only the man with the ball is named.</summary>
+    public const double NamesFrom = 1.1;
     /// <summary>Art-to-screen scale for a view of this size.</summary>
     public static double ScaleFor(PixelSize size, bool whole)
     {
