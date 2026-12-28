@@ -50,6 +50,7 @@
  "Hardwood.Tests.CollegePipelineTests": 4.3,
  "Hardwood.Tests.CollegePollTests": 18.1,
  "Hardwood.Tests.CollegeRecruitingTests": 18.3,
+ "Hardwood.Tests.CareerSaveCompatibilityTests": 45.0,
  "Hardwood.Tests.CollegeSaveCompatibilityTests": 22.3,
  "Hardwood.Tests.CollegeTests": 23.1,
  "Hardwood.Tests.CommentaryTests": 0.2,
