@@ -809,17 +809,20 @@ public static class Board
         if (e.Goal > SeasonGoal.Playoffs && previous.Goal == SeasonGoal.Playoffs && got <= SeasonGoal.Playoffs
             && (previous.March == MarchStep.WinAGame ? !wonThere : rankGoal <= SeasonGoal.Playoffs))
             e.Goal = SeasonGoal.Playoffs;
-        if (e.Goal > SeasonGoal.Playoffs) { if (rankGoal < SeasonGoal.Playoffs) e.Stretch = true; return; }
         bool bid = got >= SeasonGoal.Playoffs || previous.InField == true, winning = previous.Wins >= ctx.SeasonGames / 2.0;
         MarchStep? step = bid && winning ? previous.Goal >= SeasonGoal.Playoffs ? MarchStep.WinAGame : MarchStep.Return
             : bid ? previous.March
-            : previous.March == MarchStep.WinAGame && winning ? MarchStep.Return : null;
-        if (step == null) return;
-        // The win target stays the rank's. With a higher one the coach of `college-mid` 77 was let go two years after the program's first
-        // bid (12-18, then 10-20), and kept without it.
-        e.Goal = SeasonGoal.Playoffs;
-        e.March = step;
-        if (rankGoal < SeasonGoal.Playoffs) e.Stretch = true;
+            : winning && (previous.March == MarchStep.WinAGame || previous.Stretch == true && e.Goal == SeasonGoal.Playoffs) ? MarchStep.Return : null;
+        // A losing year ends a goal raised past the rank, however high it had climbed.
+        if (step == null && !winning && previous.Stretch == true && e.Goal == SeasonGoal.Playoffs) e.Goal = rankGoal;
+        if (step != null && e.Goal <= SeasonGoal.Playoffs)
+        {
+            // The win target stays the rank's. With a higher one the coach of `college-mid` 77 was let go two years after the program's
+            // first bid (12-18, then 10-20), and kept without it.
+            e.Goal = SeasonGoal.Playoffs;
+            e.March = step;
+        }
+        if (rankGoal < SeasonGoal.Playoffs && e.Goal >= SeasonGoal.Playoffs) e.Stretch = true;
     }
 
     /// <summary>K91 (run 569): the most confidence the review takes for missing a <see cref="Expectations.Stretch"/> goal, as for a
@@ -2013,7 +2016,7 @@ public static class Board
             // "hoped for more"). The regular season is still credited in the line.
             : shortOfSeed && !relegated ? $"{owner} is disappointed: {SeedPhrase(seed)} {ExitPhrase(madnessRound)} falls short of what the seed promised{(j.BeatTarget ? $", though the regular season was {ahead} {(ahead == 1 ? "win" : "wins")} past the target" : "")}. AD confidence: {job.Confidence:0}/100."
             : onPar && !relegated && j.BeatTarget ? $"{owner} is pleased with the regular season ({ahead} {(ahead == 1 ? "win" : "wins")} past the target), and {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised, though the goal was to {goalText}. AD confidence: {job.Confidence:0}/100."
-            : onPar && !relegated ? $"{owner} hoped for more, but {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised{(e.March == null ? "" : $", though the goal was to {goalText}")}. AD confidence: {job.Confidence:0}/100."
+            : onPar && !relegated ? $"{owner} hoped for more, but {SeedPhrase(seed)} {ExitPhrase(madnessRound)} is about what the seed promised{(e.March == null && e.Stretch != true ? "" : $", though the goal was to {goalText}")}. AD confidence: {job.Confidence:0}/100."
             // H622 (run 450): the goal was missed, so the regular season is "satisfied" at most, and the verdict names the goal.
             // H731 (run 532): a lost Finals isn't a "playoff exit".
             : lostFinals && winsVsTarget >= 0 ? $"{owner} is proud of the run and sore about the end: one series short of the title, {(j.BeatTarget ? $"with the regular season {ahead} {(ahead == 1 ? "win" : "wins")} past the target" : "with the regular season on target")}. Board confidence: {job.Confidence:0}/100."

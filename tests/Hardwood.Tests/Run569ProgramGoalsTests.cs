@@ -59,6 +59,7 @@ public class Run569ProgramGoalsTests
         // A decent year out of it: be back; two, or a collapse: the rank's own goal, at what last season says.
         var miss = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 16, 18, MarchStep.WinAGame));
         Assert.Equal((SeasonGoal.Playoffs, MarchStep.Return), (miss.Goal, miss.March!.Value));
+        Assert.True(miss.Stretch);
         var twice = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 13, 18, MarchStep.Return));
         Assert.Equal((SeasonGoal.Develop, (MarchStep?)null), (twice.Goal, twice.March));
         var fell = Next(Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 7, 18, MarchStep.WinAGame));
@@ -72,6 +73,14 @@ public class Run569ProgramGoalsTests
         // Out in the First Four is a bid too.
         var four = Last(t, SeasonGoal.Develop, SeasonGoal.Develop, 22); four.InField = true;
         Assert.Equal(MarchStep.Return, Next(four).March);
+        // The second look: a goal that had climbed to the Sweet 16 ends with a losing year; a good year without a bid asks to be back.
+        var high = Last(t, SeasonGoal.SecondRound, SeasonGoal.Develop, 12, 17); high.Stretch = true;
+        var down = Next(high);
+        Assert.Equal((SeasonGoal.Develop, (MarchStep?)null, (bool?)null), (down.Goal, down.March, down.Stretch));
+        Assert.True(down.TargetWins <= 15, $"{down.TargetWins}");
+        var close = Last(t, SeasonGoal.Playoffs, SeasonGoal.Develop, 22, 17, MarchStep.Return); close.Stretch = true;
+        var held = Next(close);
+        Assert.Equal((SeasonGoal.Playoffs, (MarchStep?)MarchStep.Return, (bool?)true), (held.Goal, held.March, held.Stretch));
         // Another program's coach starts afresh.
         var other = Last(t, SeasonGoal.Playoffs, SeasonGoal.Playoffs, 21, 18, MarchStep.Return); other.TeamId = -1;
         Assert.Null(Next(other).March);
