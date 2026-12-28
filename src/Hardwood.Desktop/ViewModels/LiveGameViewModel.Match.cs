@@ -156,6 +156,7 @@ public sealed partial class LiveGameViewModel
         else if (!IsNationalGame)
         {
             // K82 (run 502): a playoff series game names the game, the series and what tonight does.
+            NeutralFloor = Session.LiveFinalFour != null;   // H934 (run 570): nobody is at home at the EuroLeague's Final Four
             _seriesTip = Session.LiveSeriesAtTip(HomeTeam, AwayTeam); _seriesLateSaid = false;
             if (_seriesTip != null) _tipNotes.Add(Hardwood.Core.Season.GameSession.SeriesTipLine(_seriesTip, Short(HomeTeam), Short(AwayTeam)));
             // K82 (run 562): a one-game knockout says what the winner and the loser get (a National Cup tie's tip already does).
@@ -211,6 +212,10 @@ public sealed partial class LiveGameViewModel
         Hardwood.Core.College.ArenaDress Fans(Hardwood.Core.College.ArenaDress d) => s.LiveSeries == null && s.FanFillTonight(home) is { } fill ? d with { Crowd = fill } : d;
         if (s.CupGroupNight(home, away, s.Today) is { } night)
             return Fans(Hardwood.Core.College.ArenaDress.ForCupNight(home, away, Hardwood.Core.Names.Brand.TopShort, Hardwood.Core.Season.NbaCup.Name, night.Group.Name));
+        // H934 (run 570): the EuroLeague's Final Four: the cup's floor in the host city, nobody's home.
+        if (s.LiveFinalFour is { } host && s.LiveCompetition is { } four)
+            return Hardwood.Core.College.ArenaDress.ForPro(home, away, four.Short, cup: four.Name)
+                with { Sideline = $"{host.City.ToUpperInvariant()} · FINAL FOUR", Neutral = true };
         if (s.LiveCompetition is { } comp)
             return comp.Kind == Hardwood.Core.World.CompetitionKind.Continental
                 ? Hardwood.Core.College.ArenaDress.ForPro(home, away, comp.Short, cup: comp.Name)

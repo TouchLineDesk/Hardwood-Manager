@@ -296,13 +296,24 @@ public sealed partial class GameSession
             for (int i = 3; i < near.Count; i++) if (near[i].DayNumber - near[i - 3].DayNumber < 5) return false;
             return true;
         }
-        bool Open(DateOnly d) => d > Today && d <= lastDay && !koNights.Contains(d);
+        // H930 (run 570): the All-Star break stays empty. The cups moved 25 to 30 league games into it each season, one of them on
+        // All-Star Sunday. Only a game with nowhere else to go may take the break's first or last day.
+        // (About 12 a season do; a wider search saved two or three of them.)
+        bool breakEdge = false;
+        bool Open(DateOnly d) => d > Today && d <= lastDay && !koNights.Contains(d) && (!ScheduleBuilder.AllStarBreak(d) || breakEdge && d.Day is 13 or 17 && d.Month == 2);
         void Take(ScheduledGame g) { Of(g.Home.Id).Remove(g.Date); Of(g.Away.Id).Remove(g.Date); }
         void Put(ScheduledGame g, DateOnly d) { Of(g.Home.Id).Add(d); Of(g.Away.Id).Add(d); }
         for (int i = 0; i < Schedule.Count; i++)
         {
             var g = Schedule[i];
             if (Results.ContainsKey(g.Index) || g.Date <= Today || !(NearTie(g.Home.Id, g.Date) || NearTie(g.Away.Id, g.Date))) continue;
+            if (!Move(i)) { breakEdge = true; Move(i); breakEdge = false; }
+        }
+        return moves;
+
+        bool Move(int i)
+        {
+            var g = Schedule[i];
             Take(g);
             DateOnly? to = null;
             int reach = 2 * Math.Max(lastDay.DayNumber - g.Date.DayNumber, g.Date.DayNumber - Today.DayNumber);
@@ -311,7 +322,7 @@ public sealed partial class GameSession
                 var d = g.Date.AddDays(k % 2 == 1 ? (k + 1) / 2 : -k / 2);
                 if (Open(d) && Fits(g.Home.Id, d) && Fits(g.Away.Id, d)) to = d;
             }
-            if (to is { } day) { Put(g, day); Schedule[i] = g with { Date = day }; moves.Add((g, day)); continue; }
+            if (to is { } day) { Put(g, day); Schedule[i] = g with { Date = day }; moves.Add((g, day)); return true; }
             // A swap: another unplayed game, nearest first, whose clubs are clear of the cup.
             int swap = -1;
             foreach (int j in Enumerable.Range(0, Schedule.Count).OrderBy(j => Math.Abs(Schedule[j].Date.DayNumber - g.Date.DayNumber)))
@@ -325,16 +336,16 @@ public sealed partial class GameSession
                 Put(o, o.Date);
                 if (ok) { swap = j; break; }
             }
-            if (swap < 0 && kick && Kick(i)) continue;
-            if (swap < 0) { Put(g, g.Date); continue; }
+            if (swap < 0 && kick && Kick(i)) return true;
+            if (swap < 0) { Put(g, g.Date); return false; }
             var other = Schedule[swap];
             Take(other);
             Put(g, other.Date); Put(other, g.Date);
             Schedule[i] = g with { Date = other.Date };
             Schedule[swap] = other with { Date = g.Date };
             moves.Add((g, other.Date)); moves.Add((other, g.Date));
+            return true;
         }
-        return moves;
 
         // Run 497: g (taken off its night) goes to day y once one game h of the club that blocks y moves to a day z where
         // both its clubs fit. Nearest y first, then nearest z; deterministic.

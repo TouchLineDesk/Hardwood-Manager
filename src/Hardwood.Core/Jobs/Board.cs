@@ -286,7 +286,7 @@ public static class Board
                     Patience = Math.Clamp((int)Math.Round(rng.NextGaussian(10.5, 4)), 1, 20),
                     Ambition = Math.Clamp((int)Math.Round(rng.NextGaussian(11, 4)), 1, 20),
                 };
-            if (string.IsNullOrEmpty(t.CoachName)) t.CoachName = NewCoachName(rng);
+            if (string.IsNullOrEmpty(t.CoachName)) t.CoachName = LocalCoachName(NewCoachName(rng), countryOf?.Invoke(t) ?? "USA", t.Id);
         }
     }
 
@@ -301,6 +301,27 @@ public static class Board
     }
 
     public static string NewCoachName(Rng rng) => $"{rng.Pick(CoachFirst)} {rng.Pick(CoachLast)}";
+
+    /// <summary>
+    /// H939 (run 570): a computer coach's name for a club in <paramref name="country"/>. The American name drawn as always (so no stream
+    /// moves) stays in the USA and, abroad, on one bench in ten; the other nine get a name from the club's own country, as its owner
+    /// does. Every rival coach in Spain was a Kyle Gentry or a Herb Paxton. Never a real player's or coach's name, nor one
+    /// <paramref name="taken"/>.
+    /// </summary>
+    public static string LocalCoachName(string drawn, string country, int teamId, Func<string, bool>? taken = null)
+    {
+        var (firsts, lasts) = OwnerPool(country);
+        if (ReferenceEquals(firsts, OwnerFirst)) return drawn;   // the USA, or a country without a list of its own
+        var side = new Rng(People.MediaCast.Hash($"coach:{country}:{teamId}:{drawn}"));
+        if (side.Chance(ForeignCoachShare)) return drawn;
+        for (int k = 0; k < 40; k++)
+        {
+            string first = side.Pick(firsts), last = side.Pick(lasts), n = $"{first} {last}";
+            if (!Generation.NamePool.SameName(first, last) && !RealWorld.RealNames.IsReal(first, last) && taken?.Invoke(n) != true) return n;
+        }
+        return drawn;
+    }
+    internal const double ForeignCoachShare = 0.1;
 
     /// <summary>H203 (run 200): a name nobody on a bench has (<paramref name="taken"/>). Tries the stream a few times, then walks
     /// the lists from the last draw, so it always ends with a free name while there is one.</summary>
@@ -321,7 +342,7 @@ public static class Board
 
     /// <summary>H203 (run 200): give every computer coach on a college or club bench his own name. The first holder of a name
     /// (by team id) keeps it; the NBA's real coaches and your own are never renamed. Seeded from the team, no shared draw.</summary>
-    public static int UniqueBenchNames(IEnumerable<Team> fixedTeams, IEnumerable<Team> renamable, ulong seed)
+    public static int UniqueBenchNames(IEnumerable<Team> fixedTeams, IEnumerable<Team> renamable, ulong seed, Func<Team, string>? countryOf = null)
     {
         var taken = new HashSet<string>(fixedTeams.Select(t => t.Coach?.Name ?? t.CoachName), StringComparer.Ordinal);
         int renamed = 0;
@@ -329,7 +350,7 @@ public static class Board
         {
             if (t.Coach != null || t.CoachName is "" or "Interim coach") continue;
             if (taken.Add(t.CoachName)) continue;
-            t.CoachName = NewCoachName(new Rng(seed ^ (ulong)(t.Id * 104729 + 31)), taken.Contains);
+            t.CoachName = LocalCoachName(NewCoachName(new Rng(seed ^ (ulong)(t.Id * 104729 + 31)), taken.Contains), countryOf?.Invoke(t) ?? "USA", t.Id, taken.Contains);
             taken.Add(t.CoachName);
             renamed++;
         }
@@ -1390,7 +1411,10 @@ public static class Board
         var main = mine.Where(x => !Season.Postseason.IsThirdPlace(x.Round)).ToList();
         if (main.Count == 0) return SeasonGoal.PlayIn;
         int top = main.Max(x => x.RoundIndex);
-        return top >= 2 && profile.Playoffs.Length >= 4 ? SeasonGoal.ConferenceFinals : top >= 1 ? SeasonGoal.SecondRound : SeasonGoal.Playoffs;
+        // H932 (run 570): a round is won, not reached. Tier 2's clubs (its division winners play the promotion playoff) and a EuroCup
+        // group's top two start in the bracket's second round: Stockton, swept in the only series they played, had "won a playoff round".
+        return top >= 2 && profile.Playoffs.Length >= 4 ? SeasonGoal.ConferenceFinals
+             : top >= 1 && main.Any(x => x.WinnerId == teamId) ? SeasonGoal.SecondRound : SeasonGoal.Playoffs;
     }
 
     /// <summary>

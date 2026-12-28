@@ -95,17 +95,18 @@ public sealed partial class GameSession
     {
         var fixedTeams = League.Teams.Append(HumanTeam);
         var renamable = World.Clubs.Concat(World.College?.Programs ?? new List<Team>()).Where(t => t != HumanTeam);
-        int n = Board.UniqueBenchNames(fixedTeams, renamable, seed ^ 0xBE4C4);
+        int n = Board.UniqueBenchNames(fixedTeams, renamable, seed ^ 0xBE4C4, t => Board.OwnerCountry(World, t));
         World.College?.EnsureBenches(seedPast: true);
         return n;
     }
 
-    /// <summary>H203 (run 200): a new computer coach's name, never one already on a bench.</summary>
-    internal string FreshCoachName(Rng rng)
+    /// <summary>H203 (run 200): a new computer coach's name for <paramref name="club"/> (H939: from its own country, mostly), never one
+    /// already on a bench.</summary>
+    internal string FreshCoachName(Rng rng, Team club)
     {
         var taken = AllBenchNames();
         // W4 (run 243): the name is drawn as before (so the stream runs as it did); a former player may take the bench instead.
-        return BenchName(Board.NewCoachName(rng, taken.Contains), taken.Contains);
+        return BenchName(Board.LocalCoachName(Board.NewCoachName(rng, taken.Contains), Board.OwnerCountry(World, club), club.Id, taken.Contains), taken.Contains);
     }
 
     /// <summary>Every head coach's name on a bench now (college and pro), for H203's uniqueness.</summary>

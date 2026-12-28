@@ -295,7 +295,7 @@ public sealed class LeagueBook
             Games = () => se.Fixtures.OrderBy(f => f.Date).ThenBy(f => f.Index).Select(f =>
             {
                 s.AbroadResults.TryGetValue(GameSession.AbroadKey(c.Key, f), out var box);
-                return new BookGame(f.Date, T(f.HomeId), T(f.AwayId), f.HomePts, f.AwayPts, f.Stage, box);
+                return new BookGame(f.Date, T(f.HomeId), T(f.AwayId), f.HomePts, f.AwayPts, f.Stage, box, FinalFourHost.IsRound(c.Profile, f.Stage));
             }).ToList(),
             Stats = () => se.Stats.Select(kv => new BookStat(kv.Key, kv.Value.TeamId, kv.Value.G, kv.Value.Min, kv.Value.Pts, kv.Value.Reb, kv.Value.Ast,
                 kv.Value.Stl, kv.Value.Blk, kv.Value.Fgm, kv.Value.Fga, kv.Value.Tpm, kv.Value.Tpa)).ToList(),
@@ -408,7 +408,7 @@ public sealed class LeagueBook
             : (p.PlayIn ? $"Top {p.Playoffs[0].Teams - 2} go straight in; 7th-10th play the play-in (7v8 for 7th, then the loser hosts the 9v10 winner for 8th). "
                         : $"Top {p.Playoffs[0].Teams}: ")
               + string.Join(", ", p.Playoffs.Select(r => r.BestOf == 1 ? $"{r.Name} (one game)" : $"{r.Name} (best of {r.BestOf})"))
-              + (p.FinalFour ? ". The last four meet at a Final Four in late May." : ".")));
+              + (p.FinalFour ? $". The last four meet at a Final Four in late May, in one city chosen beforehand: {FinalFourHost.Of(c.Season.Year).City} this season." : ".")));
         list.Add(("Simulation", c.FullSim ? "Full match engine for every game (box scores for the games you coach)." : "Quick results (scores and player lines, no box scores)."));
         return list;
     }

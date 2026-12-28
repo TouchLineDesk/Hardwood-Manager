@@ -205,7 +205,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         // No attendance figure: the game keeps none, so the line is the arena and its seats (college capacities aren't real).
         var host = game.Home ? us : them;
         bool neutral = game.Neutral || show.Neutral;
-        Venue = neutral ? (game.Competition == NbaCup.Name ? NbaCup.Venue : "Neutral court")
+        Venue = neutral ? (game.Venue.Length > 0 ? game.Venue : game.Competition == NbaCup.Name ? NbaCup.Venue : "Neutral court")
             : show.Venue.Length > 0 ? (s.InCollege ? show.Venue : $"{show.Venue} · {host.ArenaCapacity:N0} seats") : host.City;
         WinShare = HomeViewModel.WinChance(s, game);
     }

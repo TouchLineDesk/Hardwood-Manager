@@ -686,13 +686,13 @@ public sealed class GameWorld
         var stats = UsaPyramid.IsPromotion(f.Stage) ? new Dictionary<int, StatLine>() : comp.Season.Stats;
         if (comp.FullSim)
         {
-            var r = sim.Simulate(home, away, comp.Profile.Rules, _rng.NextULong(), false, f.Date);
+            var r = sim.Simulate(home, away, FinalFourHost.RulesFor(comp, f), _rng.NextULong(), false, f.Date);
             f.HomePts = r.Home.Points; f.AwayPts = r.Away.Points;
             AddLines(stats, r);
         }
         else
         {
-            var (hp, ap) = QuickSim.Play(home, away, f.Date, _rng, stats, comp.Profile.Rules, comp.Profile.PointsPerTeam);
+            var (hp, ap) = QuickSim.Play(home, away, f.Date, _rng, stats, comp.Profile.Rules, comp.Profile.PointsPerTeam, neutral: FinalFourHost.IsRound(comp.Profile, f.Stage));   // H934
             f.HomePts = hp; f.AwayPts = ap;
         }
         AfterResult(comp, f);
@@ -876,7 +876,7 @@ public sealed class GameWorld
         }
         s.Stage = nextRound.Name;
         if (p.FinalFour && ri + 1 == p.Playoffs.Length - 2)
-            News.Add(($"{p.Name} Final Four set", string.Join(", ", s.Series.Where(x => x.RoundIndex == ri + 1).SelectMany(x => new[] { x.HighId, x.LowId }).Select(id => _teams[id].FullName)) + " will meet for the title."));
+            News.Add(($"{p.Name} Final Four set", string.Join(", ", s.Series.Where(x => x.RoundIndex == ri + 1).SelectMany(x => new[] { x.HighId, x.LowId }).Select(id => _teams[id].FullName)) + $" will meet for the title in {FinalFourHost.Of(s.Year).City}."));
         ScheduleNextGames(comp);
         return true;
     }

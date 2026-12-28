@@ -55,7 +55,7 @@ public sealed partial class GameSession
     {
         var anchor = HumanTeam;
         // The anchor keeps its own (real) head coach; a made-up name from its own stream only if it had none.
-        ReleaseClub(realCoach is { Length: > 0 } && realCoach != Coach.Name ? realCoach : FreshCoachName(new Rng(Seed ^ 0x0B5E_17ED_00FFUL)));
+        ReleaseClub(realCoach is { Length: > 0 } && realCoach != Coach.Name ? realCoach : FreshCoachName(new Rng(Seed ^ 0x0B5E_17ED_00FFUL), anchor));
         var openings = FirstOpeningsFor(anchor);
         foreach (var t in openings) CoachLeaves(t, "parted ways with");
         JobOpenings.Clear();   // told below, in one message
