@@ -89,8 +89,9 @@ public sealed class GameSimulator
         * Math.Pow(cfg.StealRepeatDecay, stealsTonight);
 
     /// <summary>H105: how far above the league's star line a player is (0 below it, at most StarAbilityCap).</summary>
-    internal static double StarTermOf(EngineConfig cfg, Player p) =>
-        Math.Min(cfg.StarAbilityCap, Math.Max(0, p.CurrentAbility - cfg.StarAbilityFloor) / cfg.StarAbilityScale);
+    internal static double StarTermOf(EngineConfig cfg, Player p) => StarTermOf(cfg, p.CurrentAbility);
+    internal static double StarTermOf(EngineConfig cfg, int ability) =>
+        Math.Min(cfg.StarAbilityCap, Math.Max(0, ability - cfg.StarAbilityFloor) / cfg.StarAbilityScale);
 
     private static readonly EngineConfig DefaultConfig = EngineConfig.Default;
 

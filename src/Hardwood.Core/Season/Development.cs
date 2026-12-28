@@ -114,11 +114,22 @@ public sealed class DevelopmentEngine
         int newCa = (int)Math.Round(Math.Clamp(p.CurrentAbility + delta, 20, p.PotentialAbility));
         if (age >= 30) newCa = Math.Min(newCa, p.CurrentAbility + 2); // no late-career leaps
         p.CurrentAbility = newCa;
+        KeepShots(p, oldCa);
         if (p.PotentialAbility < p.CurrentAbility) p.PotentialAbility = p.CurrentAbility;
         Settle(p, age);   // H530: from 33 the ceiling is his ability
 
         ApplyToAttributes(p, newCa - oldCa, age, gift);
         return new DevelopmentReport(p, age, oldCa, newCa, oldPa, p.PotentialAbility, mpg);
+    }
+
+    /// <summary>D100 (run 565, review): a real star's shot habit was set beside the engine's star bonus, so it is low (Murray 58). As he declines the
+    /// bonus goes; the habit takes back what the bonus loses, up to the usual 100, or he would end up shooting less than an ordinary man of his ratings.</summary>
+    internal static void KeepShots(Player p, int oldCa)
+    {
+        if (p.CurrentAbility >= oldCa || p.Tendencies.ShotHabit >= Tendencies.NormalShotHabit) return;
+        var cfg = Engine.EngineConfig.Default;
+        double lost = (1 + Engine.GameSimulator.StarTermOf(cfg, oldCa)) / (1 + Engine.GameSimulator.StarTermOf(cfg, p.CurrentAbility));
+        p.Tendencies.ShotHabit = Math.Min(Tendencies.NormalShotHabit, (int)Math.Round(p.Tendencies.ShotHabit * lost));
     }
 
     /// <summary>

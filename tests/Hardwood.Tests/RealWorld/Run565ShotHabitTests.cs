@@ -65,6 +65,28 @@ public class Run565ShotHabitTests
     }
 
     [Fact]
+    public void A_fading_star_doesnt_lose_his_shots_twice()
+    {
+        // Review of PR #666: his habit was set beside the star bonus, which goes when he drops below the star line.
+        try
+        {
+            var p = RealCheck.Build(31).Teams.SelectMany(t => t.Roster).First(x => x.Name == "Jamal Murray");
+            var cfg = EngineConfig.Default;
+            int was = p.CurrentAbility, habit = p.Tendencies.ShotHabit;
+            Assert.True(habit < 80 && GameSimulator.StarTermOf(cfg, p) > 0.1, $"CA {was}, habit {habit}");
+            double before = GameSimulator.ShotWeightOf(cfg, Role.ScoringGuard, p, false, 1);
+            p.CurrentAbility = 141;
+            DevelopmentEngine.KeepShots(p, was);
+            Assert.InRange(GameSimulator.ShotWeightOf(cfg, Role.ScoringGuard, p, false, 1) / before, 0.97, 1.03);   // (his ratings, which fall too, are left alone here)
+            // From there on his ratings do it; growing never moves it; a role player's stays.
+            int now = p.Tendencies.ShotHabit;
+            p.CurrentAbility = 130; DevelopmentEngine.KeepShots(p, 141); Assert.Equal(now, p.Tendencies.ShotHabit);
+            p.CurrentAbility = 170; DevelopmentEngine.KeepShots(p, 130); Assert.Equal(now, p.Tendencies.ShotHabit);
+        }
+        finally { Brand.Real = false; }
+    }
+
+    [Fact]
     public void A_shooting_role_leans_less_on_a_mans_threes_in_the_pros_only()
     {
         int corner = (int)ShotZone.CornerThree;
