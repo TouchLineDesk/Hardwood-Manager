@@ -17,7 +17,7 @@ public sealed class PixelSideline
     /// <summary>The watcher's seconds a set of the board's panels stays up.</summary>
     public const double BoardHold = 10;
 
-    private readonly PixelHouse _h; private readonly PixelMan[] _coach = new PixelMan[2], _camera = new PixelMan[2]; private readonly PixelMan _seller; private readonly List<PixelFan> _staff = new(), _desk = new(), _press = new();
+    private readonly PixelHouse _h; private readonly PixelHall _hall; private readonly PixelMan[] _coach = new PixelMan[2], _camera = new PixelMan[2]; private readonly PixelMan _seller; private readonly List<PixelFan> _staff = new(), _desk = new(), _press = new();
     public List<PixelCheer> Cheer { get; } = new(); private readonly List<bool> _cheerHome = new();
     public List<PixelMascot> Mascots { get; } = new();
     public IReadOnlyList<PixelFan> Staff => _staff; public IReadOnlyList<PixelFan> Writers => _press; public IReadOnlyList<PixelFan> Commentators => _desk;
@@ -54,7 +54,7 @@ public sealed class PixelSideline
 
     public PixelSideline(PixelArena arena)
     {
-        var h = _h = arena.House; var n = h.Night; _panels = (n?.Board is { Count: > 0 } said ? said : new[] { h.Table }).Select(PixelFont.Plain).ToArray(); _about = (n?.Board is { Count: > 0 } board ? board : new[] { "" }).Select(b => n?.BoardClubs.GetValueOrDefault(b)).ToArray(); int seed = h.Seed; uint black = Hex("#24202E");
+        _hall = arena.Hall; var h = _h = arena.House; var n = h.Night; _panels = (n?.Board is { Count: > 0 } said ? said : new[] { h.Table }).Select(PixelFont.Plain).ToArray(); _about = (n?.Board is { Count: > 0 } board ? board : new[] { "" }).Select(b => n?.BoardClubs.GetValueOrDefault(b)).ToArray(); int seed = h.Seed; uint black = Hex("#24202E");
         uint home = n != null ? Hex(n.HomeColour) : h.Crowd, homeTrim = n != null ? Hex(n.HomeTrim) : h.Trim, away = n != null ? Hex(n.AwayColour) : h.AwayFans ?? PixelHead.White, awayTrim = n != null ? Hex(n.AwayTrim) : black;
         // The coaches: a dark suit, or a pullover in the club's colour. Real or not, the look is only a steady guess.
         uint[] suits = { Hex("#2A2E3E"), Hex("#1F2A44"), Hex("#3C3F4A"), Hex("#4A3B36") };
@@ -140,7 +140,7 @@ public sealed class PixelSideline
     /// <summary>He climbs one stairway and comes down it again.</summary>
     private void Seller(PixelCanvas c, double clock)
     {
-        double u = clock * 2.4 % 100, y = PixelArena.FarFirst - (u < 50 ? u : 100 - u); int x = PixelArena.FarAisles[1] + 16; bool up = u < 50;
+        double top = Math.Min(50, _hall.FarRows * 20 - 10), u = clock * 2.4 % (2 * top), y = PixelArena.FarFirst - (u < top ? u : 2 * top - u); int x = PixelArena.FarAisles[1] + 16; bool up = u < top;
         _seller.Draw(c, x, y, new Pose(Act.Idle, 0, 0, clock * 2, 0.35, 0, up ? -1 : 1), clock, 0.8);
         if (up) return; int t = R(y) - 13; c.Rect(x - 8, t, 16, 6, PixelHead.Ink); c.Rect(x - 7, t + 1, 14, 4, Tray); for (int i = 0; i < 4; i++) { c.Rect(x - 6 + i * 3, t - 3, 2, 4, i % 2 == 0 ? Pop : PixelHead.White); c.Rect(x - 6 + i * 3, t - 4, 2, 1, Corn); }
     }

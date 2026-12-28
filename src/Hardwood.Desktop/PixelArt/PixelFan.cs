@@ -22,6 +22,7 @@ public sealed class PixelFan
     public int X { get; } public int Y { get; } public double Light { get; } public bool Home { get; } public int Row { get; }
     /// <summary>Which way he looks along the picture (a side seat): 1 right, −1 left.</summary>
     public int Dir { get; }
+    public Seat From => _from;
     private readonly double _own;
     // Visual run V2.
     public FanGear Gear { get; init; }
