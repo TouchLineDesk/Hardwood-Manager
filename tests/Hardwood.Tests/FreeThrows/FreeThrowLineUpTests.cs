@@ -40,7 +40,7 @@ public class FreeThrowLineUpTests
                         if (Enumerable.Range(5 - side * 5, 5).Any(d => f.Players[d].DistanceTo(hoop) < f.Players[m].DistanceTo(hoop) && f.Players[d].DistanceTo(f.Players[m]) < 6)) s.Boxed++;
                     }
                     for (int i = 0; i < 10; i++) for (double t = rim - 1; t < rim + 1; t += 0.05)
-                        if (c.PositionOf(i, t) is var p && Math.Abs(p.Y - 25) < half && Math.Abs(p.X - c.Ball.First(b => b.FreeThrow).Dest.X) < 13.75) { if (i == c.Ball.Last(b => b.FreeThrow).Holder) s.Follows = Math.Min(s.Follows, t - rim); else s.Enter = Math.Min(s.Enter, t - rim + 1); break; }
+                        if (c.PositionOf(i, t) is var p && Math.Abs(p.Y - 25) < half && Math.Abs(p.X - c.Ball.First(b => b.FreeThrow).Dest.X) < 13.75) { if (i == Array.IndexOf(c.Players, c.Moments[n - 1].E.Actor)) s.Follows = Math.Min(s.Follows, t - rim); else s.Enter = Math.Min(s.Enter, t - rim + 1); break; }
                 }
             foreach (var b in c.Ball.Where(b => b.FreeThrow))
             {
@@ -76,8 +76,9 @@ public class FreeThrowLineUpTests
     }
 
     [Theory]
-    [InlineData(3, "nba")] [InlineData(4, "nba")] [InlineData(3, "fiba")] [InlineData(6, "nba")] [InlineData(5, "college")]
-    [InlineData(10, "fiba")] [InlineData(14, "college")] [InlineData(25, "college")]   // (the review's: men who met on the way round, a man off early for a later block) [InlineData(3, "college")]
+    [InlineData(3, "nba")] [InlineData(4, "nba")] [InlineData(6, "nba")] [InlineData(3, "fiba")] [InlineData(3, "college")] [InlineData(5, "college")]
+    // (Two men who met on the way round; a man off early for a later block.)
+    [InlineData(10, "fiba")] [InlineData(14, "college")] [InlineData(25, "college")]
     public void Everyone_is_in_his_place_before_the_shot(int seed, string rules)
     {
         var s = Measure(seed, rules == "nba" ? Rules.Nba : rules == "fiba" ? Rules.Fiba : Rules.College);
