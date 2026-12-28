@@ -19,6 +19,10 @@ public sealed partial class LiveGameViewModel
     public string PixelCameraLabel => PixelWhole ? "Follow the ball" : "Whole court";
     [RelayCommand] private void TogglePixelCamera() => PixelWhole = !PixelWhole;
 
+    /// <summary>Visual run V6: the speed of play, for the crowd's own clock. (Key moments changes it from one trip to the next, so it is read with each frame.)</summary>
+    public double PixelPace { get; private set; } = 1;
+    partial void OnMatchFrameChanged(Hardwood.Core.Presentation.ChoreoFrame? value) { if (PixelPace == Rate) return; PixelPace = Rate; OnPropertyChanged(nameof(PixelPace)); }
+
     /// <summary>The day of the game, for how old everybody looks.</summary>
     public DateOnly PixelDay => Session.Today;
 

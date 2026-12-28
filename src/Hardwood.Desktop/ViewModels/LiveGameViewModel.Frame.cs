@@ -137,7 +137,7 @@ public sealed partial class LiveGameViewModel
     {
         (CourtMarks.Names, "Names", "A surname by each player."),
         (CourtMarks.Ball, "Ball handler", "A white ring round the man with the ball."),
-        (CourtMarks.Tired, "Tiredness", "Your players' rims empty as they tire: amber, then red."),
+        (CourtMarks.Tired, "Tiredness", "Your players' rims empty as they tire: amber, then red. In pixels, a bar at their feet."),
         (CourtMarks.Flashes, "Shots, blocks and steals", "A flash when one happens."),
         (CourtMarks.Trails, "Sprint trails", "A streak behind a man at a full run."),
         (CourtMarks.Matchups, "Matchups", "A line from each defender to his man. None in a zone."),
