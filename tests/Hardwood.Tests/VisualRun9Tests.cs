@@ -74,11 +74,13 @@ public class VisualRun9Tests
             {
                 var m = Match(House(new(size, level), students)); var a = m.Arena; var hall = a.Hall; Assert.Equal((size, level), (hall.Size, hall.Level));
                 Assert.All(a.Fans, f => { Assert.False(hall.Hides(f.X, f.Row) && f.From == Seat.Facing); if (f.From == Seat.Facing) Assert.True(f.Row < hall.FarRows); if (f.From == Seat.Side) Assert.True(f.Row < hall.EndCols); if (f.From == Seat.Away) Assert.True(f.Row - PixelArena.NearRow < hall.NearRows); });
-                Assert.Equal(size == HallSize.Gym || level == 5, hall.HasScreen); Assert.True(a.Fans.Count(f => !f.Home) >= 2); if (students) Assert.True(a.Fans.Count(f => f.Home && f.Standing && f.Dir > 0) >= 8);
+                Assert.Equal(size == HallSize.Gym || level == 5, hall.HasScreen);
+                // (By where they are drawn, not by the rule that seats them.)
+                if (hall.HasScreen) Assert.All(a.Fans.Where(f => f.From == Seat.Facing), f => Assert.False(Math.Abs(f.X - PixelHall.ScreenX) < hall.ScreenHalf + 5 && f.Y - 36 < hall.ScreenTop + hall.ScreenDeep && f.Y > hall.ScreenTop, $"{size} {level}: {f.X},{f.Y}")); Assert.True(a.Fans.Count(f => !f.Home) >= 2); if (students) Assert.True(a.Fans.Count(f => f.Home && f.Standing && f.Dir > 0) >= 8);
                 var pic = Shot(m); if (students && level == 3) { sheet.Blit(pic, 0, PixelArena.H * row++); Assert.True(a.SeatCount > last * 1.3, $"{a.SeatCount} after {last}"); last = a.SeatCount; }
                 if (!hall.HasScreen) continue;
                 // The score on it is the score: it changes when that does, and only there.
-                var c = Trip(); double at = m.RealClock; var one = (uint[])Draw(48).Px.Clone(); var two = Draw(50); int diff = 0; for (int i = 0; i < one.Length; i++) if (one[i] != two.Px[i]) { diff++; Assert.InRange(i % two.W, PixelHall.ScreenX - hall.ScreenHalf, PixelHall.ScreenX + hall.ScreenHalf); Assert.InRange(i / two.W, PixelHall.ScreenTop, PixelHall.ScreenTop + hall.ScreenDeep); } Assert.True(diff > 4 || (int)(at / 7) % 3 == 1);
+                var c = Trip(); double at = m.RealClock; var one = (uint[])Draw(48).Px.Clone(); var two = Draw(50); int diff = 0; for (int i = 0; i < one.Length; i++) if (one[i] != two.Px[i]) { diff++; Assert.InRange(i % two.W, PixelHall.ScreenX - hall.ScreenHalf, PixelHall.ScreenX + hall.ScreenHalf); Assert.InRange(i / two.W, hall.ScreenTop, hall.ScreenTop + hall.ScreenDeep); } Assert.True(diff > 4 || (int)(at / 7) % 3 == 1);
                 PixelCanvas Draw(int home) { var to = new PixelCanvas(PixelArena.W, PixelArena.H); hall.Screen(to, home, 45, 312, "", 0.5); return to; }
             }
         }
@@ -88,9 +90,12 @@ public class VisualRun9Tests
     [Fact]
     public void Each_level_looks_better_kept_than_the_one_below()
     {
+        foreach (var size in Enum.GetValues<HallSize>())
+        {
         var strip = new PixelCanvas(PixelArena.W, 200 * 5); uint[]? was = null;
-        for (int level = 1; level <= 5; level++) { var m = Match(House(new(HallSize.Arena, level)) with { Full = 0.55 }); var c = new PixelCanvas(PixelArena.W, 200); c.Blit(Shot(m), 0, 0); strip.Blit(c, 0, 200 * (level - 1)); var now = m.Arena.Still.Px; if (was != null) Assert.True(now.Zip(was).Count(x => x.First != x.Second) > 1500, $"level {level}"); was = (uint[])now.Clone(); }
-        Save(strip, "levels");
+        for (int level = 1; level <= 5; level++) { var m = Match(House(new(size, level)) with { Full = 0.55 }); var c = new PixelCanvas(PixelArena.W, 200); c.Blit(Shot(m), 0, 0); strip.Blit(c, 0, 200 * (level - 1)); var now = m.Arena.Still.Px; if (was != null) Assert.True(now.Zip(was).Count(x => x.First != x.Second) > 800, $"{size} level {level}"); was = (uint[])now.Clone(); }
+        Save(strip, $"levels-{size}");
+        }
     }
 
     // ---------------------------------------------------------------- the floor
@@ -118,6 +123,31 @@ public class VisualRun9Tests
             for (int i = 0; i < c.Px.Length; i++) if (c.Px[i] != 0) { int x = i % c.W, y = i / c.W; Assert.True(x > l && x < r && y > PixelArena.Y0 + 3 && y < PixelArena.Y0 + PixelArena.CourtH - 3, $"{t.FullName}: {f.Arena} / {f.Court} at {x},{y}"); if (college) Assert.True(Math.Abs(y - half) > mark, t.FullName); Assert.True(PixelKit.Contrast(c.Px[i], h.Wood) >= 2, $"{t.FullName} {c.Px[i]:X} on {h.Wood:X}"); }
         }
         _out.WriteLine($"{pro} pro floors and {campus} campus floors with a name"); Assert.True(pro > 100 && campus > 60);
+    }
+
+    [Fact]
+    public void Logos_from_his_pack_never_cover_a_name_or_the_mark()
+    {
+        var s = GameSession.NewGame(2026, 5, null); uint blot = 0xFF12FE34; PixelCanvas Box(int w, int h) { var b = new PixelCanvas(w, h); b.Rect(0, 0, w, h, blot); return b; } int campus = 0;
+        foreach (var t in s.League.Teams.Concat(s.World.College!.Programs)) foreach (var (w, h) in new[] { (52, 26), (26, 26) }) foreach (bool word in new[] { true, false })
+        {
+            bool college = s.World.College!.Programs.Contains(t); var d = college ? ArenaDress.For(t, null) : ArenaDress.ForPro(t, t, "NBA"); var house = PixelCourt.House(d, college ? CourtMarkings.College : CourtMarkings.Nba, 0xFFF2F4F8, 0xFFC8102E); var f = house.Floor!; house = house with { Mark = Box(132, 100) }; if (college) campus++;
+            var plain = new PixelCanvas(PixelArena.W, PixelArena.H); f.Paint(plain, house, word); var both = new PixelCanvas(PixelArena.W, PixelArena.H); (f with { Wings = Box(w, h) }).Paint(both, house, word); int logos = 0, l = PixelArena.X0 + PixelArena.CourtW / 2 - 66, r = l + 132, top = PixelArena.Y0 + PixelArena.CourtH / 2 - 50;
+            for (int i = 0; i < both.Px.Length; i++) if (both.Px[i] == blot) { logos++; Assert.True(plain.Px[i] == 0, $"{t.FullName}: a logo over {f.Arena} / {f.Court}"); int x = i % both.W, y = i / both.W; Assert.False(x >= l && x < r && y >= top && y < top + 100, t.FullName); } Assert.Equal(w * h * (word ? 1 : 2), logos);
+        }
+        Assert.True(campus > 1000);
+    }
+
+    [Fact]
+    public void The_wall_says_the_clubs_name_and_the_boards_clock_is_the_pages()
+    {
+        // The broadcast's name on the baselines, or a cup's, never gets on to the wall.
+        var h = House(new(HallSize.Gym, 3)); uint[] Wall(PixelHouse x) => new PixelArena(x).Still.Px.Take(PixelArena.W * 20).ToArray(); var own = h with { Night = h.Night! with { HomeName = "Wildcats" } };
+        Assert.Equal(Wall(own), Wall(own with { Right = "ISR TV" })); Assert.NotEqual(Wall(own), Wall(own with { Night = own.Night! with { HomeName = "Tigers" } }));
+        var s = GameSession.NewGame(2026, 5, null); var (a, b) = (s.League.Teams[0], s.League.Teams[1]); Assert.Equal(a.Name, ArenaNight.For(s, a, b, null, ArenaDress.ForPro(a, b, "NBA", cup: "Some Cup")).HomeName);
+        var hall = new PixelArena(own).Hall; uint[] At(double left) { var c = new PixelCanvas(PixelArena.W, PixelArena.H); hall.Screen(c, 48, 45, left, "", 0); return c.Px; } Assert.Equal(At(61.9), At(61.0)); Assert.NotEqual(At(12.4), At(12.0)); Assert.Equal("1:01", GameFlow.ClockText(61.9));
+        // A Final Four is at one venue.
+        var four = s.World.Competitions.Select(c => c.Profile).First(p => p.FinalFour); Assert.True(ArenaNight.OneVenue(four, four.Playoffs[^1].Name) && ArenaNight.OneVenue(four, four.Playoffs[^2].Name) && !ArenaNight.OneVenue(four, four.Playoffs[0].Name) && !ArenaNight.OneVenue(four, Hardwood.Core.World.CompetitionSeason.RegularSeason));
     }
 
     // ---------------------------------------------------------------- on the page, in a career

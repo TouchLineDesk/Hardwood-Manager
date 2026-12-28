@@ -30,4 +30,10 @@ public sealed partial record ArenaNight
 {
     /// <summary>The building tonight's game is in; <see cref="ArenaHall.Plain"/> on a neutral floor.</summary>
     public ArenaHall Hall { get; init; } = ArenaHall.Plain;
+    /// <summary>The home side's own name for its wall, whatever the broadcast or a cup has put on the floor.</summary>
+    public string HomeName { get; init; } = "";
+
+    /// <summary>A Final Four's semi-finals and final are at one venue, nobody's own building.</summary>
+    private static bool AtOneVenue(GameSession s, Team home, Team away) => s.World.FixturesOf(home.Id).Any(x => x.fixture.Date == s.Today && (x.fixture.AwayId == away.Id || x.fixture.HomeId == away.Id) && OneVenue(x.comp.Profile, x.fixture.Stage));
+    internal static bool OneVenue(World.CompetitionProfile p, string stage) => p.FinalFour && p.Playoffs.Skip(Math.Max(0, p.Playoffs.Length - 2)).Any(r => r.Name == stage);
 }

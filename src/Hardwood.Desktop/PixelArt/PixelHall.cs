@@ -16,10 +16,11 @@ public sealed class PixelHall
     public bool Gym => Size == HallSize.Gym;
     /// <summary>The scoreboard on a gym's wall, or the big screen of the best buildings: its middle is over half court. Nobody sits behind it.</summary>
     public bool HasScreen => Gym || Level >= 5;
-    public int ScreenHalf => Gym ? 30 : 45;
-    public const int ScreenX = PixelArena.X0 + PixelArena.CourtW / 2, ScreenTop = 24;
+    public int ScreenHalf => Gym ? Level >= 5 ? 46 : 30 : 45;
+    public const int ScreenX = PixelArena.X0 + PixelArena.CourtW / 2;
+    public int ScreenTop => Gym ? 12 : 24;
     public int ScreenDeep => Gym ? 21 : 38;
-    public bool Hides(int x, int row) => HasScreen && row is >= 1 and < PixelArena.NearRow && Math.Abs(x - ScreenX) < ScreenHalf + 7;
+    public bool Hides(int x, int row) => HasScreen && row >= (Gym ? 1 : 0) && row < PixelArena.NearRow && Math.Abs(x - ScreenX) < ScreenHalf + 7;
     /// <summary>The top of the far stand: the wall is above it.</summary>
     public int WallFoot => PixelArena.FarFirst - (FarRows - 1) * 20 - 16;
 
@@ -35,7 +36,7 @@ public sealed class PixelHall
         (Size, Level) = (hall.Size, hall.Level);
         (FarRows, NearRows, EndCols) = Size switch { HallSize.Gym => (2, 3, students ? 2 : 1), HallSize.Hall => (3, 4, 4), _ => (6, 5, 8) };
         _paint = h.Night != null ? Hex(h.Night.HomeColour) : h.Paint; _trim = h.Night != null ? Hex(h.Night.HomeTrim) : h.Trim;
-        Chair = Gym ? Bench : Level switch { 1 => Hex("#4B4A58"), 2 => Hex("#3C4058"), 3 => Hex("#343A63"), _ => Mix(_paint, Dark, 0.42) };
+        Chair = Gym ? Level >= 4 ? Mix(_paint, Bench, 0.3) : Bench : Level switch { 1 => Hex("#4B4A58"), 2 => Hex("#3C4058"), 3 => Hex("#343A63"), _ => Mix(_paint, Dark, 0.42) };
         (Riser, RiserB, Edge) = Gym ? (Plank, PlankB, PlankE) : (Hex("#1B1930"), Hex("#211F39"), Hex("#2C2A48"));
         // A gym's walls: pale blocks above, the club's colour below; the shade is the house lights'.
         _wall = Gym ? Hex("#8F8A80") : Hex("#17152A"); _wallD = Mix(_paint, Dark, Gym ? 0.3 : 0.62); _joint = Gym ? Hex("#7B766D") : Hex("#110F20");
@@ -67,7 +68,7 @@ public sealed class PixelHall
         }
         if (!Gym) return;
         // The nickname on the wall, either side of the scoreboard.
-        string s = PixelFont.Plain(_h.Right); if (s.Length == 0 || PixelFont.Width(s, true, 2) > 260) s = PixelFont.Plain(_h.Code); int k = PixelFont.Width(s, true, 2) <= 260 ? 2 : 1, wide = PixelFont.Width(s, true, k);
+        string s = PixelFont.Plain(_h.Night is { HomeName.Length: > 0 } own ? own.HomeName : _h.Right); if (s.Length == 0 || PixelFont.Width(s, true, 2) > 260) s = PixelFont.Plain(_h.Code); int k = PixelFont.Width(s, true, 2) <= 260 ? 2 : 1, wide = PixelFont.Width(s, true, k);
         foreach (int mid in new[] { 312, 688 }) { uint ink = PixelKit.Contrast(_paint, _wall) >= 1.9 ? _paint : PixelHead.Ink; PixelFont.Draw(c, s, mid - wide / 2, 5, ink, true, k); }
     }
 
@@ -89,7 +90,9 @@ public sealed class PixelHall
     /// <summary>The lights of a well-kept building: along the stairs and up the front of both ends.</summary>
     public void Lamps(PixelCanvas c)
     {
-        if (Level < 4 || Gym) return;
+        // Under a big screen nobody could see over, there is the way in to the seats.
+        if (HasScreen && !Gym) { int l = ScreenX - 34, y = PixelArena.FarFirst - 17; c.Rect(l, y, 68, 20, PixelHead.Ink); c.Rect(l + 2, y + 4, 64, 16, Hex("#08070F")); c.Rect(l, y, 68, 3, _paint); c.Rect(l + 2, y + 17, 64, 3, Hex("#26243C")); }
+        if (Level < 4) return;
         foreach (int a in PixelArena.FarAisles) for (int row = 0; row < FarRows; row++) foreach (int x in new[] { a + 2, a + 28 }) { int y = PixelArena.FarFirst - row * 20 - 6; c.Rect(x, y, 2, 2, Lamp); c.Rect(x - 1, y + 2, 4, 1, Mix(Lamp, Hex("#30304F"), 0.6)); }
         uint glow = Luma(_paint) > 0.16 ? Lit(_paint, 0.3) : Lit(_trim, 0.1);
         foreach (bool right in new[] { false, true })
@@ -117,24 +120,27 @@ public sealed class PixelHall
     /// <param name="shout">The word of a big play just made ("" most of the time).</param>
     public void Screen(PixelCanvas c, int home, int away, double left, string shout, double clock)
     {
-        if (!HasScreen) return; var n = _h.Night; int l = ScreenX - ScreenHalf, w = ScreenHalf * 2, t = ScreenTop, d = ScreenDeep; int secs = Math.Max(0, (int)Math.Ceiling(left)); string time = FormattableString.Invariant($"{secs / 60}:{secs % 60:00}");
+        if (!HasScreen) return; var n = _h.Night; int l = ScreenX - ScreenHalf, w = ScreenHalf * 2, t = ScreenTop, d = ScreenDeep; string time = Core.Engine.GameFlow.ClockText(left);
         string a = PixelFont.Plain(n?.HomeCode is { Length: > 0 } x ? x : "HOME"), b = PixelFont.Plain(n?.AwayCode is { Length: > 0 } y ? y : "AWAY");
         void Mid(string s, int at, int top, uint ink, bool big = false, int k = 1) => PixelFont.Draw(c, s, at - PixelFont.Width(s, big, k) / 2, top, ink, big, k);
         if (Gym)
         {
             c.Rect(l - 1, t - 1, w + 2, d + 2, PixelHead.Ink); c.Rect(l, t, w, d, _wallD); c.Rect(l + 1, t + 1, w - 2, d - 2, Glass);
-            Mid(a, l + 11, t + 3, PixelHead.White); Mid(b, l + w - 11, t + 3, PixelHead.White); Mid(time, ScreenX, t + 3, Hex("#5BE08A"));
-            Mid(home.ToString(System.Globalization.CultureInfo.InvariantCulture), l + 12, t + 11, Amber, true); Mid(away.ToString(System.Globalization.CultureInfo.InvariantCulture), l + w - 12, t + 11, Amber, true); return;
+            Mid(time, ScreenX, t + 3, Hex("#5BE08A"));
+            // The best of them has the club's emblem at each end.
+            if (Level >= 5 && n is { HomeArt.Length: > 0 }) { var (i1, i2) = PixelIcon.Inks(Glass, _trim); foreach (int at in new[] { l + 2, l + w - 17 }) PixelIcon.Draw(c, n.HomeArt, at, t + 3, 15, i1, i2); (l, w) = (l + 18, w - 36); }
+            Mid(home.ToString(System.Globalization.CultureInfo.InvariantCulture), l + 12, t + 11, Amber, true); Mid(away.ToString(System.Globalization.CultureInfo.InvariantCulture), l + w - 12, t + 11, Amber, true); Mid(a, l + 11, t + 3, PixelHead.White); Mid(b, l + w - 11, t + 3, PixelHead.White); return;
         }
         foreach (int hang in new[] { l + 8, l + w - 9 }) c.Rect(hang, 0, 1, t, Rim);
         c.Rect(l - 2, t - 2, w + 4, d + 4, PixelHead.Ink); c.Rect(l - 1, t - 1, w + 2, d + 2, Rim); c.Rect(l, t, w, d, Glass);
         int page = (int)Math.Floor(clock / 7) % 3; uint ink = PixelKit.InkOn(_paint);
-        if (shout.Length > 0) { bool on = (int)(clock * 3) % 2 == 0; c.Rect(l, t, w, d, on ? _paint : Glass); int k = PixelFont.Width(shout, true, 2) <= w - 6 ? 2 : 1; Mid(shout, ScreenX, t + d / 2 - PixelFont.Height(true, k) / 2, on ? ink : PixelHead.White, true, k); }
+        if (shout.Length > 0) { bool on = (int)(clock * 3) % 2 == 0; c.Rect(l, t, w, d, on ? _paint : Glass); int big = PixelFont.Width(shout, true, 2) <= w - 6 ? 2 : 1; Mid(shout, ScreenX, t + d / 2 - PixelFont.Height(true, big) / 2, on ? ink : PixelHead.White, true, big); }
         else if (page == 1 && n is { HomeArt.Length: > 0 }) { c.Rect(l, t, w, d, _paint); var (i1, i2) = PixelIcon.Inks(_paint, _trim); PixelIcon.Draw(c, n.HomeArt, ScreenX - 15, t + 4, 30, i1, i2); }
         else
         {
+            int k = Math.Max(home, away) > 99 ? 1 : 2;
             Mid(a, l + 22, t + 4, PixelHead.White, true); Mid(b, l + w - 22, t + 4, PixelHead.White, true);
-            Mid(home.ToString(System.Globalization.CultureInfo.InvariantCulture), l + 22, t + 13, Amber, true, home > 99 ? 1 : 2); Mid(away.ToString(System.Globalization.CultureInfo.InvariantCulture), l + w - 22, t + 13, Amber, true, away > 99 ? 1 : 2); Mid(time, ScreenX, t + 30, Hex("#5BE08A"));
+            Mid(home.ToString(System.Globalization.CultureInfo.InvariantCulture), l + 22, t + 13, Amber, true, k); Mid(away.ToString(System.Globalization.CultureInfo.InvariantCulture), l + w - 22, t + 13, Amber, true, k); Mid(time, ScreenX, t + 30, Hex("#5BE08A"));
         }
         for (int j = 1; j < d; j += 2) for (int i = 0; i < w; i++) c.Dim(l + i, t + j, 0.9);
     }

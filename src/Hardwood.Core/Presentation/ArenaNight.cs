@@ -157,7 +157,7 @@ public sealed partial record ArenaNight
             AwaySigns = AwaySignsFor(away, home, college, nation, neutral, run2, why),
             Board = board,
             Mascot = nation ? null : Mascots.Of(home), AwayMascot = neutral && college ? Mascots.Of(away) : null,
-            Press = Math.Clamp(3 + home.ArenaCapacity / 2500 + (big ? 1 : 0), 3, 10), HomeCoach = $"{home.Id}|{home.CoachName}", AwayCoach = $"{away.Id}|{away.CoachName}", HomeCoachLook = Mine(s, home), AwayCoachLook = Mine(s, away), Hall = neutral || nation ? ArenaHall.Plain : ArenaHall.Of(s, home),
+            Press = Math.Clamp(3 + home.ArenaCapacity / 2500 + (big ? 1 : 0), 3, 10), HomeCoach = $"{home.Id}|{home.CoachName}", AwayCoach = $"{away.Id}|{away.CoachName}", HomeCoachLook = Mine(s, home), AwayCoachLook = Mine(s, away), HomeName = nation || home.Name.Length == 0 ? home.City : home.Name, Hall = neutral || nation || !college && AtOneVenue(s, home, away) ? ArenaHall.Plain : ArenaHall.Of(s, home),
         };
     }
 

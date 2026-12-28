@@ -41,7 +41,7 @@ public sealed record PixelFloor(FloorPattern Pattern, bool Dark, string Arena, s
         {
             // Over and under the mark, whatever its size.
             int off = Math.Max(46, (h.Mark?.H ?? 0) / 2 + 7);
-            Name(c, Arena, mid, half - off - 7, 216, h); Name(c, Court, mid, half + off, 216, h);
+            Name(c, Arena, mid, half - off - 7, 204, h); Name(c, Court, mid, half + off, 204, h);
         }
         else
         {
@@ -50,8 +50,10 @@ public sealed record PixelFloor(FloorPattern Pattern, bool Dark, string Arena, s
         }
         if (Wings is { } logo)
         {
-            c.Blit(logo, R(PixelArena.Sx(WingRight)) - logo.W / 2, R(PixelArena.Sy(FarLine)) - logo.H / 2);
-            if (!word) c.Blit(logo, R(PixelArena.Sx(WingLeft)) - logo.W / 2, R(PixelArena.Sy(NearLine)) + 3 - logo.H / 2);
+            // (A campus floor's names run along the middle, so its logos stand further out.)
+            double right = Campus ? 69 : WingRight, left = 94 - (Campus ? 69 : WingRight);
+            c.Blit(logo, R(PixelArena.Sx(right)) - logo.W / 2, R(PixelArena.Sy(FarLine)) - logo.H / 2);
+            if (!word) c.Blit(logo, R(PixelArena.Sx(left)) - logo.W / 2, R(PixelArena.Sy(NearLine)) + 3 - logo.H / 2);
         }
         if (Net.Length == 0) return;
         // Just outside the shot clock over the far right basket, on the wood.

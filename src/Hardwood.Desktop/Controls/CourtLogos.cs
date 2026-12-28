@@ -45,16 +45,16 @@ public static class CourtLogos
         return (null, "", "");
     }
 
-    /// <summary>Visual run V9: the file itself, by the same names, for the pixel floor to make small; or null.</summary>
-    public static string? FileOf(string alternatives)
+    /// <summary>Visual run V9: the files themselves, by the same names, best first, for the pixel floor to make small.</summary>
+    public static IEnumerable<string> FilesOf(string alternatives)
     {
-        try
+        foreach (var name in alternatives.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            foreach (var name in alternatives.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if ((LogoPackService.Pack.FindName(name) ?? GraphicsPackService.Rw.FindName(name)) is { } file) return file;
+            string? file = null;
+            try { file = LogoPackService.Pack.FindName(name) ?? GraphicsPackService.Rw.FindName(name); }
+            catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("CourtLogos.FilesOf", e); }
+            if (file != null) yield return file;
         }
-        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("CourtLogos.FileOf", e); }
-        return null;
     }
 
     /// <summary>The largest rectangle of the image's shape that fits inside <paramref name="box"/>, centred in it.</summary>
