@@ -79,6 +79,8 @@ public sealed partial class GameSession
                 // Run 484 (K78): a pro season tells at most two homecomings, each a real night (10+ points); Milwaukee United
                 // had seven, one for a two-point night. A player passed over keeps his for a later visit.
                 if (!InCollege && (line.Points < HomecomingMinPoints || HomecomingsThisSeason(c) >= HomecomingsPerSeason)) continue;
+                // H938 (run 570): in college too he has to have played his part (three letters were for men with 0, 1 and 2 points).
+                if (InCollege && (line.Points < CollegeHomecomingMinPoints || line.Minutes < CollegeHomecomingMinMinutes)) continue;
                 var r = RootsOf(p);
                 if (!IsHome(r, venue) || IsHome(r, own)) continue;
                 TellTie(c, p, "homecoming", $"Homecoming: {p.Name}",
@@ -90,6 +92,8 @@ public sealed partial class GameSession
 
     /// <summary>Run 484 (K78): a pro coach's homecomings a season, and the points a night needs to be one.</summary>
     internal const int HomecomingsPerSeason = 2, HomecomingMinPoints = 10;
+    /// <summary>H938 (run 570): a college player's night home needs real minutes and a few points; passed over, he keeps it for a later visit.</summary>
+    internal const int CollegeHomecomingMinPoints = 5, CollegeHomecomingMinMinutes = 15;
 
     private int HomecomingsThisSeason(CollegeWorld c) => c.Stories.Told.Count(t => t.Key == "homecoming" && t.TeamId == HumanTeam.Id && t.Date >= new DateOnly(League.Season, 8, 1));
 

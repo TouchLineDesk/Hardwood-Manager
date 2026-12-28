@@ -63,7 +63,7 @@ public sealed partial class GameSession
     {
         int us = HumanTeam.Id;
         if (!Employed || x.HighId != us && x.LowId != us || World.FixtureTeam(x.HighId == us ? x.LowId : x.HighId) is not { } opp) return;
-        bool won = x.WinnerId == us;
+        bool won = x.WinnerId == us, neutral = FinalFourHost.IsRound(comp.Profile, x.Round);   // H934
         var games = comp.Season.Fixtures.Where(f => f.SeriesId == x.Id && f.Played).OrderBy(f => f.Date).ThenBy(f => f.Index).ToList();
         var lines = games.Select((f, i) =>
         {
@@ -71,7 +71,7 @@ public sealed partial class GameSession
             int ours = (home ? f.HomePts : f.AwayPts)!.Value, theirs = (home ? f.AwayPts : f.HomePts)!.Value;
             var box = AbroadResults.GetValueOrDefault(Key(comp, f));
             var best = box == null ? null : (box.Home.Team == HumanTeam ? box.Home : box.Away).Lines.OrderByDescending(l => l.Points).FirstOrDefault();
-            return $"{(x.BestOf > 1 ? $"Game {i + 1}: " : "")}{(ours > theirs ? "W" : "L")} {ours}-{theirs} {(home ? "vs" : "at")} {opp.Abbreviation}" + (best == null ? "" : $" · {best.Player.Name} {best.Points}");
+            return $"{(x.BestOf > 1 ? $"Game {i + 1}: " : "")}{(ours > theirs ? "W" : "L")} {ours}-{theirs} {(home || neutral ? "vs" : "at")} {opp.Abbreviation}" + (best == null ? "" : $" · {best.Player.Name} {best.Points}");
         });
         bool promotion = UsaPyramid.IsPromotion(x.Round), third = Season.Postseason.IsThirdPlace(x.Round);
         bool final = !promotion && !third && x.Round == comp.Profile.Playoffs.LastOrDefault()?.Name || comp.Profile.DivisionPlayoffs && x.Round is "Finals" or "Final";

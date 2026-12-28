@@ -95,17 +95,30 @@ public sealed partial class GameSession
     {
         var fixedTeams = League.Teams.Append(HumanTeam);
         var renamable = World.Clubs.Concat(World.College?.Programs ?? new List<Team>()).Where(t => t != HumanTeam);
-        int n = Board.UniqueBenchNames(fixedTeams, renamable, seed ^ 0xBE4C4);
+        int n = Board.UniqueBenchNames(fixedTeams, renamable, seed ^ 0xBE4C4, t => Board.OwnerCountry(World, t), PeopleNames().Contains);
         World.College?.EnsureBenches(seedPast: true);
         return n;
     }
 
-    /// <summary>H203 (run 200): a new computer coach's name, never one already on a bench.</summary>
-    internal string FreshCoachName(Rng rng)
+    /// <summary>H203 (run 200): a new computer coach's name for <paramref name="club"/> (H939: from its own country, mostly), never one
+    /// already on a bench.</summary>
+    internal string FreshCoachName(Rng rng, Team club)
     {
         var taken = AllBenchNames();
         // W4 (run 243): the name is drawn as before (so the stream runs as it did); a former player may take the bench instead.
-        return BenchName(Board.NewCoachName(rng, taken.Contains), taken.Contains);
+        string drawn = Board.NewCoachName(rng, taken.Contains), country = Board.OwnerCountry(World, club);
+        if (country != "USA") { var people = PeopleNames(); drawn = Board.LocalCoachName(drawn, country, club.Id, n => taken.Contains(n) || people.Contains(n)); }
+        return BenchName(drawn, taken.Contains);
+    }
+
+    /// <summary>H939 (run 570): every professional's and every club owner's name now, so a coach drawn from the players' own lists isn't
+    /// the namesake of a man in his squad.</summary>
+    private HashSet<string> PeopleNames()
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var t in League.Teams.Concat(World.Clubs)) { names.Add(t.Owner.Name); foreach (var p in t.Roster) names.Add(p.Name); }
+        foreach (var p in League.FreeAgents) names.Add(p.Name);
+        return names;
     }
 
     /// <summary>Every head coach's name on a bench now (college and pro), for H203's uniqueness.</summary>

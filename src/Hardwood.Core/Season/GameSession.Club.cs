@@ -18,6 +18,8 @@ public sealed record MyGame(DateOnly Date, Team Opponent, bool Home, string Comp
     public College.Rivalry? Rivalry { get; init; }
     /// <summary>College (C5 part 2): an event on a neutral court (no home edge).</summary>
     public bool Neutral { get; init; }
+    /// <summary>H934 (run 570): the arena and city of a EuroLeague Final Four game ("Etihad Arena, Abu Dhabi"); empty for any other game.</summary>
+    public string Venue { get; init; } = "";
     /// <summary>
     /// Run 136 (critic review #18): how a card names the opponent: "vs Gonzaga" at home, "at Gonzaga" away, and "vs Gonzaga
     /// (neutral)" at an invitational, a showcase or a tournament. Neutral games used to read "at" or "vs" by which side the
@@ -283,7 +285,8 @@ public sealed partial class GameSession
             AbroadResults.TryGetValue(Key(comp, f), out var r);
             list.Add(new MyGame(f.Date, opp, home, comp.Profile.Name, f.Stage,
                 f.Played ? (home ? f.HomePts : f.AwayPts) : null, f.Played ? (home ? f.AwayPts : f.HomePts) : null, r)
-                { Group = ScheduleFilter.ProGroup(comp.Profile.Name, f.Stage, HumanLeagueName), NotCoached = f.Played && r == null && (f.Date <= Job.HiredOn || !Job.Employed) });
+                { Group = ScheduleFilter.ProGroup(comp.Profile.Name, f.Stage, HumanLeagueName), NotCoached = f.Played && r == null && (f.Date <= Job.HiredOn || !Job.Employed),
+                  Neutral = FinalFourHost.IsRound(comp.Profile, f.Stage), Venue = FinalFourHost.Of(comp, f)?.ToString() ?? "" });   // H934
         }
         // Run 499: a US pyramid club's National Cup ties, in date order with its league games.
         if (MyClubInPyramid) { list.AddRange(MyNationalCupGames()); return list.OrderBy(g => g.Date).ToList(); }
@@ -528,9 +531,9 @@ public sealed partial class GameSession
         if (live)
         {
             _liveWorld = g;
-            return _sim.StartLive(home, away, g.comp.Profile.Rules, _rng.NextULong(), Today);
+            return _sim.StartLive(home, away, FinalFourHost.RulesFor(g.comp, g.fixture), _rng.NextULong(), Today);
         }
-        var r = _sim.Simulate(home, away, g.comp.Profile.Rules, _rng.NextULong(), keepLog: true, date: Today);
+        var r = _sim.Simulate(home, away, FinalFourHost.RulesFor(g.comp, g.fixture), _rng.NextULong(), keepLog: true, date: Today);
         RecordAbroad(g.comp, g.fixture, r);
         played.Add(r);
         return null;

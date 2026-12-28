@@ -1,7 +1,7 @@
 {
 "checked": "2026-11-12",
 "source": "Basketball-Reference.com active career leaders (regular season), fetched Nov 12, 2026 (site updated Nov 12, 5:01 AM): games, points, total rebounds, assists, steals and blocks, the top 100 active players in each. The scoring ladder is the retired players with 25,000+ points in the top 40 of Basketball-Reference's career points list (pts_career.html, fetched Nov 12, 2026), NBA-only careers: players with ABA points in that list (Erving, Moses Malone, Issel, Gervin, Barry, Gilmore) are left out.",
-"notes": "Totals run through 2025-26: the source's totals include 2026-27 so far, so this season's games (games x per-game, from nba_players.json) are taken off; a total can be a few out from rounding. A player who isn't in a list's top 100 has no number for that stat here (the list's cut-off is in \"cutoff\"), and the game counts his career from his first game in the game. Seasons, titles and All-Star selections are not in the source.",
+"notes": "Totals run through 2025-26: the source's totals include 2026-27 so far, so this season's games (games x per-game, from nba_players.json) are taken off; a total can be a few out from rounding. A player who isn't in a list's top 100 has no number for that stat here (the list's cut-off is in \"cutoff\"), and the game counts his career from his first game in the game. \"s\" is the seasons he has played through 2025-26: the Exp column of Basketball-Reference's 2026-27 team pages, read Dec 28, 2026 (run 570). Titles and All-Star selections are not in the source.",
 "cutoff": {
 "g": 551,
 "pts": 6938,
@@ -12,6 +12,7 @@
 },
 "players": {
 "LeBron James": {
+"s": 23,
 "g": 1622,
 "pts": 43440,
 "reb": 12095,
@@ -20,6 +21,7 @@
 "blk": 1185
 },
 "DeMar DeRozan": {
+"s": 17,
 "g": 1265,
 "pts": 26719,
 "reb": 5435,
@@ -28,6 +30,7 @@
 "blk": 417
 },
 "James Harden": {
+"s": 17,
 "g": 1222,
 "pts": 29371,
 "reb": 6811,
@@ -36,6 +39,7 @@
 "blk": 683
 },
 "Mike Conley": {
+"s": 19,
 "g": 1226,
 "pts": 16715,
 "reb": 3547,
@@ -43,6 +47,7 @@
 "stl": 1638
 },
 "Kevin Durant": {
+"s": 18,
 "g": 1202,
 "pts": 32617,
 "reb": 8258,
@@ -51,6 +56,7 @@
 "blk": 1344
 },
 "Al Horford": {
+"s": 19,
 "g": 1184,
 "pts": 15079,
 "reb": 9163,
@@ -59,6 +65,7 @@
 "blk": 1351
 },
 "Brook Lopez": {
+"s": 18,
 "g": 1180,
 "pts": 18151,
 "reb": 7010,
@@ -67,6 +74,7 @@
 "blk": 2147
 },
 "DeAndre Jordan": {
+"s": 18,
 "g": 1124,
 "pts": 9536,
 "reb": 10864,
@@ -74,6 +82,7 @@
 "blk": 1579
 },
 "Jrue Holiday": {
+"s": 17,
 "g": 1091,
 "pts": 17306,
 "reb": 4588,
@@ -82,6 +91,7 @@
 "blk": 541
 },
 "Harrison Barnes": {
+"s": 14,
 "g": 1071,
 "pts": 14575,
 "reb": 4956,
@@ -89,6 +99,7 @@
 "stl": 722
 },
 "Stephen Curry": {
+"s": 17,
 "g": 1070,
 "pts": 26531,
 "reb": 4973,
@@ -97,6 +108,7 @@
 "blk": 282
 },
 "Nikola Vučević": {
+"s": 15,
 "g": 1037,
 "pts": 17687,
 "reb": 10712,
@@ -105,6 +117,7 @@
 "blk": 885
 },
 "Tobias Harris": {
+"s": 15,
 "g": 1033,
 "pts": 16440,
 "reb": 6292,
@@ -113,6 +126,7 @@
 "blk": 565
 },
 "Andre Drummond": {
+"s": 14,
 "g": 968,
 "pts": 11696,
 "reb": 11517,
@@ -120,6 +134,7 @@
 "blk": 1198
 },
 "Kentavious Caldwell-Pope": {
+"s": 13,
 "g": 963,
 "pts": 10599,
 "reb": 2832,
@@ -128,6 +143,7 @@
 "blk": 273
 },
 "Draymond Green": {
+"s": 14,
 "g": 950,
 "pts": 8242,
 "reb": 6467,
@@ -136,6 +152,7 @@
 "blk": 931
 },
 "Paul George": {
+"s": 16,
 "g": 945,
 "pts": 19338,
 "reb": 5880,
@@ -144,6 +161,7 @@
 "blk": 417
 },
 "Klay Thompson": {
+"s": 13,
 "g": 934,
 "pts": 17346,
 "reb": 3183,
@@ -152,6 +170,7 @@
 "blk": 465
 },
 "Dennis Schröder": {
+"s": 13,
 "g": 912,
 "pts": 12494,
 "reb": 2624,
@@ -159,6 +178,7 @@
 "stl": 749
 },
 "Rudy Gobert": {
+"s": 13,
 "g": 905,
 "pts": 11287,
 "reb": 10572,
@@ -166,6 +186,7 @@
 "blk": 1842
 },
 "Damian Lillard": {
+"s": 13,
 "g": 901,
 "pts": 22616,
 "reb": 3848,
@@ -174,6 +195,7 @@
 "blk": 267
 },
 "Jimmy Butler": {
+"s": 15,
 "g": 907,
 "pts": 16658,
 "reb": 4858,
@@ -182,6 +204,7 @@
 "blk": 387
 },
 "Giannis Antetokounmpo": {
+"s": 13,
 "g": 895,
 "pts": 21531,
 "reb": 8882,
@@ -190,6 +213,7 @@
 "blk": 1088
 },
 "Tim Hardaway Jr.": {
+"s": 13,
 "g": 893,
 "pts": 12230,
 "reb": 2544,
@@ -197,6 +221,7 @@
 "stl": 537
 },
 "CJ McCollum": {
+"s": 13,
 "g": 863,
 "pts": 16838,
 "reb": 3118,
@@ -205,6 +230,7 @@
 "blk": 361
 },
 "Andrew Wiggins": {
+"s": 12,
 "g": 834,
 "pts": 15214,
 "reb": 3754,
@@ -213,6 +239,7 @@
 "blk": 587
 },
 "Khris Middleton": {
+"s": 14,
 "g": 839,
 "pts": 13541,
 "reb": 3931,
@@ -220,6 +247,7 @@
 "stl": 944
 },
 "Jordan Clarkson": {
+"s": 12,
 "g": 825,
 "pts": 12651,
 "reb": 2650,
@@ -227,6 +255,7 @@
 "stl": 644
 },
 "Nikola Jokić": {
+"s": 11,
 "g": 811,
 "pts": 18036,
 "reb": 8988,
@@ -235,6 +264,7 @@
 "blk": 590
 },
 "Anthony Davis": {
+"s": 14,
 "g": 808,
 "pts": 19406,
 "reb": 8650,
@@ -243,6 +273,7 @@
 "blk": 1850
 },
 "Bradley Beal": {
+"s": 14,
 "g": 807,
 "pts": 17306,
 "reb": 3251,
@@ -251,6 +282,7 @@
 "blk": 339
 },
 "Julius Randle": {
+"s": 12,
 "g": 790,
 "pts": 15201,
 "reb": 7027,
@@ -259,6 +291,7 @@
 "blk": 302
 },
 "Kawhi Leonard": {
+"s": 14,
 "g": 798,
 "pts": 16546,
 "reb": 5075,
@@ -267,12 +300,14 @@
 "blk": 498
 },
 "Steven Adams": {
+"s": 12,
 "g": 796,
 "reb": 6391,
 "stl": 668,
 "blk": 723
 },
 "Kyrie Irving": {
+"s": 14,
 "g": 779,
 "pts": 18433,
 "reb": 3173,
@@ -281,6 +316,7 @@
 "blk": 337
 },
 "Jerami Grant": {
+"s": 12,
 "g": 777,
 "pts": 10502,
 "reb": 3026,
@@ -288,6 +324,7 @@
 "blk": 784
 },
 "Buddy Hield": {
+"s": 10,
 "g": 765,
 "pts": 11122,
 "reb": 3052,
@@ -295,6 +332,7 @@
 "stl": 653
 },
 "Aaron Gordon": {
+"s": 12,
 "g": 757,
 "pts": 10348,
 "reb": 4686,
@@ -303,6 +341,7 @@
 "blk": 457
 },
 "Kyle Anderson": {
+"s": 12,
 "g": 758,
 "reb": 3220,
 "ast": 2108,
@@ -310,16 +349,19 @@
 "blk": 468
 },
 "T.J. McConnell": {
+"s": 11,
 "g": 763,
 "ast": 3836,
 "stl": 906
 },
 "Tyus Jones": {
+"s": 11,
 "g": 750,
 "ast": 3185,
 "stl": 704
 },
 "Devin Booker": {
+"s": 11,
 "g": 737,
 "pts": 18120,
 "reb": 2966,
@@ -327,6 +369,7 @@
 "stl": 628
 },
 "Clint Capela": {
+"s": 12,
 "g": 739,
 "pts": 8236,
 "reb": 7330,
@@ -334,11 +377,13 @@
 "blk": 1014
 },
 "Bobby Portis": {
+"s": 11,
 "g": 721,
 "pts": 8733,
 "reb": 5113
 },
 "Karl-Anthony Towns": {
+"s": 11,
 "g": 721,
 "pts": 16405,
 "reb": 8036,
@@ -347,6 +392,7 @@
 "blk": 812
 },
 "Myles Turner": {
+"s": 11,
 "g": 713,
 "pts": 9877,
 "reb": 4728,
@@ -354,6 +400,7 @@
 "blk": 1527
 },
 "Kelly Oubre Jr.": {
+"s": 11,
 "g": 706,
 "pts": 9415,
 "reb": 3290,
@@ -361,12 +408,14 @@
 "blk": 351
 },
 "Marcus Smart": {
+"s": 12,
 "g": 698,
 "pts": 7320,
 "ast": 3081,
 "stl": 1081
 },
 "Zach LaVine": {
+"s": 12,
 "g": 693,
 "pts": 14338,
 "reb": 2773,
@@ -374,6 +423,7 @@
 "stl": 599
 },
 "Pascal Siakam": {
+"s": 10,
 "g": 692,
 "pts": 12838,
 "reb": 4602,
@@ -382,6 +432,7 @@
 "blk": 399
 },
 "Royce O'Neale": {
+"s": 9,
 "g": 678,
 "reb": 3246,
 "ast": 1644,
@@ -389,6 +440,7 @@
 "blk": 295
 },
 "Jaylen Brown": {
+"s": 10,
 "g": 674,
 "pts": 13474,
 "reb": 3700,
@@ -396,11 +448,13 @@
 "stl": 684
 },
 "Norman Powell": {
+"s": 11,
 "g": 675,
 "pts": 9418,
 "stl": 571
 },
 "Domantas Sabonis": {
+"s": 10,
 "g": 665,
 "pts": 10702,
 "reb": 7096,
@@ -409,10 +463,12 @@
 "blk": 301
 },
 "Trey Lyles": {
+"s": 10,
 "g": 650,
 "reb": 2826
 },
 "Bam Adebayo": {
+"s": 9,
 "g": 640,
 "pts": 10391,
 "reb": 5757,
@@ -421,11 +477,13 @@
 "blk": 538
 },
 "Jakob Poeltl": {
+"s": 10,
 "g": 642,
 "reb": 4485,
 "blk": 790
 },
 "Mikal Bridges": {
+"s": 8,
 "g": 639,
 "pts": 9387,
 "reb": 2520,
@@ -434,17 +492,20 @@
 "blk": 379
 },
 "Ivica Zubac": {
+"s": 10,
 "g": 633,
 "reb": 5263,
 "blk": 617
 },
 "Jarrett Allen": {
+"s": 9,
 "g": 625,
 "pts": 8159,
 "reb": 5729,
 "blk": 751
 },
 "Jusuf Nurkić": {
+"s": 12,
 "g": 631,
 "pts": 7438,
 "reb": 5644,
@@ -453,17 +514,20 @@
 "blk": 669
 },
 "Dorian Finney-Smith": {
+"s": 10,
 "g": 628,
 "reb": 2765,
 "stl": 501,
 "blk": 271
 },
 "Kevon Looney": {
+"s": 11,
 "g": 621,
 "reb": 3511,
 "blk": 332
 },
 "Kyle Kuzma": {
+"s": 9,
 "g": 611,
 "pts": 10115,
 "reb": 3726,
@@ -471,12 +535,14 @@
 "blk": 309
 },
 "Jamal Murray": {
+"s": 9,
 "g": 612,
 "pts": 11558,
 "ast": 3052,
 "stl": 608
 },
 "Donovan Mitchell": {
+"s": 9,
 "g": 610,
 "pts": 15295,
 "reb": 2646,
@@ -484,12 +550,14 @@
 "stl": 846
 },
 "De'Aaron Fox": {
+"s": 9,
 "g": 604,
 "pts": 12752,
 "ast": 3716,
 "stl": 848
 },
 "Jayson Tatum": {
+"s": 9,
 "g": 602,
 "pts": 14156,
 "reb": 4460,
@@ -498,33 +566,39 @@
 "blk": 389
 },
 "Taurean Prince": {
+"s": 10,
 "g": 608,
 "stl": 491
 },
 "Josh Hart": {
+"s": 9,
 "g": 597,
 "reb": 4197,
 "ast": 2008,
 "stl": 630
 },
 "Malik Monk": {
+"s": 9,
 "g": 585,
 "pts": 7216,
 "ast": 1842
 },
 "Larry Nance Jr.": {
+"s": 11,
 "g": 582,
 "reb": 3434,
 "stl": 642,
 "blk": 274
 },
 "Caris LeVert": {
+"s": 10,
 "g": 584,
 "pts": 7717,
 "ast": 2264,
 "stl": 599
 },
 "Derrick White": {
+"s": 9,
 "g": 572,
 "pts": 7685,
 "ast": 2486,
@@ -532,6 +606,7 @@
 "blk": 547
 },
 "Brandon Ingram": {
+"s": 10,
 "g": 572,
 "pts": 11311,
 "reb": 2996,
@@ -539,11 +614,13 @@
 "blk": 335
 },
 "Jalen Brunson": {
+"s": 8,
 "g": 562,
 "pts": 10775,
 "ast": 2957
 },
 "OG Anunoby": {
+"s": 9,
 "g": 560,
 "pts": 7465,
 "reb": 2501,
@@ -551,41 +628,49 @@
 "blk": 338
 },
 "Kevin Huerter": {
+"s": 8,
 "g": 551,
 "ast": 1592,
 "stl": 507
 },
 "Fred VanVleet": {
+"s": 9,
 "g": 551,
 "pts": 8222,
 "ast": 3127,
 "stl": 760
 },
 "Dillon Brooks": {
+"s": 9,
 "g": 548,
 "pts": 8101,
 "stl": 506
 },
 "Georges Niang": {
+"s": 9,
 "g": 545
 },
 "Derrick Jones Jr.": {
+"s": 10,
 "g": 547,
 "blk": 364
 },
 "John Collins": {
+"s": 9,
 "g": 541,
 "pts": 8488,
 "reb": 4172,
 "blk": 529
 },
 "Luka Dončić": {
+"s": 8,
 "pts": 15053,
 "reb": 4381,
 "ast": 4235,
 "stl": 663
 },
 "Shai Gilgeous-Alexander": {
+"s": 8,
 "pts": 13443,
 "reb": 2508,
 "ast": 2812,
@@ -593,242 +678,305 @@
 "blk": 422
 },
 "Joel Embiid": {
+"s": 10,
 "pts": 13544,
 "reb": 5280,
 "ast": 1808,
 "blk": 784
 },
 "Trae Young": {
+"s": 8,
 "pts": 12504,
 "ast": 4872,
 "stl": 519
 },
 "Anthony Edwards": {
+"s": 6,
 "pts": 10854,
 "ast": 1826,
 "stl": 587,
 "blk": 282
 },
 "Kristaps Porziņģis": {
+"s": 10,
 "pts": 10372,
 "reb": 4055,
 "blk": 947
 },
 "Lauri Markkanen": {
+"s": 9,
 "pts": 9323,
 "reb": 3490
 },
 "Collin Sexton": {
+"s": 8,
 "pts": 8718,
 "ast": 1731
 },
 "RJ Barrett": {
+"s": 7,
 "pts": 8403
 },
 "Jaren Jackson Jr.": {
+"s": 8,
 "pts": 8449,
 "blk": 846
 },
 "Tyrese Maxey": {
+"s": 6,
 "pts": 8182,
 "ast": 1864
 },
 "Darius Garland": {
+"s": 7,
 "pts": 8049,
 "ast": 2859,
 "stl": 490
 },
 "Dejounte Murray": {
+"s": 9,
 "pts": 8042,
 "reb": 3002,
 "ast": 2811,
 "stl": 765
 },
 "Miles Bridges": {
+"s": 7,
 "pts": 7956,
 "reb": 3077,
 "blk": 328
 },
 "Tyler Herro": {
+"s": 7,
 "pts": 7691,
 "ast": 1603
 },
 "Jordan Poole": {
+"s": 7,
 "pts": 7480,
 "ast": 1672
 },
 "Deandre Ayton": {
+"s": 8,
 "pts": 7441,
 "reb": 4744,
 "blk": 450
 },
 "Desmond Bane": {
+"s": 6,
 "pts": 7252,
 "ast": 1519
 },
 "Bogdan Bogdanović": {
+"s": 9,
 "pts": 7344,
 "ast": 1667,
 "stl": 515
 },
 "Ja Morant": {
+"s": 7,
 "pts": 7331,
 "ast": 2428
 },
 "Coby White": {
+"s": 7,
 "pts": 7273,
 "ast": 1818
 },
 "Michael Porter Jr.": {
+"s": 7,
 "pts": 6878,
 "reb": 2582
 },
 "Keldon Johnson": {
+"s": 7,
 "pts": 6852
 },
 "Wendell Carter Jr.": {
+"s": 8,
 "reb": 3757,
 "blk": 330
 },
 "Mitchell Robinson": {
+"s": 8,
 "reb": 3166,
 "blk": 690
 },
 "Alperen Şengün": {
+"s": 5,
 "reb": 3099,
 "ast": 1614,
 "blk": 323
 },
 "Evan Mobley": {
+"s": 5,
 "reb": 3000,
 "blk": 533
 },
 "Isaiah Hartenstein": {
+"s": 8,
 "reb": 2877,
 "blk": 387
 },
 "Nic Claxton": {
+"s": 7,
 "reb": 2881,
 "blk": 612
 },
 "Jalen Duren": {
+"s": 4,
 "reb": 2848
 },
 "Ben Simmons": {
+"s": 7,
 "reb": 2840,
 "ast": 2754,
 "stl": 568
 },
 "P.J. Washington": {
+"s": 7,
 "reb": 2676,
 "blk": 442
 },
 "Deni Avdija": {
+"s": 6,
 "reb": 2693
 },
 "Scottie Barnes": {
+"s": 5,
 "reb": 2664,
 "ast": 1842,
 "blk": 383
 },
 "Onyeka Okongwu": {
+"s": 6,
 "reb": 2620,
 "blk": 406
 },
 "Josh Giddey": {
+"s": 5,
 "reb": 2550,
 "ast": 2204
 },
 "Daniel Gafford": {
+"s": 7,
 "reb": 2504,
 "blk": 653
 },
 "Naz Reid": {
+"s": 7,
 "reb": 2459,
 "blk": 444
 },
 "Tyrese Haliburton": {
+"s": 5,
 "ast": 2947,
 "stl": 490
 },
 "LaMelo Ball": {
+"s": 6,
 "ast": 2224
 },
 "Cade Cunningham": {
+"s": 5,
 "ast": 2164
 },
 "Kris Dunn": {
+"s": 10,
 "ast": 1912,
 "stl": 728
 },
 "Tre Jones": {
+"s": 6,
 "ast": 1743
 },
 "Immanuel Quickley": {
+"s": 6,
 "ast": 1622
 },
 "Davion Mitchell": {
+"s": 5,
 "ast": 1447
 },
 "Alex Caruso": {
+"s": 9,
 "stl": 632
 },
 "Matisse Thybulle": {
+"s": 7,
 "stl": 606,
 "blk": 296
 },
 "Donte DiVincenzo": {
+"s": 8,
 "stl": 599
 },
 "De'Anthony Melton": {
+"s": 8,
 "stl": 579
 },
 "Dyson Daniels": {
+"s": 4,
 "stl": 506
 },
 "Gary Trent Jr.": {
+"s": 8,
 "stl": 514
 },
 "Victor Wembanyama": {
+"s": 3,
 "blk": 632
 },
 "Walker Kessler": {
+"s": 4,
 "blk": 475
 },
 "Robert Williams": {
+"s": 8,
 "blk": 476
 },
 "Mo Bamba": {
+"s": 8,
 "blk": 465
 },
 "Isaiah Stewart": {
+"s": 6,
 "blk": 430
 },
 "Goga Bitadze": {
+"s": 7,
 "blk": 398
 },
 "Chet Holmgren": {
+"s": 3,
 "blk": 392
 },
 "Jonathan Isaac": {
+"s": 7,
 "blk": 391
 },
 "Jaden McDaniels": {
+"s": 6,
 "blk": 379
 },
 "Luke Kornet": {
+"s": 9,
 "blk": 362
 },
 "Jaxson Hayes": {
+"s": 7,
 "blk": 299
 },
 "Precious Achiuwa": {
+"s": 6,
 "blk": 259
 },
 "Peyton Watson": {
+"s": 4,
 "blk": 257
 },
 "Isaiah Jackson": {
+"s": 5,
 "blk": 263
 }
 },

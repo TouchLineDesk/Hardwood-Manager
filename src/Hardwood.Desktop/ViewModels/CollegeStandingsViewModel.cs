@@ -204,9 +204,15 @@ public sealed partial class CollegeStandingsViewModel : PageViewModel
         {
             string back = myRow.Gb == "—" ? (myRow.Pos == 1 ? "top of the table" : "level with the leaders") : $"{myRow.Gb} {(myRow.Gb == "1" ? "game" : "games")} back";
             bool inside = myRow.Pos <= TournamentPlaces;
-            Headline = everyone ? $"{Hardwood.Core.Presentation.GameCalls.Ordinal(myRow.Pos)}, {back}: all {TournamentPlaces} play the {conf.Short} tournament."
+            // H936 (run 570): once your part in the tournament is over the line says how it went, not that everybody "plays" it.
+            var last = cw.GamesOf(myRow.Team.Id).Where(g => g.Event == tourney).OrderBy(g => g.Date).LastOrDefault();
+            string? ended = champion == myRow.Team.Id ? $"won the {tourney}"
+                : last is { Played: true } && last.WinnerId != myRow.Team.Id ? champion != null && last.WinnerId == champion && last.Date == dates[^1] ? $"lost the {tourney} final" : $"out of the {tourney}"
+                : champion != null ? $"not in the {tourney}" : null;
+            Headline = ended != null ? $"{Hardwood.Core.Presentation.GameCalls.Ordinal(myRow.Pos)}, {back}; {ended}{(champion is { } ch && ch != myRow.Team.Id && cw.Program(ch) is { } cht ? $", won by {cht.City}" : "")}."
+                : everyone ? $"{Hardwood.Core.Presentation.GameCalls.Ordinal(myRow.Pos)}, {back}: all {TournamentPlaces} play the {conf.Short} tournament."
                 : $"{Hardwood.Core.Presentation.GameCalls.Ordinal(myRow.Pos)}, {back}: {(inside ? "inside" : "outside")} the top {TournamentPlaces} for the {conf.Short} tournament.";
-            HeadlineBrush = inside ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber;
+            HeadlineBrush = (ended != null ? champion == myRow.Team.Id : inside) ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber;
         }
     }
 

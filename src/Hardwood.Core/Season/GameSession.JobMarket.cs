@@ -56,7 +56,7 @@ public sealed partial class GameSession
         {
             // The career path (#651): a step up opens to you while you're in work. The successor is drawn now, as the
             // computer's hire always was (from the league's own stream at a league's season end, U2 part 2).
-            string successor = FreshCoachName(new Rng((names ?? _rng).NextULong()));
+            string successor = FreshCoachName(new Rng((names ?? _rng).NextULong()), t);
             if (OpenWhileEmployed(t, successor)) return;
             t.CoachName = successor;
             if (League.Teams.Contains(t) || HumanLeague?.Clubs.Contains(t) == true)
@@ -71,7 +71,7 @@ public sealed partial class GameSession
         }
         else
         {
-            t.CoachName = FreshCoachName(new Rng((names ?? _rng).NextULong()));   // U2 part 2 (run 479): a league's own stream
+            t.CoachName = FreshCoachName(new Rng((names ?? _rng).NextULong()), t);   // U2 part 2 (run 479): a league's own stream
             // Other clubs' coaching changes go to the world digest (run 42, review #12 Top fix 1; a college coach's already did).
             if (League.Teams.Contains(t) || HumanLeague?.Clubs.Contains(t) == true)
                 PostWorld($"{t.FullName} change coach", $"{t.FullName} have {how} {old} and hired {t.CoachName}.", college: IsCollegeProgram(t));
@@ -87,7 +87,7 @@ public sealed partial class GameSession
         // H124 (run 254, #933): clubs take their time over a coach just sacked by a pro club, unless his name is high.
         Job.ClubsWaitUntil = !IsCollegeProgram(HumanTeam) && Coach.Reputation < SackedProReputation ? SackedWaitEnds() : null;
         foreach (var v in LiveVacancies) v.WhileEmployed = false; // jobs you'd opened in work stay open to you
-        ReleaseClub(FreshCoachName(new Rng(_rng.NextULong())));
+        ReleaseClub(FreshCoachName(new Rng(_rng.NextULong()), HumanTeam));
         Post("Out of work", $"You are no longer coach of {HumanTeam.TheFullName}; {HumanTeam.CoachName} takes over. Clubs that change coach will post their openings on the Board page, where you can apply. Your reputation: {Coach.Reputation:0}/100."
             + (SackingNote() is { Length: > 0 } wait ? " " + wait : ""), "Board");
     }
@@ -168,7 +168,7 @@ public sealed partial class GameSession
         {
             v.Status = "filled";
             // An offer made while you're in work names its successor from the start (#651); out of work, as before.
-            t.CoachName = v.NextCoach is { Length: > 0 } n ? n : FreshCoachName(new Rng(_rng.NextULong()));
+            t.CoachName = v.NextCoach is { Length: > 0 } n ? n : FreshCoachName(new Rng(_rng.NextULong()), t);
             NoteNewCoach(t);
         }
         SaveNow();
@@ -279,7 +279,7 @@ public sealed partial class GameSession
                 else
                 {
                     v.Status = "rejected";
-                    t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
+                    t.CoachName = FreshCoachName(new Rng(_rng.NextULong()), t);
                     NoteNewCoach(t);
                     Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
                 }
@@ -288,7 +288,7 @@ public sealed partial class GameSession
             else if (v.Status == "open" && Today.DayNumber - v.Opened.DayNumber >= 21)
             {
                 v.Status = "filled";
-                t.CoachName = FreshCoachName(new Rng(_rng.NextULong()));
+                t.CoachName = FreshCoachName(new Rng(_rng.NextULong()), t);
                 NoteNewCoach(t);
                 // Openings you didn't go for are news, not mail (critic review: 146 of these in one spell out of work).
                 PostWorld($"{t.Abbreviation} hire a coach", $"{t.FullName} have filled their opening with {t.CoachName}.", college: IsCollegeProgram(t));

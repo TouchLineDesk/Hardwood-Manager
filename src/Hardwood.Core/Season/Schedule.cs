@@ -268,8 +268,10 @@ public static class ScheduleBuilder
             DayOfWeek.Monday => 0.9, DayOfWeek.Tuesday => 0.9, DayOfWeek.Wednesday => 1.4, DayOfWeek.Thursday => 0.5,
             DayOfWeek.Friday => 1.4, DayOfWeek.Saturday => 1.2, _ => 1.0,
         };
-        static bool AllStarBreak(DateOnly d) => d.Month == 2 && d.Day >= 13 && d.Day <= 17;
     }
+
+    /// <summary>The All-Star break: no league game is dated here, and (H930, run 570) none is moved here for a cup.</summary>
+    internal static bool AllStarBreak(DateOnly d) => d.Month == 2 && d.Day >= 13 && d.Day <= 17;
 
     /// <summary>
     /// Any league shape the fixed patterns above don't cover (K4: uneven divisions, an odd-sized conference) gets its extra games

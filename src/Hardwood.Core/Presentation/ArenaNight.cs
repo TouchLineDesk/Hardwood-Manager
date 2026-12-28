@@ -80,7 +80,7 @@ public sealed partial record ArenaNight
                     { bool home = x.HomeId == t.Id; all.Add(new(x.Date, s.FindTeam(home ? x.AwayId : x.HomeId), home, x.Neutral, home ? x.HomePoints : x.AwayPoints, home ? x.AwayPoints : x.HomePoints, false)); }
             }
             foreach (var (comp, f) in s.World.FixturesOf(t.Id))
-                { bool home = f.HomeId == t.Id; all.Add(new(f.Date, s.World.FixtureTeam(home ? f.AwayId : f.HomeId), home, false, home ? f.HomePts : f.AwayPts, home ? f.AwayPts : f.HomePts, comp.Profile.Kind == World.CompetitionKind.Domestic && f.Stage == World.CompetitionSeason.RegularSeason, f.Index)); }
+                { bool home = f.HomeId == t.Id; all.Add(new(f.Date, s.World.FixtureTeam(home ? f.AwayId : f.HomeId), home, World.FinalFourHost.IsRound(comp.Profile, f.Stage), home ? f.HomePts : f.AwayPts, home ? f.AwayPts : f.HomePts, comp.Profile.Kind == World.CompetitionKind.Domestic && f.Stage == World.CompetitionSeason.RegularSeason, f.Index)); }
             foreach (var x in s.NationalCupNow?.Ties.Where(x => x.Has(t.Id) && x.Date != default) ?? Enumerable.Empty<NationalCupTie>())
                 { bool home = x.HomeId == t.Id; all.Add(new(x.Date, s.FindTeam(x.Other(t.Id)), home, false, home ? x.HomePoints : x.AwayPoints, home ? x.AwayPoints : x.HomePoints, false)); }
         }
