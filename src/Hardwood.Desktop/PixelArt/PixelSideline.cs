@@ -47,6 +47,9 @@ public sealed class PixelSideline
     /// <summary>The athletic trainers (home, away), when one is on his feet helping a man off; their chairs are empty then.</summary>
     public PixelMan[] Trainers { get; } = new PixelMan[2];
     public bool[] TrainerOut { get; } = new bool[2];
+    /// <summary>Visual run V10: a coach out on the floor with his team, for the trophy.</summary>
+    public bool[] CoachOut { get; } = new bool[2];
+    public PixelMan CoachOf(int side) => _coach[side];
     public static int TrainerSeat(bool home) => SeatX(home, 10);
 
     private static readonly uint Metal = Hex("#8389AE"), Steel = Hex("#5B6184"), Red = Hex("#FF5A48"), CoolerO = Hex("#E8752A"), CoolerD = Hex("#A84A18"), Navy = Hex("#1F2A44"), Case = Hex("#4B5170"), CaseL = Hex("#6E7596"), Glass = Hex("#9FD8FF"), Screen = Hex("#CDEBFF"), Typing = Hex("#5B7C9A"), Tray = Hex("#C9A06A"), Pop = Hex("#D8323E"), Corn = Hex("#FFE9A8"), BoardDark = Hex("#0D0B16"), Amber = Hex("#FFD35C"), BoardRim = Hex("#54597F");
@@ -115,6 +118,7 @@ public sealed class PixelSideline
     {
         for (int side = 0; side < 2; side++)
         {
+            if (CoachOut[side]) continue;
             bool attack = side == 0 == f.HomeOffense; double phase = clock * 0.35 + side * 2.1, pace = Math.Sin(phase); int x = side == 0 ? TableLeft + TableWide + 14 : TableLeft - 14;
             var act = joy[side] > 0.7 ? Act.Cheer : attack && f.Time is > 0.6 and < 2.4 && f.Script != null ? Act.Signal : gloom[side] > 0.3 || Math.Sin(clock * 0.23 + side) > -0.2 ? Act.Screen : Act.Idle;
             CoachActs[side] = act; bool walks = act == Act.Idle && Math.Abs(Math.Cos(phase)) > 0.5; double look = Math.Clamp((PixelArena.Sx(f.Ball.X) - x) / 160, -0.6, 0.6);

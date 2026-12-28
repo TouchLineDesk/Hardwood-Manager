@@ -7,7 +7,8 @@ namespace Hardwood.Desktop.PixelArt;
 public static class PixelNight
 {
     private static readonly uint White = Hex("#ECE9E2"), Black = Hex("#1D1B26"), Gold = Hex("#F2C230"), GoldL = Hex("#FFE58A"), GoldD = Hex("#B07A16"), Wire = Hex("#1F3B2A");
-    private static readonly PixelCanvas Prize = MakeCup(Gold, GoldD, PixelHead.Ink);
+    /// <summary>The trophy (23 across, 24 high).</summary>
+    internal static readonly PixelCanvas Prize = MakeCup(Gold, GoldD, PixelHead.Ink);
     private static readonly uint[] Bulbs = { Hex("#FF5A48"), Hex("#FFD35C"), Hex("#5BE08A"), Hex("#6FC3FF") };
 
     /// <summary>The shirt the home crowd is asked to wear and the share who do; null on an ordinary night.</summary>

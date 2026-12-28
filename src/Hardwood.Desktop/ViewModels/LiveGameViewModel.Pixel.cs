@@ -8,7 +8,7 @@ namespace Hardwood.Desktop.ViewModels;
 public sealed partial class LiveGameViewModel
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight), nameof(PixelPeople))] private bool _pixelView = AppSettings.Current.PixelMatch;
-    partial void OnPixelViewChanged(bool value) { if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
+    partial void OnPixelViewChanged(bool value) { if (!value) SkipMoment(); if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
     public bool DiscView => !PixelView;
     /// <summary>The Filters list's two buttons (one way, as on the Settings page).</summary>
     [RelayCommand] private void ChoosePicture(string which) => PixelView = which == "pixel";

@@ -549,6 +549,7 @@ public sealed partial class LiveGameViewModel
     /// timer calls this; tests call it directly).</summary>
     public void Play(double realSeconds)
     {
+        if (PlayMoment(realSeconds)) return;   // visual run V10
         if (Complete) return;
         if (_script == null)
         {
