@@ -66,7 +66,7 @@ public class VisualRun10Tests
         var raise = new[] { new TitleWon("NBA", "CHAMPIONS", "2025-26") }; var seniors = Bench(f, true).Take(3).Append(f.Who[2]).ToList(); var back = new Comeback(f.Who[7], 412);
         foreach (bool b in new[] { false, true }) foreach (bool sn in new[] { false, true }) foreach (bool r in new[] { false, true }) foreach (bool l in new[] { false, true }) foreach (bool split in new[] { false, true })
         {
-            var n = Night() with { Raise = b ? raise : Array.Empty<TitleWon>(), Seniors = sn ? seniors : Array.Empty<Player>(), Back = r ? back : null, Lineups = l, Split = split }; if (P(n) is not { } p) { Assert.False(b || sn || r || l); continue; }
+            var n = Night() with { Raise = b ? raise : Array.Empty<TitleWon>(), Seniors = sn ? seniors : Array.Empty<Player>(), Back = r ? back : null, Lineups = l, Split = split, Shared = split }; if (P(n) is not { } p) { Assert.False(b || sn || r || l); continue; }
             Assert.True(p.Length <= PixelProgram.Longest, $"{p.Length}: {string.Join(" ", p.Parts.Select(x => x.Kind))}"); Assert.InRange(p.Parts.Count, 1, 2); if (b) Assert.Equal(MomentKind.Banner, p.Parts[0].Kind); if ((b ? 1 : 0) + (sn ? 1 : 0) + (r ? 1 : 0) < 2) Assert.Equal(l, p.Parts.Any(x => x.Kind == MomentKind.Lineups));
             if (p.OneByOne && p.Parts[0].Kind == MomentKind.Lineups) Assert.Equal(split ? 10 : 5, p.Cards.Select(c => c.Slot).Distinct().Count()); Assert.All(p.Cards, c => { Assert.True(c.To - c.From > 0.6, $"{c.To - c.From}"); Assert.Contains(c.Who.LastName, c.Line); });
         }
@@ -80,19 +80,23 @@ public class VisualRun10Tests
         foreach (var (name, n, shots) in new (string, ArenaNight, double[])[]
         {
             ("lineups", Night(NightKind.Rivalry) with { Lineups = true, Rivalry = true }, new[] { 1.8, 4.4, 8.0, 11.9, 13.2 }),
-            ("neutral", Night(NightKind.Cup) with { Lineups = true, Split = true, AwayShare = 0.45 }, new[] { 2.0, 9.0 }),
+            ("neutral", Night(NightKind.Cup) with { Lineups = true, Split = true, Shared = true, AwayShare = 0.45 }, new[] { 2.0, 9.0 }),
             ("banner", Night(NightKind.Opener) with { Lineups = true, Raise = new[] { new TitleWon("NBA", "CHAMPIONS", "2025-26"), new TitleWon("NBA CUP", "WINNERS", "2025-26") } }, new[] { 1.6, 4.0, 6.1, 10.0 }),
             ("seniors", Night() with { Seniors = seniors, Students = true }, new[] { 1.4, 4.0, 7.0 }),
             ("return", Night() with { Back = new Comeback(f.Who[7], 412) }, new[] { 1.5, 4.5 }),
+            ("return-bench", Night() with { Back = new Comeback(Bench(f, false)[^1], 412) }, new[] { 4.5 }), ("eight", Night() with { Seniors = Bench(f, true).Take(6).Concat(f.Who.Take(2)).ToList() }, new[] { 5.0 }),
         })
         {
-            var m = Match(n); m.Draw(f); var p = PixelProgram.Before(n, f.Who, N)!; int shot = 0; double fastest = 0;
+            var m = Match(n); m.Draw(f); var p = PixelProgram.Before(n, f.Who, N)!; int shot = 0; double fastest = 0; var last = new Dictionary<Player, Spot>();
             Run(m, f, p, p.Length, t =>
             {
                 foreach (var a in m.Stage!.Cast.Where(a => a.On(t) && !a.Gone.Any(g => t >= g.From && t < g.To))) { var v = a.Speed(t); fastest = Math.Max(fastest, Math.Sqrt(v.X * v.X + v.Y * v.Y)); }
+                // (Whoever stands for him: nobody is drawn twice, or jumps from one place to another.)
+                foreach (var g in m.Stage!.Cast.Where(a => a.Who != null && a.On(t) && !a.Gone.Any(x => t >= x.From && t < x.To)).GroupBy(a => a.Who!)) { var at = Assert.Single(g).Place(t); if (last.TryGetValue(g.Key, out var was)) Assert.True(at.DistanceTo(was) < 1.5, $"{name} {t:0.00}: {g.Key.LastName} {was} to {at}"); last[g.Key] = at; }
                 if (shot < shots.Length && t >= shots[shot]) Save(m.Frame, $"{name}-{shot++}", 2);
             });
             for (int i = 0; i < 10; i++) { var at = m.Stage!.Cast.First(a => a.Slot == i).Place(p.Length); Assert.True(at.DistanceTo(f.Players[i]) < 0.05, $"{name}: {i} at {at}, not {f.Players[i]}"); }
+            foreach (var a in m.Stage!.Cast.Where(a => a.Slot < 0 && a.On(p.Length))) Assert.InRange(a.Place(p.Length).Y, -2, 0);   // (back at his chair)
             _out.WriteLine($"{name}: {p.Length:0.0} s, {m.Stage!.Cast.Count} on the floor, {fastest:0} ft/s at most"); Assert.True(fastest < 27, $"{name} {fastest}");
             m.Draw(f); Assert.Null(m.Stage); Assert.Empty(m.Benches.Out);
         }
@@ -104,7 +108,7 @@ public class VisualRun10Tests
     [InlineData(false, true)]
     public void The_winners_lift_the_trophy(bool home, bool split)
     {
-        var end = Squads(Game().Last(c => c.HornAt != null)); var f = end.Sample(end.Length) with { HomeScore = home ? 101 : 94, AwayScore = 97 }; var n = Night(NightKind.Final) with { HomePrize = "NBA CHAMPIONS", AwayPrize = "NBA CHAMPIONS", Split = split, AwayShare = split ? 0.45 : 0.06 }; var m = Match(n); m.Draw(f); var p = PixelProgram.After(n, home, f.Who, x => x.Id % 55)!; int shot = 0; var shots = new[] { 1.2, 3.3, 5.5, 8.6, 13.0 };
+        var end = Squads(Game().Last(c => c.HornAt != null)); var f = end.Sample(end.Length) with { HomeScore = home ? 101 : 94, AwayScore = 97 }; var n = Night(NightKind.Final) with { HomePrize = "NBA CHAMPIONS", AwayPrize = "NBA CHAMPIONS", Split = split, Shared = split, AwayShare = split ? 0.45 : 0.06 }; var m = Match(n); m.Draw(f); var p = PixelProgram.After(n, home, f.Who, x => x.Id % 55)!; int shot = 0; var shots = new[] { 1.2, 3.3, 5.5, 8.6, 13.0 };
         Run(m, f, p, p.Length, t => { if (shot < shots.Length && t >= shots[shot]) Save(m.Frame, $"trophy-{(home ? "home" : split ? "neutral" : "away")}-{shot++}", 2); });
         var s = m.Stage!; Assert.Equal(home, s.Prize[1].Who.Home); Assert.True(s.Prize[1].High && s.Prize.Count == 5); Assert.Contains(s.Prize, x => x.Who.Art == m.Sideline.CoachOf(home ? 0 : 1)); Assert.All(s.Cast.Where(a => a.Slot >= 0 && a.Slot < 5 != home), a => Assert.False(a.On(p.Length)));
         Assert.All(s.Cast.Where(a => a.On(p.Length)), a => Assert.True(a.Home == home || a.Who == null)); var spots = s.Cast.Where(a => a.On(p.Length)).Select(a => a.Place(p.Length)).ToList(); Assert.True(spots.Count >= 8); for (int i = 0; i < spots.Count; i++) for (int j = 0; j < i; j++) Assert.True(spots[i].DistanceTo(spots[j]) > 2.5, $"{spots[i]} {spots[j]}");
@@ -115,7 +119,7 @@ public class VisualRun10Tests
     [Fact]
     public void A_year_has_its_big_nights_and_only_those()
     {
-        var s = GameSession.NewGame(2026, 5, null); var cw = s.World.College!; int year = s.League.Season; int games = 0, shown = 0, pro = 0, proShown = 0, raised = 0; var seniors = new Dictionary<int, int>(); var backs = new List<string>(); var prizes = new List<string>(); var openers = new List<string>(); (int Year, HashSet<int> Ids) champs = (0, new());
+        var s = GameSession.NewGame(2026, 5, null); var cw = s.World.College!; int year = s.League.Season; int games = 0, shown = 0, pro = 0, proShown = 0, raised = 0; var seniors = new Dictionary<int, int>(); var backs = new List<string>(); var prizes = new List<string>(); var openers = new List<string>(); var welcomed = new HashSet<int>(); (int Year, HashSet<int> Ids) champs = (0, new());
         ArenaNight Of(Team h, Team a, CollegeGame? g) => ArenaNight.For(s, h, a, g, LiveGameViewModel.DressFor(s, h, a, g));
         for (int day = 0; day < 2600 && (s.League.Season == year || !openers.Any(o => o.StartsWith("2027") && o.Contains("NATIONAL")) && !(s.Phase == SessionPhase.RegularSeason && s.Today.Month == 12)); day++, Next())
         {
@@ -128,7 +132,7 @@ public class VisualRun10Tests
             }
             foreach (var g in s.Schedule.Where(g => g.Date == s.Today && !s.Results.ContainsKey(g.Index)).ToList())
             {
-                var n = Of(g.Home, g.Away, null); Assert.Empty(n.Seniors); Assert.Equal(("", ""), (n.HomePrize, n.AwayPrize)); if (s.League.Season == year) { pro++; if (n.Lineups) proShown++; } if (n.Back is { } b) { var c = s.League.Careers[b.Who.Id]; Assert.True(b.Games >= c.GamesByTeam[g.Home.Id] && b.Games >= ArenaNight.OwnGames && g.Away.Roster.Contains(b.Who)); backs.Add($"{s.Today} {b.Who.Name} of {g.Away.Abbreviation} at {g.Home.Abbreviation}, {b.Games} games"); }
+                var n = Of(g.Home, g.Away, null); Assert.Empty(n.Seniors); Assert.Equal(("", ""), (n.HomePrize, n.AwayPrize)); if (s.League.Season == year) { pro++; if (n.Lineups) proShown++; } if (n.Back is { } b) { var c = s.League.Careers[b.Who.Id]; Assert.True(b.Games >= c.GamesByTeam[g.Home.Id] && b.Games >= ArenaNight.OwnGames && g.Away.Roster.Contains(b.Who)); Assert.DoesNotContain(s.Results.Values, x => x.Home.Team == g.Home && x.Away.Lines.Any(l => l.Player == b.Who && l.Seconds > 0)); Assert.DoesNotContain(b.Who.Id, welcomed); welcomed.Add(b.Who.Id); backs.Add($"{s.Today} {b.Who.Name} of {g.Away.Abbreviation} at {g.Home.Abbreviation}, {b.Games} games"); }
                 foreach (var t in n.Raise) { raised++; openers.Add($"{s.Today:yyyy-MM-dd} {g.Home.FullName}: {t}"); }
             }
         }
@@ -203,7 +207,7 @@ public class VisualRun10Tests
         Give(page, n => n with { HomePrize = "NBA CHAMPIONS", AwayPrize = "NBA CHAMPIONS", Theme = n.Theme with { Trophy = true } }); page.PauseAtBreaks = false;
         if (played) page.PlayThrough(0.5); else page.SimToEnd();
         // (The test turns the clock itself.)
-        ((Avalonia.Threading.DispatcherTimer)typeof(LiveGameViewModel).GetField("_timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(page)!).Stop(); Assert.True(page.Complete && page.MomentUp && !page.BoardUp && !page.ShowBreak); Assert.Equal(page.HomeScore > page.AwayScore, page.Moment!.HomeWon); string box = Box(page), said = page.Commentary; int k = 0;
+        ((Avalonia.Threading.DispatcherTimer)typeof(LiveGameViewModel).GetField("_timer", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(page)!).Stop(); Assert.True(page.Complete && page.MomentUp && !page.BoardUp && !page.ShowBreak); Assert.Equal(page.HomeScore > page.AwayScore, page.Moment!.HomeWon); Assert.Equal((page.HomeScore, page.AwayScore), (page.MatchFrame!.HomeScore, page.MatchFrame.AwayScore)); string box = Box(page), said = page.Commentary; int k = 0;
         for (double t = 0; page.MomentUp; t += 0.1) { page.Play(0.1); if (page.MomentUp && k < 3 && page.MomentAt > new[] { 3, 6.0, 12.5 }[k]) { page.PixelWhole = k == 2; shot($"trophy-{played}-{k++}"); page.PixelWhole = false; } if (!played && t > 5) page.SkipMomentCommand.Execute(null); }
         Assert.True(page.FinalUp); if (played && Dir != null) Assert.Equal(3, k); Assert.Equal((box, said), (Box(page), page.Commentary));
     }, shows: true);

@@ -810,7 +810,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         Status = $"Final: {AwayName} {AwayScore}, {HomeName} {HomeScore}.";
         CallTheResult();
         UpdatePanel();
-        if (OpenTrophy()) return;   // visual run V10
+        if (OpenTrophy(simmed: true)) return;   // visual run V10
         ShowBreakCard(final: true);
         OpenFinal();   // run 513
     }

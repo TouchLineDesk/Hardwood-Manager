@@ -82,7 +82,7 @@ public sealed class PixelProgram
         {
             case MomentKind.Lineups when OneByOne:
                 // The home five a man at a time; on a neutral floor both, quicker.
-                var order = Night.Split ? Enumerable.Range(5, 5).Concat(Enumerable.Range(0, 5)).ToArray() : Enumerable.Range(0, 5).ToArray(); double from = p.From + (Night.Split ? 0.8 : 3), each = (p.To - 0.5 - from) / order.Length;
+                var order = Night.Shared ? Enumerable.Range(5, 5).Concat(Enumerable.Range(0, 5)).ToArray() : Enumerable.Range(0, 5).ToArray(); double from = p.From + (Night.Shared ? 0.8 : 3), each = (p.To - 0.5 - from) / order.Length;
                 for (int i = 0; i < order.Length; i++)
                 {
                     var x = who[order[i]]; string at = Place(x.PrimaryPosition);
@@ -90,7 +90,7 @@ public sealed class PixelProgram
                 }
                 break;
             case MomentKind.Seniors:
-                double first = p.From + 1.9, turn = (p.To - 0.5 - first) / Night.Seniors.Count;
+                double first = p.From + 1.9, turn = (p.To - 1.3 - first) / Night.Seniors.Count;
                 for (int i = 0; i < Night.Seniors.Count; i++) { var x = Night.Seniors[i]; yield return new(first + i * turn, first + (i + 1) * turn, x, who.Take(5).ToList().IndexOf(x), "SENIOR", Called(x), $"{x.Name}, a senior, at home for the last time."); }
                 break;
             case MomentKind.Return when Night.Back is { } back:

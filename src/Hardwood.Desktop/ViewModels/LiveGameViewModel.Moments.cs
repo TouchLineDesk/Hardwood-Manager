@@ -38,8 +38,10 @@ public sealed partial class LiveGameViewModel
     }
 
     /// <summary>The trophy, when the game just finished won it; false: straight to the boards.</summary>
-    private bool OpenTrophy()
+    private bool OpenTrophy(bool simmed = false)
     {
+        // (Simulated, the picture is from before the end: the fives and the score on the arena's own board are the final ones.)
+        if (simmed && PixelView && PixelNight is { } n && (_live.HomeScore > _live.AwayScore ? n.HomePrize : n.AwayPrize).Length > 0) try { MatchFrame = StillFrame(); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.Moment", e); }
         if (Made(() => PixelProgram.After(PixelNight, _live.HomeScore > _live.AwayScore, MatchFrame!.Who, NumberOf)) is not { } show) return false;
         ClosePregame(); EndBreakCard(); ClearPop();   // (simulated from the pregame boards or a break: nothing of theirs stays over it)
         MomentAt = 0; Moment = show; _sw.Restart(); _lastFrame = TimeSpan.Zero; _timer.Start(); return true;
