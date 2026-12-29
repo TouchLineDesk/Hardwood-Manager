@@ -730,7 +730,7 @@ public sealed partial class CollegeWorld
         int delta = target - p.CurrentAbility + (int)Math.Round(year != null ? year.Luck * GrowthLuck : rng.NextGaussian(0, GrowthLuck));
         // Run 368 (`danny-training-plan-mockup-dec5`, drawn for a college program): your players work on their focus, or your week's lean.
         if (delta > 0 || year is { Grown: > 0 })
-            dev.Nudge(p, Math.Max(0, delta), age, t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null, year?.Grown ?? 0);
+            dev.Nudge(p, Math.Max(0, delta), age, t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null, year);
     }
 
     /// <summary>The luck in a college player's year, in ability points.</summary>
@@ -738,6 +738,13 @@ public sealed partial class CollegeWorld
 
     /// <summary>The year's program edge: what the months so far earned, and the rest of the year at today's <paramref name="edge"/>.</summary>
     private static double YearEdge(GrowthYear? year, double edge) => year == null ? edge : year.Earned + (1 - year.Done) * edge;
+
+    /// <summary>Headless (the audits): play to <paramref name="to"/>, each month's growth falling on its day.</summary>
+    public void PlayThroughGrowing(DateOnly from, DateOnly to, GameSimulator sim, Rng rng, ulong seed)
+    {
+        foreach (var day in MonthlyGrowth.Days(from, to)) { PlayThrough(day.AddDays(-1), sim, rng); GrowMonth(day, seed); }
+        PlayThrough(to, sim, rng);
+    }
 
     /// <summary>K110 B (run 581): one month of every college player's year (<see cref="MonthlyGrowth"/>). He is heading where
     /// <see cref="Grow"/> will take him on July 1, and a ninth of the way lands each month. Seniors turn pro in the summer and are
@@ -754,11 +761,12 @@ public sealed partial class CollegeWorld
                 if (!Growing(p, summer)) continue;
                 var year = p.Growth ?? MonthlyGrowth.Start(seed, p, summer);
                 double share = MonthlyGrowth.ShareOn(day, year.Done), edge = ProgramEdge(t, p, summer, minutes[p.Id], pivot);
-                year = year with { Done = Math.Round(year.Done + share, 5), Earned = Math.Round(year.Earned + share * edge, 4) };
+                var focus = t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null;
+                year = year.Next(share, focus) with { Earned = Math.Round(year.Earned + share * edge, 4) };
                 int age = p.Age(summer), start = p.CurrentAbility - year.Grown;
                 double ahead = Destined[p.Id] * Share(age) + YearEdge(year, edge) + year.Luck * GrowthLuck - start;
                 new DevelopmentEngine(MonthlyGrowth.StreamOf(seed, p, day), cfg)
-                    .GrowInSeason(p, year, year.Done * Math.Max(0, ahead), age, t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null);
+                    .GrowInSeason(p, year, year.Done * Math.Max(0, ahead), age, focus);
             }
         }
     }

@@ -14,6 +14,7 @@ public sealed class Career
     private readonly SaveFile? _save;
     /// <summary>K110 B (run 581): the monthly growth's own streams come from this.</summary>
     private readonly ulong _growthSeed;
+    public ulong GrowthSeed => _growthSeed;
 
     public Career(Rng rng, SaveFile? save = null, EngineConfig? engine = null)
     {

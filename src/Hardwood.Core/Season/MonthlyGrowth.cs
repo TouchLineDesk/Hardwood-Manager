@@ -12,6 +12,19 @@ namespace Hardwood.Core.Season;
 /// <param name="Roll">Where he rounds (0 to 1), one draw for the year: it decides which month brings each point.</param>
 public sealed record GrowthYear(int Grown, double Done, double Earned, double Luck, double Roll)
 {
+    /// <summary>The share of the year (of the months behind him) he spent working on his mental side, and on his body. July pays both: a skill
+    /// focus tilts each month's points as they land, but these two add a yearly extra.</summary>
+    public double MentalWork { get; init; }
+    public double PhysicalWork { get; init; }
+
+    /// <summary>One more part of the year, spent on <paramref name="focus"/>.</summary>
+    internal GrowthYear Next(double share, AttrGroup? focus) => this with
+    {
+        Done = Math.Round(Done + share, 5),
+        MentalWork = Math.Round(MentalWork + (focus == AttrGroup.Mental ? share : 0), 5),
+        PhysicalWork = Math.Round(PhysicalWork + (focus == AttrGroup.Physical ? share : 0), 5),
+    };
+
     /// <summary>The whole points <paramref name="gain"/> comes to for him. The average over players is the gain itself.</summary>
     public int Whole(double gain) => (int)Math.Floor(gain + Roll);
 }
@@ -58,7 +71,6 @@ public static class MonthlyGrowth
     public static void Pro(Player p, DateOnly day, double mpg, double quality, AttrGroup? focus, ulong seed, DevelopmentConfig cfg)
     {
         var summer = SummerOf(day);
-        if (p.Age(summer) >= DevelopmentEngine.GrowsUntil) return;   // nothing left to grow: his year is July's
         new DevelopmentEngine(StreamOf(seed, p, day), cfg).DevelopMonth(p, day, summer, mpg, quality, focus, p.Growth ?? Start(seed, p, summer));
     }
 

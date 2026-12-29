@@ -675,9 +675,12 @@ public sealed class GameWorld
         College?.GrowMonth(day, seed);
     }
 
+    private int? _grewIn;
     /// <summary>Headless (the audits): the world's season to its end, a month's growth falling on its day.</summary>
     public void FinishSeasonsGrowing(GameSimulator sim, int season, ulong seed)
     {
+        if (_grewIn == season) return;   // the audit plays the world out before the top league's season
+        _grewIn = season;
         foreach (var day in Hardwood.Core.Season.MonthlyGrowth.Days(new DateOnly(season, 10, 1), new DateOnly(season + 1, 6, 30)))
         {
             PlayThrough(day.AddDays(-1), sim);

@@ -75,7 +75,7 @@ public sealed partial class StaffViewModel
                 Areas.Select(g => new DrawnPill(AreaName(g), own && f == g, new RelayCommand(() => SetFocus(p, g))))
                     .Prepend(new DrawnPill(lean is { } l && StaffTrainsHere ? $"{FollowWeek} → {AreaName(l)}" : FollowWeek, !own, new RelayCommand(() => SetFocus(p, null)))).ToList(),
                 leaves ? "Graduates" : Math.Abs(change) < 0.5 ? "→ steady" : change > 0 ? $"↗ +{change:0}" : $"↘ −{-change:0}", leaves || Math.Abs(change) < 0.5 ? Drawn.Muted : change > 0 ? Drawn.Green : Drawn.Red,
-                grown > 0 ? $"+{grown} so far" : "", leaves ? "He turns pro this summer" : $"{(grown > 0 ? $"Up {grown} since the season began. " : "")}The arrow is what's still to come by July 1 at his minutes, before luck. Growth lands month by month, November to July.",
+                grown > 0 ? $"+{grown} so far" : "", leaves ? "He turns pro this summer" : $"{(grown > 0 ? $"Up {grown} since the season began. " : "")}The arrow is what's still to come by July 1, {s.GrowthSummer.Year} at his minutes, before luck. Growth lands month by month, November to July.",
                 p.Id == _focusId, new RelayCommand(() => { _focusId = p.Id; FillPlayers(); FocusOpened?.Invoke(); }));
         }).ToList();
         FocusPick = order.FirstOrDefault(p => p.Id == _focusId) is { } pick ? PanelOf(pick) : null;
@@ -105,7 +105,7 @@ public sealed partial class StaffViewModel
         double change = leaves ? 0 : s.Projection(p).Change + GameSession.GrownThisSeason(p);   // K110 B: the whole year, so June reads as October did
         // Mental (and young players' physical) growth comes first, so a gain under about 3 leaves next to nothing for his skills.
         bool up = change >= 0.5, down = change <= -0.5, skills = change >= 3;
-        int age = p.Age(s.InCollege ? CollegeWorld.NextSummer(s.Today) : new DateOnly(s.League.Season + 1, 7, 1));
+        int age = p.Age(s.GrowthSummer);
         // College players change only as they grow along their path; a pro's mental and physical sides move with age too.
         bool ages = !leaves && (!s.InCollege || up);
         var groups = Areas.Select((g, gi) =>

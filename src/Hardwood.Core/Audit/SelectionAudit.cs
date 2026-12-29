@@ -24,7 +24,7 @@ public static class SelectionAudit
         {
             var ids = cw.Programs.Select(t => t.Id).ToList();
             var october = Order(ids, cw.SelectionRating());
-            cw.PlayThrough(cw.SelectionDay(), sim, rng);
+            cw.PlayThroughGrowing(new DateOnly(year, 10, 1), cw.SelectionDay(), sim, rng, seed);
             var s = cw.Season;
             var net = cw.NetRanks();
             var strength = Order(ids, id => QuickSim.Strength(cw.Program(id)!));
@@ -50,7 +50,7 @@ public static class SelectionAudit
                 sb.AppendLine($"  top 20 in the poll, left out: {string.Join("; ", pollOut.Select(Say))}; top 5, below a 3 seed: {string.Join("; ", topLow.Select(id => $"{Say(id)} a {s.Seeds.GetValueOrDefault(id)} seed"))}");
                 sb.AppendLine($"  1 seeds: {string.Join("; ", s.Seeds.Where(x => x.Value == 1).Select(x => Say(x.Key)))}");
             }
-            cw.PlayThrough(new DateOnly(year + 1, 6, 30), sim, rng);
+            cw.PlayThroughGrowing(cw.SelectionDay(), new DateOnly(year + 1, 6, 30), sim, rng, seed);
             gen = new PlayerGenerator(new Rng(rng.NextULong()), gen.NextId);
             cw.Summer(new DateOnly(year + 1, 7, 1), new List<Player>(), gen, new DevelopmentEngine(rng), rng);
             cw.News.Clear();

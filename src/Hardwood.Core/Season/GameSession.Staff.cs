@@ -188,7 +188,7 @@ public sealed partial class GameSession
     /// </summary>
     public (double Change, double FromStaff) Projection(Player p)
     {
-        var summer = new DateOnly(League.Season + 1, 7, 1);
+        var summer = GrowthSummer;
         int age = p.Age(summer);
         double mpg = MyStats.TryGetValue(p.Id, out var s) ? s.Mpg : 0;
         // CP2 (run 131): a college player grows along his path, tilted by minutes, your staff, the program and his professionalism.

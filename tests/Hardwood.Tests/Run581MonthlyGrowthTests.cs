@@ -135,10 +135,37 @@ public class Run581MonthlyGrowthTests
         Assert.InRange(goodToMarch, bench + 0.2, good - 0.2);
     }
 
+    /// <summary>A mental or physical focus adds a yearly extra: each month he works on it counts for its ninth, whatever he works on in July.</summary>
+    [Theory]
+    [InlineData(22, AttrGroup.Mental)]
+    [InlineData(22, AttrGroup.Physical)]
+    [InlineData(33, AttrGroup.Physical)]
+    public void A_yearly_focus_counts_by_the_months_he_spent_on_it(int age, AttrGroup g)
+    {
+        var cfg = new DevelopmentConfig();
+        double Gain(Func<DateOnly, bool> on, bool july)
+        {
+            var men = Men(12000, age, 120, 140); double was = men.Average(p => p.Attributes.Average(g));
+            var dev = new DevelopmentEngine(new Rng(3), cfg);
+            foreach (var p in men)
+            {
+                foreach (var d in Months) MonthlyGrowth.Pro(p, d, 20, 10, on(d) ? g : null, 5, cfg);
+                dev.Develop(p, Summer, 20, 10, july ? g : null);
+            }
+            return men.Average(p => p.Attributes.Average(g)) - was;
+        }
+        double none = Gain(_ => false, false), all = Gain(_ => true, true), months = Gain(_ => true, false), last = Gain(_ => false, true);
+        _out.WriteLine($"{age} {g}: none {none:0.000}, all year {all:0.000}, the months only {months:0.000}, July only {last:0.000}");
+        double extra = all - none;
+        Assert.InRange(extra, 0.15, 0.35);
+        Assert.InRange((months - none) / extra, 0.78, 1.0);
+        Assert.InRange((last - none) / extra, 0.0, 0.22);
+    }
+
     [Fact]
     public void A_season_moves_players_by_midseason_and_a_save_keeps_the_year()
     {
-        string path = Path.Combine(Path.GetTempPath(), $"hw-581-{Guid.NewGuid():N}.hwsave");
+        string path = Path.Combine(Path.GetTempPath(), $"hw-581-{Guid.NewGuid():N}.hwsave"), older = path + "-old.hwsave";
         try
         {
             var s = GameSession.NewGame(31, 1, path);
@@ -153,26 +180,46 @@ public class Run581MonthlyGrowthTests
             Assert.Contains(s.World.College!.Players, p => p.Growth is { Grown: > 0 });
 
             s.SaveNow();
+            File.Copy(path, older);
             var back = GameSession.Load(path);
             var was = s.League.AllActivePlayers.Concat(s.World.Players).Concat(s.World.College.Players).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => (p.CurrentAbility, p.Growth));
             var now = back.League.AllActivePlayers.Concat(back.World.Players).Concat(back.World.College!.Players).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => (p.CurrentAbility, p.Growth));
             Assert.Equal(was.Count, now.Count);
             Assert.All(was, kv => Assert.Equal(kv.Value, now[kv.Key]));
 
+            // Playing on equals loading, over two more growth days.
+            string Everyone(GameSession x) => string.Join("\n", x.League.AllActivePlayers.Concat(x.World.Players).Concat(x.World.College!.Players).DistinctBy(p => p.Id).OrderBy(p => p.Id)
+                .Select(p => $"{p.Id} {p.CurrentAbility} {p.Growth} {string.Join(",", AttrInfo.All.Select(a => p.Attributes[a]))}"));
+            while (s.Today < new DateOnly(2027, 3, 2)) s.AdvanceDay();
+            while (back.Today < new DateOnly(2027, 3, 2)) back.AdvanceDay();
+            Assert.True(Everyone(s) == Everyone(back), "a loaded career grows its players differently");
+
             // A save from before run 581 has no such key: the year starts from where he is, and goes on.
-            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={older};Pooling=False"))
             {
                 conn.Open(); using var cmd = conn.CreateCommand();
                 cmd.CommandText = "DELETE FROM people_meta WHERE key = 'growth'"; Assert.Equal(1, cmd.ExecuteNonQuery());
             }
-            var old = GameSession.Load(path);
+            var old = GameSession.Load(older);
             Assert.All(old.League.AllActivePlayers, p => Assert.Null(p.Growth));
             var then = old.League.AllActivePlayers.ToDictionary(p => p.Id, p => p.CurrentAbility);
             while (old.Today < new DateOnly(2027, 2, 2)) old.AdvanceDay();
             Assert.Contains(old.League.AllActivePlayers, p => p.Growth != null);
             Assert.All(old.League.AllActivePlayers.Where(p => then.ContainsKey(p.Id)), p => Assert.InRange(p.CurrentAbility - then[p.Id], 0, 4));
         }
-        finally { try { File.Delete(path); } catch (IOException) { } }
+        finally { foreach (var f in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(path) + "*")) try { File.Delete(f); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void The_summer_settles_every_record_and_looks_to_the_next_year()
+    {
+        var s = GameSession.NewGame(31, 1, null);
+        for (int i = 0; i < 330 && s.Phase != SessionPhase.Offseason; i++) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
+        Assert.Equal(SessionPhase.Offseason, s.Phase);
+        Assert.All(s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.World.Players).Concat(s.World.College!.Players), p => Assert.Null(p.Growth));
+        Assert.Equal(new DateOnly(2028, 7, 1), s.GrowthSummer);
+        var note = s.Inbox.Where(m => m.Body.Contains("Player development since the autumn")).Select(m => m.Body).FirstOrDefault();
+        _out.WriteLine(note ?? "nobody moved six points");
     }
 
     /// <summary>The pages say what he has gained this season and what is still to come.</summary>
