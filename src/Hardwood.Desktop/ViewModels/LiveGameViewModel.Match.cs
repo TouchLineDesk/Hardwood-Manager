@@ -149,6 +149,7 @@ public sealed partial class LiveGameViewModel
             NeutralFloor = game.IsNeutral();
             if (Hardwood.Core.College.CollegeNights.Welcome(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), Nick(HomeTeam), Nick(AwayTeam)) is { } welcome)
                 Commentary = welcome + " Press Play.";
+            _section = NeutralFloor ? null : Hardwood.Core.College.StudentSection.Of(HomeTeam); _bounced = 0; _keysOut = false;   // visual run V16
             _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
@@ -346,6 +347,7 @@ public sealed partial class LiveGameViewModel
             Calls = calls ?? Array.Empty<string>(),
             BallWith = _ballWith, AfterSteal = _afterSteal,   // run 379
             HomeRan = _homeRan.ToList(), AwayRan = _awayRan.ToList(),   // run 555
+            Section = _section,   // visual run V16
             Neutral = NeutralFloor,   // K61 C (run 440): no home crowd
             FarBenches = PixelView,   // visual run V7
             StartVelocity = _velocities,
@@ -401,6 +403,7 @@ public sealed partial class LiveGameViewModel
         var notes = MediaNotes(mediaBefore);
         if (_possIndex == 0 && _cupNote != null) notes.Insert(0, _cupNote);
         if (_possIndex == 0) notes.InsertRange(_cupNote != null ? 1 : 0, _tipNotes);   // K61 C (run 440)
+        if (_possIndex == 0 && _section?.Tip(_live.HomeOnCourt) is { } roll) notes.Insert((_cupNote != null ? 1 : 0) + _tipNotes.Count, roll);   // visual run V16: the five in the picture, whoever was picked before the tip
         // K61 C: March's second half opens with the seeds and the score.
         if (!_secondHalfSaid && _bigNight != null && events.FirstOrDefault() is { Period: 2 } && r.Periods == 2 && Session.World.College is { } cw2
             && Hardwood.Core.College.CollegeNights.SecondHalf(cw2, _bigNight, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } half)
@@ -428,6 +431,7 @@ public sealed partial class LiveGameViewModel
             if (Hardwood.Core.Season.GameSession.OneGameLateLine(ol, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } lateOne) notes.Add(lateOne);
         }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
+        SectionNotes(notes, r.Timeouts.Count > timeoutsBefore || r.MediaTimeouts.Count > mediaBefore, start, homeBefore - awayBefore);   // visual run V16
         notes.AddRange(TakeChangeNotes($"{PeriodShort(_scriptPeriod > 0 ? _scriptPeriod : Math.Max(1, _live.Period))} {GameFlow.ClockText(start)}"));
         notes.AddRange(clutchNotes);
         // M5: the calls on the last possession are said as this one starts; this one's are kept for the next.

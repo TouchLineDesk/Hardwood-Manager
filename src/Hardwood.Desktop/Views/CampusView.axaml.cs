@@ -28,6 +28,8 @@ public partial class CampusView : UserControl
     /// <summary>Visual run V15: Enter in the name box is the button.</summary>
     private void NameKey(object? sender, Avalonia.Input.KeyEventArgs e) { if (e.Key == Avalonia.Input.Key.Enter) { _vm?.NameArenaCommand.Execute(null); e.Handled = true; } }
 
+    private void SectionKey(object? sender, Avalonia.Input.KeyEventArgs e) { if (e.Key == Avalonia.Input.Key.Enter) { _vm?.NameSectionCommand.Execute(null); e.Handled = true; } }
+
     private void Place(double width)
     {
         bool over = width >= CardOverMin;

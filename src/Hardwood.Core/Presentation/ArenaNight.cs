@@ -143,6 +143,7 @@ public sealed partial record ArenaNight
         var theme = NightTheme.For(s, home, away, game, neutral, rival, ours.Select(g => (g.On, g.Opp, g.Home && !g.Neutral, g.League, g.Index)).ToList());
         var costume = college && !neutral && theme is { Kind: NightKind.Regular, Title: "", Hats: 0 } ? CostumeOn(s, home) : StudentNight.None; theme = Dressed(theme, costume);
         var (size, spirit) = college ? Section(Size(home), w1, l1, run1) : (0.6, 0.4);
+        var section = college && !neutral ? StudentSection.Of(home) : null;
         string house = theme.Kind switch { NightKind.WhiteOut => "#ECE9E2", NightKind.BlackOut => "#1D1B26", _ => h };
         string a = new[] { away.PrimaryColor, away.SecondaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, h) > 105 && Apart(c, house) > 105);
         string aTrim = new[] { away.SecondaryColor, away.PrimaryColor, "#F2F0EA", "#24202E" }.First(c => c is "#24202E" || Apart(c, a) > 90);
@@ -151,9 +152,9 @@ public sealed partial record ArenaNight
         {
             HomeArt = nation ? "" : ClubIdentity.ArtOf(home), AwayArt = nation ? "" : ClubIdentity.ArtOf(away), Theme = theme, BoardClubs = clubs,
             AwayShare = share, AwayWhy = why, Split = neutral, HomeColour = h, HomeTrim = Apart(home.SecondaryColor, h) > 60 ? home.SecondaryColor : "#F2F0EA", AwayColour = a, AwayTrim = aTrim, HomeCode = home.Abbreviation, AwayCode = away.Abbreviation,
-            Students = college, Rivalry = rival, Costume = costume, AwayName = nation || away.Name.Length == 0 ? away.City : away.Name, StudentSize = size, StudentSpirit = spirit, Banner = feud != null && !neutral ? BannerFor(feud, Short(away, home), run2) : "",
+            Students = college, Rivalry = rival, Costume = costume, OwnSection = section, AwayName = nation || away.Name.Length == 0 ? away.City : away.Name, StudentSize = size, StudentSpirit = spirit, Banner = feud != null && !neutral ? BannerFor(feud, Short(away, home), run2) : "",
             Upset = college && !neutral && cw!.Rank(home.Id) == null && cw.Rank(away.Id) <= UpsetRank,
-            Signs = Fit(theme.Signs.Take(2).Concat(SignsFor(s, home, away, game, college, nation, neutral, derby, feud, (w1, l1, run1), (w2, l2, run2), ours))),
+            Signs = Fit(theme.Signs.Take(2).Append(SignOf(section)).Concat(SignsFor(s, home, away, game, college, nation, neutral, derby, feud, (w1, l1, run1), (w2, l2, run2), ours))),
             AwaySigns = AwaySignsFor(away, home, college, nation, neutral, run2, why),
             Board = board,
             Mascot = nation ? null : Mascots.Of(home), AwayMascot = neutral && college ? Mascots.Of(away) : null,

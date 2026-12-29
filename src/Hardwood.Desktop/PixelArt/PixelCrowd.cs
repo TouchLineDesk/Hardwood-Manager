@@ -1,3 +1,4 @@
+using Hardwood.Core.College;
 using Hardwood.Core.Presentation;
 using static Hardwood.Desktop.PixelArt.PixelCanvas;
 
@@ -8,7 +9,7 @@ namespace Hardwood.Desktop.PixelArt;
 /// in a rout, the end behind the basket waving at a free-throw shooter, phone lights, the away end singing, the students' banner, and the floor stormed after an upset. Each follows from the score, the clock and the fixture,
 /// lasts a moment and moves no player. In ordinary play none of it is on.
 /// </summary>
-public sealed class PixelCrowd
+public sealed partial class PixelCrowd
 {
     /// <summary>The clock (seconds left of the last period or overtime) and the margin at which both sides' people get up and stay up.</summary>
     public const double LastMinute = 60; public const int OneScore = 3;
@@ -80,13 +81,14 @@ public sealed class PixelCrowd
         Step(ref _lamps, over ? special && (lead > 0 || _split) : late && stopped || kind == NightKind.BlackOut && index <= 1 && clock < 7, took, 0.8);
 
         Unroll(index, clock, over, skipped);
+        Keep(f, index, clock, lead, stopped, over, took);
         Storm(lead > 0 && _n is { Upset: true, Students: true, Split: false } ? since : null);
     }
 
     /// <summary>The people of the far side and the ends, or of the near side.</summary>
     public void Draw(PixelCanvas to, bool near, double[] joy, double[] gloom, double clock)
     {
-        if (!near) Lit = Swaying = Risen = 0; var fans = _a.Fans; bool waving = Waving; double front = (clock - _waveFrom) / Lap;
+        if (!near) Lit = Swaying = Risen = Keeping = 0; var fans = _a.Fans; bool waving = Waving; double front = (clock - _waveFrom) / Lap;
         for (int i = 0; i < fans.Count; i++)
         {
             var fan = fans[i]; if (fan.Row >= PixelArena.NearRow != near) continue; int side = fan.Home ? 0 : 1, lot = fan.Lot; FanMood? act = null; bool up = _stand[side] > 0.05 + lot * 0.009;
@@ -95,7 +97,9 @@ public sealed class PixelCrowd
             if (_sing > 0.1 + lot * 0.008 && !fan.Home && joy[1] < 0.4) (act, up) = (fan.Gear == FanGear.Scarf ? FanMood.Cheer : FanMood.Clap, true);
             // The people behind his basket who want him to miss.
             if (_sway > 0.1 + lot * 0.008 && fan.Dir == -_swayEnd && fan.Row < 8 && fan.Home == _swayEnd < 0 && IsEnd(fan) && !Band(fan)) { (act, up) = (FanMood.Sway, true); Swaying++; }
+            if (_kept > 0.1 + lot * 0.008 && Ours(fan)) { (act, up) = (_keeps == StudentTradition.Bounce && (clock * 2.2 + lot * 0.004) % 1 > 0.5 ? FanMood.Clap : FanMood.Cheer, true); Keeping++; }
             fan.Draw(to, 0, 0, joy[side], gloom[side], clock, up, act);
+            if (_keeps == StudentTradition.Keys && _kept > 0.5 && lot < 70 && Ours(fan)) Jingle(to, fan, clock);
         }
         if (_lamps <= 0) return;
         // The house goes down a little for them; the floor doesn't.

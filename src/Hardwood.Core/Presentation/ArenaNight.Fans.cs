@@ -18,6 +18,8 @@ public sealed partial record ArenaNight
     public double StudentSize { get; init; } = 0.6;
     public double StudentSpirit { get; init; } = 0.4;
     public StudentNight Costume { get; init; }
+    /// <summary>Visual run V16: the section's name and tradition, on its own floor, or null.</summary>
+    public StudentSection? OwnSection { get; init; }
     /// <summary>The visitors' name for the cloth on the rail in front of them.</summary>
     public string AwayName { get; init; } = "";
     /// <summary>The words of the great banner over the students' end before a rivalry game ("|" starts a second line), or "".</summary>
@@ -53,6 +55,14 @@ public sealed partial record ArenaNight
         int first = ClubIdentity.Pick(home, "costume", 3);
         for (int i = 0; i < 3; i++) if (free[(int)((free.Count - 1) * (0.2 + 0.3 * i))] == s.Today) return (StudentNight)(1 + (first + i) % 3);
         return StudentNight.None;
+    }
+
+    /// <summary>The section's name on a sign: as it is, or over two lines; null when it doesn't fit.</summary>
+    internal static string? SignOf(StudentSection? section)
+    {
+        if (section == null) return null; var w = section.Name.ToUpperInvariant().Split(' '); if (w.Length > 1 && w[0] == "THE" && string.Join(" ", w).Length > SignLine) w = w[1..];
+        string all = string.Join(" ", w); if (all.Length <= SignLine) return all;
+        return Enumerable.Range(1, w.Length - 1).Select(i => (A: string.Join(" ", w[..i]), B: string.Join(" ", w[i..]))).Where(x => x.A.Length <= SignLine && x.B.Length <= SignLine).OrderBy(x => Math.Abs(x.A.Length - x.B.Length)).Select(x => $"{x.A}|{x.B}").FirstOrDefault();
     }
 
     /// <summary>A costume night's name on the board and what they hold up for it.</summary>

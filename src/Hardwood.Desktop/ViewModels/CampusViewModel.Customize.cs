@@ -28,13 +28,13 @@ public sealed partial class CampusViewModel
     partial void OnArenaNoteChanged(string value) => OnPropertyChanged(nameof(HasArenaNote));
     partial void OnIsOpenChanged(bool value) => TellCustomize();
     private void TellCustomize() { OnPropertyChanged(nameof(CanCustomize)); OnPropertyChanged(nameof(ShowCustomize)); }
-    partial void OnCustomizingChanged(bool value) { if (value) { Picked = null; ArenaNote = ""; ArenaDraft = Read?.ArenaName ?? ""; Choose(); } TellCustomize(); }
+    partial void OnCustomizingChanged(bool value) { if (value) { Picked = null; ArenaNote = ""; Naming = false; ArenaDraft = Read?.ArenaName ?? ""; Choose(); SectionDraft = Read?.Look.Section is { Length: > 0 } own ? own : StudentSection.Suggest(Session.HumanTeam); } TellCustomize(); }
     [RelayCommand] private void ToggleCustomize() => Customizing = CanCustomize && !Customizing;
 
     private void Choose()
     {
         if (!CanCustomize || Read is not { } r) { Choices = Array.Empty<CampusChoice>(); return; }
-        var look = r.Look; HasGivenName = look.Arena.Length > 0;
+        var look = r.Look; HasGivenName = look.Arena.Length > 0; ChooseNames(look);
         CampusPlace P(string label, CampusLook to) => new(label, to == look, new RelayCommand(() => Take(to)));
         Choices = new CampusChoice[]
         {

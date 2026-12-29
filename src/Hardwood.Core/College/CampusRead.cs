@@ -53,6 +53,8 @@ public sealed record CampusRead(Team Program)
     public CampusLook Look { get; init; } = CampusLook.Plain;
     public IReadOnlyList<CampusShop> Street { get; init; } = Array.Empty<CampusShop>();
     public CampusLife Life { get; init; } = CampusLife.Quiet;
+    /// <summary>Visual run V16: its Hall of Fame and its graduates in the pros.</summary>
+    public CampusMemory Memory { get; init; } = CampusMemory.None;
 
     public const double DownForm = -1.5, FullHouse = 0.95; public const int TentDays = 2;
     /// <summary>Two seasons running that cost it prestige, the last ones bad enough to pull it by <see cref="DownForm"/> or more, and nothing better this season: not one bad year, nor a great one that ended early.</summary>
@@ -90,7 +92,7 @@ public sealed record CampusRead(Team Program)
             Arena = arena, Gym = gym, Center = center,
             Pending = b.Pending, Progress = b.Pending == null ? 0 : ProgressOn(s.Today, CampusLog.Of(s, t)?.OrderedOn), Seats = t.ArenaCapacity, Fill = fill, Next = next, NextFill = nextFill, NextCrowd = next == null ? 0 : Math.Min(t.ArenaCapacity, c.CrowdAt(next).Count), BigNight = big, Tonight = next?.Date == s.Today,
             Trucks = next == null ? 0 : (rank <= 25 ? 2 : 0) + (big ? 1 : 0), Tents = next != null && nextFill >= FullHouse, Camping = next != null && nextFill >= FullHouse && next.Date.DayNumber - s.Today.DayNumber <= TentDays,
-            Fading = sliding, Look = look, Street = CampusShop.Street(standing, c.BestRank(t, CampusLog.Of(s, t), standing), sliding), Life = CampusLife.Of(c, t, s.Today),
+            Fading = sliding, Look = look, Street = CampusShop.Street(standing, c.BestRank(t, CampusLog.Of(s, t), standing), sliding), Life = CampusLife.Of(c, t, s.Today), Memory = CampusMemory.Of(s, t),
             Time = look.Time ?? TimeOf(s.Today, c.IsReal ? RealColleges.StateOf(t.City) : null), Record = (w, l), Rank = rank, PrestigeRank = standing, Banners = BannersOf(c, t),
         };
     }

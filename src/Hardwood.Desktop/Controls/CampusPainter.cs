@@ -9,7 +9,7 @@ using Hardwood.Core.Presentation;
 namespace Hardwood.Desktop.Controls;
 
 /// <summary>A place on the campus that can be picked.</summary>
-public enum CampusSpot { Arena, Practice, Center, Street }
+public enum CampusSpot { Arena, Practice, Center, Street, Hall, Walk }
 
 /// <summary>
 /// Visual run V12 (`danny-campus-dec24`): draws a <see cref="CampusRead"/> from above, in <see cref="W"/> × <see cref="H"/> units: flat shaded blocks in the program's colours, no people, no real building's likeness. A building's shape is its
@@ -27,6 +27,7 @@ public sealed partial class CampusPainter : PlacePainter
             w *= k; d *= k; h *= .5 + k / 2; return new(14.5 - w / 2, 36.5 - d / 2, w, d, h);
         }
         if (spot == CampusSpot.Practice) { var (w, d, h) = r.Gym switch { 1 => (6.0, 5.0, 2.8), 2 => (7.5, 6.0, 3.5), 3 => (9.0, 7.5, 4.6), 4 => (10.0, 9.0, 5.4), _ => (11.0, 10.0, 6.6) }; return new(37, 8, w, d, h); }
+        if (spot == CampusSpot.Hall) return HallBlock; if (spot == CampusSpot.Walk) return WalkBlock;
         if (spot == CampusSpot.Street) return Lots[2];   // (the marker's place: every lot of the row can be clicked)
         return new(37, 26.6, 7.5, 6, r.Center == 0 ? 1 : 1.1 + 1.5 * r.Center);
     }
@@ -34,7 +35,7 @@ public sealed partial class CampusPainter : PlacePainter
     /// <summary>The building under a point of the picture (the nearest one first), or null.</summary>
     public static CampusSpot? At(CampusRead r, Point p)
     {
-        foreach (var s in new[] { CampusSpot.Arena, CampusSpot.Center, CampusSpot.Practice }) if (Inside(s == CampusSpot.Arena && r.Arena >= 4 ? Bowled(BlockOf(r, s)) : BlockOf(r, s).Outline, p)) return s;
+        foreach (var s in new[] { CampusSpot.Walk, CampusSpot.Arena, CampusSpot.Center, CampusSpot.Practice, CampusSpot.Hall }) if (Inside(s == CampusSpot.Arena && r.Arena >= 4 ? Bowled(BlockOf(r, s)) : BlockOf(r, s).Outline, p)) return s;
         return Lots.Any(b => Inside(b.Outline, p)) ? CampusSpot.Street : null;
     }
 
@@ -60,7 +61,7 @@ public sealed partial class CampusPainter : PlacePainter
         Flat(36.5, 36, 13, 13.5, "#6A727D"); for (int i = 0; i < 4; i++) for (int j = 0; j <= 9; j++) Flat(37.2 + j * 1.3, 36.6 + i * 3.3, .08, 2.1, "#C9CED5");
         var all = new List<(double Depth, Action Draw)>(); void Add(double depth, Action a) => all.Add((depth, a));
 
-        Add(14, OldMain); Add(23, () => { Shade(14, 1.5, 9, 4.5, 4); Box(14, 1.5, 9, 4.5, 0, 3.2, _hall, _brickTop); Windows(true, 14, 6, 9, 1, 1.2, 8, .5, true); Windows(false, 23, 1.5, 4.5, 1, 1.2, 3, .5, true); });
+        Add(14, OldMain); Add(23, HallOfFame); Add(64, Walk);
         Add(29.5, Library); Add(39.5, () => Green(27.4, 9.6)); Add(gym.X + gym.Y + 9.5, () => Practice(gym)); Add(center.X + center.Y + 6.7, () => Center(center)); Add(arena.X + arena.Y + 19, () => Arena(arena));
         if (n ? _r.Tents : _r.Camping) for (int i = 0; i < 10; i++) { double x = 7 + i % 5 * 2.4 + i / 5 * 1.1, y = 46.6 + i / 5 * 1.7; int k = i; Add(x + y + 1, () => Tent(x, y, new[] { _a, _b, "#F3EFE4" }[k % 3])); }
         for (int i = 0; i < _r.Trucks && (n || _r.Tonight); i++) { double y = 27.3 + i * 1.95; Add(27 + y + 3, () => Truck(27.4, y)); }
@@ -76,7 +77,7 @@ public sealed partial class CampusPainter : PlacePainter
     private static readonly (double X, double Y, double S)[] Trees =
     {
         (1, 12, 1), (3, 15, 1.1), (6, 13.5, .9), (4, 19, 1), (7.5, 18, 1.1), (12.6, 8, 1), (13.5, 18.5, .9), (17, 19, 1.1), (21, 18.3, 1), (24, 19.6, .9), (25.5, 3, 1.1), (30.8, 2, 1), (30.5, 5.6, .9), (30.6, 14, 1), (30.4, 19, 1), (36, 2, 1.1), (40, 3.5, 1),
-        (45, 2, 1.1), (49, 5, 1), (49.4, 11, 1), (35.9, 21.6, .9), (46.4, 19.8, .9), (48.4, 20.8, 1), (1, 26.5, 1), (1, 31, .9), (1.2, 36, 1), (1, 41, 1.1), (2, 48.6, 1), (28, 40, 1), (30.4, 42.4, 1), (28.4, 45.4, 1.1), (30.6, 48, 1), (24, 49, 1), (47, 27.6, 1), (48.6, 31, 1.1), (46.8, 33.6, .9),
+        (45, 2, 1.1), (49, 5, 1), (49.4, 11, 1), (35.9, 21.6, .9), (46.4, 19.8, .9), (48.4, 20.8, 1), (1, 26.5, 1), (1, 31, .9), (1.2, 36, 1), (1, 41, 1.1), (2, 48.6, 1), (26.7, 38.6, .9), (26.7, 42.4, 1), (26.7, 45.4, .9), (26.7, 49, 1), (24, 49, 1), (47, 27.6, 1), (48.6, 31, 1.1), (46.8, 33.6, .9),
     };
 
     private void OldMain()
@@ -111,7 +112,7 @@ public sealed partial class CampusPainter : PlacePainter
         bool works = _r.Pending == FacilityKind.Practice; if (works) Crane(b.X + b.W * .7, b.Y - 1.2, b.H + 5, 1.9);
         // Two levels share the campus with the outdoor court; a real practice centre has its own.
         if (_r.Gym <= 2) Hoops(b.X, b.Y + b.D + 2);
-        PracticeHall(b, _r.Gym, "Practice gym"); if (works) Works(b, _r.Progress); Glow(b.X + b.W / 2, b.Y + b.D + 1, 1, 75, "#FFBE64", .28);
+        PracticeHall(b, _r.Gym, CollegeWorld.GivenGym(_team) ?? "Practice gym"); GymName(b); if (works) Works(b, _r.Progress); Glow(b.X + b.W / 2, b.Y + b.D + 1, 1, 75, "#FFBE64", .28);
     }
 
     private void Center(Block b)
