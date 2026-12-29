@@ -43,6 +43,7 @@ public static class CourtRecords
     public static CourtStyle For(Team program)
     {
         var c = _bySchool.Value.TryGetValue(program.City, out var own) ? own : Generate(program);
+        if (NewArena.IsOpen(program)) c = c with { Arena = (CollegeWorld.ArenaInWords(program) ?? "").ToUpperInvariant() };   // run 575: the new building's own name
         if (CollegeWorld.GivenArena(program) is { } given) c = c with { Arena = given.ToUpperInvariant() };   // visual run V15: the coach's own name for it
         return CollegeWorld.GivenCourt(program) is { } court ? c with { CourtName = court.ToUpperInvariant() } : c;   // V16: the man he named the court after
     }

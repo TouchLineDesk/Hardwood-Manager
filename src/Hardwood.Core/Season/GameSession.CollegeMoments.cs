@@ -44,6 +44,7 @@ public sealed partial class GameSession
         PollMonday(c);
         ChampionshipWeek(c);
         CourtStorms(c);
+        ArenaOpeningNight(c); // run 575
         OneShiningMoment(c);
         AcademicCalendar(c); // CS7 part 2c (run 175)
         RecruitingRoad(c); // run 197: evaluation periods, the summer camp, the Midnight Madness visit weekend

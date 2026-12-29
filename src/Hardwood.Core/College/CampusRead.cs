@@ -53,6 +53,13 @@ public sealed record CampusRead(Team Program)
     public CampusLook Look { get; init; } = CampusLook.Plain;
     public IReadOnlyList<CampusShop> Street { get; init; } = Array.Empty<CampusShop>();
     public CampusLife Life { get; init; } = CampusLife.Quiet;
+    /// <summary>Run 575: how much of a brand-new arena stands (0: none, or only saved for; 1: open). Once it is open <see cref="ArenaName"/> and <see cref="Seats"/> are its own and the old gym has <see cref="OldSeats"/>.</summary>
+    public double NewArena { get; init; }
+    public int OldSeats { get; init; }
+    /// <summary>The seats it will have, and what the old gym is called.</summary>
+    public int NewSeats { get; init; }
+    public string OldName { get; init; } = "";
+    public bool NewOpen => NewArena >= 1;
     /// <summary>Visual run V16: its Hall of Fame and its graduates in the pros.</summary>
     public CampusMemory Memory { get; init; } = CampusMemory.None;
 
@@ -93,6 +100,7 @@ public sealed record CampusRead(Team Program)
             Pending = b.Pending, Progress = b.Pending == null ? 0 : ProgressOn(s.Today, CampusLog.Of(s, t)?.OrderedOn), Seats = t.ArenaCapacity, Fill = fill, Next = next, NextFill = nextFill, NextCrowd = next == null ? 0 : Math.Min(t.ArenaCapacity, c.CrowdAt(next).Count), BigNight = big, Tonight = next?.Date == s.Today,
             Trucks = next == null ? 0 : (rank <= 25 ? 2 : 0) + (big ? 1 : 0), Tents = next != null && nextFill >= FullHouse, Camping = next != null && nextFill >= FullHouse && next.Date.DayNumber - s.Today.DayNumber <= TentDays,
             Fading = sliding, Look = look, Street = CampusShop.Street(standing, c.BestRank(t, CampusLog.Of(s, t), standing), sliding), Life = CampusLife.Of(c, t, s.Today), Memory = CampusMemory.Of(s, t),
+            NewArena = b.NewArena is { } site ? site.Stage == ArenaStage.Open ? 1 : College.NewArena.ProgressOn(site, s.Today) : 0, OldSeats = b.NewArena?.OldSeats ?? 0, NewSeats = b.NewArena?.Seats ?? 0, OldName = CollegeWorld.OldGymName(t),
             Time = look.Time ?? TimeOf(s.Today, c.IsReal ? RealColleges.StateOf(t.City) : null), Record = (w, l), Rank = rank, PrestigeRank = standing, Banners = BannersOf(c, t),
         };
     }

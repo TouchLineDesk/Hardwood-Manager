@@ -43,7 +43,7 @@ public sealed partial class CollegeWorld
     }
 
     /// <summary>A rival or a ranked visitor: the nights that draw whatever the season.</summary>
-    public bool IsBigNight(CollegeGame g) => RivalryOf(g.HomeId, g.AwayId) != null || (g.Played ? g.AwayRank : Rank(g.AwayId)) is <= 25;
+    public bool IsBigNight(CollegeGame g) => RivalryOf(g.HomeId, g.AwayId) != null || (g.Played ? g.AwayRank : Rank(g.AwayId)) is <= 25 || IsOpeningNight(g);
 
     /// <summary>How full a program's gym is: tradition, seats, a big night, and how the season is going. <paramref name="g"/> is the game
     /// (null: an ordinary night now); a played one is read as it stood at tip-off.</summary>
@@ -51,6 +51,7 @@ public sealed partial class CollegeWorld
     {
         double tradition = Tradition.TryGetValue(home.Id, out var tr) ? tr : Prestige.GetValueOrDefault(home.Id, 40);
         bool big = g != null ? IsBigNight(g) : awayId != 0 && (RivalryOf(home.Id, awayId) != null || Rank(awayId) is <= 25);
+        if (g != null && IsOpeningNight(g)) return 1;   // run 575
         int? rank = g is { Played: true } ? g.HomeRank : Rank(home.Id);
         return ArenaDress.CampusCrowd(tradition, Math.Max(2000, home.ArenaCapacity), big, SeasonCrowd(home.Id, rank, g is { Played: true } ? g.Date : null));
     }

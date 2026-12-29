@@ -1107,6 +1107,16 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "arena")
+        {
+            // Run 575: a coached program's buildings over a career, with and without a brand-new arena: `arena --school Drake --seasons 18 --coach 6 [--seeds 31,77,2026] [--detail]`.
+            string at = ArgValue(args, "--school") ?? "Drake";
+            if (Hardwood.Core.RealWorld.RealColleges.Programs.All(p => p.School != at)) { Console.Error.WriteLine($"No program is called {at}"); return 2; }
+            Console.WriteLine(Hardwood.Core.Audit.ArenaAudit.Run((ArgValue(args, "--seeds") ?? $"{seed}").Split(',').Select(ulong.Parse).ToList(), at,
+                int.Parse(ArgValue(args, "--seasons") ?? "18"), int.Parse(ArgValue(args, "--coach") ?? "0"), args.Contains("--detail")));
+            return 0;
+        }
+
         if (cmd == "climb")
         {
             // K91 B (run 571): how far winning takes one program: `climb --school Drake --strength 80 --good 0-7 --seasons 12 [--lift 0]`.

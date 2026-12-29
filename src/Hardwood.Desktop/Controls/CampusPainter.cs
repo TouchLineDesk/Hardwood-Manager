@@ -9,7 +9,7 @@ using Hardwood.Core.Presentation;
 namespace Hardwood.Desktop.Controls;
 
 /// <summary>A place on the campus that can be picked.</summary>
-public enum CampusSpot { Arena, Practice, Center, Street, Hall, Walk }
+public enum CampusSpot { Arena, Practice, Center, Street, Hall, Walk, Site }
 
 /// <summary>
 /// Visual run V12 (`danny-campus-dec24`): draws a <see cref="CampusRead"/> from above, in <see cref="W"/> × <see cref="H"/> units: flat shaded blocks in the program's colours, no people, no real building's likeness. A building's shape is its
@@ -20,10 +20,13 @@ public sealed partial class CampusPainter : PlacePainter
     /// <summary>The ground a building stands on at its level (the arena's by its seats too).</summary>
     public static Block BlockOf(CampusRead r, CampusSpot spot)
     {
-        if (spot == CampusSpot.Arena)
+        // Run 575: once a brand-new arena is open it is the arena, and the old gym is the other place.
+        if (spot == (r.NewOpen ? CampusSpot.Arena : CampusSpot.Site)) return SiteOf(r);
+        if (spot is CampusSpot.Arena or CampusSpot.Site)
         {
-            double k = ArenaHall.SizeOf(r.Seats) switch { HallSize.Gym => .78, HallSize.Hall => .88, _ => 1 };
+            double k = ArenaHall.SizeOf(r.NewOpen ? r.OldSeats : r.Seats) switch { HallSize.Gym => .78, HallSize.Hall => .88, _ => 1 };
             var (w, d, h) = r.Arena switch { 1 => (13.5, 10.5, 5.6), 2 => (15.0, 11.5, 6.6), 3 => (17.0, 13.0, 8.0), 4 => (18.0, 16.0, 7.8), _ => (19.0, 17.0, 8.9) };
+            if (r.NewOpen) { k *= .8; h *= .8; }   // the campus isn't drawn to scale: the place that matters is the big one
             w *= k; d *= k; h *= .5 + k / 2; return new(14.5 - w / 2, 36.5 - d / 2, w, d, h);
         }
         if (spot == CampusSpot.Practice) { var (w, d, h) = r.Gym switch { 1 => (6.0, 5.0, 2.8), 2 => (7.5, 6.0, 3.5), 3 => (9.0, 7.5, 4.6), 4 => (10.0, 9.0, 5.4), _ => (11.0, 10.0, 6.6) }; return new(37, 8, w, d, h); }
@@ -35,7 +38,8 @@ public sealed partial class CampusPainter : PlacePainter
     /// <summary>The building under a point of the picture (the nearest one first), or null.</summary>
     public static CampusSpot? At(CampusRead r, Point p)
     {
-        foreach (var s in new[] { CampusSpot.Walk, CampusSpot.Arena, CampusSpot.Center, CampusSpot.Practice, CampusSpot.Hall }) if (Inside(s == CampusSpot.Arena && r.Arena >= 4 ? Bowled(BlockOf(r, s)) : BlockOf(r, s).Outline, p)) return s;
+        if (r.NewArena > 0 && (r.NewOpen ? CampusSpot.Arena : CampusSpot.Site) is var site && Inside(r.NewOpen ? Bowled(BlockOf(r, site)) : BlockOf(r, site).Outline, p)) return site;
+        foreach (var s in new[] { CampusSpot.Walk, r.NewOpen ? CampusSpot.Site : CampusSpot.Arena, CampusSpot.Center, CampusSpot.Practice, CampusSpot.Hall }) if (Inside(s is CampusSpot.Arena or CampusSpot.Site && r.Arena >= 4 ? Bowled(BlockOf(r, s)) : BlockOf(r, s).Outline, p)) return s;
         return Lots.Any(b => Inside(b.Outline, p)) ? CampusSpot.Street : null;
     }
 
@@ -55,23 +59,23 @@ public sealed partial class CampusPainter : PlacePainter
         for (int i = 0; i < 50; i += 3) { if (i is < 21 or > 25) Flat(33.6, i, .2, 1.5, paint); if (i is < 31 or > 35) Flat(i, 23.6, 1.5, .2, paint); }
         Flat(10, 9.6, 1.4, 12.8, path); Flat(11.4, 15.2, 15.6, 1.3, path); Flat(19.4, 6, 1.4, 9.2, path); Flat(26.2, 16.5, 1.4, 5.9, path);
 
-        var arena = BlockOf(_r, CampusSpot.Arena); var gym = BlockOf(_r, CampusSpot.Practice); var center = BlockOf(_r, CampusSpot.Center);
+        bool site = _r.NewArena > 0, open = _r.NewOpen; var arena = BlockOf(_r, open ? CampusSpot.Site : CampusSpot.Arena); var gym = BlockOf(_r, CampusSpot.Practice); var center = BlockOf(_r, CampusSpot.Center);
         // The arena's own ground: a plaza to the road, and the lot the trucks use.
         Flat(3, 26.6, 23, 20.2, "#CFC7B4"); Flat(26, 34, 6.4, 3, "#CFC7B4"); Flat(26.6, 26.8, 5, 6.4, "#8B929B");
-        Flat(36.5, 36, 13, 13.5, "#6A727D"); for (int i = 0; i < 4; i++) for (int j = 0; j <= 9; j++) Flat(37.2 + j * 1.3, 36.6 + i * 3.3, .08, 2.1, "#C9CED5");
+        if (site) SiteGround(); else { Flat(36.5, 36, 13, 13.5, "#6A727D"); for (int i = 0; i < 4; i++) for (int j = 0; j <= 9; j++) Flat(37.2 + j * 1.3, 36.6 + i * 3.3, .08, 2.1, "#C9CED5"); }
         var all = new List<(double Depth, Action Draw)>(); void Add(double depth, Action a) => all.Add((depth, a));
 
         Add(14, OldMain); Add(23, HallOfFame); Add(64, Walk);
-        Add(29.5, Library); Add(39.5, () => Green(27.4, 9.6)); Add(gym.X + gym.Y + 9.5, () => Practice(gym)); Add(center.X + center.Y + 6.7, () => Center(center)); Add(arena.X + arena.Y + 19, () => Arena(arena));
-        if (n ? _r.Tents : _r.Camping) for (int i = 0; i < 10; i++) { double x = 7 + i % 5 * 2.4 + i / 5 * 1.1, y = 46.6 + i / 5 * 1.7; int k = i; Add(x + y + 1, () => Tent(x, y, new[] { _a, _b, "#F3EFE4" }[k % 3])); }
+        Add(29.5, Library); Add(39.5, () => Green(27.4, 9.6)); Add(gym.X + gym.Y + 9.5, () => Practice(gym)); Add(center.X + center.Y + 6.7, () => Center(center)); Add(arena.X + arena.Y + 19, () => { if (open) OldGym(arena); else Arena(arena); }); if (site) Add(SiteOf(_r) is var up ? up.X + up.Y + 17 : 0, () => NewArena(up));
+        if (n ? _r.Tents : _r.Camping) for (int i = 0; i < 10; i++) { double x = open ? 23.0 + i % 2 * 1.7 : 7 + i % 5 * 2.4 + i / 5 * 1.1, y = open ? 35.8 + i / 2 * 2.1 : 46.6 + i / 5 * 1.7; int k = i; Add(x + y + 1, () => Tent(x, y, new[] { _a, _b, "#F3EFE4" }[k % 3])); }
         for (int i = 0; i < _r.Trucks && (n || _r.Tonight); i++) { double y = 27.3 + i * 1.95; Add(27 + y + 3, () => Truck(27.4, y)); }
         // Cars: as many as the crowd brings; a few by day.
-        for (int i = 0; i < 36; i++) if (StudioScene.Rnd(i + 11) < (n ? fill : fill * .45)) { double x = 37.45 + i % 9 * 1.3, y = 36.8 + i / 9 * 3.3; string c = new[] { "#E9E9EA", "#8C2434", "#39506E", "#B9BFC6", "#2F343C", "#D8A93A" }[(int)(StudioScene.Rnd(i + 71) * 6)]; Add(x + y + 1, () => Car(x, y, c)); }
+        for (int i = 0; i < 36; i++) if (StudioScene.Rnd(i + 11) < (n ? fill : fill * .45)) { double x = 37.45 + i % 9 * 1.3, y = 36.8 + i / 9 * 3.3; if (site) { if (i >= 18) break; y = .7 + i / 9 * 3.3; } string c = new[] { "#E9E9EA", "#8C2434", "#39506E", "#B9BFC6", "#2F343C", "#D8A93A" }[(int)(StudioScene.Rnd(i + 71) * 6)]; Add(x + y + 1, () => Car(x, y, c)); }
         for (int i = 0; i < _r.Street.Count; i++) if (_r.Street[i] is { } shop && shop.State != ShopState.Lot && Lots[i] is var lot) { int k = i; Add(lot.X + lot.Y + 3, () => Shop(shop, lot, k)); }
         if (_r.Life.Parade.Length > 0) Parade(Add);
-        foreach (var (x, y, s) in Trees) if (!Built(x, y)) Add(x + y, () => Tree(x, y, s));
+        foreach (var (x, y, s) in Trees) if (!Built(x, y) && !(site && OnSite(x, y))) Add(x + y, () => Tree(x, y, s));
         foreach (var d in all.OrderBy(d => d.Depth)) d.Draw();
-        if (n) foreach (var (x, y) in new[] { (36.0, 36.0), (49, 36), (36, 49), (31.6, 21.6), (15, 21.8), (31.8, 38.4), (3.0, 47.4), (26.0, 47.4) }) { Line(Ip(x, y), Ip(x, y, 3.4), "#39435C", 2.5); Glow(x, y, 3.4, 26, "#FFECBE", .8); Glow(x, y, 0, 60, "#FFCD82", .22); }
+        if (n) foreach (var (x, y) in new[] { (36.0, 36.0), (49, 36), (36, 49), (31.6, 21.6), (15, 21.8), (31.8, 38.4), (3.0, 47.4), (26.0, 47.4) }) if (!site || x < 35.3 || y < 35) { Line(Ip(x, y), Ip(x, y, 3.4), "#39435C", 2.5); Glow(x, y, 3.4, 26, "#FFECBE", .8); Glow(x, y, 0, 60, "#FFCD82", .22); }
     }
 
     private static readonly (double X, double Y, double S)[] Trees =

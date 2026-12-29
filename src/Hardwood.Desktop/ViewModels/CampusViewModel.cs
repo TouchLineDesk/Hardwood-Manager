@@ -97,7 +97,7 @@ public sealed partial class CampusViewModel : PageViewModel
     private void Show(CampusRead r, Team t)
     {
         var s = Session; Read = r;
-        Headline = _visit != null ? r.Fading ? "The program is sliding, and the campus shows it." : "" : r.Pending is { } k ? $"{ProgramBuilding.Name(k)} level {LevelOf(r, k) + 1} is going up. It opens next summer." : r.Fading ? "The program is sliding, and the campus shows it." : "";
+        Headline = _visit != null ? r.Fading ? "The program is sliding, and the campus shows it." : "" : r.Pending is { } k ? $"{ProgramBuilding.Name(k)} level {LevelOf(r, k) + 1} is going up. It opens next summer." : SiteLine(r) is { Length: > 0 } rising ? rising : r.Fading ? "The program is sliding, and the campus shows it." : "";
         string rank = r.Rank is { } n ? $"No. {n}" : "Unranked";
         Numbers = new CampusNumber[]
         {
@@ -120,11 +120,12 @@ public sealed partial class CampusViewModel : PageViewModel
 
     private void Card()
     {
-        Places = new[] { CampusSpot.Arena, CampusSpot.Practice, CampusSpot.Center, CampusSpot.Street, CampusSpot.Hall, CampusSpot.Walk }.Select(p => new CampusPlace(NameOf(p), Picked == p, new RelayCommand(() => Picked = Picked == p ? null : p))).ToList();
+        Places = new[] { CampusSpot.Arena, CampusSpot.Practice, CampusSpot.Center, CampusSpot.Street, CampusSpot.Hall, CampusSpot.Walk }.Concat(Read is { NewArena: > 0 } ? new[] { CampusSpot.Site } : Array.Empty<CampusSpot>()).Select(p => new CampusPlace(p == CampusSpot.Site ? SiteName(Read!) : NameOf(p), Picked == p, new RelayCommand(() => Picked = Picked == p ? null : p))).ToList();
         OnPropertyChanged(nameof(HasCard));
         if (Picked is not { } spot || Read is not { } r) return;
         Members = Array.Empty<CampusMember>(); MembersMore = ""; ShowAll = false;
         if (spot == CampusSpot.Street) { StreetCard(r); return; }
+        if (spot == CampusSpot.Site) { if (r.NewArena > 0) SiteCard(r); else Picked = null; return; }   // (a day before it was begun has no site)
         if (spot == CampusSpot.Hall) { HallCard(r); return; } if (spot == CampusSpot.Walk) { WalkCard(r); return; }
         if (_visit != null || Past) { LookOnly(spot, r); return; }
         var s = Session; var t = s.HumanTeam; var books = s.MyProgramBooks; bool now = s.ProgramBuildsNow;
@@ -141,7 +142,7 @@ public sealed partial class CampusViewModel : PageViewModel
         };
         Pips = Enumerable.Range(0, max).Select(i => i < level ? SquadHeaderModel.Gold : Track).ToList();
         HasBuild = !top; CanBuild = why == null; BuildLabel = $"Build level {level + 1} · {ProgramBuilding.Money(cost)}";
-        CardReason = top ? "Nothing more to build." : why ?? $"{(kind == null || now ? "Opens at once" : "Opens next summer")}. The booster fund has {ProgramBuilding.Money(books.Fund)}.";
+        CardReason = top ? spot == CampusSpot.Arena && r.NewArena == 0 ? "Nothing more to build here. A brand-new arena is planned on the Overview tab." : "Nothing more to build." : why ?? $"{(kind == null || now ? "Opens at once" : "Opens next summer")}. The booster fund has {ProgramBuilding.Money(books.Fund)}.";
         BuildBg = CanBuild ? SquadHeaderModel.Gold : Track; BuildFg = CanBuild ? RecruitingViewModel.GoldInk : RecruitingViewModel.Grey; BuildCommand.NotifyCanExecuteChanged();
     }
 

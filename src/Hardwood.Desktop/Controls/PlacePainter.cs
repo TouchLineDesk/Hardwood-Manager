@@ -27,6 +27,8 @@ public abstract class PlacePainter
     protected readonly DrawingContext _g; protected readonly Team _team; protected readonly bool _night, _winter, _fall; protected readonly string _a, _b, _ink;
     /// <summary>Faded paint and tired roofs: the whole campus of a sliding program, or one dated building.</summary>
     protected bool _fading;
+    /// <summary>An arena nobody plays in: its glass is dark at night, and no crest is on the roof.</summary>
+    protected bool _closed;
     /// <summary>The arena to draw: its level, the short name over the door and the building's own name.</summary>
     protected int _arenaLevel = 1; protected string _school = "", _arenaName = "";
     private readonly Dictionary<string, IBrush> _brushes = new();
@@ -151,6 +153,18 @@ public abstract class PlacePainter
         }
     }
 
+    /// <summary>A new arena on its way: raw concrete as high as it has got, steel round it, two cranes and the club's fence with the seats it will have.</summary>
+    protected void Rising(Block b, double p, int seats, bool shade = true)
+    {
+        double h = 7.6 * p; Crane(b.X + b.W * .8, b.Y - .8, Math.Min(10, 5 + h * .6), 2.4); if (shade) Shade(b.X, b.Y, b.W, b.D, h);
+        Box(b.X + 1.4, b.Y + 1.4, b.W - 2.8, b.D - 2.8, 0, h, "#B7B2A8", "#9C978D"); for (double z = 1.4; z < h; z += 1.4) { Line(Ip(b.X + 1.4, b.Y + b.D - 1.4, z), Ip(b.X + b.W - 1.4, b.Y + b.D - 1.4, z), C("#8F8A80"), 2); Line(Ip(b.X + b.W - 1.4, b.Y + b.D - 1.4, z), Ip(b.X + b.W - 1.4, b.Y + 1.4, z), C("#7F7A70"), 2); }
+        // The bowl inside shows from above until the roof is on.
+        if (p < .75) { Poly(C("#6E6A62"), Ip(b.X + 4, b.Y + 4, h), Ip(b.X + b.W - 4, b.Y + 4, h), Ip(b.X + b.W - 4, b.Y + b.D - 4, h), Ip(b.X + 4, b.Y + b.D - 4, h)); Poly(C("#8B7355"), Ip(b.X + 6.4, b.Y + 6.4, h), Ip(b.X + b.W - 6.4, b.Y + 6.4, h), Ip(b.X + b.W - 6.4, b.Y + b.D - 6.4, h), Ip(b.X + 6.4, b.Y + b.D - 6.4, h)); }
+        // Late on, the club's colours go up along the top.
+        if (p >= .6) { double x = b.X + 1.4, y = b.Y + b.D - 1.4, x2 = b.X + b.W - 1.4; Poly(C(_a), Ip(x, y, h - 1), Ip(x2, y, h - 1), Ip(x2, y, h), Ip(x, y, h)); Poly(C(_a, -.2), Ip(x2, y, h - 1), Ip(x2, b.Y + 1.4, h - 1), Ip(x2, b.Y + 1.4, h), Ip(x2, y, h)); }
+        Works(b with { H = 7.6, X = b.X + .7, Y = b.Y + .7, W = b.W - 1.4, D = b.D - 1.4 }, p); Words($"New arena  {seats:N0} seats", b.X + b.W / 2, b.Y + b.D, .46, 10, b.W * .8, C(_ink)); Crane(b.X + 2.2, b.Y + b.D + .4, Math.Min(12, 6 + h * .6), -.7);
+    }
+
     /// <summary>Levels 1 to 3: an old field house, one with a new lobby and a fresh roof, and a big one with glass above.</summary>
     protected void Barrel(Block b)
     {
@@ -179,12 +193,12 @@ public abstract class PlacePainter
             }
         }
         void Cap(double i, double z, string c) => Poly(C(Snowed(c)), Oct(i).Select(q => Ip(q.X, q.Y, z)).ToArray());
-        string lit = _night ? "#FFD98A" : "#9FC3D6"; int l = _arenaLevel; double gz0 = (best ? 1.2 : l == 4 ? 2.6 : l == 3 ? 3.2 : l == 2 ? 3.8 : 4.3) * f, gz1 = 5 * f, band = best ? 7.6 * f : 7 * f;
+        string lit = _night && _closed ? "#2A3550" : _night ? "#FFD98A" : "#9FC3D6"; int l = _arenaLevel; double gz0 = (best ? 1.2 : l == 4 ? 2.6 : l == 3 ? 3.2 : l == 2 ? 3.8 : 4.3) * f, gz1 = 5 * f, band = best ? 7.6 * f : 7 * f;
         Wall(0, 0, gz0, best ? "#D9D2C4" : l >= 3 ? _brick : l == 2 ? "#A98F7C" : "#9B958A"); Wall(0, gz0, gz1, lit, true); Wall(0, gz1, band, _a); Cap(0, band, l <= 2 ? "#A7A79F" : "#C9CED3"); double top = l <= 2 ? band : b.H; if (l <= 2) foreach (var (q, e) in new[] { (.3, .3), (.62, .25), (.4, .6) }) Box(ax + aw * q, ay + ad * e, 1.8, 1.4, band, .7, "#8F938F"); else if (best) { Wall(2.4, band, top, "#ECEFF1"); Cap(2.4, top, "#F4F6F7"); } else { Wall(3, band, top, "#DADFE3"); Cap(3, top, "#E4E8EA"); }
         // The program's own crest, flat on the roof: the player's logo file if he has one, else the game's drawing.
         var c = Ip(ax + aw / 2, ay + ad / 2, top); double r = aw * U * .19; var (img, _) = CourtLogos.For(_team);
-        using (_g.PushTransform(new Matrix(1, .5, -1, .5, c.X, c.Y))) using (_g.PushOpacity(_night ? .6 : 1)) { var box = new Rect(-r, -r, 2 * r, 2 * r); if (img != null) _g.DrawImage(img, CourtLogos.Fit(img, box)); else ClubCrest.Draw(_g, _team, box); }
+        if (!_closed) using (_g.PushTransform(new Matrix(1, .5, -1, .5, c.X, c.Y))) using (_g.PushOpacity(_night ? .6 : 1)) { var box = new Rect(-r, -r, 2 * r, 2 * r); if (img != null) _g.DrawImage(img, CourtLogos.Fit(img, box)); else ClubCrest.Draw(_g, _team, box); }
         Words(_arenaName, ax + aw / 2, ay + ad, (gz1 + band) / 2, 17, aw - 2 * cut - .4, _night ? "#FFF1C4" : C(_ink));
-        for (int i = 0; i < 3 && best; i++) { double x = ax + cut + 1 + i * (aw - 2 * cut - 2) / 2; Line(Ip(x, ay + ad + 1), Ip(x, ay + ad + 1, 4.4), C("#C9CED3"), 2); Poly(C(_b), Ip(x, ay + ad + 1, 4.4), Ip(x + 1.2, ay + ad + 1, 4.1), Ip(x, ay + ad + 1, 3.3)); }
+        for (int i = 0; i < 3 && best && !_closed; i++) { double x = ax + cut + 1 + i * (aw - 2 * cut - 2) / 2; Line(Ip(x, ay + ad + 1), Ip(x, ay + ad + 1, 4.4), C("#C9CED3"), 2); Poly(C(_b), Ip(x, ay + ad + 1, 4.4), Ip(x + 1.2, ay + ad + 1, 4.1), Ip(x, ay + ad + 1, 3.3)); }
     }
 }
