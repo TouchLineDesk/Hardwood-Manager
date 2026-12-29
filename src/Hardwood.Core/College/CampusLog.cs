@@ -35,6 +35,18 @@ public sealed class CampusLog
     public DateOnly? OrderedOn { get; set; }
     /// <summary>The project already under way on the first day.</summary>
     public FacilityKind? SincePending { get; set; }
+    /// <summary>Visual run V15: the program's prestige rank on the first day, and the best one known then (Main Street follows them). Missing in a log begun before that.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? SinceRank { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? BestRank { get; set; }
+
+    /// <summary>Main Street as it stood on a day, by the last rank written down before it; empty when none was.</summary>
+    internal IReadOnlyList<CampusShop> StreetOn(DateOnly day)
+    {
+        var known = Seasons.Where(x => x.Day <= day && x.PrestigeRank > 0).OrderBy(x => x.Day).ToList(); int now = known.Count > 0 ? known[^1].PrestigeRank : SinceRank ?? 0;
+        return now == 0 ? Array.Empty<CampusShop>() : CampusShop.Street(now, known.Select(x => x.PrestigeRank).Append(BestRank ?? now).Min(), known.Count > 0 && known[^1].Fading);
+    }
 
     public int LevelOn(CampusPart part, DateOnly day) => Opened.Where(o => o.Part == part && o.Day <= day).Select(o => o.Level).Append(part switch { CampusPart.Arena => Arena, CampusPart.Gym => Gym, _ => Center }).Max();
 
@@ -47,7 +59,12 @@ public sealed class CampusLog
         var c = s.World.College!; var t = s.HumanTeam; var b = t.Money.Program; var today = s.Today;
         var (arena, gym, center) = CampusRead.LevelsOf(c, t);
         if (Of(s, t) is not { } log)
-            b.Campus = log = new CampusLog { Since = today, FromHire = today.DayNumber - s.Job.HiredOn.DayNumber <= 1, Arena = arena, Gym = gym, Center = center, Seats = t.ArenaCapacity, Settled = b.Ready, Pending = b.Pending, SincePending = b.Pending };
+        {
+            int rank = c.PrestigeRanks().GetValueOrDefault(t.Id);
+            b.Campus = log = new CampusLog { Since = today, FromHire = today.DayNumber - s.Job.HiredOn.DayNumber <= 1, Arena = arena, Gym = gym, Center = center, Seats = t.ArenaCapacity, Settled = b.Ready, Pending = b.Pending, SincePending = b.Pending, SinceRank = rank, BestRank = c.BestRank(t, null, rank) };
+        }
+        // A log begun before Main Street: what the program's long-run standing had built (its rank on the first day stays unknown).
+        log.BestRank ??= c.BestRank(t, null, c.Programs.Count);
         // Books first opened after a summer can open higher than the campus stood at the hire: that is a new level like any other. Lower, and the picture never stood higher.
         if (!log.Settled) { log.Arena = Math.Min(log.Arena, b.Ready ? b.ArenaBase : arena); log.Gym = Math.Min(log.Gym, b.Ready ? b.GymBase : gym); log.Settled = b.Ready; }
         if (b.Pending != log.Pending) { log.Pending = b.Pending; log.OrderedOn = b.Pending == null ? null : today; }
@@ -85,7 +102,7 @@ public sealed record CampusTimeline(IReadOnlyList<CampusFrame> Frames, string No
         CampusRead Then(DateOnly day, int arena, int gym, int center, int seats, int march, CampusSeason? x = null, FacilityKind? pending = null, double progress = 0) => now with
         {
             Arena = arena, Gym = gym, Center = center, Seats = seats, Pending = x?.Pending ?? pending, Progress = x?.Progress ?? progress, Fill = x?.Fill ?? 0, NextFill = x?.Fill ?? 0, Next = null, NextCrowd = 0, BigNight = false, Tonight = false, Trucks = 0, Tents = false, Camping = false,
-            Fading = x?.Fading ?? false, Time = CampusRead.TimeOf(day, state), Record = x == null ? (0, 0) : (x.Wins, x.Losses), Rank = x?.Rank, PrestigeRank = x?.PrestigeRank ?? 0, Banners = CampusRead.BannersOf(c, t, march),
+            Fading = x?.Fading ?? false, Time = now.Look.Time ?? CampusRead.TimeOf(day, state), Street = log.StreetOn(day), Life = x is { Reached: >= 7 } ? new CampusLife(Parade: CampusLife.NationalTitle) : CampusLife.Quiet, Record = x == null ? (0, 0) : (x.Wins, x.Losses), Rank = x?.Rank, PrestigeRank = x?.PrestigeRank ?? 0, Banners = CampusRead.BannersOf(c, t, march),
         };
         const string HiredTitle = "The day you were hired"; bool drawn = true;   // drawn: what stood before the log began is known
         string Came(bool joined) => joined ? $"you came on {On(hired)}" : ""; double started = log.SincePending == null ? 0 : CampusRead.ProgressOn(log.Since);

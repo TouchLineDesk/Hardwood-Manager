@@ -542,6 +542,9 @@ public class LayoutCheckTests
                 // Visual run V13: a past season on the campus timeline, and the campus of the program with the longest name.
                 ("Campus past", v => { var undo = VisualRun13Tests.Fill(v.Session!); v.Navigate("Campus"); undo(); ((CampusViewModel)v.CurrentPage!).FrameAt = 7; }),
                 ("Campus visit", v => { v.ShowCampus(v.Session!.World.College!.Programs.MaxBy(t => t.FullName.Length)!); ((CampusViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.CampusSpot.Arena; }),
+                // Visual run V15: the choices, with the longest name an arena can be given; and Main Street's card.
+                ("Campus custom", v => { v.Navigate("Campus"); var page = (CampusViewModel)v.CurrentPage!; page.Customizing = true; page.ArenaDraft = "WWWWWWWW MMMMMMMM WWWWWWW WWWW"; page.NameArenaCommand.Execute(null); }),
+                ("Campus street", v => { v.Navigate("Campus"); var page = (CampusViewModel)v.CurrentPage!; page.OwnArenaNameCommand.Execute(null); page.Picked = Hardwood.Desktop.Controls.CampusSpot.Street; }),
                 ("Standings", v => v.Navigate("Standings")), ("Schedule & Results", v => { v.Navigate("Schedule & Results"); ((ScheduleViewModel)v.CurrentPage!).GameView = "Cards"; }),
                 ("Squad", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Cards"; }),
                 ("Squad table", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Full table"; }), ("Rotation", v => { v.Navigate("Rotation"); ((RotationViewModel)v.CurrentPage!).View = "Cards"; }),

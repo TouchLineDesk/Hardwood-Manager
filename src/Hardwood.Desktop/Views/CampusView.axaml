@@ -39,6 +39,9 @@
         <Button x:Name="CampusNight" Command="{Binding ToggleNightCommand}" Height="32" Padding="14,0" Margin="12,0,0,6" CornerRadius="6" BorderThickness="1" BorderBrush="#2C3340" Background="#14243F">
           <TextBlock Text="{Binding NightLabel}" Foreground="#9CC4FF" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
         </Button>
+        <Button x:Name="CampusCustomize" Command="{Binding ToggleCustomizeCommand}" IsVisible="{Binding CanCustomize}" Height="32" Padding="14,0" Margin="6,0,0,6" CornerRadius="6" BorderThickness="1" BorderBrush="#2C3340" Background="#1D222C" ToolTip.Tip="Choose how the campus looks, and name the arena">
+          <TextBlock Text="Customize" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+        </Button>
       </WrapPanel>
 
       <Grid x:Name="CampusStage" RowDefinitions="Auto,Auto" IsVisible="{Binding IsOpen}">
@@ -64,6 +67,46 @@
             </Button>
             <TextBlock x:Name="CampusReason" Text="{Binding CardReason}" IsVisible="{Binding HasReason}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
             <TextBlock x:Name="CampusReply" Text="{Binding Reply}" IsVisible="{Binding HasReply}" Foreground="#7FDCA0" FontSize="12" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <!-- Visual run V15: the coach's own look, in the card's place. -->
+        <Border x:Name="CampusCustom" Classes="recruitCard" BorderBrush="#C9A24A" Padding="14" VerticalAlignment="Top" IsVisible="{Binding ShowCustomize}">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Make it yours" FontSize="18" FontWeight="ExtraBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Command="{Binding ToggleCustomizeCommand}" Width="30" Height="30" Padding="0" Margin="8,0,0,0" CornerRadius="6" BorderThickness="0" Background="#1D222C" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close the choices">
+                <Path Data="M2 2l10 10M12 2L2 12" Stroke="#C8CDD6" StrokeThickness="2"/>
+              </Button>
+            </Grid>
+            <ItemsControl x:Name="CampusChoices" ItemsSource="{Binding Choices}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CampusChoice">
+                  <StackPanel Spacing="4" Margin="0,0,0,4">
+                    <TextBlock Text="{Binding Title}" Classes="muted" FontSize="12"/>
+                    <ItemsControl ItemsSource="{Binding Items}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CampusPlace">
+                          <Button Command="{Binding Go}" Height="30" Padding="10,0" Margin="0,0,5,5" CornerRadius="6" BorderThickness="1" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                            <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Spacing="4">
+              <TextBlock Text="The arena's name" Classes="muted" FontSize="12"/>
+              <TextBox x:Name="CampusArenaName" Text="{Binding ArenaDraft}" MaxLength="{Binding ArenaNameMax}" FontSize="13" KeyDown="NameKey" AutomationProperties.Name="The arena's name"/>
+              <WrapPanel>
+                <Button x:Name="CampusNameIt" Command="{Binding NameArenaCommand}" Height="30" Padding="10,0" Margin="0,2,5,3" CornerRadius="6" BorderThickness="0" Background="#C9A24A"><TextBlock Text="Rename it" Foreground="#14110A" FontWeight="ExtraBold" FontSize="12" VerticalAlignment="Center"/></Button>
+                <Button x:Name="CampusOwnName" Command="{Binding OwnArenaNameCommand}" IsVisible="{Binding HasGivenName}" Height="30" Padding="10,0" Margin="0,2,0,3" CornerRadius="6" BorderThickness="1" BorderBrush="#2C3340" Background="#1D222C"><TextBlock Text="Use its own name" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/></Button>
+              </WrapPanel>
+              <TextBlock x:Name="CampusArenaNote" Text="{Binding ArenaNote}" IsVisible="{Binding HasArenaNote}" Foreground="#7FDCA0" FontSize="12" TextWrapping="Wrap"/>
+            </StackPanel>
+            <TextBlock Text="All for show: it changes no result, no recruit and no money." Classes="muted" FontSize="12" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
       </Grid>
