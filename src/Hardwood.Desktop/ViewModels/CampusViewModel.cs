@@ -66,11 +66,11 @@ public sealed partial class CampusViewModel : PageViewModel
     partial void OnCardReasonChanged(string value) => OnPropertyChanged(nameof(HasReason));
     partial void OnBannersChanged(IReadOnlyList<CampusCloth> value) => OnPropertyChanged(nameof(HasBanners));
     partial void OnNightChanged(bool value) => OnPropertyChanged(nameof(NightLabel));
-    partial void OnPickedChanged(CampusSpot? value) { if (value != null) Playing = false; Reply = ""; Card(); }
+    partial void OnPickedChanged(CampusSpot? value) { if (value != null) { Playing = false; Customizing = false; } Reply = ""; Card(); }
     [RelayCommand] private void ToggleNight() => Night = !Night;
     [RelayCommand] private void CloseCard() => Picked = null;
 
-    public static string NameOf(CampusSpot s) => s switch { CampusSpot.Arena => "Arena", CampusSpot.Practice => "Practice gym", _ => "Academic center" };
+    public static string NameOf(CampusSpot s) => s switch { CampusSpot.Arena => "Arena", CampusSpot.Practice => "Practice gym", CampusSpot.Street => "Main Street", _ => "Academic center" };
 
     /// <summary>The Program page's two views.</summary>
     public static IReadOnlyList<ViewTab> TabsFor(MainViewModel shell, bool campus) => new[]
@@ -89,7 +89,7 @@ public sealed partial class CampusViewModel : PageViewModel
         _ = s.MyProgramBooks;   // as the Program page: the books are set up before anything is bought
         var t = s.HumanTeam; var line = CampusTimeline.Of(s); var r = line.Frames[^1].Read; SetFrames(line);
         // A new day opens on its own hour: game night when there is a home game.
-        if (_day != s.Today || _team != t.Id) { Night = r.Tonight; if (_team != t.Id) Picked = null; Reply = ""; (_day, _team) = (s.Today, t.Id); }
+        if (_day != s.Today || _team != t.Id) { Night = r.Tonight; if (_team != t.Id) { Picked = null; Customizing = false; } Reply = ""; (_day, _team) = (s.Today, t.Id); }
         Show(r, t);
     }
 
@@ -107,7 +107,7 @@ public sealed partial class CampusViewModel : PageViewModel
             new($"{r.Fill * 100:0}%", "Full, usual night", "An ordinary home game now. Winning, a Top 25 place and tradition fill it; a rival or a ranked visitor adds more."),
         };
         NextLine = r.Next is not { } g ? "No more home games this season." : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {s.World.College!.Program(g.AwayId)?.City ?? "a visitor"}, about {r.NextCrowd:N0} expected ({r.NextFill * 100:0}% full)."
-            + (r.Camping ? " Students are camping out." : "");
+            + (r.Camping ? " Students are camping out." : "") + LifeLine(r);
         Hang(r, t);
         Card();
     }
@@ -120,9 +120,10 @@ public sealed partial class CampusViewModel : PageViewModel
 
     private void Card()
     {
-        Places = new[] { CampusSpot.Arena, CampusSpot.Practice, CampusSpot.Center }.Select(p => new CampusPlace(NameOf(p), Picked == p, new RelayCommand(() => Picked = Picked == p ? null : p))).ToList();
+        Places = new[] { CampusSpot.Arena, CampusSpot.Practice, CampusSpot.Center, CampusSpot.Street }.Select(p => new CampusPlace(NameOf(p), Picked == p, new RelayCommand(() => Picked = Picked == p ? null : p))).ToList();
         OnPropertyChanged(nameof(HasCard));
         if (Picked is not { } spot || Read is not { } r) return;
+        if (spot == CampusSpot.Street) { StreetCard(r); return; }
         if (_visit != null || Past) { LookOnly(spot, r); return; }
         var s = Session; var t = s.HumanTeam; var books = s.MyProgramBooks; bool now = s.ProgramBuildsNow;
         FacilityKind? kind = spot switch { CampusSpot.Arena => FacilityKind.Arena, CampusSpot.Practice => FacilityKind.Practice, _ => null };

@@ -25,10 +25,14 @@ public partial class CampusView : UserControl
 
     public CampusView() { InitializeComponent(); _play.Tick += (_, _) => _vm?.Tick(); CampusStage.SizeChanged += (_, e) => Place(e.NewSize.Width); CampusPicture.PropertyChanged += (_, e) => { if (e.Property == CampusMap.PickedProperty) Place(CampusStage.Bounds.Width); }; }
 
+    /// <summary>Visual run V15: Enter in the name box is the button.</summary>
+    private void NameKey(object? sender, Avalonia.Input.KeyEventArgs e) { if (e.Key == Avalonia.Input.Key.Enter) { _vm?.NameArenaCommand.Execute(null); e.Handled = true; } }
+
     private void Place(double width)
     {
         bool over = width >= CardOverMin;
         Grid.SetRow(CampusCard, over ? 0 : 1); CampusCard.Width = over ? 290 : double.NaN; CampusCard.Margin = over ? new Thickness(12, 12, 12, 0) : new Thickness(0, 10, 0, 0);
+        Grid.SetRow(CampusCustom, over ? 0 : 1); (CampusCustom.Width, CampusCustom.Margin) = (CampusCard.Width, CampusCard.Margin); CampusCustom.HorizontalAlignment = over ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         CampusCard.HorizontalAlignment = !over ? HorizontalAlignment.Stretch : CampusPicture.Picked == CampusSpot.Practice ? HorizontalAlignment.Left : HorizontalAlignment.Right;
     }
 }

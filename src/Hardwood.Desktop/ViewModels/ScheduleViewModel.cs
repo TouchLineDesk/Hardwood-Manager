@@ -57,6 +57,9 @@ public sealed class GameRow
         : Derby is { } d ? $"{d.Title}: {(d.SameCity ? "two clubs from one city" : d.SameMetro ? "two clubs from one metro area" : d.Abroad ? "one of the great derbies" : "two clubs from one state")}"
         : CupGroupGame ? $"An {NbaCup.Name} group game: it counts in the league table and the cup's group" : HasTag ? "Both sides ranked in the Top 25 at tip-off" : "";
     public bool HasEvent => Competition.Length > 0;
+    /// <summary>Visual run V15: a college game's arena, over the tile's own tooltip.</summary>
+    public string Arena { get; init; } = "";
+    public string TileTip => (Arena.Length > 0 ? Arena + "\n" : "") + "Click to see the head-to-head · double-click to open the box score";
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>
     public string TileScore => Played ? ResultText : IsNext ? "Next game" : "To come";
     /// <summary>The small line: the top performer for a result; the head-to-head going in for one to come.</summary>
@@ -156,6 +159,9 @@ public sealed partial class ScheduleViewModel : PageViewModel
 
     /// <summary>C5 part 1: a college coach's filter for the games against rivals.</summary>
     public const string RivalryFilter = "Rivalry games";
+    /// <summary>Visual run V15: the arena a college game is played in, by the name its coach gave it or its own; "" on a neutral floor and for the pros.</summary>
+    private string Floor(MyGame g) => Session.InCollege && !g.Neutral ? Hardwood.Core.College.CollegeWorld.ArenaInWords(g.Home ? Session.HumanTeam : g.Opponent) ?? "" : "";
+
     /// <summary>"The league: 41-20"; in college the whole season's record first, then the conference's own (H916, run 564: "Coastal
     /// Athletic Association: 16-16" stood over a team that went 11-7 in it).</summary>
     private string SeasonRecord(GameSession s, TeamRecord rec)
@@ -209,7 +215,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         if (s.RivalryHeatLine(opp) is { } heat) RivalryLine = RivalryLine.Length > 0 ? $"{RivalryLine}\n{heat}" : heat;
         foreach (var g in _all.Where(g => g.Opponent == opp))
             RivalMeetings.Add(g.Played ? $"{g.Date:MMM d} · {GameRow.Site(g)} · {(g.Won ? "W" : "L")} {g.Us}-{g.Them}{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}"
-                : $"{g.Date:MMM d} · {GameRow.Site(g)} · to come{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}");
+                : $"{g.Date:MMM d} · {GameRow.Site(g)}{(Floor(g) is { Length: > 0 } floor ? $", {floor}" : "")} · to come{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}");
         HasMeetings = RivalMeetings.Count > 0;
     }
 
@@ -301,7 +307,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
             string kind = g.Played ? (g.Won ? "W" : "L") : nextGame == g ? "next" : "later";
             Games.Add(new GameRow
             {
-                Game = g, Brand = s.BrandFor(g), Holiday = s.HolidayOf(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp,
+                Game = g, Brand = s.BrandFor(g), Holiday = s.HolidayOf(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp, Arena = Floor(g),
                 Competition = comp, Score = score, Outcome = outcome, Record = g.Played && groups[s.InCollege ? "" : g.Group] is var (rw, rl) ? $"{rw}-{rl}" : "", TopPerformer = top, TopShort = topShort,
                 HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–",
                 Derby = s.InCollege ? null : s.DerbyOf(s.HumanTeam, g.Opponent),

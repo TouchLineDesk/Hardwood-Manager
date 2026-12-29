@@ -81,6 +81,9 @@ public sealed partial class PixelMascot
         to.Blit(a, R(x) - W / 2, R(Y - hop) - Foot);
     }
 
+    /// <summary>Visual run V15: him standing still in one of his four poses (3: both arms up), with nothing under his feet: the campus statue is cast from it.</summary>
+    public PixelCanvas Still(int pose) => Make(pose);
+
     private static string FurOf(MascotKind k) => k switch
     {
         MascotKind.Cat => "#E59A3C", MascotKind.Bear => "#7A5236", MascotKind.Dog => "#C9A67C", MascotKind.Wolf => "#8C93A3", MascotKind.Fox => "#D9642C", MascotKind.Eagle => "#6B4630", MascotKind.Owl => "#A07B52", MascotKind.Bull => "#6A3F2C", MascotKind.Ram => "#E6E0D6", MascotKind.Horse => "#9A6238",

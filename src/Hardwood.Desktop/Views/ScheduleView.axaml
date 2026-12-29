@@ -82,7 +82,7 @@
         </ListBox.Styles>
         <ListBox.ItemTemplate>
           <DataTemplate x:DataType="vm:GameRow">
-            <Border Classes="panel tile" Width="204" Height="118" Padding="0" ClipToBounds="True" BorderThickness="2" ToolTip.Tip="Click to see the head-to-head · double-click to open the box score">
+            <Border Classes="panel tile" Width="204" Height="118" Padding="0" ClipToBounds="True" BorderThickness="2" ToolTip.Tip="{Binding TileTip}">
               <Grid ColumnDefinitions="5,*">
                 <Border Background="{Binding Kind, Converter={x:Static c:Converters.ResultStripe}}"/>
                 <StackPanel Grid.Column="1" Margin="10,7,8,6" Spacing="2">
