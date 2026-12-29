@@ -70,7 +70,7 @@ public sealed partial class CampusViewModel : PageViewModel
     [RelayCommand] private void ToggleNight() => Night = !Night;
     [RelayCommand] private void CloseCard() => Picked = null;
 
-    public static string NameOf(CampusSpot s) => s switch { CampusSpot.Arena => "Arena", CampusSpot.Practice => "Practice gym", CampusSpot.Street => "Main Street", _ => "Academic center" };
+    public static string NameOf(CampusSpot s) => s switch { CampusSpot.Arena => "Arena", CampusSpot.Practice => "Practice gym", CampusSpot.Street => "Main Street", CampusSpot.Hall => "Hall of Fame", CampusSpot.Walk => "Plaque walk", _ => "Academic center" };
 
     /// <summary>The Program page's two views.</summary>
     public static IReadOnlyList<ViewTab> TabsFor(MainViewModel shell, bool campus) => new[]
@@ -120,20 +120,22 @@ public sealed partial class CampusViewModel : PageViewModel
 
     private void Card()
     {
-        Places = new[] { CampusSpot.Arena, CampusSpot.Practice, CampusSpot.Center, CampusSpot.Street }.Select(p => new CampusPlace(NameOf(p), Picked == p, new RelayCommand(() => Picked = Picked == p ? null : p))).ToList();
+        Places = new[] { CampusSpot.Arena, CampusSpot.Practice, CampusSpot.Center, CampusSpot.Street, CampusSpot.Hall, CampusSpot.Walk }.Select(p => new CampusPlace(NameOf(p), Picked == p, new RelayCommand(() => Picked = Picked == p ? null : p))).ToList();
         OnPropertyChanged(nameof(HasCard));
         if (Picked is not { } spot || Read is not { } r) return;
+        Members = Array.Empty<CampusMember>(); MembersMore = ""; ShowAll = false;
         if (spot == CampusSpot.Street) { StreetCard(r); return; }
+        if (spot == CampusSpot.Hall) { HallCard(r); return; } if (spot == CampusSpot.Walk) { WalkCard(r); return; }
         if (_visit != null || Past) { LookOnly(spot, r); return; }
         var s = Session; var t = s.HumanTeam; var books = s.MyProgramBooks; bool now = s.ProgramBuildsNow;
         FacilityKind? kind = spot switch { CampusSpot.Arena => FacilityKind.Arena, CampusSpot.Practice => FacilityKind.Practice, _ => null };
         int level = spot switch { CampusSpot.Arena => r.Arena, CampusSpot.Practice => r.Gym, _ => r.Center }, max = kind == null ? Academics.MaxCenter : 5; bool top = level >= max, pending = kind != null && books.Pending == kind;
         string? why = kind is { } k ? ProgramBuilding.Blocked(t, k) : Academics.CenterBlocked(books); long cost = kind is { } f ? ProgramBuilding.Cost(f, level) : Academics.CenterCost(level);
-        CardName = spot == CampusSpot.Arena ? r.ArenaName : NameOf(spot);
+        CardName = Called(spot, r);
         CardLevel = level == 0 ? "Not built yet" : $"Level {level} of {max}" + (pending ? $", level {level + 1} going up" : "");
         CardText = spot switch
         {
-            CampusSpot.Arena => $"{r.Seats:N0} seats. Each level you build: +{ProgramBuilding.ArenaAppeal:0} recruiting appeal.",
+            CampusSpot.Arena => $"{r.Seats:N0} seats. {CourtLine(r)}Each level you build: +{ProgramBuilding.ArenaAppeal:0} recruiting appeal.",
             CampusSpot.Practice => $"Each level you build: players grow faster (+{ProgramBuilding.GymEdge:0} training edge), +{ProgramBuilding.GymAppeal:0} recruiting appeal.",
             _ => $"Each level: every player's grades +{Academics.CenterLift:0.00}.",
         };
@@ -142,6 +144,9 @@ public sealed partial class CampusViewModel : PageViewModel
         CardReason = top ? "Nothing more to build." : why ?? $"{(kind == null || now ? "Opens at once" : "Opens next summer")}. The booster fund has {ProgramBuilding.Money(books.Fund)}.";
         BuildBg = CanBuild ? SquadHeaderModel.Gold : Track; BuildFg = CanBuild ? RecruitingViewModel.GoldInk : RecruitingViewModel.Grey; BuildCommand.NotifyCanExecuteChanged();
     }
+
+    private static string Called(CampusSpot spot, CampusRead r) => spot == CampusSpot.Arena ? r.ArenaName : spot == CampusSpot.Practice ? CollegeWorld.GivenGym(r.Program) ?? NameOf(spot) : NameOf(spot);
+    private static string CourtLine(CampusRead r) => CollegeWorld.GivenCourt(r.Program) is { } court ? $"They play on {court}. " : "";
 
     private bool MayBuild() => CanBuild;
     [RelayCommand(CanExecute = nameof(MayBuild))]

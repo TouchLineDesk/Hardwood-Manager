@@ -102,7 +102,7 @@ public sealed record CampusTimeline(IReadOnlyList<CampusFrame> Frames, string No
         CampusRead Then(DateOnly day, int arena, int gym, int center, int seats, int march, CampusSeason? x = null, FacilityKind? pending = null, double progress = 0) => now with
         {
             Arena = arena, Gym = gym, Center = center, Seats = seats, Pending = x?.Pending ?? pending, Progress = x?.Progress ?? progress, Fill = x?.Fill ?? 0, NextFill = x?.Fill ?? 0, Next = null, NextCrowd = 0, BigNight = false, Tonight = false, Trucks = 0, Tents = false, Camping = false,
-            Fading = x?.Fading ?? false, Time = now.Look.Time ?? CampusRead.TimeOf(day, state), Street = log.StreetOn(day), Life = x is { Reached: >= 7 } ? new CampusLife(Parade: CampusLife.NationalTitle) : CampusLife.Quiet, Record = x == null ? (0, 0) : (x.Wins, x.Losses), Rank = x?.Rank, PrestigeRank = x?.PrestigeRank ?? 0, Banners = CampusRead.BannersOf(c, t, march),
+            Fading = x?.Fading ?? false, Time = now.Look.Time ?? CampusRead.TimeOf(day, state), Street = log.StreetOn(day), Life = x is { Reached: >= 7 } ? new CampusLife(Parade: CampusLife.NationalTitle) : CampusLife.Quiet, Record = x == null ? (0, 0) : (x.Wins, x.Losses), Rank = x?.Rank, PrestigeRank = x?.PrestigeRank ?? 0, Banners = CampusRead.BannersOf(c, t, march), Memory = now.Memory.On(day, march),
         };
         const string HiredTitle = "The day you were hired"; bool drawn = true;   // drawn: what stood before the log began is known
         string Came(bool joined) => joined ? $"you came on {On(hired)}" : ""; double started = log.SincePending == null ? 0 : CampusRead.ProgressOn(log.Since);

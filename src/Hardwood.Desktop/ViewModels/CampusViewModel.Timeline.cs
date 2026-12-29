@@ -40,7 +40,7 @@ public sealed partial class CampusViewModel
     private void SetFrames(CampusTimeline? line)
     {
         _setting = true; _frames = line?.Frames ?? Array.Empty<CampusFrame>(); FrameMax = Math.Max(1, _frames.Count - 1); FrameAt = _frames.Count - 1 > 0 ? _frames.Count - 1 : 0; _setting = false; _shown = Index;
-        FrameNote = string.Join(" ", new[] { line?.Note ?? "", _frames.Count > 1 && _frames[^1].Read.Look != CampusLook.Plain ? "Earlier seasons are drawn with today's look and arena name." : "" }.Where(x => x.Length > 0)); if (_frames.Count > 0) (FrameTitle, FrameLine) = (_frames[^1].Title, _frames[^1].Line);
+        FrameNote = string.Join(" ", new[] { line?.Note ?? "", _frames.Count > 1 && _frames[^1].Read.Look != CampusLook.Plain ? "Earlier seasons are drawn with today's look and names." : "" }.Where(x => x.Length > 0)); if (_frames.Count > 0) (FrameTitle, FrameLine) = (_frames[^1].Title, _frames[^1].Line);
         OnPropertyChanged(nameof(HasTimeline)); OnPropertyChanged(nameof(Past)); TellCustomize();
     }
 
@@ -90,8 +90,8 @@ public sealed partial class CampusViewModel
     private void LookOnly(CampusSpot spot, CampusRead r)
     {
         int level = spot switch { CampusSpot.Arena => r.Arena, CampusSpot.Practice => r.Gym, _ => r.Center }, max = spot == CampusSpot.Center ? Academics.MaxCenter : 5;
-        CardName = spot == CampusSpot.Arena ? r.ArenaName : NameOf(spot); CardLevel = level == 0 ? "Not built yet" : $"Level {level} of {max}" + (r.Pending == (spot switch { CampusSpot.Arena => FacilityKind.Arena, CampusSpot.Practice => FacilityKind.Practice, _ => null }) && r.Pending != null ? $", level {level + 1} going up" : "");
-        CardText = spot == CampusSpot.Arena ? $"{r.Seats:N0} seats." : spot == CampusSpot.Practice ? "Where the players train." : "Where the players study.";
+        CardName = Called(spot, r); CardLevel = level == 0 ? "Not built yet" : $"Level {level} of {max}" + (r.Pending == (spot switch { CampusSpot.Arena => FacilityKind.Arena, CampusSpot.Practice => FacilityKind.Practice, _ => null }) && r.Pending != null ? $", level {level + 1} going up" : "");
+        CardText = spot == CampusSpot.Arena ? $"{r.Seats:N0} seats. {CourtLine(r)}".Trim() : spot == CampusSpot.Practice ? "Where the players train." : "Where the players study.";
         Pips = Enumerable.Range(0, max).Select(i => i < level ? SquadHeaderModel.Gold : Track).ToList(); HasBuild = false; CanBuild = false; CardReason = ""; BuildCommand.NotifyCanExecuteChanged();
     }
 }

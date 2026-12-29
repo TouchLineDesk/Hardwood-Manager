@@ -164,6 +164,8 @@ public sealed record PossessionInput(int Index, ulong Seed, IReadOnlyList<PlayEv
     /// <summary>K61 C (run 440): the game is on a neutral floor (a college event, March): no home crowd, so the crowd's lines
     /// come from each school's end (<see cref="CrowdCalls.NeutralLine"/>). False: the home side's building.</summary>
     public bool Neutral { get; init; }
+    /// <summary>Visual run V16: the home side's student section, when its coach has named it.</summary>
+    public Hardwood.Core.College.StudentSection? Section { get; init; }
     /// <summary>Run 542: the league's shot clock (<see cref="Choreography.ShotClockAt"/>).</summary>
     public ShotClockRules ShotClock { get; init; } = ShotClockRules.Nba;
     /// <summary>Run 542: who guards whom when each side defends: from the defence's five and the offence's five as drawn, each of

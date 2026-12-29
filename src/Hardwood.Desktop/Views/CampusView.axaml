@@ -56,12 +56,26 @@
                 <Path Data="M2 2l10 10M12 2L2 12" Stroke="#C8CDD6" StrokeThickness="2"/>
               </Button>
             </Grid>
-            <ItemsControl ItemsSource="{Binding Pips}">
+            <ItemsControl ItemsSource="{Binding Pips}" IsVisible="{Binding HasPips}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="IBrush"><Border Height="9" Margin="0,0,4,0" CornerRadius="3" Background="{Binding}" BorderBrush="#3A4150" BorderThickness="1"/></DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock Text="{Binding CardLevel}" FontWeight="Bold" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding CardText}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding CardText}" IsVisible="{Binding CardText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+            <!-- Visual run V16: the Hall of Fame's members, or the graduates in the walk. -->
+            <ItemsControl x:Name="CampusMembers" ItemsSource="{Binding Members}" IsVisible="{Binding HasMembers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CampusMember">
+                  <StackPanel Margin="0,0,0,7">
+                    <c:PlayerLink Player="{Binding Who}" Text="{Binding Name}" Wrap="True" IsVisible="{Binding HasLink}" FontWeight="SemiBold" HorizontalAlignment="Left"/>
+                    <TextBlock Text="{Binding Name}" IsVisible="{Binding NoLink}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Line}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding MembersMore}" IsVisible="{Binding HasMembersMore}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+            <Button x:Name="CampusAllMembers" Command="{Binding AllMembersCommand}" IsVisible="{Binding ShowAll}" Height="30" Padding="10,0" CornerRadius="6" BorderThickness="1" BorderBrush="#2C3340" Background="#1D222C" HorizontalAlignment="Left"><TextBlock Text="Rafters and records" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/></Button>
             <Button x:Name="CampusBuild" Command="{Binding BuildCommand}" IsVisible="{Binding HasBuild}" Padding="12,9" CornerRadius="6" BorderThickness="0" Background="{Binding BuildBg}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" c:Greyed.Reason="{Binding CardReason}">
               <TextBlock Text="{Binding BuildLabel}" Foreground="{Binding BuildFg}" FontWeight="ExtraBold" FontSize="13" TextWrapping="Wrap" TextAlignment="Center"/>
             </Button>
@@ -78,7 +92,15 @@
                 <Path Data="M2 2l10 10M12 2L2 12" Stroke="#C8CDD6" StrokeThickness="2"/>
               </Button>
             </Grid>
-            <ItemsControl x:Name="CampusChoices" ItemsSource="{Binding Choices}">
+            <ItemsControl x:Name="CampusCustomTabs" ItemsSource="{Binding CustomTabs}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ViewTab">
+                  <Button Command="{Binding Go}" Height="26" Padding="12,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/></Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl x:Name="CampusChoices" ItemsSource="{Binding Choices}" IsVisible="{Binding Styling}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:CampusChoice">
                   <StackPanel Spacing="4" Margin="0,0,0,4">
@@ -97,13 +119,44 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <StackPanel Spacing="4">
+            <StackPanel Spacing="4" IsVisible="{Binding Naming}">
               <TextBlock Text="The arena's name" Classes="muted" FontSize="12"/>
               <TextBox x:Name="CampusArenaName" Text="{Binding ArenaDraft}" MaxLength="{Binding ArenaNameMax}" FontSize="13" KeyDown="NameKey" AutomationProperties.Name="The arena's name"/>
               <WrapPanel>
                 <Button x:Name="CampusNameIt" Command="{Binding NameArenaCommand}" Height="30" Padding="10,0" Margin="0,2,5,3" CornerRadius="6" BorderThickness="0" Background="#C9A24A"><TextBlock Text="Rename it" Foreground="#14110A" FontWeight="ExtraBold" FontSize="12" VerticalAlignment="Center"/></Button>
                 <Button x:Name="CampusOwnName" Command="{Binding OwnArenaNameCommand}" IsVisible="{Binding HasGivenName}" Height="30" Padding="10,0" Margin="0,2,0,3" CornerRadius="6" BorderThickness="1" BorderBrush="#2C3340" Background="#1D222C"><TextBlock Text="Use its own name" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/></Button>
               </WrapPanel>
+              <!-- Visual run V16: the court, the practice gym and the students. -->
+              <StackPanel Spacing="4" Margin="0,4,0,0">
+                <TextBlock Text="The court and the practice gym, named after" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" IsVisible="{Binding CanHonour}">
+                  <TextBlock Text="Court" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <ComboBox x:Name="CampusCourtFor" Grid.Column="1" ItemsSource="{Binding Honourable}" SelectedItem="{Binding CourtFor, Mode=TwoWay}" FontSize="12" HorizontalAlignment="Stretch" AutomationProperties.Name="The court is named after"/>
+                  <TextBlock Text="Gym" Grid.Row="1" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                  <ComboBox x:Name="CampusGymFor" Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Honourable}" SelectedItem="{Binding GymFor, Mode=TwoWay}" FontSize="12" Margin="0,4,0,0" HorizontalAlignment="Stretch" AutomationProperties.Name="The practice gym is named after"/>
+                </Grid>
+                <TextBlock x:Name="CampusNobody" Text="Nobody to honour yet: it takes a member of the Hall of Fame, or your own ten seasons here." IsVisible="{Binding !CanHonour}" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Spacing="4" Margin="0,4,0,0">
+                <TextBlock Text="The student section" Classes="muted" FontSize="12"/>
+                <TextBox x:Name="CampusSectionName" Text="{Binding SectionDraft}" MaxLength="{Binding SectionNameMax}" FontSize="13" KeyDown="SectionKey" AutomationProperties.Name="The student section's name"/>
+                <WrapPanel>
+                  <Button x:Name="CampusNameSection" Command="{Binding NameSectionCommand}" Height="30" Padding="10,0" Margin="0,2,5,3" CornerRadius="6" BorderThickness="0" Background="#C9A24A"><TextBlock Text="Name them" Foreground="#14110A" FontWeight="ExtraBold" FontSize="12" VerticalAlignment="Center"/></Button>
+                  <Button x:Name="CampusForgetSection" Command="{Binding ForgetSectionCommand}" IsVisible="{Binding HasSection}" Height="30" Padding="10,0" Margin="0,2,0,3" CornerRadius="6" BorderThickness="1" BorderBrush="#2C3340" Background="#1D222C"><TextBlock Text="No name" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/></Button>
+                </WrapPanel>
+                <StackPanel IsVisible="{Binding HasSection}" Spacing="4">
+                  <TextBlock Text="Their tradition" Classes="muted" FontSize="12"/>
+                  <ItemsControl x:Name="CampusTraditions" ItemsSource="{Binding Traditions}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CampusPlace">
+                        <Button Command="{Binding Go}" Height="30" Padding="10,0" Margin="0,0,5,5" CornerRadius="6" BorderThickness="1" BorderBrush="{Binding Border}" Background="{Binding Bg}"><TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/></Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock x:Name="CampusTraditionLine" Text="{Binding TraditionLine}" FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+              </StackPanel>
               <TextBlock x:Name="CampusArenaNote" Text="{Binding ArenaNote}" IsVisible="{Binding HasArenaNote}" Foreground="#7FDCA0" FontSize="12" TextWrapping="Wrap"/>
             </StackPanel>
             <TextBlock Text="All for show: it changes no result, no recruit and no money." Classes="muted" FontSize="12" TextWrapping="Wrap"/>

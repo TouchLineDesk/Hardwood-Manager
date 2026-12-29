@@ -1,3 +1,4 @@
+using Hardwood.Core.College;
 using Hardwood.Core.Engine;
 
 namespace Hardwood.Core.Presentation;
@@ -94,10 +95,18 @@ public static class CrowdCalls
     /// <summary>The order a possession's reads are said in (one a possession).</summary>
     private static int Rank(CrowdRead r) => r switch { CrowdRead.Erupt => 0, CrowdRead.Silenced => 1, CrowdRead.Hushed => 2, CrowdRead.Oh => 3, _ => 4 };
 
+    /// <summary>Visual run V16: a student section with a name is heard by it, on about a third of the cheers and boos; null leaves the line as it always was.</summary>
+    private static string? Named(CrowdRead read, int index, bool beaten, StudentSection? section) => section == null || beaten || index % 3 != 0 ? null : read switch
+    {
+        CrowdRead.Erupt => PossessionChoreographer.Vary(index / 3, $"Listen to {section.Said}!", $"That one is for {section.Said}!", $"What a noise from {section.Said}!"),
+        CrowdRead.Boo => PossessionChoreographer.Vary(index / 3, $"Boos from {section.Said}", $"No love for that call from {section.Said}"),
+        _ => null,
+    };
+
     /// <summary>The crowd's line, as its own line on the bar.</summary>
     /// <param name="beaten">The home side was already down <see cref="BlowoutDeficit"/> or more.</param>
-    public static string Line(CrowdRead read, int index, string homeName, bool beaten, bool late, bool neutral = false, string awayName = "") =>
-        neutral ? NeutralLine(read, index, homeName, awayName, beaten, late) : read switch
+    public static string Line(CrowdRead read, int index, string homeName, bool beaten, bool late, bool neutral = false, string awayName = "", StudentSection? section = null) =>
+        neutral ? NeutralLine(read, index, homeName, awayName, beaten, late) : Named(read, index, beaten, section) ?? read switch
     {
         CrowdRead.Erupt when beaten => PossessionChoreographer.Vary(index, "A rare cheer from the home crowd tonight", "Something for the home fans to cheer, at last"),
         CrowdRead.Erupt => PossessionChoreographer.Vary(index, "The building erupts!", "Listen to this place!", $"The {homeName} crowd is on its feet!", "The roof just about comes off!"),
@@ -109,8 +118,8 @@ public static class CrowdCalls
     };
 
     /// <summary>The crowd's clause, added to the play's own line when the bar has no room for a line of its own.</summary>
-    public static string Clause(CrowdRead read, int index, bool beaten, bool neutral = false, string homeName = "", string awayName = "") =>
-        neutral ? NeutralClause(read, index, homeName, awayName) : read switch
+    public static string Clause(CrowdRead read, int index, bool beaten, bool neutral = false, string homeName = "", string awayName = "", StudentSection? section = null) =>
+        neutral ? NeutralClause(read, index, homeName, awayName) : Named(read, index, beaten, section) ?? read switch
     {
         CrowdRead.Erupt when beaten => PossessionChoreographer.Vary(index, "A rare cheer from the home crowd", "Something for the home fans"),
         CrowdRead.Erupt => PossessionChoreographer.Vary(index, "The building erupts!", "Listen to this place!", "The crowd is on its feet!"),
@@ -164,7 +173,7 @@ public static class CrowdCalls
         bool room = horn == double.MaxValue && at + 0.5 <= c.Length && !c.Lines.Any(l => l.T > t + 1e-6 && l.T < at + Room);
         if (room)
         {
-            c.Lines.Add(new CommentaryLine(at, Line(read, input.Index, input.HomeName, beaten, late, input.Neutral, input.AwayName), read == CrowdRead.Erupt && !beaten));
+            c.Lines.Add(new CommentaryLine(at, Line(read, input.Index, input.HomeName, beaten, late, input.Neutral, input.AwayName, input.Section), read == CrowdRead.Erupt && !beaten));
             return;
         }
         int k = c.Lines.FindLastIndex(l => Math.Abs(l.T - t) < 1e-6);
@@ -172,6 +181,6 @@ public static class CrowdCalls
         var line = c.Lines[k];
         string text = line.Text.TrimEnd();
         string sep = text.EndsWith('!') || text.EndsWith('.') ? " " : ". ";
-        c.Lines[k] = line with { Text = text + sep + Clause(read, input.Index, beaten, input.Neutral, input.HomeName, input.AwayName) };
+        c.Lines[k] = line with { Text = text + sep + Clause(read, input.Index, beaten, input.Neutral, input.HomeName, input.AwayName, input.Section) };
     }
 }

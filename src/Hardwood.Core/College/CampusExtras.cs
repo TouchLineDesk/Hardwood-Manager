@@ -18,11 +18,17 @@ public enum CampusGreen { Fountain = 0, Statue = 1, Gardens = 2 }
 /// <param name="Arena">The arena's new name, or "" for its own.</param>
 public sealed record CampusLook(CampusStyle Style = CampusStyle.Brick, CampusGreen Green = CampusGreen.Fountain, CampusTime? Time = null, string Arena = "")
 {
+    /// <summary>Visual run V16 (each missing in an older look: ""/none): the man the court and the practice gym are named after, and the student section's name and tradition.</summary>
+    public string Court { get; init; } = "";
+    public string Gym { get; init; } = "";
+    public string Section { get; init; } = "";
+    public StudentTradition Tradition { get; init; }
+
     public static readonly CampusLook Plain = new();
     public const int NameMax = 40;
 
-    /// <summary>A typed name as it can be painted on a floor: Latin letters, digits and plain marks, single spaces, at most <see cref="NameMax"/> long; "" when nothing with a letter or a digit is left.</summary>
-    public static string Clean(string? typed)
+    /// <summary>A typed name as it can be painted on a floor: Latin letters, digits and plain marks, single spaces, at most <paramref name="most"/> long; "" when nothing with a letter or a digit is left.</summary>
+    public static string Clean(string? typed, int most = NameMax)
     {
         var b = new StringBuilder();
         foreach (char ch in typed ?? "")
@@ -30,7 +36,7 @@ public sealed record CampusLook(CampusStyle Style = CampusStyle.Brick, CampusGre
             char c = ch is '’' or '‘' ? '\'' : ch;
             if (char.IsWhiteSpace(c)) { if (b.Length > 0 && b[^1] != ' ') b.Append(' '); }
             else if (c < 0x250 && char.IsLetterOrDigit(c) || c is '\'' or '.' or ',' or '&' or '-' or '!') b.Append(c);
-            if (b.Length >= NameMax) break;
+            if (b.Length >= most) break;
         }
         string s = b.ToString().Trim(); return s.Any(char.IsLetterOrDigit) ? s : "";
     }

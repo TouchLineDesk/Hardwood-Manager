@@ -149,6 +149,8 @@ public sealed partial class LiveGameViewModel
             NeutralFloor = game.IsNeutral();
             if (Hardwood.Core.College.CollegeNights.Welcome(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), Nick(HomeTeam), Nick(AwayTeam)) is { } welcome)
                 Commentary = welcome + " Press Play.";
+            _section = NeutralFloor ? null : Hardwood.Core.College.StudentSection.Of(HomeTeam); _bounced = 0; _keysOut = false;   // visual run V16
+            if (_section?.Tip(_live.HomeOnCourt) is { } roll) _tipNotes.Add(roll);
             _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
@@ -346,6 +348,7 @@ public sealed partial class LiveGameViewModel
             Calls = calls ?? Array.Empty<string>(),
             BallWith = _ballWith, AfterSteal = _afterSteal,   // run 379
             HomeRan = _homeRan.ToList(), AwayRan = _awayRan.ToList(),   // run 555
+            Section = _section,   // visual run V16
             Neutral = NeutralFloor,   // K61 C (run 440): no home crowd
             FarBenches = PixelView,   // visual run V7
             StartVelocity = _velocities,
@@ -428,6 +431,7 @@ public sealed partial class LiveGameViewModel
             if (Hardwood.Core.Season.GameSession.OneGameLateLine(ol, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } lateOne) notes.Add(lateOne);
         }
         notes.AddRange(TimeoutNotes(timeoutsBefore));
+        SectionNotes(notes, r.Timeouts.Count > timeoutsBefore || r.MediaTimeouts.Count > mediaBefore, start, homeBefore - awayBefore);   // visual run V16
         notes.AddRange(TakeChangeNotes($"{PeriodShort(_scriptPeriod > 0 ? _scriptPeriod : Math.Max(1, _live.Period))} {GameFlow.ClockText(start)}"));
         notes.AddRange(clutchNotes);
         // M5: the calls on the last possession are said as this one starts; this one's are kept for the next.
