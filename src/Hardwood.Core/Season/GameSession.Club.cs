@@ -639,8 +639,11 @@ public sealed partial class GameSession
         LeagueChangesDone.RemoveAll(k => KeySeason(k) is int y && y < League.Season - 1);   // keep last season's and this one's
         var rng = LeagueStream(comp.Key, League.Season);
         var table = TableOf(comp);
-        foreach (var t in Board.AiSeasonChanges(LeagueContext.Of(comp), t => table[t].Wins, rng, ControlledTeamId, League.Season, champion: WonATitle))
+        foreach (var t in Board.AiSeasonChanges(LeagueContext.Of(comp), t => table[t].Wins, rng, ControlledTeamId, League.Season, champion: t => WonATitle(t) || StillPlaying(t)))
             CoachLeaves(t, "parted ways with", rng);
+        // Run 572: the NBA can finish while this league's last series is on (Brazil's, Jun 14 2027, seed 31); nobody in it changes coach, or
+        // the champion-to-be sacks the man about to win it.
+        bool StillPlaying(Team t) => !comp.Season.IsComplete && comp.Season.Series.Any(x => !x.Complete && (x.HighId == t.Id || x.LowId == t.Id));
     }
 
     /// <summary>U2 part 2 (run 479): the leagues whose season-end coaching changes are made, as "key:season" (saved, optional;

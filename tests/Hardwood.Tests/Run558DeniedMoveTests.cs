@@ -79,6 +79,8 @@ public class Run558DeniedMoveTests
     {
         s.HumanTeam.Money.WageBudget = ContractMarket.Payroll(s.HumanTeam) + star.Contract!.Salary * 2;
         star.Contract.Years = 3;
+        // Run 572: nor may he already be waiting on another promise, or have stopped believing you (another season's story).
+        star.DistrustUntil = null; s.Promises.RemoveAll(p => p.PlayerId == star.Id);
     }
 
     [Fact]
@@ -118,7 +120,7 @@ public class Run558DeniedMoveTests
         s.IncomingBids.Add(settled);
         Assert.Null(s.RejectBid(settled));
         Assert.DoesNotContain(s.OpenDecisions, d => d.Topic == GameSession.DeniedTopic);
-        while (s.Today <= bid.Expires.AddDays(1)) { Quiet(s); s.AdvanceDay(); }
+        while (s.Today <= bid.Expires.AddDays(1)) { s.IncomingBids.RemoveAll(b => b != bid); Quiet(s); AllThree(s, star); s.AdvanceDay(); }   // run 572: his bid only (one moment a window, and a second star had a bid too)
         var d = Moment(s);
         _out.WriteLine($"{s.Today}: {d.Text}\n{string.Join("\n", d.Options.Select(o => $"[{o.Label}] {o.Hint}"))}");
         Assert.Contains("in the summer", d.Options[0].Label);
@@ -270,10 +272,14 @@ public class Run558DeniedMoveTests
     [Fact]
     public void Going_up_clears_the_air()
     {
-        // The critic's other club: Kansas City (tier 4, seed 31), one of the strongest there.
-        int id = GameSession.NewGame(31, 1, null).World[UsaPyramid.Tier4].Clubs.First(t => t.FullName == "Kansas City Roughnecks").Id;
-        var s = GameSession.NewGame(31, id, null);
-        for (int i = 0; i < 400 && s.Phase != SessionPhase.Offseason; i++) { Quiet(s); s.AdvanceDay(); }
+        // The strongest clubs of tier 4 (seed 31), in turn, until one goes up. Run 572: it was Kansas City only, one season's luck.
+        GameSession s = null!; int id = 0;
+        foreach (int club in GameSession.NewGame(31, 1, null).World[UsaPyramid.Tier4].Clubs.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).ThenBy(t => t.Id).Take(6).Select(t => t.Id).ToList())
+        {
+            id = club; s = GameSession.NewGame(31, id, null);
+            for (int i = 0; i < 400 && s.Phase != SessionPhase.Offseason; i++) { Quiet(s); s.AdvanceDay(); }
+            if (s.MyPromotion() != null) break;
+        }
         Assert.NotNull(s.MyPromotion());
         var men = s.HumanTeam.Roster.OrderBy(p => p.Id).Take(3).ToList();
         men[0].BoostReason = PeopleEngine.DeniedReason; men[0].MoodBoost = -10; men[0].BoostUntil = new DateOnly(2027, 9, 30);

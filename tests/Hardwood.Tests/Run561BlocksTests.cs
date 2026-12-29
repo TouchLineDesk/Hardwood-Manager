@@ -27,6 +27,7 @@ public class Run561BlocksTests
         {
             var h = clubs[i % clubs.Count]; var a = clubs[(i * 7 + 3) % clubs.Count];
             if (h == a) continue;
+            foreach (var p in h.Roster.Concat(a.Roster)) p.Injury = null;   // run 572: every game is on one day, so the hurt piled up and clubs ran short
             var r = sim.Simulate(h, a, rules, rng.NextULong(), false, new DateOnly(2026, 11, 3));
             foreach (var l in new[] { r.Home, r.Away }.SelectMany(b => { teams++; return b.Lines; }))
             { int p = (int)l.Player.PrimaryPosition; min[p] += l.Minutes; blk[p] += l.Blocks; }

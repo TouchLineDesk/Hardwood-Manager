@@ -431,8 +431,8 @@ public sealed partial class RotationViewModel : PageViewModel
         var chart = new DepthChart();
         // H397/H398 (run 336): the engine's own pick of the five (so a rotation left automatic shows the five that start),
         // drawn PG to C by the best fit (a guard never lands at centre while a centre starts).
-        // H940 (run 572): a man who only plays hurt is never written into a rotation; the engine finds his few minutes on the night.
-        var pool = Lineups.CanStart(team, Lineups.Dressed(team, on), on);
+        // H940 (run 572): a man who only plays hurt is never written into a rotation; the engine finds his minutes on the night.
+        var pool = Lineups.CanStart(team, Lineups.Dressed(team, on), on);   // with fewer than five fit, the five who start
         var starters = Lineups.Starters(null, pool);
         var ordered = Lineups.BySlot(starters);
         chart.Starters = ordered.Select(p => p.Id).ToList();

@@ -147,7 +147,7 @@ public class Run364TransactionsTests
     {
         s.HumanTeam.Money.TransferBudget = 60_000_000; s.HumanTeam.Money.WageBudget += 60_000_000;
         Assert.Null(s.Waive(s.HumanTeam.Roster.OrderBy(p => p.CurrentAbility).First()));
-        s.IncomingBids.Clear(); s.MyBids.Clear();
+        s.IncomingBids.Clear(); s.MyBids.Clear(); s.LoanOffers.Clear();   // run 572: nor another season's loan offer on the badge
         vm.AfterTick(); vm.Navigate("Transactions"); settle();
         var tx = Assert.IsType<TransactionsViewModel>(vm.CurrentPage);
         tx.ClearAllCommand.Execute(null); tx.Filter = TransactionsViewModel.AtClubs;

@@ -436,6 +436,7 @@ public sealed class GameSimulator
             var chart = team.DepthChart;
             // Fill gaps (no chart, or chart names an injured player): greedy one-per-position by quality, then best remaining.
             Hurt.UnionWith(available.Where(p => Lineups.MakesUpNumbers(team, p, date)));
+            HurtMinutes = Lineups.PlaysHurtMinutes(available.Count - Hurt.Count, Hurt.Count);
             var starters = Lineups.Starters(chart, Lineups.CanStart(team, available, date));
             for (int i = 0; i < 5; i++) { OnCourt[i] = starters[i]; Box.LineFor(starters[i]).Started = true; }
             Starters.AddRange(starters);
@@ -450,11 +451,11 @@ public sealed class GameSimulator
                 Rotation.AddRange(planned.Where(p => !starters.Contains(p)));
                 // Minutes lost to injured rotation players are shared out so the targets still add up to 240.
                 double total = Rotation.Sum(p => chart.MinutesTargets.GetValueOrDefault(p.Id));
-                double fill = total < 1 ? 1 : (240 - Lineups.PlaysHurtMinutes * Hurt.Count) * scale / total;
+                double fill = total < 1 ? 1 : (240 - HurtMinutes * Hurt.Count) * scale / total;
                 foreach (var p in Rotation) TargetSeconds[p] = chart.MinutesTargets.GetValueOrDefault(p.Id) * 60 * scale * fill;
                 if (Rotation.Count < 8)
                     foreach (var p in available.Where(p => !Rotation.Contains(p)).Take(8 - Rotation.Count)) { Rotation.Add(p); TargetSeconds[p] = 8 * 60 * scale; }
-                foreach (var p in Hurt) TargetSeconds[p] = Lineups.PlaysHurtMinutes * 60 * scale;
+                foreach (var p in Hurt) TargetSeconds[p] = HurtMinutes * 60 * scale;
             }
             else
             {
@@ -466,13 +467,13 @@ public sealed class GameSimulator
                     double minutes = i < cfg.TargetMinutesBySlot.Length ? cfg.TargetMinutesBySlot[i] : 0;
                     TargetSeconds[Rotation[i]] = minutes * 60 * scale;
                 }
-                // H940 (run 572): a short side's fit men share out what the missing ones would have played; a man who plays hurt gets a few.
+                // H940 (run 572): a short side's fit men share out what the missing ones would have played; the ones who play hurt get the least they can.
                 int fit = available.Count - Hurt.Count;
-                if (fit is >= 5 and < Lineups.FullBench)
+                if (fit is >= 1 and < Lineups.FullBench)
                 {
                     double had = Rotation.Where(p => !Hurt.Contains(p)).Sum(p => TargetSeconds[p]);
-                    double share = (240 - Lineups.PlaysHurtMinutes * Hurt.Count) * 60 * scale / Math.Max(1, had);
-                    foreach (var p in Rotation) TargetSeconds[p] = Hurt.Contains(p) ? Lineups.PlaysHurtMinutes * 60 * scale : TargetSeconds[p] * share;
+                    double share = (240 - HurtMinutes * Hurt.Count) * 60 * scale / Math.Max(1, had);
+                    foreach (var p in Rotation) TargetSeconds[p] = Hurt.Contains(p) ? HurtMinutes * 60 * scale : TargetSeconds[p] * share;
                 }
             }
             foreach (var p in team.Roster) TargetSeconds.TryAdd(p, 0);
@@ -483,6 +484,7 @@ public sealed class GameSimulator
         public List<Player> Dressed { get; } = new();
         /// <summary>H940 (run 572): the dressed men who only make up the numbers.</summary>
         public HashSet<Player> Hurt { get; } = new();
+        public double HurtMinutes { get; }
     }
 
     // ------------------------------------------------------------------------------------------
@@ -948,7 +950,7 @@ public sealed class GameSimulator
             if (chart == null || chart.MinutesTargets.Count == 0) return;
             double scale = _cfg.RegulationMinutes / 48.0;
             foreach (var p in side.Dressed)
-                side.TargetSeconds[p] = (side.Hurt.Contains(p) ? Lineups.PlaysHurtMinutes : chart.MinutesTargets.GetValueOrDefault(p.Id)) * 60 * scale;
+                side.TargetSeconds[p] = (side.Hurt.Contains(p) ? side.HurtMinutes : chart.MinutesTargets.GetValueOrDefault(p.Id)) * 60 * scale;
             side.Rotation.Clear();
             side.Rotation.AddRange(side.Dressed.Where(p => side.TargetSeconds[p] > 0).OrderByDescending(p => side.TargetSeconds[p]));
             if (side.Rotation.Count < 8) side.Rotation.AddRange(side.Dressed.Where(p => !side.Rotation.Contains(p)).Take(8 - side.Rotation.Count));
@@ -1796,7 +1798,7 @@ public sealed class GameSimulator
                 .OrderByDescending(p => (side.TargetSeconds[p] * progress - side.Line(p).Seconds) / 60.0 + PositionFit(p, outgoing) * 2.0 + p.Overall * 0.4
                     - (side.Hurt.Contains(p) ? HurtLast : 0))
                 .First();
-            // H940 (run 572): a man who plays hurt comes on when his few minutes are due, not to give a fit man a longer rest.
+            // H940 (run 572): a man who plays hurt comes on when his minutes are due, not to give a fit man a longer rest.
             if (!force && side.Hurt.Contains(pick) && !side.Hurt.Contains(outgoing) && side.Line(pick).Seconds >= side.TargetSeconds[pick] * progress) return;
             side.OnCourt[slot] = pick;
         }

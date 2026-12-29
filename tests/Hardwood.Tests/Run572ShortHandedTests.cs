@@ -80,23 +80,69 @@ public class Run572ShortHandedTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void A_short_side_plays_its_fit_men_and_a_man_who_plays_hurt_gets_a_few_minutes(bool ownRotation)
+    public void A_short_side_plays_its_fit_men_and_a_man_who_plays_hurt_gets_the_fewest(bool ownRotation)
     {
         var (league, club, hurt) = Short(7);
         if (ownRotation) club.DepthChart = RotationViewModel.Suggest(club);   // written when all were fit: the hurt men have the most minutes in it
         var ill = club.Roster.Where(p => p.Injury != null).ToDictionary(p => p, p => p.Injury);
-        double limp = 0, most = 0; int games = 40;
+        double limp = 0; int games = 40;
         for (int i = 0; i < games; i++)
         {
             foreach (var p in league.Teams.SelectMany(t => t.Roster)) { p.Injury = ill.GetValueOrDefault(p); }
             var r = new GameSimulator().Simulate(club, league.Teams[1 + i % 20], league.Rules, 500UL + (ulong)i, keepLog: false, date: Day);
             Assert.Equal(0, r.Home.LineFor(hurt[0]).Seconds);
             Assert.All(hurt.Skip(2), p => Assert.Equal(0, r.Home.LineFor(p).Seconds));
-            limp += r.Home.LineFor(hurt[1]).Minutes; most = Math.Max(most, r.Home.Lines.Max(l => l.Minutes));
+            limp += r.Home.LineFor(hurt[1]).Minutes;
             Assert.False(r.Home.LineFor(hurt[1]).Started);
         }
-        _out.WriteLine($"plays hurt: {limp / games:0.0} minutes a game; the most any man played: {most:0}");
+        _out.WriteLine($"plays hurt: {limp / games:0.0} minutes a game");
         Assert.InRange(limp / games, 4, 16);
+    }
+
+    /// <summary>Review: with fewer than five fit men, every fit man starts and only the nearest to fit join them, in the projection too.</summary>
+    [Theory]
+    [InlineData(4, false)]
+    [InlineData(4, true)]
+    [InlineData(5, false)]
+    [InlineData(6, true)]
+    public void With_fewer_fit_men_the_fit_still_start_and_play_the_most(int fit, bool ownRotation)
+    {
+        var (league, club, hurt) = Short(fit);
+        if (fit == 4) foreach (var p in hurt.Skip(3)) p.Injury = Hurt(Day, 12);   // plenty with a knock
+        if (ownRotation) club.DepthChart = RotationViewModel.Suggest(club);
+        var ill = club.Roster.Where(p => p.Injury != null).ToDictionary(p => p, p => p.Injury!);
+        var fitMen = club.Roster.Where(p => p.Injury == null).ToList(); var limp = Lineups.PlayHurt(club, Day);
+        var tip = Lineups.StartingFive(club, Day);
+        var snap = TacticProjection.Take(club, club.Tactic, league.Teams[1], Day)!;
+        Assert.Equal(tip.Select(p => p.Id).Order(), Lineups.StartingFive(snap.Us, null).Select(p => p.Id).Order());
+        double fitMinutes = 0, limpMinutes = 0;
+        for (int i = 0; i < 30; i++)
+        {
+            foreach (var p in league.Teams.SelectMany(t => t.Roster)) p.Injury = ill.GetValueOrDefault(p);
+            var r = new GameSimulator().Simulate(club, league.Teams[1 + i % 20], league.Rules, 900UL + (ulong)i, keepLog: false, date: Day);
+            var started = r.Home.Lines.Where(l => l.Started).Select(l => l.Player).ToList();
+            Assert.Equal(tip.Select(p => p.Id).Order(), started.Select(p => p.Id).Order());
+            Assert.Equal(Math.Min(5, fit), started.Count(fitMen.Contains));
+            fitMinutes += fitMen.Average(p => r.Home.LineFor(p).Minutes); limpMinutes += limp.Average(p => r.Home.LineFor(p).Minutes);
+        }
+        _out.WriteLine($"{fit} fit + {limp.Count} hurt: {fitMinutes / 30:0.0} minutes a fit man, {limpMinutes / 30:0.0} a hurt one");
+        Assert.True(fitMinutes > limpMinutes * 1.4);
+    }
+
+    /// <summary>H942's summer half and H918: a man who misses the start of the season draws a lower bid that says so; nobody else does.</summary>
+    [Fact]
+    public void A_summer_bid_for_a_man_who_misses_the_autumn_is_lower()
+    {
+        var s = GameSession.NewGame(31, 1, null);
+        while (s.Phase != SessionPhase.Offseason) s.AdvanceDay();
+        var bid = typeof(GameSession).GetMethod("HurtBid", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var p = s.HumanTeam.Roster[0];
+        p.Injury = null;
+        Assert.Equal((10_000_000L, ""), ((long, string))bid.Invoke(s, new object[] { p, 10_000_000L })!);
+        p.Injury = new Injury { Name = "ACL tear", Severity = InjurySeverity.SeasonEnding, Occurred = s.Today, ReturnDate = new DateOnly(s.Today.Year, 12, 20) };
+        var (fee, says) = ((long, string))bid.Invoke(s, new object[] { p, 10_000_000L })!;
+        Assert.Equal(7_000_000L, fee);
+        Assert.Contains("out until about Dec 20 (ACL tear)", says);
     }
 
     [Fact]
@@ -146,7 +192,7 @@ public class Run572ShortHandedTests
             var card = Assert.Single(Assistant.Advise(s, "Home", GuideLevel.Experienced, new GuideProgress()).Tasks, t => t.Key.StartsWith("plays-hurt-"));
             Assert.Equal($"7 fit men for tonight: {hurt[1].Name} plays hurt", card.Title);
             var squad = SquadHeaderModel.Build(vm, "Players", false);
-            Assert.Equal($"Ready for tonight with 7 fit men: {hurt[1].LastName} plays hurt.", squad.Headline);
+            Assert.Equal($"Ready for tonight, short-handed: 7 fit, {hurt[1].LastName} plays hurt.", squad.Headline);
             vm.Navigate("Rotation"); Settle(window); Shoot(window, "squad-1480");
 
             await vm.Continue(); Settle(window);

@@ -344,7 +344,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         string Names(List<Player> l) => string.Join(", ", l.Take(2).Select(p => Lineups.Label(p, (u.Contains(p) ? us : them).Roster))) + (l.Count > 2 ? $" +{l.Count - 2}" : "");
         // H940 (run 572): on a short night the men who play hurt are named; the ones who are out are in the tooltip.
         List<Player> uLimp = Lineups.PlayHurt(us, _date), tLimp = Lineups.PlayHurt(them, _date);
-        string sub = string.Join(" · ", new[] { uLimp.Count > 0 ? $"{us.Roster.Count(p => p.PlaysFor(us, _date))} fit: {LimpNames()} hurt" : u.Count > 0 ? $"{Names(u)} out" : "You: all fit", t.Count > 0 ? $"their {Names(t)} out" : $"{them.Abbreviation}: all fit" });
+        string sub = string.Join(" · ", new[] { uLimp.Count > 0 ? $"{us.Roster.Count(p => p.PlaysFor(us, _date))} fit: {LimpNames()} hurt" : u.Count > 0 ? $"{Names(u)} out" : "You: all fit", t.Count > 0 ? $"their {Names(t)} out" : tLimp.Count > 0 ? $"{them.Abbreviation}: {tLimp.Count} play{(tLimp.Count == 1 ? "s" : "")} hurt" : $"{them.Abbreviation}: all fit" });
         string tip = string.Join("\n", u.Concat(t).Select(p => $"{p.Name} ({(u.Contains(p) ? us : them).Abbreviation}): {Why(p, _date, u.Contains(p))}")
             .Concat(uLimp.Concat(tLimp).Select(p => $"{p.Name} ({(uLimp.Contains(p) ? us : them).Abbreviation}): plays hurt ({p.OutShort(_date)})")));
         string LimpNames() => string.Join(", ", uLimp.Take(2).Select(p => Lineups.Label(p, us.Roster))) + (uLimp.Count > 2 ? $" +{uLimp.Count - 2}" : "") + (uLimp.Count == 1 ? " plays" : " play");
@@ -489,7 +489,7 @@ public sealed partial class PreGameViewModel : PageViewModel
             ? new BenchChip($"{Lineups.Label(p, us.Roster)} · tired", Chip, Amber, $"{p.Name} is {Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()}: open his profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))   // S3 part 2 (run 505)
             : new BenchChip(Lineups.Label(p, us.Roster), Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
         bench.AddRange(Lineups.PlayHurt(us, game.Date).Where(p => !start.Contains(p.Id))
-            .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · plays hurt", Chip, Amber, $"{p.Name} ({p.OutShort(game.Date)}): a few minutes to make up the numbers", new RelayCommand(() => Shell.ShowPlayerCard(p)))));   // H940 (run 572)
+            .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · plays hurt", Chip, Amber, $"{p.Name} ({p.OutShort(game.Date)}): he makes up the numbers", new RelayCommand(() => Shell.ShowPlayerCard(p)))));   // H940 (run 572)
         bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
             .Select(p => p.OutShort(game.Date) is { Length: > 0 }
                 ? new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {Why(p, game.Date, true)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))

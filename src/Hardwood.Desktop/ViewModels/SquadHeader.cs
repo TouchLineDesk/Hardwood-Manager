@@ -76,7 +76,7 @@ public sealed class SquadHeaderModel
         bool shortNight = problem == null && next != null && fitMen < Hardwood.Core.Engine.Lineups.FullBench;
         var limp = shortNight ? Hardwood.Core.Engine.Lineups.PlayHurt(team, next!.Date) : new List<Player>();
         string headline = shortNight
-            ? $"Ready for {day} with {fitMen} fit {(fitMen == 1 ? "man" : "men")}" + (limp.Count == 0 ? "." : $": {SquadRules.AndList(limp.Select(p => p.LastName))} {(limp.Count == 1 ? "plays" : "play")} hurt.")
+            ? $"Ready for {day}, short-handed: {fitMen} fit" + (limp.Count == 0 ? "." : $", {SquadRules.AndList(limp.Take(2).Select(p => p.LastName).Concat(limp.Count > 2 ? new[] { $"{limp.Count - 2} more" } : Array.Empty<string>()))} {(limp.Count == 1 ? "plays" : "play")} hurt.")
             : problem != null && held.Count > 1
             ? $"One thing before {(day.Length > 0 ? day : "the next game")}: {SquadRules.AndList(held.Select(p => p.LastName))} are hurt and still in your rotation."
             : problem != null
