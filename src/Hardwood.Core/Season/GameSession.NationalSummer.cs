@@ -130,9 +130,10 @@ public sealed partial class GameSession
                 .Select(l => new CoachedLine(l.Player.Id, l.Player.Name, x.Item2, l.Points, l.Rebounds, l.Assists, l.Minutes)))
             .ToList();
         var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, r.Home.Points, r.Away.Points, f.Day, live) { Lines = lines };
+        var box = f.Home == code ? r.Home : r.Away;
+        LearnNationalPlan(box);   // before the next game is looked up: its replay dresses your side with the saved plan
         job.Games.Add(g);
         bool won = g.Won(code);
-        var box = f.Home == code ? r.Home : r.Away;
         CountCaps(box);
         var top = box.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenBy(l => l.Player.Id).FirstOrDefault();
         var after = MyTournamentNext;

@@ -203,8 +203,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     public string SchemeDescription => SelectedScheme?.Description ?? "Pick a defensive scheme above.";
     public IReadOnlyList<string> SchemeReasons => SelectedScheme?.Reasons ?? Array.Empty<string>();
     public bool HasSchemeReasons => SchemeReasons.Count > 0;
-    partial void OnSelectedSystemChanged(SystemOption? value) { if (!_loading && value?.System is { } s) { Tac.System = s; Changed(); } }
-    partial void OnSelectedSchemeChanged(SystemOption? value) { if (!_loading && value?.Scheme is { } d) { Tac.Scheme = d; Changed(); } }
+    partial void OnSelectedSystemChanged(SystemOption? value) { if (!_loading && value?.System is { } s) { Tac.System = s; OwnPlanPicked(); } }
+    partial void OnSelectedSchemeChanged(SystemOption? value) { if (!_loading && value?.Scheme is { } d) { Tac.Scheme = d; OwnPlanPicked(); } }
 
     // Fine-tuning sliders (moved from the Rotation page).
     [ObservableProperty] private double _pace;
@@ -269,8 +269,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     public ObservableCollection<StopperOption> Stoppers { get; } = new();
     [ObservableProperty] private StopperOption? _selectedStopper;
     [ObservableProperty] private bool _doubleStar;
-    partial void OnSelectedStopperChanged(StopperOption? value) { if (!_loading) { Tac.StarStopperId = value?.Player?.Id; KeepPairingWhole(); Changed(); } }
-    partial void OnDoubleStarChanged(bool value) { if (!_loading) { Tac.DoubleStar = value; Changed(); } }
+    partial void OnSelectedStopperChanged(StopperOption? value) { if (!_loading) { Tac.StarStopperId = value?.Player?.Id; MatchupsPicked(); KeepPairingWhole(); Changed(); } }
+    partial void OnDoubleStarChanged(bool value) { if (!_loading) { Tac.DoubleStar = value; MatchupsPicked(); Changed(); } }
     /// <summary>Run 194: the full-court press (college only), and how well the rotation suits it.</summary>
     [ObservableProperty] private bool _fullCourtPress;
     partial void OnFullCourtPressChanged(bool value) { if (!_loading) { Tac.FullCourtPress = value; Changed(); } }
@@ -287,6 +287,26 @@ public sealed partial class TacticsViewModel : PageViewModel
     /// <summary>K52 (run 463): "keep my system, adjust per opponent".</summary>
     [ObservableProperty] private bool _keepSystem;
     partial void OnKeepSystemChanged(bool value) { if (!_loading) { Tac.KeepSystem = value; Changed(); } }
+    /// <summary>N1 (run 577): the coach's own answer, which picking a system never changes after this.</summary>
+    private void AnswerKeep(bool yes) { Tac.KeepSystemAnswered = true; Tac.OwnMatchups = false; if (KeepSystem == yes) Changed(); else KeepSystem = yes; }
+    /// <summary>N1 (run 577): he picked a system or scheme himself: "Keep my system" comes on the first time, and the page says so.</summary>
+    private void OwnPlanPicked()
+    {
+        bool on = KeepTurnedOn();
+        Changed();
+        if (on) Status = KeepNowOn;
+    }
+    /// <summary>Review (run 577): his own star matchup, double or pairing stays his while he keeps his system.</summary>
+    private void MatchupsPicked() { if (Tac.KeepSystem) Tac.OwnMatchups = true; }
+    /// <summary>This side learns the plan it runs: not in college, and an under-23 side meets for one cup.</summary>
+    private bool LearnsPlan => !IsCollege && !ForU23;
+    private bool KeepTurnedOn()
+    {
+        if (!LearnsPlan || !Tac.ChoseOwnPlan()) return false;   // where a plan isn't learned it would only cost him the halftime read
+        bool was = _loading; _loading = true; KeepSystem = true; _loading = was;
+        return true;
+    }
+    public const string KeepNowOn = "\"Keep my system\" is on: your players learn your plan by playing it. Change it in Game day.";
     [ObservableProperty] private bool _assistantPlans;
     partial void OnAssistantPlansChanged(bool value) { if (!_loading) SetAssistantDecides(value); }   // run 347: one hand-over for both switches
 
@@ -401,7 +421,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         PlanAdviceKind.UsePick => _plannedAttack <= -MatchupRead.Notable || _plannedDefence <= -MatchupRead.Notable ? Controls.StatChip.Bad : Controls.StatChip.Warn,
         _ => Controls.StatChip.Muted,
     });
-    [RelayCommand] private void UsePick() { if (Advice.Pick is { } p && CanUsePick) ApplySetup(p); }
+    [RelayCommand] private void UsePick() { if (Advice.Pick is { } p && CanUsePick) ApplySetup(p, own: false); }
     [ObservableProperty] private string _rolesTip = "";
     [ObservableProperty] private Avalonia.Media.IBrush _ourAttackBrush = Avalonia.Media.Brushes.Gray;
     [ObservableProperty] private Avalonia.Media.IBrush _theirAttackBrush = Avalonia.Media.Brushes.Gray;
@@ -496,13 +516,15 @@ public sealed partial class TacticsViewModel : PageViewModel
         return lines.Count == 0 ? "" : "Assistant: " + string.Join(" ", lines);
     }
 
-    public void ApplySetup(TacticSetup s)
+    /// <param name="own">He picked the card himself (not "Use the assistant's pick", a plan for one opponent).</param>
+    public void ApplySetup(TacticSetup s, bool own = true)
     {
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         s.ApplyTo(Tac);
+        bool on = own && KeepTurnedOn();   // N1 (run 577)
         Session.SaveNow();
         Refresh();
-        Status = $"\"{s.Title}\" is set: {Hardwood.Core.Model.Systems.Name(s.System).ToLower()} and {Hardwood.Core.Model.Systems.Name(s.Scheme).ToLower()}.";
+        Status = $"\"{s.Title}\" is set: {Hardwood.Core.Model.Systems.Name(s.System).ToLower()} and {Hardwood.Core.Model.Systems.Name(s.Scheme).ToLower()}." + (on ? " " + KeepNowOn : "");
     }
 
     public override void Refresh()
@@ -677,11 +699,12 @@ public sealed partial class TacticsViewModel : PageViewModel
             pw.Add(new TacticWord("Defend", TheirAttackEdge, TheirAttack, TheirAttackBrush));
         }
         else pw.Add(new TacticWord("Next", "No game", "No game on your schedule yet.", text));
-        pw.Add(new TacticWord("Plans", t.AssistantPlans ? "Assistant" : "You", t.AssistantPlans ? "Before every game the assistant sets the system, scheme and star matchup from his scouting report." : t.KeepSystem ? "Your system and scheme all game; before every game the assistant sets the star matchup and the double." : "You set the plan; the assistant only advises.", text));
+        pw.Add(new TacticWord("Plans", t.AssistantPlans ? "Assistant" : "You", t.AssistantPlans ? "Before every game the assistant sets the system, scheme and star matchup from his scouting report." : t.KeepSystem ? "Your system and scheme all game; " + (t.OwnMatchups ? "your matchups too." : "before every game the assistant sets the star matchup and the double.") : "You set the plan; the assistant only advises.", text));
         // K52 (run 463): how well the side knows the plan it would run (familiarity grows with use).
         var (fs, fsc) = (ShownSystem, ShownScheme);   // review: the plan that will be played
         double fo = Familiarity.Of(t, fs), fd = Familiarity.Of(t, fsc);
-        pw.Add(new TacticWord("Familiar", $"{Familiarity.Word(Math.Min(fo, fd))} · {fo * 100:F0}/{fd * 100:F0}",
+        if (LearnsPlan) pw.Add(new TacticWord("Familiar",   // N1 (run 577)
+             $"{Familiarity.Word(Math.Min(fo, fd))} · {fo * 100:F0}/{fd * 100:F0}",
             $"How well your players know {Hardwood.Core.Model.Systems.Name(fs).ToLower()} ({fo * 100:F0}%) and {Hardwood.Core.Model.Systems.Name(fsc).ToLower()} defence ({fd * 100:F0}%). "
             + "Every game you run a plan they learn it a little more, and forget the others a little: about 20 games of one plan makes it fluid. "
             + "A plan above the league's usual is worth a little on every shot; one they rarely run costs a little." + FamiliarGames(fo, fd), text));
@@ -799,6 +822,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         string before = PlanKey(false);
         // Run 350: his suggestion is his call (the scouting report's), so a weak assistant's misses come with it.
         (Tac.System, Tac.Scheme, Tac.StarStopperId, Tac.DoubleStar) = CoachAi.HisCall(team, opp, next.Date, College);
+        Tac.OwnMatchups = false;   // N1 (run 577)
         if (College) Tac.FullCourtPress = CoachAi.Presses(rot, true);
         bool same = PlanKey(false) == before;
         Session.SaveNow();
@@ -830,9 +854,11 @@ public sealed partial class TacticsViewModel : PageViewModel
         var pr = Tac.Presets.FirstOrDefault(p => p.Name == SelectedPreset);
         if (pr == null) { Status = "Pick a plan to load."; return; }
         pr.ApplyTo(Tac);
+        bool on = KeepTurnedOn();   // N1 (run 577)
+        if (Tac.DoubleStar) MatchupsPicked();
         Session.SaveNow();
         Refresh();
-        Status = $"Loaded \"{pr.Name}\".";
+        Status = $"Loaded \"{pr.Name}\"." + (on ? " " + KeepNowOn : "");
     }
 
     [RelayCommand]

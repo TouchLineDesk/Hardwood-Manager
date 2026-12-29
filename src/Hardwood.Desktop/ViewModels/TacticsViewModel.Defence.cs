@@ -187,6 +187,7 @@ public sealed partial class TacticsViewModel
         {
             Tac.Matchups = Merge(map, theirs);
             Tac.StarStopperId = star != null && map.TryGetValue(star.Id, out var st) ? st.Id : null;
+            MatchupsPicked();
         });
         _loading = true;
         SelectedStopper = Stoppers.FirstOrDefault(s => s.Player?.Id == Tac.StarStopperId) ?? SelectedStopper;

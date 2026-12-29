@@ -42,7 +42,10 @@ public class Run573RealPlayersStayTests
         Assert.NotEmpty(down);
         foreach (var x in s.RelegationLeft)
             _out.WriteLine($"{x.Player.Name} (CA {x.Player.CurrentAbility}, {x.Player.Age(o.Date)}) {x.From.Abbreviation} → {x.To.Abbreviation}, {Budgets.Money(x.Player.Contract?.Salary ?? 0)}");
-        Assert.NotEmpty(s.RelegationLeft);
+        // Run 577: who goes down depends on the season. On seed 31 Brooklyn now sell their one starter (CA 152) for a fee, so nobody
+        // is left to go on a free: they left either way. Seed 77 still has men who go on a free.
+        Assert.True(s.RelegationSold.Count + s.RelegationLeft.Count > 0);
+        if (seed == 77) Assert.NotEmpty(s.RelegationLeft);
         foreach (var (p, from, to) in s.RelegationLeft)
         {
             Assert.True(o.IsGoingDown(from));
