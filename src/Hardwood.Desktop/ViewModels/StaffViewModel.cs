@@ -193,7 +193,7 @@ public sealed partial class StaffViewModel : PageViewModel
         FillDelegationNote();   // run 286: Responsibilities and the note follow the switch both ways
     }
     partial void OnDelegateRecruitingChanged(bool value) { if (_loading) return; Session.Delegated.Recruiting = value; Session.SaveNow(); FillDelegationNote(); }
-    partial void OnDelegateTacticsChanged(bool value) { if (_loading || !Session.Employed) return; Session.HumanTeam.Tactic.Auto = value; Session.HumanTeam.Tactic.AssistantsMatchups = true; Session.SaveNow(); FillDelegationNote(); }
+    partial void OnDelegateTacticsChanged(bool value) { if (_loading || !Session.Employed) return; Session.HumanTeam.Tactic.Auto = value; Session.SaveNow(); FillDelegationNote(); }
     private bool _loading;
 
     public StaffViewModel(MainViewModel shell) : base(shell) { }

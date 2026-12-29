@@ -485,7 +485,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 // K46 (run 229): the season doesn't start with a short roster unless the signings are delegated; say why.
                 Session.PostSeasonStartHold(hold);
                 Navigate("Offseason");
-                if (Page("Offseason") is OffseasonViewModel off) { off.Refresh(); off.GoToSeasonHold(); off.Status = ""; }   // H976 (run 578): the page's own line says it
+                if (Page("Offseason") is OffseasonViewModel off) { off.Refresh(); off.HeldAgain(); }   // H976 (run 578)
             }
             else if (Session.Phase == SessionPhase.Offseason && LiveGames && Session.SummerNextGameDay != null
                      && Session.BeginTournamentGame() is { } tour) // review (run 327): on the UI thread, as the summer's steps (one replay at a time)

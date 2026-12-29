@@ -147,7 +147,7 @@ public class VisualRun18Tests
     [AvaloniaFact]
     public void The_board_gives_the_crowd_the_game_counts()
     {
-        var s = Boston(); var (m, n) = Floor(s, s.HumanTeam, Guest(s)); int crowd = FanCulture.Crowd(s.HumanTeam.ArenaCapacity, s.FanFillTonight(s.HumanTeam)!.Value); Assert.Equal((int?)crowd, n.Attendance); Assert.Equal(FanCulture.SoldOut(s.FanFillTonight(s.HumanTeam)!.Value), n.SoldOut); Assert.Contains(n.CrowdLine, n.Board); Assert.Contains(crowd.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), n.CrowdLine);
+        var s = Boston(); var (m, n) = Floor(s, s.HumanTeam, Guest(s)); int crowd = FanCulture.Crowd(s.HumanTeam.ArenaCapacity, s.FanFillTonight(s.HumanTeam)!.Value, s.HumanTeam.Id, s.Today, Guest(s).Id); Assert.Equal((int?)crowd, n.Attendance); Assert.Equal(FanCulture.SoldOut(s.FanFillTonight(s.HumanTeam)!.Value), n.SoldOut); Assert.Contains(n.CrowdLine, n.Board); Assert.Contains(crowd.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), n.CrowdLine);
         var other = s.League.Teams.First(t => t != s.HumanTeam && t != Guest(s)); var quiet = ArenaNight.For(s, other, Guest(s), null, LiveGameViewModel.DressFor(s, other, Guest(s), null)); Assert.Null(quiet.Attendance); Assert.Equal("", quiet.CrowdLine); Assert.DoesNotContain(quiet.Board, b => b.Contains("ATTENDANCE") || b.Contains("SOLD OUT"));
         foreach (int seats in new[] { 900, 19_156, 23_500 }) foreach (bool full in new[] { false, true }) Assert.True(new ArenaNight { Attendance = seats, SoldOut = full }.CrowdLine.Length <= ArenaNight.PanelChars);
         int times = 0; bool on = false; var at = new List<int>(); string line = PixelFont.Plain(n.CrowdLine);

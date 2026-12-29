@@ -106,6 +106,35 @@ public class Run578HonestPagesTests
         Assert.Equal(c.Active.Count(), c.Awards.Last(a => a.Year == 2026).ConferenceWinners!.Count);
     }
 
+    [Fact]
+    public void A_shared_title_names_who_shares_it()
+    {
+        var s = College("Dayton", 31); var c = s.World.College!; int me = s.HumanTeam.Id; string conf = s.MyConference!.Short;
+        var rivals = c.InConference(s.MyConference.Key).Where(t => t.Id != me).Take(2).ToList();
+        c.Season.Games.Clear();
+        c.Season.Games.AddRange(new[] { Game(me, rivals[0].Id, 70, 60, 0), Game(rivals[0].Id, me, 70, 60, 1), Game(me, rivals[1].Id, 70, 60, 2), Game(rivals[0].Id, rivals[1].Id, null, null, 3) });
+        s.TellLeagueTitle(c); Assert.DoesNotContain(s.Inbox, GameSession.IsProudMoment);   // the rival can still draw level, and hasn't yet
+        c.Season.Games[3].HomePts = 80; c.Season.Games[3].AwayPts = 60;
+        s.TellLeagueTitle(c); s.TellLeagueTitle(c);
+        var m = Assert.Single(s.Inbox, GameSession.IsProudMoment); _out.WriteLine($"{m.Title}\n{m.Body}");
+        Assert.Equal($"Champions: we share the {conf} title", m.Title);
+        Assert.StartsWith($"We finish level at the top with {rivals[0].FullName}: 2-1 in the {conf}.", m.Body);
+        Assert.Contains(s.ProudMoments(), x => x.Id == m.Id);
+    }
+
+    // ---- H975
+
+    [Fact]
+    public void The_press_lets_an_old_defeat_go()
+    {
+        var on = new DateOnly(2026, 11, 25);
+        Assert.False(GameSession.OldNews(on, 5, new[] { (on, 5, false) }));
+        Assert.False(GameSession.OldNews(on, 5, new[] { (on, 5, false), (on.AddDays(2), 6, true) }));
+        Assert.True(GameSession.OldNews(on, 5, new[] { (on, 5, false), (on.AddDays(4), 5, true) }));
+        Assert.True(GameSession.OldNews(on, 5, new[] { (on, 5, false), (on.AddDays(2), 6, false), (on.AddDays(4), 7, false) }));
+        Assert.Equal(("", "won 2 straight", "lost 3 straight", ""), (GameNightViewModel.StreakWords("W1"), GameNightViewModel.StreakWords("W2"), GameNightViewModel.StreakWords("L3"), GameNightViewModel.StreakWords("L1")));
+    }
+
     // ---- H971
 
     [Fact]
@@ -172,7 +201,7 @@ public class Run578HonestPagesTests
     // ---- H977
 
     [Fact]
-    public void The_same_mood_is_not_the_same_crowd_and_one_win_is_no_streak()
+    public void The_same_mood_is_not_the_same_crowd()
     {
         double fill = 0.58; const int seats = 18_306;
         var nights = Enumerable.Range(0, 40).Select(i => FanCulture.Crowd(seats, fill, 12, new DateOnly(2026, 11, 1).AddDays(i * 3), i % 29)).ToList();
@@ -202,6 +231,18 @@ public class Run578HonestPagesTests
         Assert.Equal(his, us.Tactic.StarStopperId);
         Assert.Equal((his, mine[0].Id, mine[1].Id), (m[star.Id], m[others[0].Id], m[others[1].Id]));
         Assert.DoesNotContain("AssistantsMatchups", JsonSerializer.Serialize(new Tactic()));
+        // Another club's matchups are left alone (review).
+        var next = lg.Teams[2].Roster.Take(2).ToList();
+        us.Tactic.Matchups = new() { [star.Id] = mine[0].Id, [others[0].Id] = his, [next[0].Id] = his, [next[1].Id] = mine[0].Id };
+        CoachAi.Prepare(us, them, null);
+        Assert.Equal((his, mine[0].Id), (us.Tactic.Matchups[next[0].Id], us.Tactic.Matchups[next[1].Id]));
+        Assert.Equal((his, mine[0].Id), (us.Tactic.Matchups[star.Id], us.Tactic.Matchups[others[0].Id]));
+        // Handed over and taken back with his plan: his calls, so they are made again for each opponent (review).
+        us.Tactic = new Tactic { Auto = false, KeepSystem = true, OwnMatchups = true, StarStopperId = mine[0].Id };
+        CoachAi.HandOver(us, them, null); CoachAi.TakeBack(us, them, null, keepHis: true); Assert.True(us.Tactic.AssistantMatches);
+        us.Tactic = new Tactic { Auto = false, KeepSystem = true, OwnMatchups = true, StarStopperId = mine[0].Id };
+        CoachAi.HandOver(us, them, null); CoachAi.TakeBack(us, them, null, keepHis: false);
+        Assert.True(us.Tactic.OwnMatchups); Assert.Equal(mine[0].Id, us.Tactic.StarStopperId);
     }
 
     // ---- the pages

@@ -198,6 +198,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
     private int SeasonHoldTab => Session.OverRosterMax > 0 ? RosterTab : FreeAgentsTab;
     /// <summary>No button to the tab he is on.</summary>
     public bool CanGoToSeasonHold => HasSeasonHold && Tab != SeasonHoldTab && (SeasonHoldTab == RosterTab || ShowFreeAgency);
+    /// <summary>Continue was pressed while the season is held: to the tab that ends it. Already there, the press still gets an answer.</summary>
+    public void HeldAgain() { bool move = CanGoToSeasonHold; GoToSeasonHold(); Status = move ? "" : "Not yet: the line below says what is missing."; }
     [RelayCommand] public void GoToSeasonHold() { if (CanGoToSeasonHold) Tab = SeasonHoldTab; }
     /// <summary>H37 (run 79): a college coach's summer has no contracts, free agents or talks.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowTalkPanel))] private bool _collegeSummer;

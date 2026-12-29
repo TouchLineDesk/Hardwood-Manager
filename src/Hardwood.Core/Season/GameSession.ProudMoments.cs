@@ -104,7 +104,7 @@ public sealed partial class GameSession
 
     /// <summary>K106 (run 578): your conference won, the night nobody can catch you any more (or the night the last of those level with you has played).
     /// Told once a season, before the field for March is out: a message of its own, and Home's card for a week.</summary>
-    private void TellLeagueTitle(CollegeWorld c)
+    internal void TellLeagueTitle(CollegeWorld c)
     {
         int me = HumanTeam.Id;
         if (c.Season.LeagueTitleTold != 0 || c.Season.Selected || !CoachingThisCollegeSeason || MyConference is not { } conf) return;

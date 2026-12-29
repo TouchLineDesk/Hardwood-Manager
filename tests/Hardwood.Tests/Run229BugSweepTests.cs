@@ -104,7 +104,9 @@ public class Run229BugSweepTests
             Assert.Equal(SessionPhase.Offseason, s.Phase);
             var hold = Assert.Single(s.Inbox, m => m.Title.StartsWith("Sign ") && m.Title.EndsWith("before the season"));
             Assert.Contains("Free agents", hold.Body);
-            Assert.Equal(s.SeasonStartHold(), ((OffseasonViewModel)vm.Page("Offseason")).Status);
+            var off = (OffseasonViewModel)vm.Page("Offseason");   // H976 (run 578): a line and the tab, the whole reason as its tooltip
+            Assert.Equal("Start new season is held: " + s.SeasonStartHold(), off.SeasonHoldText);
+            Assert.True(off.IsFreeAgents);
             vm.ContinueCommand.Execute(null);   // pressing again doesn't post it twice
             Assert.Single(s.Inbox, m => m.Title == hold.Title);
 

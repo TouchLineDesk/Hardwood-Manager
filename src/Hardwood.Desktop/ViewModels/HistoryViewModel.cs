@@ -592,7 +592,7 @@ public sealed partial class HistoryViewModel : PageViewModel
             var leaders = RecordBook.CareerLeaders(careers, of).ToList();
             var table = new RecordTable(title, leaders.Select((c, i) => new RecordRow(i + 1, of(c).ToString("N0"),
                 players.TryGetValue(c.PlayerId, out var p) ? p.Name + (p.TeamId is { } t ? $" ({Abbr(t)})" : s.League.Retired.Contains(p) ? " (retired)" : "") : "Unknown",
-                $"{c.Games:N0} games", players.TryGetValue(c.PlayerId, out var q) && q.TeamId == us)).ToList());
+                players.TryGetValue(c.PlayerId, out var man) ? Hardwood.Core.RealWorld.RealCareers.GamesText(man.Name, c) : $"{c.Games:N0} games", players.TryGetValue(c.PlayerId, out var q) && q.TeamId == us)).ToList());
             if (leaders.Count == 0) return table;
             var ours = RecordBook.CareerLeaders(careers.Where(kv => P(kv.Key)?.TeamId == us).ToDictionary(kv => kv.Key, kv => kv.Value), of).FirstOrDefault();
             if (ours != null) table = table with { OurBest = $"{of(ours):N0} · {P(ours.PlayerId)!.Name}" };
@@ -609,7 +609,7 @@ public sealed partial class HistoryViewModel : PageViewModel
             Career("Career assists", c => c.Assists),
             Career("Career steals", c => c.Steals),
             Career("Career blocks", c => c.Blocks),
-            Career("Games played", c => c.Games),
+            Career("Games played", c => players.TryGetValue(c.PlayerId, out var man) && !Hardwood.Core.RealWorld.RealCareers.GamesKnown(man.Name, c) ? 0 : c.Games),   // H971 (run 578): no rank on a guess
             Career("Titles", c => c.Titles),
             Career("MVP awards", c => c.Mvps),
         };

@@ -91,8 +91,10 @@ public static class NewArena
         int level = CampusRead.LevelsOf(c, t).Arena, now = c.Season.Year;
         var past = c.Awards.Where(a => a.Year != now).Select(a => (a.Year, R: a.Records.GetValueOrDefault(t.Id))).Where(x => x.R is { Length: >= 3 }).ToList();
         var (w, l) = c.Record(t.Id); bool done = c.Season.ChampionId != null, bid = c.Season.Selected && c.Season.Seeds.ContainsKey(t.Id);
+        // (A bye has no game on the schedule yet, so its tournament counts until it is out of it or it is decided.)
+        bool inCup = !c.Season.Selected && !c.GamesOf(t.Id).Any(g => g.Stage == "Conference tournament" && g.Played && g.WinnerId != t.Id);
         // What it can still lose: every game on its schedule, then one in its conference tournament and one in March (or the NIT), if they are still to come.
-        int left = done ? 0 : c.GamesOf(t.Id).Count(g => !g.Played) + (c.Season.Games.Any(g => g.Stage == "Conference tournament") ? 0 : 1) + (c.Season.Selected ? 0 : 1);
+        int left = done ? 0 : c.GamesOf(t.Id).Count(g => !g.Played) + (inCup ? 1 : 0) + (c.Season.Selected ? 0 : 1);
         // The last five seasons with this one, once it counts, or the five before it.
         int Count(bool counts, Func<int[], bool> met) => Math.Max(past.Count(x => x.Year >= now - LookBack && met(x.R!)), (counts ? 1 : 0) + past.Count(x => x.Year > now - LookBack && met(x.R!)));
         int winning = done ? (w > l ? 1 : 0) + past.Count(x => x.Year > now - LookBack && x.R![0] > x.R[1]) : Count(w > l + left, r => r[0] > r[1]);

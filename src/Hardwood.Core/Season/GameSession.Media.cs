@@ -243,10 +243,9 @@ public sealed partial class GameSession
                     O("\"One game at a time\"", "Spirit up for four weeks"),
                     O($"Credit {TopScorer(stats)?.LastName ?? "the players"}", "Your top scorer gets a lasting lift; the rest a little"),
                 });
-        var last = MyGames().Where(g => g.Played && g.Date > Today.AddDays(-7)).OrderByDescending(g => Math.Abs((g.Us ?? 0) - (g.Them ?? 0))).FirstOrDefault();
-        // H975 (run 578): old news once two more games are played, or you have beaten them since.
-        bool stale = last != null && MyGames().Where(g => g.Played && g.Date > last.Date).ToList() is var since && (since.Count >= 2 || since.Any(g => g.Opponent == last.Opponent && g.Won));
-        if (last != null && !stale && (last.Them ?? 0) - (last.Us ?? 0) >= 22)
+        var played = MyGames().Where(g => g.Played && g.Date > Today.AddDays(-7)).ToList();
+        var last = played.Where(g => !OldNews(g.Date, g.Opponent.Id, played.Select(x => (x.Date, x.Opponent.Id, x.Won)))).OrderByDescending(g => Math.Abs((g.Us ?? 0) - (g.Them ?? 0))).FirstOrDefault();
+        if (last != null && (last.Them ?? 0) - (last.Us ?? 0) >= 22)
             return Press("blowout", $"Beaten by {(last.Them ?? 0) - (last.Us ?? 0)} by {last.Opponent.Abbreviation}",
                 $"\"{(Hardwood.Core.Presentation.GameCalls.Article(last.Them ?? 0) == "an" ? "An" : "A")} {last.Them}-{last.Us} loss to {last.Opponent.TheFullName}. What happened out there?\"", 0, new()   // H577 (run 432): said as a loss; H838 (run 550): "to Fenerbahçe"
                 {
@@ -279,6 +278,10 @@ public sealed partial class GameSession
                 });
         return null;
     }
+
+    /// <summary>H975 (run 578): the press doesn't go back to a game once two more are played, or once you have beaten them since.</summary>
+    internal static bool OldNews(DateOnly on, int opponent, IEnumerable<(DateOnly Date, int Opponent, bool Won)> played) =>
+        played.Where(x => x.Date > on).ToList() is var since && (since.Count >= 2 || since.Any(x => x.Opponent == opponent && x.Won));
 
     private static PendingDecision Press(string topic, string title, string text, int safe, List<DecisionOption> options) =>
         new() { Kind = "press", Topic = topic, Title = $"Press conference: {title}", Text = text, SafeOption = safe, Options = options };
