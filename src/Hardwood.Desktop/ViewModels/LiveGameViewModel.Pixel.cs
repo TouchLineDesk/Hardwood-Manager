@@ -53,4 +53,14 @@ public sealed partial class LiveGameViewModel
             catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("PixelNight", e); return null; }
         }
     }
+
+    /// <summary>Visual run V18: the career mark the pop-up under the score bug has just told, for the building to celebrate: only while the pixel view is up, so a view opened later doesn't tell it late.</summary>
+    [ObservableProperty] private Hardwood.Desktop.PixelArt.PixelHonour? _pixelHonour;
+    partial void OnPopChanged(Hardwood.Core.Presentation.BugPop? value) => PixelHonour = PixelView ? HonourOf(value) : null;
+    /// <summary>"10,000 CAREER POINTS" and the name under it, taken apart; null for any other pop-up.</summary>
+    public static Hardwood.Desktop.PixelArt.PixelHonour? HonourOf(Hardwood.Core.Presentation.BugPop? p)
+    {
+        if (p is not { Kind: Hardwood.Core.Presentation.BugPopKind.Milestone, Mark: { } m }) return null;
+        return new(m.Threshold.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), m.Lower ? m.Stat.ToUpperInvariant() : $"CAREER {m.Stat.ToUpperInvariant()}", m.Name.ToUpperInvariant(), p.Home);
+    }
 }
