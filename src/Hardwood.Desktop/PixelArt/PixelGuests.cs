@@ -70,7 +70,7 @@ public sealed class PixelGuests
         if (big) Open(Stall.IceCream, LeftStairs, 7, new(PixelHead.White, Hex("#F2719B"), black, Suit: true, Shorts: Hex("#F2719B")), Cart(Stall.IceCream));
         if (n.Star is { } star) Open(Stall.Shirts, RightWay, 8, jacket, Shop(star, home));
         Stands = stands;
-        uint[] crayons = { Hex("#C02A48"), Hex("#2456B0"), Hex("#1F7A46") }; Cards = arena.Fans.Where(f => f.Kid).Select((f, i) => { uint crayon = crayons[(n.Turn + i) % 3]; return new Card(f, OneLine("1ST GAME!", crayon), PixelSign.Make("MY FIRST|GAME", PixelHead.White, crayon)); }).ToList();
+        uint[] crayons = { Hex("#C02A48"), Hex("#2456B0"), Hex("#1F7A46") }; Cards = arena.Fans.Where(f => f.Kid).Select((f, i) => { uint crayon = crayons[(n.Turn + i) % 3]; var tall = f.From == PixelArt.Seat.Side ? PixelSign.Make("1ST|GAME!", PixelHead.White, crayon) : null; return new Card(f, tall ?? OneLine("1ST GAME!", crayon), tall ?? PixelSign.Make("MY FIRST|GAME", PixelHead.White, crayon)); }).ToList();
     }
     private static readonly Ethnicity[] Groups = { Ethnicity.African, Ethnicity.Caucasian, Ethnicity.SouthAmerican, Ethnicity.African, Ethnicity.SpanMed, Ethnicity.CentralEuropean, Ethnicity.Asian };
 
@@ -108,8 +108,10 @@ public sealed class PixelGuests
         c.Outline(ink); return c;
     }
 
+    /// <summary>At the right end a card is held between the photographers and the edge of what the whole-court view shows at the usual window (visual run V19).</summary>
+    private const int EndFrom = 842, EndTo = 880;
     /// <summary>Where a card begins along the picture.</summary>
-    public static int CardLeft(Card k, PixelCanvas art) => Math.Clamp(k.Who.X - art.W / 2 + (k.Who.From == PixelArt.Seat.Side ? -k.Who.Dir * 14 : 0), 0, PixelArena.W - art.W);
+    public static int CardLeft(Card k, PixelCanvas art) => k.Who.From == PixelArt.Seat.Side && k.Who.X > PixelArena.W / 2 ? Math.Clamp(k.Who.X - art.W / 2 + 14, EndFrom, EndTo - art.W) : Math.Clamp(k.Who.X - art.W / 2 + (k.Who.From == PixelArt.Seat.Side ? -k.Who.Dir * 14 : 0), 0, PixelArena.W - art.W);
 
     /// <summary>Everybody behind the floor's near edge: over the crowd of the far side and the ends, under the signs.</summary>
     public void Draw(PixelCanvas to, double[] joy, double clock)
