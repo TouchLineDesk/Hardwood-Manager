@@ -24,9 +24,6 @@ public sealed partial record ArenaNight
     /// <summary>Whose shirt the stand sells: the crowd's favourite (<see cref="GameSession.FanFavourite"/>), a college's best man; null on a neutral floor.</summary>
     public Player? Star { get; init; }
 
-    /// <summary>A program's record this near (points), or a real career one, is one to hold a sign up for.</summary>
-    public const int RecordNear = 100;
-
     /// <summary>What the board says of the crowd, or "": "SOLD OUT · 19,156".</summary>
     public string CrowdLine => Attendance is not { } n ? "" : $"{(SoldOut ? "SOLD OUT ·" : "ATTENDANCE")} {n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}";
 
@@ -55,25 +52,25 @@ public sealed partial record ArenaNight
         if (nation || neutral) yield break; var fit = home.Available(s.Today).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
         foreach (var p in fit.Where(p => p.BirthDate.Month == s.Today.Month && p.BirthDate.Day == s.Today.Day).Take(1)) if (CardName(p) is { } n) yield return $"HAPPY BDAY|{n}";
         // The first of them: the same marks the tip's milestone watch names.
-        foreach (var m in s.CareerMarksTonight(home, away).OrderByDescending(m => m.Threshold)) if (fit.FirstOrDefault(p => p.Id == m.PlayerId) is { } p && CardName(p) is { } n) { yield return Mark(n, m.Stat, m.Threshold); break; }
+        foreach (var m in s.CareerMarksTonight(home, away).OrderByDescending(m => m.Threshold)) if (fit.FirstOrDefault(p => p.Id == m.PlayerId) is { } p && CardName(p) is { } n && !(m.Lower && s.League.Careers.GetValueOrDefault(p.Id) is { Games: > 0 })) { yield return Mark(n, m.Stat, m.Threshold); break; }   // (a card has no room to say which career, so a man with two has none)
         if (college && s.World.College is { } cw)
         {
             if (s.InCollege && home == s.HumanTeam && s.MilestoneChase() is { } board)
                 foreach (var c in board.Others.Prepend(board.Lead).OfType<MilestoneChase.Chase>()) if (c is { In: Season.MilestoneChase.Ledger.College, Player: { } p } && fit.Contains(p) && CareerWatch.InReach("points", c.Need, c.PerGame) && CardName(p) is { } n) { yield return Mark(n, "points", c.At); break; }
             // (A list of its own: what the inbox has told already stays as it is.)
-            foreach (var x in ProgramRecordChase.Check(cw.LegacyOf(home.Id), cw.Season, home, new List<string>(), s.Today)) if (x.Key.EndsWith("-watch", StringComparison.Ordinal) && int.TryParse(x.Key.Split('-')[1], out int id) && fit.FirstOrDefault(p => p.Id == id) is { } p && CardName(p) is { } n) { yield return $"BREAK IT|{n}"; break; }
+            foreach (var x in ProgramRecordChase.Check(cw.LegacyOf(home.Id), cw.Season, home, new List<string>(), s.Today)) if (x.Key.EndsWith("-watch", StringComparison.Ordinal) && int.TryParse(x.Key.Split('-')[1], out int id) && fit.FirstOrDefault(p => p.Id == id) is { } p && CardName(p) is { } n) { yield return $"CHASE IT|{n}"; break; }   // (a chase of a few games: nobody says it falls tonight)
         }
-        else if (s.League.Teams.Contains(home))
+        else if (s.CountsForCareers(home, away, s.Today))
             foreach (var p in fit) if (CardName(p) is { } n && NearRecord(s, p)) { yield return $"BREAK IT|{n}"; break; }
     }
     private static string Mark(string name, string stat, int at) { string n = at.ToString("N0", System.Globalization.CultureInfo.InvariantCulture); return stat == "games" ? $"{name}|GAME {n}" : $"{name}|TO {n}"; }
 
-    /// <summary>He isn't far from the most points, rebounds or assists anybody has had in the top league, and doesn't hold it already.</summary>
+    /// <summary>One of his nights could give him the most points, rebounds or assists anybody has had in the top league, and he doesn't hold it already.</summary>
     private static bool NearRecord(GameSession s, Player p)
     {
         if (!s.League.Careers.TryGetValue(p.Id, out var c)) return false; var now = s.Stats.GetValueOrDefault(p.Id);
-        foreach (var (key, total) in new[] { ("career-pts", c.Points + (now?.Points ?? 0)), ("career-reb", c.Rebounds + (now == null ? 0 : now.OReb + now.DReb)), ("career-ast", c.Assists + (now?.Assists ?? 0)) })
-            if (s.League.Records.RealMarks.TryGetValue(key, out var m) && m.HolderId != p.Id && total <= m.Value && total >= m.Value - RecordNear) return true;
+        int games = c.Games + (now?.Games ?? 0); if (games == 0) return false; foreach (var (key, stat, total) in new[] { ("career-pts", "points", c.Points + (now?.Points ?? 0)), ("career-reb", "rebounds", c.Rebounds + (now == null ? 0 : now.OReb + now.DReb)), ("career-ast", "assists", c.Assists + (now?.Assists ?? 0)) })
+            if (s.League.Records.RealMarks.TryGetValue(key, out var m) && m.HolderId != p.Id && total <= m.Value && CareerWatch.InReach(stat, (int)m.Value + 1 - total, (double)total / games)) return true;
         return false;
     }
 }

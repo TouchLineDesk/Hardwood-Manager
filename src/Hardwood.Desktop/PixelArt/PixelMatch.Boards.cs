@@ -22,7 +22,7 @@ public sealed partial class PixelMatch
     /// <summary>The crowd's number is given out once, at the first timeout of the second half, as in a real building.</summary>
     private void Announce(ChoreoFrame f)
     {
-        if (_announced || _arena.House.Night is not { Attendance: not null } n || _beats?.Huddled(f.Time) != true || f.Script is not { Input: { Events.Count: > 0 } i } || i.Events[0].Period <= i.Periods / 2) return;
+        if (_announced || Announcing || _arena.House.Night is not { Attendance: not null } n || _beats?.Huddled(f.Time) != true || f.Script is not { Input: { Events.Count: > 0 } i } || i.Events[0].Period <= i.Periods / 2) return;
         _announced = true; string line = PixelFont.Plain(n.CrowdLine); Say(line, n.SoldOut ? "SOLD OUT" : line[(line.LastIndexOf(' ') + 1)..], AnnounceFor);
     }
 
@@ -34,9 +34,17 @@ public sealed partial class PixelMatch
         get => _honour;
         set
         {
-            if (ReferenceEquals(_honour, value)) return; _honour = value; if (value == null) { _honourAt = -99; return; }
+            if (ReferenceEquals(_honour, value)) return; _honour = value; if (value == null) { if (TellsMark) _shoutAt = -99; _honourAt = -99; return; }
             _honourAt = RealClock; _cloth = MakeCloth(value); Say(PixelFont.Plain($"{value.Number} {value.Of}"), PixelFont.Plain(value.Number), HonourFor); _joy[0] = Math.Max(_joy[0], value.Home ? 1.15 : 0.4);
         }
+    }
+    /// <summary>The words on the boards now are the mark's.</summary>
+    private bool TellsMark => _shoutAt == _honourAt;
+    /// <summary>The same game drawn afresh (a skin tone or a logo has been read): what has been told isn't told again, and what is on goes on from where it was.</summary>
+    public void TakeOver(PixelMatch old)
+    {
+        _announced = old._announced; _honour = old._honour; _cloth = old._cloth; _honourAt = RealClock + old._honourAt - old.RealClock;
+        (_shout, _screen, _shoutFor, _shoutAt) = (old._shout, old._screen, old._shoutFor, RealClock + old._shoutAt - old.RealClock);
     }
     /// <summary>How much of the cloth hangs, 0 to 1 (tests read it). For a man of the visitors' there is only the board: the house claps, but hangs nothing.</summary>
     public double ClothDown { get { double t = RealClock - _honourAt; return _honour is not { Home: true } || t >= HonourFor ? 0 : Math.Clamp(Math.Min(t, HonourFor - t) / Unrolls, 0, 1); } }

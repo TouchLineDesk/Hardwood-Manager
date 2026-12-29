@@ -149,10 +149,12 @@ public sealed class PixelCourt : Control
         if (Match != null && same && _tones == PixelTones.Version) return Match;
         var d = Dress ?? new ArenaDress("#1D3FA3", "#F0A33A", "#F4F1EA", "HOME", "HOME", "", null, "", false);
         var arena = same ? Match!.Arena : new PixelArena(House(d, Markings, U(HomeKit), U(AwayKit), Night));
+        var before = Night != null && ReferenceEquals(_night, Night) ? Match : null;
         (_key, _dress, _night, _tones) = (key, Dress, Night, PixelTones.Version);
         var on = On; var numbers = Numbers;
-        return Match = new PixelMatch(arena, PixelKit.Of(U(HomeKit), U(HomeTrim)), PixelKit.Of(U(AwayKit), U(AwayTrim)),
+        Match = new PixelMatch(arena, PixelKit.Of(U(HomeKit), U(HomeTrim)), PixelKit.Of(U(AwayKit), U(AwayTrim)),
             p => PlayerLook.Of(p, on, PixelTones.For(p)), p => numbers != null && numbers.TryGetValue(p, out int n) ? n : 0);
+        if (before != null) Match.TakeOver(before); return Match;
     }
 
     private static uint U(Color c) => PixelCanvas.Rgb(c.R, c.G, c.B);

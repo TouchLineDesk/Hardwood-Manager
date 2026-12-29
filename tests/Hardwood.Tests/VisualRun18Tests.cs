@@ -102,17 +102,44 @@ public class VisualRun18Tests
         IReadOnlyList<string> Up(Team h, Team a) => ArenaNight.For(s, h, a, null, LiveGameViewModel.DressFor(s, h, a, null)).Signs;
         s.League.Records.Milestones.RemoveAll(x => x.PlayerId == man.Id); foreach (var p in home.Roster.Concat(away.Roster)) { var c = s.League.Careers[p.Id] = new CareerTotals { PlayerId = p.Id, Points = 200, Games = 20 }; if (p == man) { c.Points = 9_990 - (s.Stats.GetValueOrDefault(p.Id)?.Points ?? 0); c.Games = 500; } }
         Assert.Contains($"{name}|TO 10,000", Up(home, away)); Assert.DoesNotContain(Up(away, home), x => x.Contains("10,000"));
-        s.League.Records.RealMarks["career-pts"] = new RealMark { Value = 10_050, Holder = "Nobody" }; Assert.Contains($"BREAK IT|{name}", Up(home, away)); s.League.Records.RealMarks["career-pts"].HolderId = man.Id; Assert.DoesNotContain($"BREAK IT|{name}", Up(home, away));
+        s.League.Records.RealMarks["career-pts"] = new RealMark { Value = 10_005, Holder = "Nobody" }; Assert.Contains($"BREAK IT|{name}", Up(home, away)); s.League.Records.RealMarks["career-pts"].HolderId = man.Id; Assert.DoesNotContain($"BREAK IT|{name}", Up(home, away));
         s.League.Records.RealMarks["career-pts"] = new RealMark { Value = 12_000, Holder = "Nobody" }; Assert.DoesNotContain($"BREAK IT|{name}", Up(home, away));
         Assert.Empty(ArenaNight.PeopleSigns(s, home, away, false, false, true)); Assert.Empty(ArenaNight.PeopleSigns(s, home, away, false, true, false));
     }
 
-    /// <summary>What is asked of a program's record book for a sign leaves the inbox's own list of told chases alone.</summary>
+    /// <summary>A college man on the heels of the program's record has a sign, and asking for it leaves the inbox, its list of told chases and the career's streams alone: two careers, one of them asked, go on alike.</summary>
     [AvaloniaFact]
-    public void Asking_for_signs_changes_nothing()
+    public void A_program_record_has_a_sign_and_asking_changes_nothing()
     {
-        var s = GameSession.NewGame(2026, 5, null); var cw = s.World.College!; var home = cw.Programs.First(t => t.City == "Duke"); int inbox = s.Inbox.Count, told = home.Money.Program.Chases.Count, books = cw.Legacy.Count; bool ready = home.Money.Program.Ready;
-        ArenaNight.For(s, home, cw.Programs.First(t => t.City == "Virginia"), null, LiveGameViewModel.DressFor(s, home, cw.Programs.First(t => t.City == "Virginia"), null)); Assert.Equal((inbox, told, books, ready), (s.Inbox.Count, home.Money.Program.Chases.Count, cw.Legacy.Count, home.Money.Program.Ready));
+        (GameSession S, Team Home, Team Away, string Name) Career()
+        {
+            var s = GameSession.NewGame(2026, 5, null); var cw = s.World.College!; var home = cw.Programs.First(t => t.City == "Duke"); var man = home.Available(s.Today).First(p => ArenaNight.CardName(p) != null); int year = cw.Season.Year;
+            cw.Legacy.RemoveAll(l => l.TeamId == home.Id); cw.Legacy.Add(new ProgramLegacy { TeamId = home.Id, FirstYear = year - 6, LastYear = year - 1, Careers = { new LegacyCareer { PlayerId = 9_999_001, Name = "Old Great", First = year - 6, Last = year - 3, Pts = 1_500, G = 120, Done = true }, new LegacyCareer { PlayerId = man.Id, Name = man.Name, First = year - 3, Last = year - 1, Pts = 1_380, G = 90 } } });
+            cw.Season.Stats[man.Id] = new Hardwood.Core.World.StatLine { TeamId = home.Id, Pts = 80, G = 4 }; return (s, home, cw.Programs.First(t => t.City == "Virginia"), ArenaNight.CardName(man)!);
+        }
+        var (a, home, away, name) = Career(); var (b, _, _, _) = Career(); int inbox = a.Inbox.Count, told = home.Money.Program.Chases.Count; bool ready = home.Money.Program.Ready;
+        for (int i = 0; i < 3; i++) Assert.Contains($"CHASE IT|{name}", ArenaNight.For(a, home, away, null, LiveGameViewModel.DressFor(a, home, away, null)).Signs); Assert.Equal((inbox, told, ready), (a.Inbox.Count, home.Money.Program.Chases.Count, home.Money.Program.Ready));
+        for (int d = 0; d < 12; d++) { foreach (var t in a.League.Teams.Take(4)) ArenaNight.For(a, t, a.League.Teams[^1], null, LiveGameViewModel.DressFor(a, t, a.League.Teams[^1], null)); a.AdvanceDay(); b.AdvanceDay(); }
+        Assert.NotEmpty(a.Results); Assert.Equal(b.Results.OrderBy(r => r.Key).Select(r => (r.Key, r.Value.Home.Points, r.Value.Away.Points)), a.Results.OrderBy(r => r.Key).Select(r => (r.Key, r.Value.Home.Points, r.Value.Away.Points)));
+    }
+
+    /// <summary>On the page: a mark outlives the pop-up after it, and is gone with the discs, a step or a break; a picture made afresh goes on with it and doesn't begin again.</summary>
+    [AvaloniaFact]
+    public void A_mark_is_told_once_and_not_late()
+    {
+        var old = AppSettings.Current; var path = AppSettings.FilePath; AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, StudioShow = false, PixelMatch = true });
+        try
+        {
+            var s = GameSession.NewGame(2026, 5, null); while (!s.MyGames().Any(g => g.Date == s.Today && !g.Played)) s.AdvanceDay(); var vm = new MainViewModel(); var (live, played) = s.BeginLiveDay(); vm.AttachSession(s); var page = new LiveGameViewModel(vm, live!, played);
+            var mark = new BugPop(BugPopKind.Milestone, true, "MILESTONE", "10,000 CAREER POINTS", "A Man") { Mark = new CareerMark(7, "A Man", "points", 10_000, 9_990) }; var three = new BugPop(BugPopKind.Three, true, "THREE", "B", ""); var t0 = DateTime.UtcNow;
+            void Tell() { t0 = t0.AddSeconds(30); page.ShowPop(three, t0); t0 = t0.AddSeconds(30); page.ShowPop(mark, t0); Assert.NotNull(page.PixelHonour); }
+            Tell(); page.ShowPop(three, t0.AddSeconds(2)); Assert.Equal(three, page.Pop); Assert.NotNull(page.PixelHonour); page.PixelView = false; Assert.Null(page.PixelHonour); page.ShowPop(mark, t0.AddSeconds(60)); Assert.Null(page.PixelHonour); page.PixelView = true; Assert.Null(page.PixelHonour);
+            t0 = t0.AddSeconds(90); Tell(); page.StepOne(); Assert.Null(page.PixelHonour); Tell(); page.ShowBreakCard(final: false); Assert.Null(page.PixelHonour);
+        }
+        finally { try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(old); AppSettings.FilePath = path; }
+        var b = Boston(); var (m, _) = Floor(b, b.HumanTeam, Guest(b)); var c = Trips()[5]; var h = new PixelHonour("10,000", "CAREER POINTS", "A MAN", true); m.Draw(c.Sample(0)); m.Honour = h; for (double t = 0; t < 4; t += 1 / 30.0) m.Draw(c.Sample(t)); Assert.Equal(1, m.ClothDown);
+        var (again, _) = Floor(b, b.HumanTeam, Guest(b)); again.TakeOver(m); again.Honour = h; Assert.Equal(1, again.ClothDown, 6); double left = 0; foreach (var x in Trips().Skip(5).Take(3)) for (double t = 0; t < x.Length; t += 1 / 30.0) { again.Draw(x.Sample(t)); if (again.ClothDown > 0) left += 1 / 30.0; } Assert.InRange(left, 2.5, 3.5);
+        m.Honour = null; m.Draw(c.Sample(4)); Assert.Equal(0, m.ClothDown); Assert.NotEqual("10,000 CAREER POINTS", m.Sideline.BoardSays[0]);
     }
 
     // ---------------------------------------------------------------- the boards
@@ -156,7 +183,7 @@ public class VisualRun18Tests
     public void A_cloth_comes_down_for_a_career_mark()
     {
         var mark = new CareerMark(7, "Shai Gilgeous-Alexander", "points", 10_000, 9_990); Assert.Null(LiveGameViewModel.HonourOf(null)); Assert.Null(LiveGameViewModel.HonourOf(new BugPop(BugPopKind.Milestone, true, "TRIPLE-DOUBLE", "TATUM", ""))); var h = LiveGameViewModel.HonourOf(new BugPop(BugPopKind.Milestone, true, "MILESTONE", "", "") { Mark = mark })!;
-        Assert.Equal(new PixelHonour("10,000", "CAREER POINTS", "SHAI GILGEOUS-ALEXANDER", true), h); Assert.Equal("REBOUNDS", LiveGameViewModel.HonourOf(new BugPop(BugPopKind.Milestone, false, "MILESTONE", "", "") { Mark = mark with { Stat = "rebounds", Lower = true } })!.Of);
+        Assert.Equal(new PixelHonour("10,000", "CAREER POINTS", "SHAI GILGEOUS-ALEXANDER", true), h); Assert.Equal("REBOUNDS BELOW THE NBA", LiveGameViewModel.HonourOf(new BugPop(BugPopKind.Milestone, false, "MILESTONE", "", "") { Mark = mark with { Stat = "rebounds", Lower = true } })!.Of);
         var s = Boston(); foreach (bool home in new[] { true, false })
         {
             var (m, _) = Floor(s, s.HumanTeam, Guest(s)); double all = 0, up = 0; int n = 0, said = 0; bool shot = false;

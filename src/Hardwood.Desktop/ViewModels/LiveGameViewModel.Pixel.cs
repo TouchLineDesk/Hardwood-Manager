@@ -8,7 +8,7 @@ namespace Hardwood.Desktop.ViewModels;
 public sealed partial class LiveGameViewModel
 {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight), nameof(PixelPeople))] private bool _pixelView = AppSettings.Current.PixelMatch;
-    partial void OnPixelViewChanged(bool value) { if (!value) SkipMoment(); if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
+    partial void OnPixelViewChanged(bool value) { if (!value) { SkipMoment(); PixelHonour = null; } if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
     public bool DiscView => !PixelView;
     /// <summary>The Filters list's two buttons (one way, as on the Settings page).</summary>
     [RelayCommand] private void ChoosePicture(string which) => PixelView = which == "pixel";
@@ -54,13 +54,13 @@ public sealed partial class LiveGameViewModel
         }
     }
 
-    /// <summary>Visual run V18: the career mark the pop-up under the score bug has just told, for the building to celebrate: only while the pixel view is up, so a view opened later doesn't tell it late.</summary>
+    /// <summary>Visual run V18: the career mark the pop-up under the score bug has just told, for the building to celebrate: only while the pixel view is up, so a view opened later doesn't tell it late. It is over by itself; the next pop-up doesn't cut it short, a break, a step or the discs do.</summary>
     [ObservableProperty] private Hardwood.Desktop.PixelArt.PixelHonour? _pixelHonour;
-    partial void OnPopChanged(Hardwood.Core.Presentation.BugPop? value) => PixelHonour = PixelView ? HonourOf(value) : null;
+    partial void OnPopChanged(Hardwood.Core.Presentation.BugPop? value) { if (PixelView && HonourOf(value) is { } mark) PixelHonour = mark; }
     /// <summary>"10,000 CAREER POINTS" and the name under it, taken apart; null for any other pop-up.</summary>
     public static Hardwood.Desktop.PixelArt.PixelHonour? HonourOf(Hardwood.Core.Presentation.BugPop? p)
     {
         if (p is not { Kind: Hardwood.Core.Presentation.BugPopKind.Milestone, Mark: { } m }) return null;
-        return new(m.Threshold.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), m.Lower ? m.Stat.ToUpperInvariant() : $"CAREER {m.Stat.ToUpperInvariant()}", m.Name.ToUpperInvariant(), p.Home);
+        return new(m.Threshold.ToString("N0", System.Globalization.CultureInfo.InvariantCulture), m.Lower ? $"{m.Stat} {m.Where}".ToUpperInvariant() : $"CAREER {m.Stat.ToUpperInvariant()}", m.Name.ToUpperInvariant(), p.Home);
     }
 }
