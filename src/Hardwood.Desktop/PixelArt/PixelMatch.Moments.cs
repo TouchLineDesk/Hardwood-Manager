@@ -116,7 +116,7 @@ public sealed partial class PixelMatch
         double dt = Math.Clamp(at - _shownAt, 0, 0.25); _shownAt = at; Clock += dt; double clock = RealClock + at; var joy = new[] { s.JoyOf(true, at), s.JoyOf(false, at) }; string says = ""; foreach (var b in s.Board) if (at >= b.From && at < b.To) says = b.Says;
 
         // The building and everybody in it, then the lights go down on all of that, then the men the moment is about.
-        Array.Copy(a.Still.Px, to.Px, to.Px.Length); Crowd.Draw(to, false, joy, _none, clock); a.Hall.Screen(to, f.HomeScore, f.AwayScore, f.Clock, says, clock); PixelNight.Lights(to, a.House.Night?.Theme, clock);
+        Array.Copy(a.Still.Px, to.Px, to.Px.Length); Crowd.Draw(to, false, joy, _none, clock); Guests.Draw(to, joy, clock); a.Hall.Screen(to, f.HomeScore, f.AwayScore, f.Clock, says, clock); PixelNight.Lights(to, a.House.Night?.Theme, clock);
         foreach (var flag in a.Flags) flag.Draw(to, joy[flag.Home ? 0 : 1], clock); foreach (var ph in _photographers) ph.Draw(to, 0, 0, 0, 0, clock);
         foreach (var sign in a.Signs) if (sign.Up(joy[sign.Home ? 0 : 1], clock, a.Signs.Count / 2)) sign.Draw(to, joy[sign.Home ? 0 : 1], clock);
         _side.Far(to, f, joy, _none, says, clock); _benches.Draw(to, f, People, _been, _lastOn, joy, !p.Pregame, clock); Table(to); _side.Coaches(to, f, joy, _none, clock);

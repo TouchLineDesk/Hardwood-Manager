@@ -181,10 +181,13 @@ public sealed class BlockPainter : PlacePainter
         Box(x, y, 1.1, 1.1, 0, 1, "#CDC1A8", "#E4DCC8"); var p = Ip(x + .55, y + .55, 1); Line(p, new Point(p.X, p.Y - 13), C("#8A6232"), 4); _g.DrawEllipse(Fill(C("#A87A3E")), new Pen(Fill(C("#6E4C24")), 1), new Point(p.X, p.Y - 18), 7, 7); Line(new Point(p.X - 7, p.Y - 18), new Point(p.X + 7, p.Y - 18), C("#6E4C24"), 1);
     }
 
+    /// <summary>H970 (visual run V18): "Home of the Celtics", but "Home of Real Madrid": a club known by its own name, or by a club's sort of name (United), takes no "the".</summary>
+    public static string HomeOf(Hardwood.Core.Model.Team t) => Short(t) == t.City ? $"Home of {t.City}" : Hardwood.Core.World.RealClubs.FullOf(t.City, t.Name) != null ? $"Home of {Short(t)}" : !Hardwood.Core.Model.Team.TakesArticle(t.Name) ? $"Home of {t.City} {t.Name}" : $"Home of the {t.Name}";
+
     /// <summary>The sign at the front of the block: tonight's game, the league the club has just come up to, or whose home this is.</summary>
     private void Sign()
     {
-        string home = Short(_r.Club) == _r.Club.City ? $"Home of {_r.Club.City}" : $"Home of the {_r.Club.Name}", text = _r.Tonight && _r.Next is { } g ? $"Tonight  v {Short(g.Opponent)}" : _r.Moved > 0 ? $"Up to {(_r.League.StartsWith("The ", StringComparison.Ordinal) ? "the " + _r.League[4..] : "the " + _r.League)}" : home;
+        string home = HomeOf(_r.Club), text = _r.Tonight && _r.Next is { } g ? $"Tonight  v {Short(g.Opponent)}" : _r.Moved > 0 ? $"Up to {(_r.League.StartsWith("The ", StringComparison.Ordinal) ? "the " + _r.League[4..] : "the " + _r.League)}" : home;
         const double x = 3, y = 49.4, w = 13; foreach (double q in new[] { x + 1, x + w - 1 }) Line(Ip(q, y), Ip(q, y, .6), C("#5A616C"), 4);
         string cloth = _r.Moved > 0 && !_r.Tonight ? "#F2B632" : _a; Box(x, y, w, .3, .5, 1.7, cloth, "#E9E9EA"); Words(text, x + w / 2, y + .3, 1.35, 14, w * .92, C(cloth == _a ? _ink : "#15181E"));
     }

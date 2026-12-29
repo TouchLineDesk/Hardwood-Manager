@@ -154,12 +154,12 @@ public sealed partial record ArenaNight
             AwayShare = share, AwayWhy = why, Split = neutral, HomeColour = h, HomeTrim = Apart(home.SecondaryColor, h) > 60 ? home.SecondaryColor : "#F2F0EA", AwayColour = a, AwayTrim = aTrim, HomeCode = home.Abbreviation, AwayCode = away.Abbreviation,
             Students = college, Rivalry = rival, Costume = costume, OwnSection = section, AwayName = nation || away.Name.Length == 0 ? away.City : away.Name, StudentSize = size, StudentSpirit = spirit, Banner = feud != null && !neutral ? BannerFor(feud, Short(away, home), run2) : "",
             Upset = college && !neutral && cw!.Rank(home.Id) == null && cw.Rank(away.Id) <= UpsetRank,
-            Signs = Fit(theme.Signs.Take(2).Append(SignOf(section)).Concat(SignsFor(s, home, away, game, college, nation, neutral, derby, feud, (w1, l1, run1), (w2, l2, run2), ours))),
+            Signs = Fit(theme.Signs.Take(2).Append(SignOf(section)).Concat(PeopleSigns(s, home, away, college, nation, neutral)).Concat(SignsFor(s, home, away, game, college, nation, neutral, derby, feud, (w1, l1, run1), (w2, l2, run2), ours))),
             AwaySigns = AwaySignsFor(away, home, college, nation, neutral, run2, why),
             Board = board,
             Mascot = nation ? null : Mascots.Of(home), AwayMascot = neutral && college ? Mascots.Of(away) : null,
             Press = Math.Clamp(3 + home.ArenaCapacity / 2500 + (big ? 1 : 0), 3, 10), HomeCoach = $"{home.Id}|{home.CoachName}", AwayCoach = $"{away.Id}|{away.CoachName}", HomeCoachLook = Mine(s, home), AwayCoachLook = Mine(s, away), HomeName = nation || home.Name.Length == 0 ? home.City : home.Name, Hall = neutral || nation || !college && AtOneVenue(s, home, away) ? ArenaHall.Plain : ArenaHall.Of(s, home),
-        }.WithMoments(s, home, away, game, college, nation, neutral, rival, ours);
+        }.WithMoments(s, home, away, game, college, nation, neutral, rival, ours).WithGuests(s, home, away, college, nation);
     }
 
     /// <summary>A continental night, or a knockout or playoff game of a league outside the NBA.</summary>
@@ -237,6 +237,7 @@ public sealed partial record ArenaNight
         // Visual run V5: a special night's name and the series' score come first.
         if (theme.Title.Length > 0) { Add(new[] { theme.Title, theme.Short }.FirstOrDefault(x => x.Length is > 0 and <= PanelChars) ?? theme.Floor); }
         Add(theme.Score);
+        if (!neutral && !nation && CrowdOf(s, home) is { Crowd: { } } c) Add(new ArenaNight { Attendance = c.Crowd, SoldOut = c.Full }.CrowdLine);   // visual run V18
         // The night's own names, then the club's calendar and the town's businesses in turn.
         var night = dress.Boards.Where(b => b.Length >= 5).Append($"{home.Abbreviation} V {away.Abbreviation}").ToList();
         if (!nation && !neutral)
