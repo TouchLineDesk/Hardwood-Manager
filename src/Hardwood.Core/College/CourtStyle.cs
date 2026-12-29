@@ -40,8 +40,11 @@ public static class CourtRecords
     public static IReadOnlyList<CourtStyle> Records => _pack.Value.Courts;
 
     /// <summary>A program's floor: its record if it has one, else one made from its colours and names.</summary>
-    public static CourtStyle For(Team program) =>
-        _bySchool.Value.TryGetValue(program.City, out var c) ? c : Generate(program);
+    public static CourtStyle For(Team program)
+    {
+        var c = _bySchool.Value.TryGetValue(program.City, out var own) ? own : Generate(program);
+        return CollegeWorld.GivenArena(program) is { } given ? c with { Arena = given.ToUpperInvariant() } : c;   // visual run V15: the coach's own name for it
+    }
 
     /// <summary>True when the school has its own record.</summary>
     public static bool HasRecord(string school) => _bySchool.Value.ContainsKey(school);

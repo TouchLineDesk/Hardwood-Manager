@@ -40,8 +40,8 @@ public sealed partial class CampusViewModel
     private void SetFrames(CampusTimeline? line)
     {
         _setting = true; _frames = line?.Frames ?? Array.Empty<CampusFrame>(); FrameMax = Math.Max(1, _frames.Count - 1); FrameAt = _frames.Count - 1 > 0 ? _frames.Count - 1 : 0; _setting = false; _shown = Index;
-        FrameNote = line?.Note ?? ""; if (_frames.Count > 0) (FrameTitle, FrameLine) = (_frames[^1].Title, _frames[^1].Line);
-        OnPropertyChanged(nameof(HasTimeline)); OnPropertyChanged(nameof(Past));
+        FrameNote = string.Join(" ", new[] { line?.Note ?? "", _frames.Count > 1 && _frames[^1].Read.Look != CampusLook.Plain ? "Earlier seasons are drawn with today's look and arena name." : "" }.Where(x => x.Length > 0)); if (_frames.Count > 0) (FrameTitle, FrameLine) = (_frames[^1].Title, _frames[^1].Line);
+        OnPropertyChanged(nameof(HasTimeline)); OnPropertyChanged(nameof(Past)); TellCustomize();
     }
 
     private int _shown; private bool _nightNow;
@@ -50,9 +50,9 @@ public sealed partial class CampusViewModel
         if (!HasTimeline || Index == _shown) return;
         // A past day is seen by day; today comes back at the hour it was left.
         bool left = _shown == _frames.Count - 1; _shown = Index; if (left) { _nightNow = Night; Night = false; } else if (!Past) Night = _nightNow;
-        var f = _frames[Index]; var t = Session.HumanTeam; OnPropertyChanged(nameof(Past)); (FrameTitle, FrameLine) = (f.Title, f.Line); Reply = "";
+        var f = _frames[Index]; var t = Session.HumanTeam; OnPropertyChanged(nameof(Past)); if (Past) Customizing = false; TellCustomize(); (FrameTitle, FrameLine) = (f.Title, f.Line); Reply = "";
         if (f.Now) { Show(f.Read, t); return; }
-        Read = f.Read; Headline = ""; NextLine = $"Arena level {f.Read.Arena}, practice gym level {f.Read.Gym}, {(f.Read.Center == 0 ? "no academic center yet" : $"academic center level {f.Read.Center}")}." + (f.Read.Pending is { } k0 ? $" {ProgramBuilding.Name(k0)} level {LevelOf(f.Read, k0) + 1} was going up." : "");
+        Read = f.Read; Headline = ""; NextLine = $"Arena level {f.Read.Arena}, practice gym level {f.Read.Gym}, {(f.Read.Center == 0 ? "no academic center yet" : $"academic center level {f.Read.Center}")}." + (f.Read.Pending is { } k0 ? $" {ProgramBuilding.Name(k0)} level {LevelOf(f.Read, k0) + 1} was going up." : "") + LifeLine(f.Read).Replace("There is a parade", "There was a parade");
         var n = new List<CampusNumber>();
         if (f.Read.Record is { } w && w.W + w.L > 0) n.Add(new($"{w.W}-{w.L}", "Record", "That season"));
         if (f.Season is { } x)

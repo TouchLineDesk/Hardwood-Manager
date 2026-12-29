@@ -9,13 +9,13 @@ using Hardwood.Core.Presentation;
 namespace Hardwood.Desktop.Controls;
 
 /// <summary>A place on the campus that can be picked.</summary>
-public enum CampusSpot { Arena, Practice, Center }
+public enum CampusSpot { Arena, Practice, Center, Street }
 
 /// <summary>
 /// Visual run V12 (`danny-campus-dec24`): draws a <see cref="CampusRead"/> from above, in <see cref="W"/> × <see cref="H"/> units: flat shaded blocks in the program's colours, no people, no real building's likeness. A building's shape is its
 /// level, the arena's size its seats. The same read draws the same picture (the cars' places and colours come from <see cref="StudioScene.Rnd"/>, not from a game stream).
 /// </summary>
-public sealed class CampusPainter : PlacePainter
+public sealed partial class CampusPainter : PlacePainter
 {
     /// <summary>The ground a building stands on at its level (the arena's by its seats too).</summary>
     public static Block BlockOf(CampusRead r, CampusSpot spot)
@@ -27,18 +27,19 @@ public sealed class CampusPainter : PlacePainter
             w *= k; d *= k; h *= .5 + k / 2; return new(14.5 - w / 2, 36.5 - d / 2, w, d, h);
         }
         if (spot == CampusSpot.Practice) { var (w, d, h) = r.Gym switch { 1 => (6.0, 5.0, 2.8), 2 => (7.5, 6.0, 3.5), 3 => (9.0, 7.5, 4.6), 4 => (10.0, 9.0, 5.4), _ => (11.0, 10.0, 6.6) }; return new(37, 8, w, d, h); }
+        if (spot == CampusSpot.Street) return Lots[2];   // (the marker's place: every lot of the row can be clicked)
         return new(37, 26.6, 7.5, 6, r.Center == 0 ? 1 : 1.1 + 1.5 * r.Center);
     }
 
     /// <summary>The building under a point of the picture (the nearest one first), or null.</summary>
     public static CampusSpot? At(CampusRead r, Point p)
     {
-        foreach (var s in new[] { CampusSpot.Arena, CampusSpot.Center, CampusSpot.Practice }) if (Inside(BlockOf(r, s).Outline, p)) return s;
-        return null;
+        foreach (var s in new[] { CampusSpot.Arena, CampusSpot.Center, CampusSpot.Practice }) if (Inside(s == CampusSpot.Arena && r.Arena >= 4 ? Bowled(BlockOf(r, s)) : BlockOf(r, s).Outline, p)) return s;
+        return Lots.Any(b => Inside(b.Outline, p)) ? CampusSpot.Street : null;
     }
 
     private readonly CampusRead _r;
-    private CampusPainter(DrawingContext g, CampusRead r, bool night) : base(g, r.Program, r.Time, night) { _r = r; _fading = r.Fading; (_arenaLevel, _school, _arenaName) = (r.Arena, r.School, r.ArenaName); }
+    private CampusPainter(DrawingContext g, CampusRead r, bool night) : base(g, r.Program, r.Time, night) { _r = r; _fading = r.Fading; (_arenaLevel, _school, _arenaName) = (r.Arena, r.School, r.ArenaName); Dress(); }
 
     public static void Paint(DrawingContext g, CampusRead r, bool night) => new CampusPainter(g, r, night).All();
 
@@ -59,13 +60,15 @@ public sealed class CampusPainter : PlacePainter
         Flat(36.5, 36, 13, 13.5, "#6A727D"); for (int i = 0; i < 4; i++) for (int j = 0; j <= 9; j++) Flat(37.2 + j * 1.3, 36.6 + i * 3.3, .08, 2.1, "#C9CED5");
         var all = new List<(double Depth, Action Draw)>(); void Add(double depth, Action a) => all.Add((depth, a));
 
-        Add(14, OldMain); Add(23, () => { Shade(14, 1.5, 9, 4.5, 4); Box(14, 1.5, 9, 4.5, 0, 3.2, "#C98F63", BrickTop); Windows(true, 14, 6, 9, 1, 1.2, 8, .5, true); Windows(false, 23, 1.5, 4.5, 1, 1.2, 3, .5, true); });
-        Add(29.5, Library); Add(39.5, () => Fountain(27.4, 9.6)); Add(gym.X + gym.Y + 9.5, () => Practice(gym)); Add(center.X + center.Y + 6.7, () => Center(center)); Add(arena.X + arena.Y + 19, () => Arena(arena));
+        Add(14, OldMain); Add(23, () => { Shade(14, 1.5, 9, 4.5, 4); Box(14, 1.5, 9, 4.5, 0, 3.2, _hall, _brickTop); Windows(true, 14, 6, 9, 1, 1.2, 8, .5, true); Windows(false, 23, 1.5, 4.5, 1, 1.2, 3, .5, true); });
+        Add(29.5, Library); Add(39.5, () => Green(27.4, 9.6)); Add(gym.X + gym.Y + 9.5, () => Practice(gym)); Add(center.X + center.Y + 6.7, () => Center(center)); Add(arena.X + arena.Y + 19, () => Arena(arena));
         if (n ? _r.Tents : _r.Camping) for (int i = 0; i < 10; i++) { double x = 7 + i % 5 * 2.4 + i / 5 * 1.1, y = 46.6 + i / 5 * 1.7; int k = i; Add(x + y + 1, () => Tent(x, y, new[] { _a, _b, "#F3EFE4" }[k % 3])); }
         for (int i = 0; i < _r.Trucks && (n || _r.Tonight); i++) { double y = 27.3 + i * 1.95; Add(27 + y + 3, () => Truck(27.4, y)); }
         // Cars: as many as the crowd brings; a few by day.
         for (int i = 0; i < 36; i++) if (StudioScene.Rnd(i + 11) < (n ? fill : fill * .45)) { double x = 37.45 + i % 9 * 1.3, y = 36.8 + i / 9 * 3.3; string c = new[] { "#E9E9EA", "#8C2434", "#39506E", "#B9BFC6", "#2F343C", "#D8A93A" }[(int)(StudioScene.Rnd(i + 71) * 6)]; Add(x + y + 1, () => Car(x, y, c)); }
-        foreach (var (x, y, s) in Trees) Add(x + y, () => Tree(x, y, s));
+        for (int i = 0; i < _r.Street.Count; i++) if (_r.Street[i] is { } shop && shop.State != ShopState.Lot && Lots[i] is var lot) { int k = i; Add(lot.X + lot.Y + 3, () => Shop(shop, lot, k)); }
+        if (_r.Life.Parade.Length > 0) Parade(Add);
+        foreach (var (x, y, s) in Trees) if (!Built(x, y)) Add(x + y, () => Tree(x, y, s));
         foreach (var d in all.OrderBy(d => d.Depth)) d.Draw();
         if (n) foreach (var (x, y) in new[] { (36.0, 36.0), (49, 36), (36, 49), (31.6, 21.6), (15, 21.8), (31.8, 38.4), (3.0, 47.4), (26.0, 47.4) }) { Line(Ip(x, y), Ip(x, y, 3.4), "#39435C", 2.5); Glow(x, y, 3.4, 26, "#FFECBE", .8); Glow(x, y, 0, 60, "#FFCD82", .22); }
     }
@@ -78,8 +81,8 @@ public sealed class CampusPainter : PlacePainter
 
     private void OldMain()
     {
-        Shade(2, 3, 8, 5, 5); Box(2, 3, 8, 5, 0, 4.2, Brick, BrickTop); foreach (double z in new[] { .8, 2.5 }) { Windows(true, 2, 8, 8, z, 1.1, 7, .5, true); Windows(false, 10, 3, 5, z, 1.1, 4, .5, true); }
-        Box(5, 4.5, 2, 2, 4.2, 4, Mix(Brick, White, .12), BrickTop); var c = Ip(6, 6.5, 7); _g.DrawEllipse(Fill(_night ? "#FFF3C9" : C("#F6F1E2")), null, c, 7, 8); Line(c, new Point(c.X, c.Y - 5), "#2A2F38", 1.5); Line(c, new Point(c.X + 3.5, c.Y + 1.5), "#2A2F38", 1.5);
+        Shade(2, 3, 8, 5, 5); Box(2, 3, 8, 5, 0, 4.2, _brick, _brickTop); foreach (double z in new[] { .8, 2.5 }) { Windows(true, 2, 8, 8, z, 1.1, 7, .5, true); Windows(false, 10, 3, 5, z, 1.1, 4, .5, true); }
+        Box(5, 4.5, 2, 2, 4.2, 4, Mix(_brick, White, .12), _brickTop); var c = Ip(6, 6.5, 7); _g.DrawEllipse(Fill(_night ? "#FFF3C9" : C("#F6F1E2")), null, c, 7, 8); Line(c, new Point(c.X, c.Y - 5), "#2A2F38", 1.5); Line(c, new Point(c.X + 3.5, c.Y + 1.5), "#2A2F38", 1.5);
     }
     private void Library()
     {
@@ -89,12 +92,12 @@ public sealed class CampusPainter : PlacePainter
     }
     private void Fountain(double x, double y)
     {
-        Flat(x - 2.1, y - 2.1, 4.2, 4.2, "#DCCFAE"); var p = Ip(x, y);
-        foreach (var (a, c) in new[] { (1.5, "#C9CED3"), (1.2, _winter ? "#DFEAF0" : _r.Fading ? "#9FA89A" : "#6FB6D6") }) _g.DrawEllipse(Fill(C(c)), null, new Point(p.X, p.Y - 3), a * U * 1.1, a * U * .55);
+        var p = Ip(x, y); string water = Prank ?? "#6FB6D6";
+        foreach (var (a, c) in new[] { (1.5, "#C9CED3"), (1.2, _winter ? "#DFEAF0" : _r.Fading ? "#9FA89A" : water) }) _g.DrawEllipse(Fill(C(c)), null, new Point(p.X, p.Y - 3), a * U * 1.1, a * U * .55);
         if (!_winter && !_r.Fading) foreach (int d in new[] { -9, -4, 4, 9 })
         {
             var geo = new StreamGeometry(); using (var q = geo.Open()) { q.BeginFigure(new Point(p.X, p.Y - 20), false); q.QuadraticBezierTo(new Point(p.X + d * .7, p.Y - 28), new Point(p.X + d, p.Y - 4)); q.EndFigure(false); }
-            _g.DrawGeometry(null, new Pen(Fill(_night ? "#BFE3F5" : White), 2), geo);
+            _g.DrawGeometry(null, new Pen(Fill(Prank is { } dyed ? Mix(dyed, White, .45) : _night ? "#BFE3F5" : White), 2), geo);
         }
         Glow(x, y, .4, 34, "#96D2FF", .4);
     }

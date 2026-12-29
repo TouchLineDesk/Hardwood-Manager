@@ -53,6 +53,10 @@ public sealed class ProgramBooks
     /// <summary>Visual run V13: what the campus timeline is drawn from (<see cref="CampusLog"/>). Only at the program you coach; missing in older saves.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public CampusLog? Campus { get; set; }
+
+    /// <summary>Visual run V15: how the campus looks and what the arena is called, when a coach has changed them (<see cref="CampusLook"/>). For show only; missing in older saves and where nobody has.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CampusLook? Look { get; set; }
 }
 
 /// <summary>CS7 part 1: the rules (no RNG, constants here for Danny's veto check).</summary>

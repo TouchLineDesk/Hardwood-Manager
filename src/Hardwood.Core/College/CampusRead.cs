@@ -49,6 +49,10 @@ public sealed record CampusRead(Team Program)
     public int? Rank { get; init; }
     public int PrestigeRank { get; init; }
     public IReadOnlyList<CampusBanner> Banners { get; init; } = Array.Empty<CampusBanner>();
+    /// <summary>Visual run V15: how its coach has made it look, the shops of Main Street (none: not known for a day gone by) and the rival week or parade under way.</summary>
+    public CampusLook Look { get; init; } = CampusLook.Plain;
+    public IReadOnlyList<CampusShop> Street { get; init; } = Array.Empty<CampusShop>();
+    public CampusLife Life { get; init; } = CampusLife.Quiet;
 
     public const double DownForm = -1.5, FullHouse = 0.95; public const int TentDays = 2;
     /// <summary>Two seasons running that cost it prestige, the last ones bad enough to pull it by <see cref="DownForm"/> or more, and nothing better this season: not one bad year, nor a great one that ended early.</summary>
@@ -79,15 +83,15 @@ public sealed record CampusRead(Team Program)
         var c = s.World.College!; var b = t.Money.Program; var (arena, gym, center) = LevelsOf(c, t); int? rank = c.Rank(t.Id);
         var next = c.GamesOf(t.Id).Where(g => g.HomeId == t.Id && !g.IsNeutral() && !g.Played && g.Date >= s.Today).OrderBy(g => g.Date).FirstOrDefault();
         double fill = c.CampusFill(t, 0), nextFill = next == null ? fill : c.CampusFill(t, next.AwayId, next); bool big = next != null && c.IsBigNight(next);
-        var (w, l) = c.Record(t.Id);
+        var (w, l) = c.Record(t.Id); var look = b.Look ?? CampusLook.Plain; int standing = c.PrestigeRanks().GetValueOrDefault(t.Id); bool sliding = Sliding(c.Form.GetValueOrDefault(t.Id) ?? new(), w, l, rank);
         return new CampusRead(t)
         {
             School = t.City, ArenaName = CollegeWorld.ArenaInWords(t) ?? $"{t.City} Arena",
             Arena = arena, Gym = gym, Center = center,
             Pending = b.Pending, Progress = b.Pending == null ? 0 : ProgressOn(s.Today, CampusLog.Of(s, t)?.OrderedOn), Seats = t.ArenaCapacity, Fill = fill, Next = next, NextFill = nextFill, NextCrowd = next == null ? 0 : Math.Min(t.ArenaCapacity, c.CrowdAt(next).Count), BigNight = big, Tonight = next?.Date == s.Today,
             Trucks = next == null ? 0 : (rank <= 25 ? 2 : 0) + (big ? 1 : 0), Tents = next != null && nextFill >= FullHouse, Camping = next != null && nextFill >= FullHouse && next.Date.DayNumber - s.Today.DayNumber <= TentDays,
-            Fading = Sliding(c.Form.GetValueOrDefault(t.Id) ?? new(), w, l, rank),
-            Time = TimeOf(s.Today, c.IsReal ? RealColleges.StateOf(t.City) : null), Record = (w, l), Rank = rank, PrestigeRank = c.PrestigeRanks().GetValueOrDefault(t.Id), Banners = BannersOf(c, t),
+            Fading = sliding, Look = look, Street = CampusShop.Street(standing, c.BestRank(t, CampusLog.Of(s, t), standing), sliding), Life = CampusLife.Of(c, t, s.Today),
+            Time = look.Time ?? TimeOf(s.Today, c.IsReal ? RealColleges.StateOf(t.City) : null), Record = (w, l), Rank = rank, PrestigeRank = standing, Banners = BannersOf(c, t),
         };
     }
 

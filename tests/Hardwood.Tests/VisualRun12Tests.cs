@@ -108,7 +108,7 @@ public class VisualRun12Tests
             {
                 var b = CampusPainter.BlockOf(r, spot); Assert.Equal(spot, CampusPainter.At(r, CampusPainter.Ip(b.X + b.W / 2, b.Y + b.D, .3)));
                 foreach (var p in b.Outline) { Assert.InRange(p.X, 0, CampusPainter.W); Assert.InRange(p.Y, 0, CampusPainter.H); }
-                if (l > 1 && spot != CampusSpot.Center) { var was = CampusPainter.BlockOf(r with { Arena = l - 1, Gym = l - 1 }, spot); Assert.True(b.W * b.D > was.W * was.D, $"{spot} {l}"); }
+                if (l > 1 && spot is (CampusSpot.Arena or CampusSpot.Practice)) { var was = CampusPainter.BlockOf(r with { Arena = l - 1, Gym = l - 1 }, spot); Assert.True(b.W * b.D > was.W * was.D, $"{spot} {l}"); }
             }
         }
         Assert.Null(CampusPainter.At(read, new Point(5, 5)));
