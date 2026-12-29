@@ -125,6 +125,7 @@ public sealed partial class GameSession
         save.LoadCareer(session);
         session.RestoreOutsideNumbers();   // run 537
         session.SyncAssistantEye();   // run 350: out of work, the old club is the computer's again
+        session.MoveOldTacticsDuty();   // SA1 (run 579)
         session.SettlePace();
         session.SyncAcademics(); // CS7 part 2c (run 175): ineligible players and study-hall hours from the program's books
         session.SyncWindowDuty(); // run 471: who is away with his national team (the saved window record)

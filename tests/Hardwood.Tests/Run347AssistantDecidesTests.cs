@@ -174,12 +174,13 @@ public class Run347AssistantDecidesTests
                 Assert.Equal(ps, tac.System); Assert.Equal(pd, tac.Scheme); Assert.Null(tac.Levers);
                 Assert.True(t.CanPickPlan);
 
-                // Delegated to the staff (Auto): the banner says so and offers no button (it's turned off on Staff & Training).
-                tac.Auto = true; t.Refresh(); Settle(window);
+                // SA1 (run 579): he runs the games: the banner says so and its button takes them back.
+                t.WhoRow.Choices[2].PickCommand.Execute(null); Settle(window);
                 Assert.NotNull(Part("AssistantBanner"));
-                Assert.StartsWith("Your staff run the tactics", t.AssistantBannerLine);
-                Assert.Null(Part("TakeControlMine"));
-                tac.Auto = false;
+                Assert.StartsWith("Your assistant runs the games", t.AssistantBannerLine);
+                Assert.Equal("Take the games back", ((Button)Part("TakeControlMine")!).Content);
+                t.TakeControlMineCommand.Execute(null); Settle(window);
+                Assert.False(tac.AssistantRuns || tac.AssistantPlans);
             }
         });
     }

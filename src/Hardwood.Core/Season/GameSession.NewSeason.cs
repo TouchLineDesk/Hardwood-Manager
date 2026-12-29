@@ -65,6 +65,7 @@ public sealed partial class GameSession
         if (postGoal) PostExpectations();
         PlayWorld(Today.AddDays(-1));
         HumanTeam.DepthChart = null;
+        if (HumanTeam.Tactic.Own?.Games is { } kept) kept.Depth = null;   // SA1 (run 579): a kept rotation ends with the season too
         Midseason = null;
         BuildSeason();
         SecondGenerationSignings(); // W3 (run 231): sons who joined a team over the summer

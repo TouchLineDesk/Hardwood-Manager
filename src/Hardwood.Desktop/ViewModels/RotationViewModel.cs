@@ -267,7 +267,8 @@ public sealed partial class RotationViewModel : PageViewModel
     /// <summary>Hidden out of work: there is nobody to set a rotation for.</summary>
     public bool ShowMode => Working;
     public string ModeTitle => Automatic ? "AUTOMATIC" : "YOUR ROTATION";
-    public string ModeLine => Automatic ? "Your assistant picks before every game, around injuries and tired legs. Change anything and it's yours."
+    public string ModeLine => Automatic ? (Shell.ActiveTeam.AssistantRunsGames ? "Your assistant runs the games: he picks before each one. Change anything and the rotation is yours."
+            : "Your assistant picks before every game, around injuries and tired legs. Change anything and it's yours.")
         : "It stays as you set it all season, until you change it.";
     public string ModeButton => Automatic ? "Set it myself" : "Back to automatic";
     public string ModeTip => Automatic ? "Take your assistant's usual five and minutes as your own, hurt men in their places: they stay the same from game to game until you change them"

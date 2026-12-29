@@ -414,10 +414,11 @@ public sealed partial class GameSession
         var club = HumanTeam;
         club.Coach = null;
         club.Training.SetIntensity(club.Training.Intensity);   // run 288 review: your practice week leaves with you (its lean, its hard days)
+        Delegated.Games = club.AssistantRunsGames;   // SA1 (run 579): before the club forgets it
         club.Tactic.Auto = true;
         club.Tactic.Levers = null; club.Tactic.Assignments = null; club.Tactic.Matchups = null;   // TX2 review; run 349 review: the matchups too (PR #405): the computer plays at Normal (#TX-a)
         club.Eye = null;   // run 350: the computer's bench plans as every computer bench does
-        club.Tactic.AssistantPlans = false; club.Tactic.KeepSystem = club.Tactic.KeepSystemAnswered = club.Tactic.OwnMatchups = club.Tactic.AssistantsMatchups = false; club.Tactic.Own = null;   // run 347 review: your kept set-up leaves with you
+        club.Tactic.AssistantPlans = club.Tactic.AssistantRuns = false; club.Tactic.KeepSystem = club.Tactic.KeepSystemAnswered = club.Tactic.OwnMatchups = club.Tactic.AssistantsMatchups = false; club.Tactic.Own = null;   // run 347 review: your kept set-up leaves with you
         club.DepthChart = null;
         club.CoachName = successor;
         NoteNewCoach(club);   // U1 review: the successor is judged from his own first game

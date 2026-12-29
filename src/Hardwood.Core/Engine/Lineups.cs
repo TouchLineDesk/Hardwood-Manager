@@ -194,14 +194,16 @@ public static class Lineups
     /// the roster who isn't starting, fit men first (review: never a hurt or ineligible man, who would hold the game with
     /// "Fix rotation first"), who takes his minutes if he had fewer. No chart (an automatic rotation) stays automatic.
     /// </summary>
-    public static void Departed(Team team, Player gone, DateOnly? on = null)
+    public static void Departed(Team team, Player gone, DateOnly? on = null) => Departed(team, gone.Id, on);
+
+    private static void Departed(Team team, int gone, DateOnly? on)
     {
         if (team.DepthChart is not { } chart) return;
-        double mins = chart.MinutesTargets.GetValueOrDefault(gone.Id);
-        chart.MinutesTargets.Remove(gone.Id);
-        int slot = chart.Starters.IndexOf(gone.Id);
+        double mins = chart.MinutesTargets.GetValueOrDefault(gone);
+        chart.MinutesTargets.Remove(gone);
+        int slot = chart.Starters.IndexOf(gone);
         if (slot < 0) return;
-        var pool = team.Roster.Where(p => p.Id != gone.Id && !chart.Starters.Contains(p.Id)).ToList();
+        var pool = team.Roster.Where(p => p.Id != gone && !chart.Starters.Contains(p.Id)).ToList();
         if (chart.Starters.Count != 5 || slot > 4 || pool.Count == 0) { chart.Starters.RemoveAt(slot); return; }
         var next = pool.OrderByDescending(p => on is not { } d || p.PlaysFor(team, d)).ThenByDescending(p => SlotFit(p, (Position)slot))
             .ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).First();
@@ -228,6 +230,17 @@ public static class Lineups
         if (weakest == null) return;
         chart.MinutesTargets[p.Id] = chart.MinutesTargets[weakest.Id];
         chart.MinutesTargets.Remove(weakest.Id);
+    }
+
+    /// <summary>SA1 (run 579): a rotation kept while the assistant ran the games comes back. The men who left since go out of it and the men who came since
+    /// come into it, by the same rules as if it had been in use all along.</summary>
+    /// <param name="then">The roster when it was put away (null: not known, and nobody counts as new).</param>
+    public static void Restore(Team team, DepthChart chart, IReadOnlyCollection<int>? then, DateOnly? on = null)
+    {
+        team.DepthChart = chart;
+        var now = team.Roster.Select(p => p.Id).ToHashSet();
+        foreach (int id in chart.Starters.Concat(chart.MinutesTargets.Keys).Distinct().Where(id => !now.Contains(id)).ToList()) Departed(team, id, on);
+        if (then != null) foreach (var p in team.Roster.Where(p => !then.Contains(p.Id)).ToList()) Joined(team, p, on);
     }
 
     /// <summary>How well a man suits a slot: his main position 3, his second 2, next to his main one 1; a guard at centre or

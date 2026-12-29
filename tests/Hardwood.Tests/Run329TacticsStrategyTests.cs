@@ -220,15 +220,12 @@ public class Run329TacticsStrategyUiTests
                 Assert.All(t.SchemeCards, c => Assert.True(c.Enabled));
                 Assert.Null(Part("AssistantBanner"));
 
-                // Tactics delegated on Staff & Training (Auto): the switch shows on and can't be pressed off from here.
-                tac.Auto = true; t.Refresh(); Settle();
-                Assert.True(t.LetAssistantDecide);
-                Assert.False(t.CanToggleAssistant);
-                Assert.False(t.WhoRow.Choices.Any(c => c.Enabled));
-                t.LetAssistantDecide = false;
-                Assert.True(tac.Auto); Assert.False(tac.AssistantPlans);
-                tac.Auto = false; t.Refresh(); Settle();
-                Assert.True(t.CanToggleAssistant);
+                // SA1 (run 579): "my assistant runs the games" is a third answer here, and can be pressed off again from here.
+                t.WhoRow.Choices[2].PickCommand.Execute(null); Settle();
+                Assert.True(t.LetAssistantDecide); Assert.True(t.RunsGames);
+                Assert.True(t.WhoRow.Choices.All(c => c.Enabled)); Assert.Single(t.WhoRow.Choices, c => c.On);
+                t.LetAssistantDecide = false; Settle();
+                Assert.False(tac.AssistantRuns); Assert.False(tac.AssistantPlans);
 
                 // Less text (danny-less-text-fm-layout-dec2): at most the system's and scheme's one-liners read as sentences.
                 var sentences = Run377TacticsStepsTests.Sentences(w);

@@ -114,7 +114,8 @@ public sealed partial class StaffViewModel
         var list = new List<DutyLine>
         {
             new("Training: focus and intensity", Who(StaffRole.DevelopmentCoach, d.Training), !d.Training, "The Training plan tab, every week"),
-            new("Tactics for each opponent", Who(StaffRole.AssistantCoach, t.Tactic.Auto), !t.Tactic.Auto, "The Tactics page"),
+            new("Tactics for each opponent", Who(StaffRole.AssistantCoach, s.Employed && t.Tactic.AssistantPlans), !t.Tactic.AssistantPlans, "The Tactics page"),
+            new("The lineup, halftime and roles", Who(StaffRole.AssistantCoach, s.AssistantRunsGames), !s.AssistantRunsGames, "\"My assistant runs the games\", below or on the Tactics page. With no rotation of yours he picks the lineup anyway"),
             // Review: with the post empty the game hands the press back to you (`GameSession.Media`), so the list says so.
             new("The press and the locker room", d.Media && t.Staff.All(x => x.Role != StaffRole.AssistantCoach) ? "You (no assistant to hand it to)" : Who(StaffRole.AssistantCoach, d.Media), !d.Media, "Press conferences and players' moments"),
         };

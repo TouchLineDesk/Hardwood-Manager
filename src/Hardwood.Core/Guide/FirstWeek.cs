@@ -77,9 +77,9 @@ public static class FirstWeek
     public static IReadOnlyList<FirstWeekItem> Items(GameSession s, HashSet<string> marks)
     {
         var team = s.HumanTeam;
-        // Run 307 review: tactics handed to the assistant on the Staff page (Tactic.Auto) are the staff's.
-        string tactics = team.Tactic.Auto ? "Staff's" : marks.Contains(TacticsAssistant) ? "Assistant's" : marks.Contains(TacticsSeen) ? "Reviewed" : "To do";
-        string rotation = team.DepthChart != null ? "Set" : marks.Contains(RotationAuto) ? "Automatic" : marks.Contains(RotationSeen) ? "Reviewed" : "To do";
+        // Run 307 review: tactics handed to the assistant (SA1, run 579: he runs the games) are the staff's.
+        string tactics = team.Tactic.BenchCalls ? "Staff's" : marks.Contains(TacticsAssistant) ? "Assistant's" : marks.Contains(TacticsSeen) ? "Reviewed" : "To do";
+        string rotation = team.DepthChart != null ? "Set" : team.AssistantRunsGames || marks.Contains(RotationAuto) ? "Automatic" : marks.Contains(RotationSeen) ? "Reviewed" : "To do";
         string practice = s.Delegated.Training ? "Staff's" : team.Training.Week != null ? "Your week" : marks.Contains(PracticeSeen) ? "Reviewed" : "To do";
         return new[]
         {

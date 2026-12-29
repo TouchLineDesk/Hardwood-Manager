@@ -60,7 +60,7 @@ public sealed partial class LiveGameViewModel
         if (AppSettings.Current.MatchLayout != value) { AppSettings.Current.MatchLayout = value; AppSettings.Current.Save(); }
         RaiseLayout();
     }
-    private static readonly string[] LayoutProps = { nameof(RailShown), nameof(PanelShown), nameof(ControlsShown), nameof(BenchShown), nameof(RailFolded), nameof(PanelFolded), nameof(ControlsFolded), nameof(Marks),
+    private static readonly string[] LayoutProps = { nameof(RailShown), nameof(PanelShown), nameof(ControlsShown), nameof(BenchShown), nameof(TakeOverInPanel), nameof(RailFolded), nameof(PanelFolded), nameof(ControlsFolded), nameof(Marks),
         nameof(IsFullCourt), nameof(IsCoach), nameof(IsBroadcast), nameof(IsMine), nameof(HasMine), nameof(CanSaveView) };
     private void RaiseLayout() { foreach (var n in LayoutProps) OnPropertyChanged(n); BenchCameBack(); }
     private bool? _benchWasShown;

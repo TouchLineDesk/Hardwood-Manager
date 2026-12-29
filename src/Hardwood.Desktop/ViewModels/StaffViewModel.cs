@@ -193,7 +193,7 @@ public sealed partial class StaffViewModel : PageViewModel
         FillDelegationNote();   // run 286: Responsibilities and the note follow the switch both ways
     }
     partial void OnDelegateRecruitingChanged(bool value) { if (_loading) return; Session.Delegated.Recruiting = value; Session.SaveNow(); FillDelegationNote(); }
-    partial void OnDelegateTacticsChanged(bool value) { if (_loading || !Session.Employed) return; Session.HumanTeam.Tactic.Auto = value; Session.SaveNow(); FillDelegationNote(); }
+    partial void OnDelegateTacticsChanged(bool value) { if (_loading || !Session.Employed) return; if (value) Session.HandOverGames(); else Session.TakeBackGames(); Session.SaveNow(); FillDelegationNote(); Shell.RefreshHeader(); }   // SA1 (run 579): the Tactics page's switch
     private bool _loading;
 
     public StaffViewModel(MainViewModel shell) : base(shell) { }
@@ -213,7 +213,7 @@ public sealed partial class StaffViewModel : PageViewModel
         else if (SelectedOurs != null) SelectedOurs = null;   // he was released or left: nothing picked, no stale renewal line
         FillMarket();
         FillPlayers();
-        DelegateTraining = s.Delegated.Training; DelegateRecruiting = s.Delegated.Recruiting; DelegateTactics = team.Tactic.Auto; DelegateMedia = s.Delegated.Media;
+        DelegateTraining = s.Delegated.Training; DelegateRecruiting = s.Delegated.Recruiting; DelegateTactics = s.AssistantRunsGames; DelegateMedia = s.Delegated.Media;
         DelegateSignings = s.Delegated.Signings; DelegateStaffHiring = s.Delegated.StaffHiring;
         FillDelegationNote();
         FillWeek();
@@ -252,7 +252,7 @@ public sealed partial class StaffViewModel : PageViewModel
         var lines = new List<string>();
         if (d.Training && d.LastTraining.Length > 0) lines.Add(d.LastTraining);
         if (d.Recruiting) lines.Add(d.LastRecruiting.Length > 0 ? d.LastRecruiting : Session.TrailOpen ? "Your assistant spends the recruiting hours you leave unused each week (College > Recruiting)." : "Your head scout starts courting seniors from November (College > Recruiting).");
-        if (Session.HumanTeam.Tactic.Auto) lines.Add("Your assistant picks the system, scheme and sliders for each opponent.");
+        if (Session.AssistantRunsGames) lines.Add("Your assistant runs the games: lineup, plan, halftime, subs and timeouts. You can take over during a game too.");
         if (d.Media) lines.Add(d.LastMedia.Length > 0 ? d.LastMedia : "Your assistant coach fronts the press and handles the locker room, in his own style (a Mentor protects team spirit).");
         if (d.Signings) lines.Add("Your sporting director makes the end-of-summer signings (one message lists each one)." + (d.LastSignings.Length > 0 ? " Last: " + d.LastSignings + "." : ""));
         if (d.StaffHiring) lines.Add("Your general manager fills empty staff posts when the summer ends.");

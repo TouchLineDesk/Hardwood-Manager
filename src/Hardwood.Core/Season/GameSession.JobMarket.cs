@@ -238,6 +238,7 @@ public sealed partial class GameSession
         CoachAi.AssistantSetup(team, InCollege);
         SettlePace();
         team.DepthChart = null;
+        if (Delegated.Games) HandOverGames();   // SA1 (run 579): your assistant ran the games at your last club, so he does here
         Promises.Clear();
         MoodHistory.Clear();
         AgreedFees.Clear(); MyBids.Clear(); IncomingBids.Clear(); LoanOffers.Clear();   // run 364 (review): the old club's bids stay with the old club
@@ -250,7 +251,7 @@ public sealed partial class GameSession
         PostExpectations();
         if (InCollege) Post($"Welcome to {team.TheFullName}", CollegeHiredBody(), "Board"); // K26 (run 179)
         else
-        Post($"Welcome to {team.TheFullName}", $"{team.Owner.Name} has hired you as head coach ({HumanLeagueName}). Check your rotation and tactics before the next game."
+        Post($"Welcome to {team.TheFullName}", $"{team.Owner.Name} has hired you as head coach ({HumanLeagueName}). {(AssistantRunsGames ? "Your assistant runs the games here too; you can take them back on the Tactics page." : "Check your rotation and tactics before the next game.")}"
             // H380 (run 324): a hire into a lower tier is told its format, as a new career's Welcome is (H366).
             + (MyLevel >= 2 && MyLeagueFormatShort() is { } format ? $" {format} See \"About this world\"." : "")
             + (funded > 0 ? $" The contracts you inherit come to ${MyCommittedWages / 1e6:F1}M, so the owner has raised the wage budget by ${funded / 1e6:F1}M to cover them." : ""), "Board");

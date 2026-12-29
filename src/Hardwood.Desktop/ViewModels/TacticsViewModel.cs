@@ -793,7 +793,7 @@ public sealed partial class TacticsViewModel : PageViewModel
     private string PlanKey(bool roles)
     {
         var t = Tac;
-        string key = $"{t.System}|{t.Scheme}|{t.StarStopperId}|{t.DoubleStar}|{t.FullCourtPress}|{t.Auto}";
+        string key = $"{t.System}|{t.Scheme}|{t.StarStopperId}|{t.DoubleStar}|{t.FullCourtPress}|{t.BenchCalls}";
         if (roles) key += "|" + string.Join(",", Me.Roster.OrderBy(p => p.Id).Select(p => $"{p.Id}:{t.RoleOf(p)}"));
         return key;
     }

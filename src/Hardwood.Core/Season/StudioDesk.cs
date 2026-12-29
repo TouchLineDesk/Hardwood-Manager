@@ -42,7 +42,7 @@ public static class DeskReel
         var (pa, ph) = (Plan(s.Away, s.Home), Plan(s.Home, s.Away));
         style.Add(new("Offense", Systems.Name(pa.sys), Systems.Name(ph.sys)));
         // Run 194: a college side that presses says so.
-        string D(Team t, DefensiveScheme sch) => Systems.Name(sch) + (s.Set == StudioSet.College && (t.Tactic.Auto ? CoachAi.Presses(CoachAi.Rotation(t, s.Date), true) : t.Tactic.FullCourtPress) ? " + press" : "");
+        string D(Team t, DefensiveScheme sch) => Systems.Name(sch) + (s.Set == StudioSet.College && (t.Tactic.BenchCalls ? CoachAi.Presses(CoachAi.Rotation(t, s.Date), true) : t.Tactic.FullCourtPress) ? " + press" : "");
         style.Add(new("Defense", D(s.Away, pa.sch), D(s.Home, ph.sch)));
         HalftimeDesk.Fill(match, form.Concat(style), HalftimeDesk.MinRows + 1);
         // The segments: the open, keys to the game, off the court. One beat per line; the screen keeps the matchup.

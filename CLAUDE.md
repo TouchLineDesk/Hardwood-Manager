@@ -33,7 +33,7 @@ More detail: `docs/phase1-map.md` (the engine and the session; its line counts a
 | College | `College/CollegeWorld.cs` and the files beside it |
 | National teams and FIBA | `International/` |
 | People, morale, media | `People/PeopleEngine.cs`, `People/Media.cs`, `Season/StudioShow.cs` |
-| The assistant | `Guide/Assistant.cs` |
+| The assistant | `Guide/Assistant.cs`; "My assistant runs the games" is `Tactic.AssistantRuns`, set in `CoachAi.HandOverGames` and `TakeBackGames` (`Season/GameSession.GamesDuty.cs`) |
 | Saves | `Persistence/` |
 | Player cards | `Core/Portraits/PlayerLook.cs` (what a man looks like, in the match and on his card), `Desktop/Portraits/PixelCards.cs` and `PortraitService*.cs` (tests set `PortraitService.Off`), `CardRenderer.cs` for the card round him |
 
