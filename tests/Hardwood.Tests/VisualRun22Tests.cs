@@ -106,7 +106,7 @@ public class VisualRun22Tests
                 m.Draw(f, p, t); var st = m.Stage!; smoke = Math.Max(smoke, m.Tunnel.Puffs); if (shared) { Assert.Empty(st.Jets); continue; }
                 var five = st.Cast.Where(a => a.Slot is >= 0 and < 5).OrderBy(a => a.Slot).ToList(); Assert.Equal(5, five.Count); Assert.Equal(Enumerable.Range(0, 5), five.Select(a => Array.IndexOf(st.Five, a.Who)));
                 foreach (var a in five) { double v = Math.Sqrt(Math.Pow(a.Speed(t).X, 2) + Math.Pow(a.Speed(t).Y, 2)); Assert.True(v < 27, $"{v:0} feet a second"); out1 |= a.On(t) && a.Place(t).DistanceTo(PixelTunnel.Inside) < 1; }
-                if (!raise && p.CardAt(t) is { Slot: < 5 } card) Assert.True(five[card.Slot].On(t), $"{card.Big} is named before he is out");
+                if (t > st.Jets[0] && t < st.Jets[^1] + 1) Assert.Equal(PixelStage.FromTunnel, st.Focus(t)); if (!raise && p.CardAt(t) is { Slot: < 5 } card) Assert.True(five[card.Slot].On(t), $"{card.Big} is named before he is out");
             }
             if (!shared) { Assert.True(out1); Assert.Equal(5, m.Stage!.Jets.Count); Assert.True(smoke > 4); Assert.Equal(m.Stage.Jets.Order(), m.Stage.Jets); }
             for (int i = 0; i < 10; i++) Assert.True(m.Stage!.Cast.First(a => a.Slot == i).Place(p.Length).DistanceTo(f.Players[i]) < 0.1, $"{i}");

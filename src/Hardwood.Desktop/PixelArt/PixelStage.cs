@@ -94,10 +94,13 @@ public sealed class PixelStage
     }
     public double JoyOf(bool home, double t) { double joy = 0; foreach (var c in Cheers) if (c.Home == home && t >= c.T) joy = Math.Max(joy, c.Joy - (t - c.T) * 0.42); return Math.Max(0, joy); }
 
+    public const double FromTunnel = 66;
     /// <summary>Where the camera looks (feet along the court): at the light, or the man on his plate, else the middle.</summary>
     public double Focus(double t)
     {
-        foreach (var p in Pools) if (t >= p.From && t < p.To && p.Wide < 60) return Math.Clamp(p.At(t).X, 24, Jets.Count > 0 ? 76 : 70);
+        // (Visual run V22: while the home five come out, one steady look that has the tunnel at its edge and their places in the middle.)
+        if (Jets.Count > 0 && t >= Jets[0] - 1.2 && t < Jets[^1] + 2.2) return FromTunnel;
+        foreach (var p in Pools) if (t >= p.From && t < p.To && p.Wide < 60) return Math.Clamp(p.At(t).X, 24, 70);
         return 47;
     }
 }
