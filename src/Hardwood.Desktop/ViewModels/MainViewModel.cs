@@ -173,6 +173,7 @@ public sealed partial class MainViewModel : ViewModelBase
             ("Squad", "HeartHandshake", () => new SquadViewModel(this)),
             ("Board", "Shield", () => new BoardViewModel(this)),
             ("Program", "GraduationCap", () => new ProgramViewModel(this)),   // run 345: the Board's place for a college coach
+            (CampusPage, "GraduationCap", () => new CampusViewModel(this)),   // visual run V12: the Program page's second view
             ("Profile", "Trophy", () => new ProfileViewModel(this)), // run 278 (Danny's `-coach-profile` note)
             ("Staff & Training", "Dumbbell", () => new StaffViewModel(this)),
             ("Schedule & Results", "CalendarDays", () => new ScheduleViewModel(this)),
@@ -201,7 +202,7 @@ public sealed partial class MainViewModel : ViewModelBase
             // nation on); Roster and Rotation are its tabs and leave the sidebar.
             item.Command = item.Name == "Squad" ? new RelayCommand(() => Navigate(NationActive ? "Squad" : "Roster")) : new RelayCommand(() => Navigate(SidebarTarget(item.Name)));
             if (SquadTabs.Contains(item.Name) && item.Name != "Squad") item.IsVisible = false;
-            if (item.Name is YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or SeasonPreviewPage or FinalsPage or BubbleWatchPage) item.IsVisible = false;
+            if (item.Name is CampusPage or YearPage or CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or SeasonPreviewPage or FinalsPage or BubbleWatchPage) item.IsVisible = false;
             Nav.Add(item);
         }
         ThemeService.Apply(session.HumanTeam);
@@ -228,12 +229,12 @@ public sealed partial class MainViewModel : ViewModelBase
     /// H15b (run 93): Squad and Offseason too: out of work Squad's talks only answered "He isn't one of your players" and
     /// Offseason showed three blank tabs under "You aren't coaching a club".
     /// </summary>
-    public static readonly IReadOnlySet<string> ClosedOutOfWork = new HashSet<string> { "Transactions", "Rotation", "Tactics", "Staff & Training", "Squad", "Offseason", "Recruiting", "Program" };
+    public static readonly IReadOnlySet<string> ClosedOutOfWork = new HashSet<string> { "Transactions", "Rotation", "Tactics", "Staff & Training", "Squad", "Offseason", "Recruiting", "Program", CampusPage };
 
     /// <summary>Run 344: the Squad page's three tabs (Players, Rotation, Morale), each its own page; the sidebar's "Squad" lights for all three.</summary>
     public static readonly IReadOnlySet<string> SquadTabs = new HashSet<string> { "Roster", "Rotation", "Squad" };
     /// <summary>The sidebar entry a page lights.</summary>
-    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or SeasonPreviewPage or FinalsPage or BubbleWatchPage ? "Standings" : page;
+    public static string NavGroup(string page) => SquadTabs.Contains(page) ? "Squad" : page == YearPage ? "Schedule & Results" : page == CampusPage ? "Program" : page is CollegeStandingsPage or LeadersPage or AwardsRacePage or PlayoffRacePage or PowerRankingsPage or SeasonPreviewPage or FinalsPage or BubbleWatchPage ? "Standings" : page;
     /// <summary>Run 529: the History page on its Milestones tab (a link target, not a page of its own).</summary>
     public const string MilestonesPage = "Milestone chase";
     /// <summary>Run 530: the Profile page on its Year in review tab (a link target too).</summary>
@@ -261,6 +262,8 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>Run 363 (`danny-pro-leaders-mockup-dec5`): the Standings page's other tabs.</summary>
     public const string LeadersPage = "League Leaders", AwardsRacePage = "Awards race", PlayoffRacePage = "Playoff race", PowerRankingsPage = "Power rankings", SeasonPreviewPage = "Season preview", FinalsPage = "The Finals", BubbleWatchPage = "Bubble watch";
 
+    /// <summary>Visual run V12: the campus, the Program page's second view.</summary>
+    public const string CampusPage = "Campus";
     /// <summary>Run 346 (queue item 5): "The year", the Schedule page's first view for a college coach, and his Standings page
     /// (conference and Top 25, as drawn). Both are reached from the sidebar; links to "Schedule &amp; Results" and "Standings"
     /// still open those pages, which carry a switch back.</summary>
