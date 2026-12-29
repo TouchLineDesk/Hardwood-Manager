@@ -4,7 +4,7 @@ using static Hardwood.Desktop.PixelArt.PixelCanvas;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>
-/// Visual run V22 (`claude/danny-pixel-100-ideas-dec28.md`, 81): the club's trophies behind glass at the foot of the last stairs, beside the tunnel. One cup for each kind it has won and how many of them, so the case is the same size
+/// Visual run V22 (`claude/danny-pixel-100-ideas-dec28.md`, 81): the club's trophies behind glass at the foot of the last stairs, beside the tunnel. One cup for each kind it has won, with how many or the year of the last, so the case is the same size
 /// after one title or thirty (Danny's word on the banners, Dec 28). A gold star is on a kind you have won with this club. No cup is a real one.
 /// </summary>
 public static class PixelCase
@@ -29,12 +29,19 @@ public static class PixelCase
         }
         else
         {
-            var first = won[0]; Cup(c, W / 2, 20, true, first.Kind); Plate(first.Count == 1 ? first.Label : new[] { $"{first.Label} X{N(first.Count)}", $"{first.Label} {N(first.Count)}", $"X{N(first.Count)}" }.First(x => x[0] == 'X' || PixelFont.Width(x) <= W - 5), W / 2, 20); if (first.Yours) Star(c, W / 2 + 11, 7);
-            for (int i = 1; i < won.Count; i++) { int mid = won.Count == 2 ? W / 2 : i == 1 ? 12 : W - 13; Cup(c, mid, 37, false, won[i].Kind); Plate(N(won[i].Count), mid, 37); if (won[i].Yours) Star(c, mid + 6, 30); }
+            var first = won[0]; Cup(c, W / 2, 20, true, first.Kind); Plate(Says(first), W / 2, 20); if (first.Yours) Star(c, W / 2 + 11, 7);
+            for (int i = 1; i < won.Count; i++) { int mid = won.Count == 2 ? W / 2 : i == 1 ? 11 : W - 11; Cup(c, mid, 37, false, won[i].Kind); Plate(N(won[i].Last ?? won[i].Count), mid, 37); if (won[i].Yours) Star(c, mid + 6, 30); }
         }
         // The glass: a streak across each pane, and the frame.
         for (int k = 0; k < 2; k++) foreach (var (top, deep) in new[] { (3, 17), (27, 10) }) for (int j = 0; j < deep; j++) { int x = 31 + k * 3 - j; if (x > 3 && x < W - 4) c.Set(x, top + j, Mix(c.Get(x, top + j), PixelHead.White, 0.2)); }
         return c;
+    }
+
+    /// <summary>The words under the first cup: its name with how many, or the year of the last; as much of that as the shelf has room for.</summary>
+    public static string Says(CaseCup c)
+    {
+        string name = PixelFont.Plain(c.Label).Trim(), n = (c.Last ?? c.Count).ToString(System.Globalization.CultureInfo.InvariantCulture), many = c.Last != null ? n : $"X{n}"; bool Fits(string s) => s.Length > 0 && PixelFont.Width(s) <= W - 5;
+        return new[] { c.Last == null && c.Count == 1 ? name : name.Length > 0 ? $"{name} {many}" : "", c.Last == null && name.Length > 0 ? $"{name} {n}" : "", c.Last == null && c.Count == 1 ? "TITLE" : many }.First(Fits);
     }
 
     private static void Star(PixelCanvas c, int x, int y) { c.Rect(x - 2, y - 2, 5, 5, PixelHead.Ink); c.Rect(x - 1, y, 3, 1, GoldL); c.Rect(x, y - 1, 1, 3, GoldL); c.Set(x, y, PixelHead.White); }

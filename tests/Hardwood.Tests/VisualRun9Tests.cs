@@ -179,7 +179,8 @@ public class VisualRun9Tests
     [AvaloniaFact]
     public void A_franchise_plays_on_its_own_floor_with_the_channels_tag() => Page(s => s.League.Teams.First(t => t.Abbreviation == "LAL"), "nba", (s, page, court, _) =>
     {
-        var a = court.Match!.Arena; Assert.Equal(ArenaHall.Of(s, page.HomeTeam), page.PixelNight!.Hall); Assert.Equal(Hardwood.Core.Graphics.ClubIdentity.Floor(page.HomeTeam).Pattern, a.House.Floor!.Pattern); Assert.Equal(page.FloorDress!.Broadcast!.Code, a.House.Floor.Net); Assert.True(a.House.Floor.Net.Length > 0);
+        var a = court.Match!.Arena; Assert.Equal(ArenaHall.Of(s, page.HomeTeam), page.PixelNight!.Hall); Assert.NotNull(page.PixelNight.Wood); Assert.Same(PixelGround.Map(page.PixelNight.Wood!), a.House.Floor!.Picture);   // (its skyline, in place of the pattern: visual run V22)
+         Assert.Equal(page.FloorDress!.Broadcast!.Code, a.House.Floor.Net); Assert.True(a.House.Floor.Net.Length > 0);
     });
 
     [AvaloniaFact]

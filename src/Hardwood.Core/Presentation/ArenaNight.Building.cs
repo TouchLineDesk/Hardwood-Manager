@@ -20,8 +20,9 @@ public sealed record CupLook(string Cup, bool Own, int Seed);
 /// <summary>What sort of trophy stands in a club's case, the biggest first.</summary>
 public enum CaseKind { National, League, Continental, Cup, Conference, FinalFour }
 /// <param name="Label">Its few letters for the shelf ("NBA").</param>
+/// <param name="Count">How many the game knows of. <paramref name="Last"/>: the year of the last one, where it knows only those since the career began; null: the number is all of them.</param>
 /// <param name="Yours">You were the coach for at least one of them.</param>
-public sealed record CaseCup(CaseKind Kind, string Label, int Count, bool Yours);
+public sealed record CaseCup(CaseKind Kind, string Label, int Count, bool Yours, int? Last = null);
 
 /// <summary>
 /// Visual run V22 (`claude/danny-pixel-100-ideas-dec28.md`, group 5): the building's own things: what the club has won, for the glass case by the tunnel, the picture in its wood, and the painted floor of a cup night. Read from the save;
@@ -29,7 +30,7 @@ public sealed record CaseCup(CaseKind Kind, string Label, int Count, bool Yours)
 /// </summary>
 public sealed partial record ArenaNight
 {
-    /// <summary>What the home club has won as far as the game knows, three kinds at most; null: nobody's own building, so no case. The case is the same size whatever is in it.</summary>
+    /// <summary>What the home club has won as far as the game knows, three kinds at most; null: nobody's own building, or a club whose past the game doesn't know, so no case. The case is the same size whatever is in it.</summary>
     public IReadOnlyList<CaseCup>? Case { get; init; }
     public FloorArt? Wood { get; init; }
     public CupLook? CupNight { get; init; }
@@ -66,21 +67,28 @@ public sealed partial record ArenaNight
         if (kind == WoodArt.State && !shape) kind = WoodArt.Skyline; return kind == WoodArt.None ? null : new(kind, kind == WoodArt.State ? state : "", place, seed);
     }
 
-    /// <summary>What the club has won, by kind: the numbers its own pages give. (Of the clubs abroad the game keeps no titles from before the career.)</summary>
-    internal static IReadOnlyList<CaseCup> CaseOf(GameSession s, Team home, bool college)
+    /// <summary>
+    /// What the club has won, by kind, as its own pages have it; null where there is nothing to show and the game keeps no history from before the career to say whether there ever was. A kind the game knows from the start of the sport (the top league, the
+    /// national title, Final Fours) has its number; one it only knows since the career began has the year of the last, for a number would read as all of them.
+    /// </summary>
+    internal static IReadOnlyList<CaseCup>? CaseOf(GameSession s, Team home, bool college)
     {
         var mine = s.CoachedSeasons(toTheEnd: true); bool Me(int season) => mine.Contains((home.Id, season)); var x = new List<CaseCup>();
-        void Add(CaseKind kind, string label, int count, IEnumerable<int> seasons) { if (count > 0) x.Add(new(kind, label, count, seasons.Any(Me))); }
+        void Ever(CaseKind kind, string label, int count, IEnumerable<int> seasons) { if (count > 0) x.Add(new(kind, label, count, seasons.Any(Me))); }
+        void Since(CaseKind kind, string label, List<int> seasons) { if (seasons.Count > 0) x.Add(new(kind, label, seasons.Count, seasons.Any(Me), seasons.Max() + 1)); }
         if (college)
         {
-            var cw = s.World.College!; var past = cw.PastOf(home); Add(CaseKind.National, "NCAA", past.Titles, past.TitleYears.Select(y => y - 1));
-            var won = cw.Awards.Select(a => a.Year).Append(cw.Season.Year).Distinct().Where(y => cw.ConferenceHonourOf(home.Id, y) is var h && (h.Regular || h.Tournament)).ToList(); Add(CaseKind.Conference, "CONF", won.Count, won);
-            Add(CaseKind.FinalFour, "F4", past.FinalFours, past.FinalFourYears.Select(y => y - 1)); return x.Take(CaseMost).ToList();
+            var cw = s.World.College!; var past = cw.PastOf(home); Ever(CaseKind.National, "NCAA", past.Titles, past.TitleYears.Select(y => y - 1));
+            Since(CaseKind.Conference, "CONF", cw.Awards.Select(a => a.Year).Append(cw.Season.Year).Distinct().Where(y => cw.ConferenceHonourOf(home.Id, y) is var h && (h.Regular || h.Tournament)).ToList());
+            Ever(CaseKind.FinalFour, "F4", past.FinalFours, past.FinalFourYears.Select(y => y - 1)); return x.Take(CaseMost).ToList();
         }
-        if (s.League.Teams.Contains(home) || s.PyramidLevelOf(home) > 0) { var top = Eras.ProTitleYears(s, home); Add(CaseKind.League, Names.Brand.TopShort, top.Count, top.Select(y => y - 1)); }
+        bool nba = s.League.Teams.Contains(home); if (nba || s.PyramidLevelOf(home) > 0) { var top = Eras.ProTitleYears(s, home); Ever(CaseKind.League, Names.Brand.TopShort, top.Count, top.Select(y => y - 1)); }
         List<int> Of(CompetitionKind kind) => s.World.Competitions.Where(c => c.Profile.Kind == kind).SelectMany(c => c.History).Where(r => r.ChampionId == home.Id).Select(r => r.Season).ToList();
-        var league = Of(CompetitionKind.Domestic); if (x.Count == 0) Add(CaseKind.League, "LEAGUE", league.Count, league); var abroad = Of(CompetitionKind.Continental); Add(CaseKind.Continental, "INTL", abroad.Count, abroad);
-        var cups = s.League.Cup.Winners.Where(w => w.WinnerId == home.Id).Select(w => w.Season).Concat(s.League.NationalCup.Winners.Where(w => w.WinnerId == home.Id).Select(w => w.Season)).ToList(); Add(CaseKind.Cup, "CUP", cups.Count, cups);
-        return x.Take(CaseMost).ToList();
+        Since(CaseKind.Continental, "INTL", Of(CompetitionKind.Continental)); Since(CaseKind.League, "LEAGUE", Of(CompetitionKind.Domestic));
+        // (Whose a cup is, his own book says: it is won in the middle of a season.)
+        var cups = s.League.Cup.Winners.Where(w => w.WinnerId == home.Id).Select(w => NbaCup.KnockoutNights(w.Season).final.Year).Concat(s.League.NationalCup.Winners.Where(w => w.WinnerId == home.Id).Select(w => NationalCup.Nominal(w.Season, NationalCup.Final).Year)).ToList();
+        if (cups.Count > 0) x.Add(new(CaseKind.Cup, "CUP", cups.Count, s.CoachCups().Any(c => c.TeamId == home.Id), cups.Max()));
+        // Where there are more kinds than places, the first stays, and then yours.
+        return x.Count == 0 && !nba ? null : x.Take(1).Concat(x.Skip(1).OrderByDescending(c => c.Yours)).Take(CaseMost).ToList();
     }
 }

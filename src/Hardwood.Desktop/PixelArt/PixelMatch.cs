@@ -97,7 +97,7 @@ public sealed partial class PixelMatch
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
         Crowd.Draw(to, false, _joy, _gloom, RealClock); Guests.Draw(to, _joy, RealClock); Folk.Draw(to, f.HomeScore - f.AwayScore, Final(f) != null, _joy, Crowd.Song, RealClock);
-        bool early = f.Script is { Input.Index: <= 1 }; Tunnel.Draw(to, Final(f) != null && f.HomeScore > f.AwayScore ? Math.Max(0.6, _joy[0]) : _joy[0], early ? Math.Clamp(9 - RealClock, 0, 1) : 0, early ? Math.Clamp(1 - RealClock / 6, 0, 1) : 0, RealClock);
+        bool early = f.Script is { Input.Index: <= 1 } && a.House.Night is { Shared: false, Split: false, Nation: false }; Tunnel.Draw(to, Final(f) != null && f.HomeScore > f.AwayScore ? Math.Max(0.6, _joy[0]) : _joy[0], early ? Math.Clamp(9 - RealClock, 0, 1) : 0, early ? Math.Clamp(1 - RealClock / 6, 0, 1) : 0, RealClock);
         a.Hall.Screen(to, f.HomeScore, f.AwayScore, f.Clock, Shouted(true), RealClock);
         PixelNight.Lights(to, a.House.Night?.Theme, RealClock);
         foreach (var flag in a.Flags) flag.Draw(to, _joy[flag.Home ? 0 : 1], RealClock);
