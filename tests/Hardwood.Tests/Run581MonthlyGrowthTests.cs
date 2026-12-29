@@ -1,15 +1,23 @@
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Hardwood.Core;
 using Hardwood.Core.College;
 using Hardwood.Core.Generation;
 using Hardwood.Core.Model;
 using Hardwood.Core.Persistence;
 using Hardwood.Core.Season;
+using Hardwood.Desktop;
+using Hardwood.Desktop.ViewModels;
+using Hardwood.Desktop.Views;
 using Xunit;
 using Xunit.Abstractions;
 
 namespace Hardwood.Tests;
 
 /// <summary>K110 B (run 581): players improve month by month during the season; the year's total is the one a single summer gave.</summary>
+[Collection(SharedUiState.Name)]
 public class Run581MonthlyGrowthTests
 {
     private readonly ITestOutputHelper _out;
@@ -165,5 +173,71 @@ public class Run581MonthlyGrowthTests
             Assert.All(old.League.AllActivePlayers.Where(p => then.ContainsKey(p.Id)), p => Assert.InRange(p.CurrentAbility - then[p.Id], 0, 4));
         }
         finally { try { File.Delete(path); } catch (IOException) { } }
+    }
+
+    /// <summary>The pages say what he has gained this season and what is still to come.</summary>
+    [AvaloniaFact]
+    public void The_pages_tell_the_season_so_far()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        MainWindow? window = null; var problems = new List<string>();
+        try
+        {
+            var vm = new MainViewModel();
+            var w = window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 }; w.Show();
+            void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
+            void Look(string name)
+            {
+                foreach (var (wd, h, scale) in new[] { (1480, 900, 1.0), (1280, 800, 1.0), (1280, 800, 1.3) })
+                {
+                    w.ApplyScale(scale); w.Width = wd; w.Height = h; Settle();
+                    problems.AddRange(LayoutCheck.Scan(w).Select(x => $"{name} {wd} {scale}: {x}"));
+                    if (Environment.GetEnvironmentVariable("HW_LAYOUT_SHOTS") is not { Length: > 0 } dir) continue;
+                    Directory.CreateDirectory(dir);
+                    using (w.CaptureRenderedFrame()) { }
+                    using var frame = w.CaptureRenderedFrame(); frame?.Save(Path.Combine(dir, $"run581-{name}-{wd}-{scale * 100:0}.png"));
+                }
+                w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
+            }
+            bool Shown(string text) => w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.Contains(text) == true);
+
+            foreach (bool college in new[] { false, true })
+            {
+                var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026, GameSession.DefaultFullSim);
+                int id = college ? world.College!.Programs.First(t => t.City == "Dayton").Id : league.Teams.First(t => t.Abbreviation == "SAS").Id;
+                var s = GameSession.NewGame(31, id, null); string kind = college ? "college" : "nba";
+                while (s.Today < new DateOnly(2027, 1, 2)) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
+                vm.AttachSession(s); Settle();
+                var man = s.HumanTeam.Roster.OrderByDescending(GameSession.GrownThisSeason).ThenBy(p => p.Id).First();
+                int grown = GameSession.GrownThisSeason(man);
+                double ahead = s.Projection(man).Change;
+                _out.WriteLine($"{kind}: {man.Name} +{grown}, {ahead:0.0} to come, now {man.CurrentAbility}/{man.PotentialAbility}");
+                Assert.True(grown >= 2 && ahead > grown, "a third of the year is behind him");
+
+                vm.ShowPlayer(man); Settle();
+                Assert.True(Shown(college ? $"+{grown} so far, +{ahead:0} to come" : $"+{grown} this season"));
+                Look($"{kind}-player");
+
+                vm.Navigate("Staff & Training"); Settle();
+                var st = (StaffViewModel)vm.CurrentPage!; st.Tab = StaffViewModel.TrainingTab; st.TrainingSub = StaffViewModel.FocusView; Settle();
+                var row = st.Players.Single(r => r.Player == man);
+                Assert.Equal(($"+{grown} so far", $"↗ +{ahead:0}"), (row.SoFar, row.Trend));
+                w.GetVisualDescendants().OfType<ItemsControl>().Single(c => c.Name == "FocusRows").BringIntoView(); Settle();
+                Look($"{kind}-focus");
+
+                vm.Navigate("Roster"); Settle();
+                var squad = (RosterViewModel)vm.CurrentPage!; squad.Selected = squad.Rows.Single(r => r.Player == man); Settle();
+                Assert.True(Shown($"+{grown} this season"));
+                Look($"{kind}-squad");
+            }
+            Assert.True(problems.Count == 0, string.Join("\n", problems.Distinct().Take(20)));
+        }
+        finally
+        {
+            window?.Close();
+            AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath;
+        }
     }
 }

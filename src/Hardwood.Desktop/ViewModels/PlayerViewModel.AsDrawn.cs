@@ -139,7 +139,7 @@ public sealed partial class PlayerViewModel
         int grown = GameSession.GrownThisSeason(p);
         if (grown > 0)
         {
-            ability += $" · +{grown} this season";
+            ability = $"potential {pa} · +{grown} this season";
             summer = $"\nUp {grown} since the season began. Players grow month by month, November to July.";
         }
         // CP2 (run 131): your college players' growth still to come this year, at their minutes, with what your program adds.
