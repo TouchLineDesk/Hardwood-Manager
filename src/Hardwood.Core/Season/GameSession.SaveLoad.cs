@@ -28,7 +28,7 @@ public sealed partial class GameSession
     {
         bool due = Save != null && (LastSaved == default || Phase != _lastSavedPhase || Today.DayNumber - LastSaved.DayNumber >= SaveEveryDays);
         if (due) SaveNow();
-        else SyncHeadToHead();
+        else { SyncHeadToHead(); NoteCampus(); }
     }
 
     /// <summary>Saves the whole career now: after every offseason step and decision of yours, at phase changes, every
@@ -36,6 +36,7 @@ public sealed partial class GameSession
     public void SaveNow()
     {
         SyncHeadToHead(); // the day's results into the head-to-head book (#529)
+        NoteCampus();   // visual run V13
         SettleFreedBids();
         if (Save == null) return;
         // Run 185: the world's headlines wait in World.News until the next day or summer step drains them, and they aren't
@@ -146,6 +147,7 @@ public sealed partial class GameSession
         // Run 392: the coached program's mark isn't saved. Mark it now, or a reload in the held summer drew next season with no
         // coached program (its non-conference plan and invitational bids ignored; found by Run185 once a plan existed).
         if (session.World.College is { } cw) cw.ManagedProgramId = session.Employed && session.InCollege ? session.HumanTeam.Id : null;
+        session.NoteCampus();   // visual run V13: an older save's campus log begins today
         return session;
     }
 

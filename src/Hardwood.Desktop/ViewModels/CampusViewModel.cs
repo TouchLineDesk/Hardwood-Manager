@@ -27,8 +27,9 @@ public sealed record CampusPlace(string Label, bool Active, IRelayCommand Go)
 /// </summary>
 public sealed partial class CampusViewModel : PageViewModel
 {
-    public CampusViewModel(MainViewModel shell) : base(shell) { }
-    public override string Title => MainViewModel.CampusPage;
+    /// <param name="visit">Another program to look round (visual run V13), or null for your own.</param>
+    public CampusViewModel(MainViewModel shell, Team? visit = null) : base(shell) { _visit = visit; }
+    public override string Title => _visit == null ? MainViewModel.CampusPage : "Campus visit";
 
     private static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
     private static readonly IBrush Track = B("#1D222C");
@@ -65,7 +66,7 @@ public sealed partial class CampusViewModel : PageViewModel
     partial void OnCardReasonChanged(string value) => OnPropertyChanged(nameof(HasReason));
     partial void OnBannersChanged(IReadOnlyList<CampusCloth> value) => OnPropertyChanged(nameof(HasBanners));
     partial void OnNightChanged(bool value) => OnPropertyChanged(nameof(NightLabel));
-    partial void OnPickedChanged(CampusSpot? value) { Reply = ""; Card(); }
+    partial void OnPickedChanged(CampusSpot? value) { if (value != null) Playing = false; Reply = ""; Card(); }
     [RelayCommand] private void ToggleNight() => Night = !Night;
     [RelayCommand] private void CloseCard() => Picked = null;
 
@@ -82,14 +83,21 @@ public sealed partial class CampusViewModel : PageViewModel
     public override void Refresh()
     {
         var s = Session;
+        Playing = false; if (_visit != null) { RefreshVisit(s, _visit); return; }
         IsOpen = s.HasProgramBuilding; Tabs = TabsFor(Shell, true);
-        if (!IsOpen) { Headline = "Only a college coach has a campus."; Read = null; Card(); return; }
+        if (!IsOpen) { Headline = "Only a college coach has a campus."; Read = null; SetFrames(null); Card(); return; }
         _ = s.MyProgramBooks;   // as the Program page: the books are set up before anything is bought
-        var t = s.HumanTeam; var r = CampusRead.Of(s, t);
+        var t = s.HumanTeam; var line = CampusTimeline.Of(s); var r = line.Frames[^1].Read; SetFrames(line);
         // A new day opens on its own hour: game night when there is a home game.
         if (_day != s.Today || _team != t.Id) { Night = r.Tonight; if (_team != t.Id) Picked = null; Reply = ""; (_day, _team) = (s.Today, t.Id); }
-        Read = r;
-        Headline = r.Pending is { } k ? $"{ProgramBuilding.Name(k)} level {LevelOf(r, k) + 1} is going up. It opens next summer." : r.Fading ? "The program is sliding, and the campus shows it." : "";
+        Show(r, t);
+    }
+
+    /// <summary>The page as it stands today: the picture, the headline, the numbers, the next home game and the banners.</summary>
+    private void Show(CampusRead r, Team t)
+    {
+        var s = Session; Read = r;
+        Headline = _visit != null ? r.Fading ? "The program is sliding, and the campus shows it." : "" : r.Pending is { } k ? $"{ProgramBuilding.Name(k)} level {LevelOf(r, k) + 1} is going up. It opens next summer." : r.Fading ? "The program is sliding, and the campus shows it." : "";
         string rank = r.Rank is { } n ? $"No. {n}" : "Unranked";
         Numbers = new CampusNumber[]
         {
@@ -100,9 +108,11 @@ public sealed partial class CampusViewModel : PageViewModel
         };
         NextLine = r.Next is not { } g ? "No more home games this season." : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {s.World.College!.Program(g.AwayId)?.City ?? "a visitor"}, about {r.NextCrowd:N0} expected ({r.NextFill * 100:0}% full)."
             + (r.Camping ? " Students are camping out." : "");
-        Banners = r.Banners.Select(b => new CampusCloth(b.Count, b.What, b.Years, b.Best ? SquadHeaderModel.Gold : Cloth(t), b.Best ? RecruitingViewModel.GoldInk : ClothInk(t))).ToList();
+        Hang(r, t);
         Card();
     }
+
+    private void Hang(CampusRead r, Team t) => Banners = r.Banners.Select(b => new CampusCloth(b.Count, b.What, b.Years, b.Best ? SquadHeaderModel.Gold : Cloth(t), b.Best ? RecruitingViewModel.GoldInk : ClothInk(t))).ToList();
 
     private static int LevelOf(CampusRead r, FacilityKind k) => k == FacilityKind.Arena ? r.Arena : r.Gym;
     private static IBrush Cloth(Team t) => B(t.PrimaryColor);
@@ -113,6 +123,7 @@ public sealed partial class CampusViewModel : PageViewModel
         Places = new[] { CampusSpot.Arena, CampusSpot.Practice, CampusSpot.Center }.Select(p => new CampusPlace(NameOf(p), Picked == p, new RelayCommand(() => Picked = Picked == p ? null : p))).ToList();
         OnPropertyChanged(nameof(HasCard));
         if (Picked is not { } spot || Read is not { } r) return;
+        if (_visit != null || Past) { LookOnly(spot, r); return; }
         var s = Session; var t = s.HumanTeam; var books = s.MyProgramBooks; bool now = s.ProgramBuildsNow;
         FacilityKind? kind = spot switch { CampusSpot.Arena => FacilityKind.Arena, CampusSpot.Practice => FacilityKind.Practice, _ => null };
         int level = spot switch { CampusSpot.Arena => r.Arena, CampusSpot.Practice => r.Gym, _ => r.Center }, max = kind == null ? Academics.MaxCenter : 5; bool top = level >= max, pending = kind != null && books.Pending == kind;

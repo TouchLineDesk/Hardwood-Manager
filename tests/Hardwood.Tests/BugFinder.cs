@@ -208,6 +208,13 @@ internal sealed class BugFinder
             _vm.ShowTeam(other);
             CheckWayBack("Team page", "Standings", when);
         });
+        if (S.InCollege) Try("Campus visit", () =>   // visual run V13
+        {
+            _vm.Navigate("Standings");
+            if (S.MyTable.Select(r => r.Team).FirstOrDefault(t => t != S.HumanTeam && S.IsCollegeProgram(t)) is not { } other) return;
+            _vm.ShowCampus(other);
+            CheckWayBack("Campus visit", "Standings", when);
+        });
         Try("Box score", () =>
         {
             _vm.Navigate("Schedule & Results");
