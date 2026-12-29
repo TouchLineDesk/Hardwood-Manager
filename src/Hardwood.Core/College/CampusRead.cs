@@ -24,7 +24,7 @@ public sealed record CampusRead(Team Program)
     /// <summary>The academic-support center, 0 (an empty lot) to <see cref="Academics.MaxCenter"/>.</summary>
     public int Center { get; init; }
     public FacilityKind? Pending { get; init; }
-    /// <summary>How far along the project looks, 0 to 1: by the calendar, from the season's start to the summer it opens in (the game keeps no day it was ordered).</summary>
+    /// <summary>How far along the project looks, 0 to 1: by the calendar, from the day it was ordered (the season's start where no log has it) to the summer it opens in.</summary>
     public double Progress { get; init; }
     public int Seats { get; init; }
     /// <summary>How full it is on an ordinary night (<see cref="CollegeWorld.CampusFill"/>).</summary>
@@ -60,35 +60,41 @@ public sealed record CampusRead(Team Program)
     public static CampusTime TimeOf(DateOnly day, string? state) => state == null || !Snowy.Contains($" {state} ", StringComparison.Ordinal) ? CampusTime.Green
         : day.Month is 12 or 1 or 2 ? CampusTime.Winter : day.Month is 10 or 11 ? CampusTime.Fall : CampusTime.Green;
 
-    /// <summary>The part of a project that is up on a day: a start's worth in the summer it can first be ordered for, whole on the next July 1.</summary>
-    public static double ProgressOn(DateOnly day)
+    /// <summary>The part of a project that is up on a day: a start's worth the day it was <paramref name="ordered"/> (null: not known, so from November), whole on the next July 1.</summary>
+    public static double ProgressOn(DateOnly day, DateOnly? ordered = null)
     {
-        int y = CollegeWorld.SchoolYear(day); var from = new DateOnly(y, 11, 1); var to = new DateOnly(y + 1, 7, 1);
-        return Math.Clamp(0.15 + 0.75 * (day.DayNumber - from.DayNumber) / (to.DayNumber - from.DayNumber), 0.15, 0.9);
+        int y = CollegeWorld.SchoolYear(day); var from = ordered ?? new DateOnly(y, 11, 1); var to = new DateOnly(y + 1, 7, 1);
+        return Math.Clamp(0.15 + 0.75 * (day.DayNumber - from.DayNumber) / Math.Max(1, to.DayNumber - from.DayNumber), 0.15, 0.9);
+    }
+
+    /// <summary>Each building's level today; books nobody has opened are at the level they would open at.</summary>
+    internal static (int Arena, int Gym, int Center) LevelsOf(CollegeWorld c, Team t)
+    {
+        var b = t.Money.Program; int seed = ProgramBuilding.SeedLevel(c.Prestige.GetValueOrDefault(t.Id, 50));
+        return (Math.Clamp(b.Ready ? t.Money.Facilities.Arena.Level : seed, 1, 5), Math.Clamp(b.Ready ? t.Money.Facilities.Practice.Level : seed, 1, 5), Math.Clamp(b.AcademicCenter, 0, Academics.MaxCenter));
     }
 
     public static CampusRead Of(GameSession s, Team t)
     {
-        var c = s.World.College!; var b = t.Money.Program; double prestige = c.Prestige.GetValueOrDefault(t.Id, 50);
-        int seed = ProgramBuilding.SeedLevel(prestige); int? rank = c.Rank(t.Id);
+        var c = s.World.College!; var b = t.Money.Program; var (arena, gym, center) = LevelsOf(c, t); int? rank = c.Rank(t.Id);
         var next = c.GamesOf(t.Id).Where(g => g.HomeId == t.Id && !g.IsNeutral() && !g.Played && g.Date >= s.Today).OrderBy(g => g.Date).FirstOrDefault();
         double fill = c.CampusFill(t, 0), nextFill = next == null ? fill : c.CampusFill(t, next.AwayId, next); bool big = next != null && c.IsBigNight(next);
         var (w, l) = c.Record(t.Id);
         return new CampusRead(t)
         {
             School = t.City, ArenaName = CollegeWorld.ArenaInWords(t) ?? $"{t.City} Arena",
-            Arena = Math.Clamp(b.Ready ? t.Money.Facilities.Arena.Level : seed, 1, 5), Gym = Math.Clamp(b.Ready ? t.Money.Facilities.Practice.Level : seed, 1, 5), Center = Math.Clamp(b.AcademicCenter, 0, Academics.MaxCenter),
-            Pending = b.Pending, Progress = b.Pending == null ? 0 : ProgressOn(s.Today), Seats = t.ArenaCapacity, Fill = fill, Next = next, NextFill = nextFill, NextCrowd = next == null ? 0 : Math.Min(t.ArenaCapacity, c.CrowdAt(next).Count), BigNight = big, Tonight = next?.Date == s.Today,
+            Arena = arena, Gym = gym, Center = center,
+            Pending = b.Pending, Progress = b.Pending == null ? 0 : ProgressOn(s.Today, CampusLog.Of(s, t)?.OrderedOn), Seats = t.ArenaCapacity, Fill = fill, Next = next, NextFill = nextFill, NextCrowd = next == null ? 0 : Math.Min(t.ArenaCapacity, c.CrowdAt(next).Count), BigNight = big, Tonight = next?.Date == s.Today,
             Trucks = next == null ? 0 : (rank <= 25 ? 2 : 0) + (big ? 1 : 0), Tents = next != null && nextFill >= FullHouse, Camping = next != null && nextFill >= FullHouse && next.Date.DayNumber - s.Today.DayNumber <= TentDays,
             Fading = Sliding(c.Form.GetValueOrDefault(t.Id) ?? new(), w, l, rank),
             Time = TimeOf(s.Today, c.IsReal ? RealColleges.StateOf(t.City) : null), Record = (w, l), Rank = rank, PrestigeRank = c.PrestigeRanks().GetValueOrDefault(t.Id), Banners = BannersOf(c, t),
         };
     }
 
-    /// <summary>At most four cloths: national titles, Final Fours, NCAA tournaments and retired numbers, each with its count.</summary>
-    internal static List<CampusBanner> BannersOf(CollegeWorld c, Team t)
+    /// <summary>At most four cloths: national titles, Final Fours, NCAA tournaments and retired numbers, each with its count; as it stood after the tournament of <paramref name="march"/>, when given.</summary>
+    internal static List<CampusBanner> BannersOf(CollegeWorld c, Team t, int? march = null)
     {
-        var p = c.PastOf(t); var up = c.LegacyOf(t.Id).Rafters.ToList(); var x = new List<CampusBanner>(); string N(int n, string one) => n == 1 ? one : one + "S";
+        var p = march is { } y ? c.PastOf(t, y) : c.PastOf(t); var up = c.LegacyOf(t.Id).Rafters.Where(h => march == null || h.Class <= march).ToList(); var x = new List<CampusBanner>(); string N(int n, string one) => n == 1 ? one : one + "S";
         string Of(IReadOnlyList<int> years, int all) => years.Count == 0 ? $"All before {c.FirstListedYear}" : string.Join(", ", years) + (all > years.Count ? $", and {all - years.Count} before {c.FirstListedYear}" : "");
         if (p.Titles > 0) x.Add(new($"{p.Titles}", N(p.Titles, "NATIONAL TITLE"), Of(p.TitleYears, p.Titles), true));
         if (p.FinalFours > 0) x.Add(new($"{p.FinalFours}", N(p.FinalFours, "FINAL FOUR"), Of(p.FinalFourYears, p.FinalFours), p.Titles == 0));

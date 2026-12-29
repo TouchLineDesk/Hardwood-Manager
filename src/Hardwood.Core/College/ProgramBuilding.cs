@@ -49,6 +49,10 @@ public sealed class ProgramBooks
     /// <summary>W7 (run 251): the program record chases already told (see <see cref="ProgramRecordChase"/>), so each is told once.
     /// Missing in older saves (empty).</summary>
     public List<string> Chases { get; set; } = new();
+
+    /// <summary>Visual run V13: what the campus timeline is drawn from (<see cref="CampusLog"/>). Only at the program you coach; missing in older saves.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CampusLog? Campus { get; set; }
 }
 
 /// <summary>CS7 part 1: the rules (no RNG, constants here for Danny's veto check).</summary>
