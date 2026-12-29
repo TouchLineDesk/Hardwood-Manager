@@ -108,8 +108,10 @@ public sealed class PixelGuests
         c.Outline(ink); return c;
     }
 
+    /// <summary>At the right end a card is held between the photographers and the edge of what the whole-court view shows at the usual window (visual run V19).</summary>
+    private const int EndFrom = 842, EndTo = 880;
     /// <summary>Where a card begins along the picture.</summary>
-    public static int CardLeft(Card k, PixelCanvas art) => Math.Clamp(k.Who.X - art.W / 2 + (k.Who.From == PixelArt.Seat.Side ? -k.Who.Dir * 14 : 0), 0, PixelArena.W - art.W);
+    public static int CardLeft(Card k, PixelCanvas art) => k.Who.From == PixelArt.Seat.Side && k.Who.X > PixelArena.W / 2 ? Math.Clamp(k.Who.X - art.W / 2 + 14, EndFrom, EndTo - art.W) : Math.Clamp(k.Who.X - art.W / 2 + (k.Who.From == PixelArt.Seat.Side ? -k.Who.Dir * 14 : 0), 0, PixelArena.W - art.W);
 
     /// <summary>Everybody behind the floor's near edge: over the crowd of the far side and the ends, under the signs.</summary>
     public void Draw(PixelCanvas to, double[] joy, double clock)

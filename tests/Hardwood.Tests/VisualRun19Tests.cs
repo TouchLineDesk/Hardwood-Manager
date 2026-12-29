@@ -176,6 +176,13 @@ public class VisualRun19Tests
         finally { try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(old); AppSettings.FilePath = path; }
     }
 
+    /// <summary>The child at the end of the stands holds a card that is all in the picture at the usual window (the whole court is 760 art pixels wide there) and clear of the photographers.</summary>
+    [AvaloniaFact]
+    public void The_end_childs_card_is_all_in_the_picture()
+    {
+        var s = Boston(); int seen = 0; for (int i = 0; i < 6; i++) { var (m, _) = Floor(s, s.HumanTeam, Guest(s), null, n => n with { Turn = i * 14 + 77 * i * 2 }); foreach (var k in m.Guests.Cards.Where(k => k.Who.From == Seat.Side)) foreach (var art in new[] { k.Low, k.High }) { seen++; int x = PixelGuests.CardLeft(k, art); _out.WriteLine($"{x} to {x + art.W}"); if (seen == 1) Save(m.Draw(Trips()[0].Sample(0)), "child", 3, 760, 200, 130, 160); Assert.InRange(x, 842, 880 - art.W); } } Assert.True(seen > 0);
+    }
+
     /// <summary>For looking at: whole buildings and both cards for clubs of every kind.</summary>
     [AvaloniaFact]
     public void Look()
@@ -207,8 +214,8 @@ public class VisualRun19Tests
             }
             Settle(); var court = w.GetVisualDescendants().OfType<PixelCourt>().First(c => c.Name == "PixelMatch"); using var b = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(1480, 900)); _out.WriteLine($"{s.Today}: {page.Moment!.Faces.Away.Name} v {page.Moment.Faces.Home.Name}, {page.PixelNight!.Theme.Title}, {page.Moment.Length} s");
             for (int i = 0; i < 400 && page.MomentUp; i++) { page.Play(0.05); b.Render(court); if (page.MomentAt > 1.4) Shot("versus", page); if (page.MomentAt > 2.75) Shot("opens", page); } page.SpeedIndex = 3; int stares = 0, bumps = 0; bool was = false;
-            for (int i = 0; i < 60_000 && !page.Complete; i++) { page.Play(0.05); if (page.Complete) break; b.Render(court); if (court.Match is not { } m) continue; if (m.Sideline.ScoresUp.Count > 0 && m.Sideline.BoardSays[0].Contains("SCORES") && got.Add("board")) { for (int k = 0; k < 8; k++) { page.Play(0.05); b.Render(court); } Shot("scores", page); } bool now = m.Acts.Contains(Act.Stare); if (now && !was) stares++; was = now; if (m.Acts.Contains(Act.Bump)) { bumps++; if (m.Poses.Any(p => p.Act == Act.Bump && p.Air > 8)) Shot("bump", page); } }
-            Assert.True(page.MomentUp); for (int i = 0; i < 400 && page.MomentUp; i++) { page.Play(0.05); if (!page.MomentUp) break; b.Render(court); if (page.MomentAt > 3.6) Shot("hands", page); if (page.MomentAt > page.Moment!.Length - 2) Shot("star", page); } Shot("final", page);
+            for (int i = 0; i < 60_000 && !page.Complete; i++) { page.Play(0.05); if (page.Complete) break; b.Render(court); if (court.Match is not { } m) continue; if (m.Sideline.ScoresUp.Count > 0 && m.Sideline.BoardSays[0].Contains("SCORES")) { for (int k = 0; k < 8; k++) { page.Play(0.05); b.Render(court); } if (m.Sideline.BoardSays[0].Contains("SCORES")) Shot("scores", page); } bool now = m.Acts.Contains(Act.Stare); if (now && !was) stares++; was = now; if (m.Acts.Contains(Act.Bump)) { bumps++; if (m.Poses.Any(p => p.Act == Act.Bump && p.Air > 8)) Shot("bump", page); } }
+            Assert.True(page.MomentUp); for (int i = 0; i < 400 && page.MomentUp; i++) { page.Play(0.05); if (!page.MomentUp) break; b.Render(court); if (page.MomentAt > 3.6) Shot("hands", page); if (page.MomentAt > PixelProgram.HandshakeFor + 0.6) Shot("star", page); } Shot("final", page);
             var ms = court.FrameMs.Skip(5).OrderBy(x => x).ToList(); _out.WriteLine($"{string.Join(", ", got)}; {stares} stares, {bumps} frames of a jump; {ms.Count} frames, median {ms[ms.Count / 2]:0.0} ms, 95% within {ms[(int)(ms.Count * 0.95)]:0.0} ms"); Assert.Null(PixelCourt.LastRenderError);
         }
         finally { w?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
