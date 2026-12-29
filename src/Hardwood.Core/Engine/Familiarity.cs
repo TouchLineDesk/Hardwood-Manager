@@ -12,6 +12,9 @@ namespace Hardwood.Core.Engine;
 /// above <see cref="DefCentre"/>. The centres are what a computer bench's own plan reaches in a season of re-planning
 /// (measured with `TacticsLab familiar`), so the league's shooting doesn't move; a side with no history (a new world,
 /// an older save) reads the centre for everything and plays exactly as before.</para>
+/// <para>N1 (run 577): every pro game, 48 or 40 minutes; not college. The centres hold abroad: `TacticsLab familiar --league`
+/// gave 0.585 / 0.583 in the EuroLeague and 0.59 / 0.56 on average over nine leagues, worth under 0.1 points per 100 trips.
+/// Your national team keeps what it learned (<see cref="Keep"/>); every other nation plays at the centre.</para>
 /// </summary>
 public static class Familiarity
 {
@@ -34,8 +37,17 @@ public static class Familiarity
     /// <summary>Put tonight's tip-off plan into the side's familiarity (called with <see cref="CoachAi.Remember"/>).</summary>
     public static void Record(Tactic t)
     {
+        if (t.OneEventOnly) return;
         t.SystemFamiliarity = Step(t.SystemFamiliarity, Enum.GetValues<OffensiveSystem>().Length, (int)t.System, OffCentre);
         t.SchemeFamiliarity = Step(t.SchemeFamiliarity, Enum.GetValues<DefensiveScheme>().Length, (int)t.Scheme, DefCentre);
+    }
+
+    /// <summary>N1 (run 577): keep what a side built for one game learned (a national team plays each game on a copy of its
+    /// saved plan). Only the familiarity comes back: a change made during the game stays with that game.</summary>
+    public static void Keep(Tactic saved, Tactic played)
+    {
+        if (played.SystemFamiliarity is { } s) saved.SystemFamiliarity = (double[])s.Clone();
+        if (played.SchemeFamiliarity is { } d) saved.SchemeFamiliarity = (double[])d.Clone();
     }
 
     private static double[] Step(double[]? a, int n, int ran, double start)

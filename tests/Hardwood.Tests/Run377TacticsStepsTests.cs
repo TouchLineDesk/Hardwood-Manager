@@ -166,9 +166,13 @@ public class Run377TacticsStepsTests
                 t.SelectedTab = TacticsViewModel.GameDayTab; Settle();
                 Press("Adjust at halftime?", "No"); Assert.False(tac.HalftimeAdjust);
                 // K52 (run 463): keep my system, adjust per opponent.
+                // N1 (run 577): his own picks above turned it on, except in college, where a plan isn't learned.
+                Assert.Equal(!college, tac.KeepSystem); Assert.Equal(!college, t.PlanWords.Any(x => x.Label == "Familiar"));
                 Press("Keep my system?", "Yes"); Assert.True(tac.KeepSystem);
                 Assert.Contains("Off while you keep your system.", t.StepRows.Single(r => r.Ask == "Adjust at halftime?").Line);
                 Press("Keep my system?", "No"); Assert.False(tac.KeepSystem);
+                t.PickSystem(t.Systems.First(o => o.System == OffensiveSystem.Isolation)); Assert.False(tac.KeepSystem);   // he said no
+                t.PickSystem(t.Systems.First(o => o.System == OffensiveSystem.Motion)); Settle();
                 t.NewPresetName = "Small ball"; t.SavePresetCommand.Execute(null); Settle();
                 Press("Close game, late?", "Small ball"); Assert.Equal("Small ball", tac.LateGamePreset);
                 tac.System = OffensiveSystem.Isolation; t.Refresh(); Settle();

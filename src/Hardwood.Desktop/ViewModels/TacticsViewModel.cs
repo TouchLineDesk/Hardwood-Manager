@@ -203,8 +203,8 @@ public sealed partial class TacticsViewModel : PageViewModel
     public string SchemeDescription => SelectedScheme?.Description ?? "Pick a defensive scheme above.";
     public IReadOnlyList<string> SchemeReasons => SelectedScheme?.Reasons ?? Array.Empty<string>();
     public bool HasSchemeReasons => SchemeReasons.Count > 0;
-    partial void OnSelectedSystemChanged(SystemOption? value) { if (!_loading && value?.System is { } s) { Tac.System = s; Changed(); } }
-    partial void OnSelectedSchemeChanged(SystemOption? value) { if (!_loading && value?.Scheme is { } d) { Tac.Scheme = d; Changed(); } }
+    partial void OnSelectedSystemChanged(SystemOption? value) { if (!_loading && value?.System is { } s) { Tac.System = s; OwnPlanPicked(); } }
+    partial void OnSelectedSchemeChanged(SystemOption? value) { if (!_loading && value?.Scheme is { } d) { Tac.Scheme = d; OwnPlanPicked(); } }
 
     // Fine-tuning sliders (moved from the Rotation page).
     [ObservableProperty] private double _pace;
@@ -287,6 +287,22 @@ public sealed partial class TacticsViewModel : PageViewModel
     /// <summary>K52 (run 463): "keep my system, adjust per opponent".</summary>
     [ObservableProperty] private bool _keepSystem;
     partial void OnKeepSystemChanged(bool value) { if (!_loading) { Tac.KeepSystem = value; Changed(); } }
+    /// <summary>N1 (run 577): the coach's own answer, which picking a system never changes after this.</summary>
+    private void AnswerKeep(bool yes) { Tac.KeepSystemAnswered = true; if (KeepSystem == yes) Changed(); else KeepSystem = yes; }
+    /// <summary>N1 (run 577): he picked a system or scheme himself: "Keep my system" comes on the first time, and the page says so.</summary>
+    private void OwnPlanPicked()
+    {
+        bool on = KeepTurnedOn();
+        Changed();
+        if (on) Status = KeepNowOn;
+    }
+    private bool KeepTurnedOn()
+    {
+        if (IsCollege || !Tac.ChoseOwnPlan()) return false;   // a plan is not learned in college, so there it would only cost him the halftime read
+        bool was = _loading; _loading = true; KeepSystem = true; _loading = was;
+        return true;
+    }
+    public const string KeepNowOn = "\"Keep my system\" is on: your players learn your plan by playing it. Change it in Game day.";
     [ObservableProperty] private bool _assistantPlans;
     partial void OnAssistantPlansChanged(bool value) { if (!_loading) SetAssistantDecides(value); }   // run 347: one hand-over for both switches
 
@@ -500,9 +516,10 @@ public sealed partial class TacticsViewModel : PageViewModel
     {
         if (AssistantDecides) { Status = LockedReason + "."; return; }   // run 347 review: the plan is his while he decides
         s.ApplyTo(Tac);
+        bool on = KeepTurnedOn();   // N1 (run 577)
         Session.SaveNow();
         Refresh();
-        Status = $"\"{s.Title}\" is set: {Hardwood.Core.Model.Systems.Name(s.System).ToLower()} and {Hardwood.Core.Model.Systems.Name(s.Scheme).ToLower()}.";
+        Status = $"\"{s.Title}\" is set: {Hardwood.Core.Model.Systems.Name(s.System).ToLower()} and {Hardwood.Core.Model.Systems.Name(s.Scheme).ToLower()}." + (on ? " " + KeepNowOn : "");
     }
 
     public override void Refresh()
@@ -681,7 +698,8 @@ public sealed partial class TacticsViewModel : PageViewModel
         // K52 (run 463): how well the side knows the plan it would run (familiarity grows with use).
         var (fs, fsc) = (ShownSystem, ShownScheme);   // review: the plan that will be played
         double fo = Familiarity.Of(t, fs), fd = Familiarity.Of(t, fsc);
-        pw.Add(new TacticWord("Familiar", $"{Familiarity.Word(Math.Min(fo, fd))} · {fo * 100:F0}/{fd * 100:F0}",
+        if (!IsCollege) pw.Add(new TacticWord("Familiar",   // N1 (run 577): it counts for nothing in college
+             $"{Familiarity.Word(Math.Min(fo, fd))} · {fo * 100:F0}/{fd * 100:F0}",
             $"How well your players know {Hardwood.Core.Model.Systems.Name(fs).ToLower()} ({fo * 100:F0}%) and {Hardwood.Core.Model.Systems.Name(fsc).ToLower()} defence ({fd * 100:F0}%). "
             + "Every game you run a plan they learn it a little more, and forget the others a little: about 20 games of one plan makes it fluid. "
             + "A plan above the league's usual is worth a little on every shot; one they rarely run costs a little." + FamiliarGames(fo, fd), text));
@@ -830,9 +848,10 @@ public sealed partial class TacticsViewModel : PageViewModel
         var pr = Tac.Presets.FirstOrDefault(p => p.Name == SelectedPreset);
         if (pr == null) { Status = "Pick a plan to load."; return; }
         pr.ApplyTo(Tac);
+        bool on = KeepTurnedOn();   // N1 (run 577)
         Session.SaveNow();
         Refresh();
-        Status = $"Loaded \"{pr.Name}\".";
+        Status = $"Loaded \"{pr.Name}\"." + (on ? " " + KeepNowOn : "");
     }
 
     [RelayCommand]

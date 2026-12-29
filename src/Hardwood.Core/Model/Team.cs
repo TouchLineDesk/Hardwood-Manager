@@ -163,6 +163,22 @@ public sealed class Tactic
     /// opponent (<see cref="Engine.CoachAi.Prepare"/>). False when off, and then not written.</summary>
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool KeepSystem { get; set; }
+    /// <summary>N1 (run 577): the coach has answered "Keep my system?" himself, so picking a system no longer turns it on.
+    /// False until then, and then not written.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepSystemAnswered { get; set; }
+    /// <summary>N1 (run 577): a side with no memory between events (every national team but yours): it learns no plan, so it
+    /// plays at the usual familiarity. Set when the side is built, never saved.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore]
+    public bool OneEventOnly { get; set; }
+
+    /// <summary>N1 (run 577, Danny's answer 6 in `usa-depth-plan`): the coach picked a system or scheme himself. He keeps it
+    /// from then on, unless he has said otherwise. True when this turned "Keep my system" on.</summary>
+    public bool ChoseOwnPlan()
+    {
+        if (Auto || AssistantPlans || KeepSystem || KeepSystemAnswered) return false;
+        return KeepSystem = true;
+    }
 
     public Role RoleOf(Player p) => Roles.TryGetValue(p.Id, out var r) ? r : Hardwood.Core.Model.Roles.Best(p);
 

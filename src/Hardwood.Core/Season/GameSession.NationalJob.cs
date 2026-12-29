@@ -212,12 +212,20 @@ public sealed partial class GameSession
         return note;
     }
 
+    /// <summary>N1 (run 577): your nation learns the plan it ran at tip-off, as a club does. Each game is played on a copy of
+    /// your saved plan, so what it learned is put back here. A nation you never set up has nothing to keep.</summary>
+    private void LearnNationalPlan(TeamBox ours)
+    {
+        if (NationalSetupNow is { } setup) Familiarity.Keep(setup.Tactic, ours.Team.Tactic);
+    }
+
     /// <summary>I6b: keep a national game's score for the window, and tell the coach.</summary>
     private void RecordNational(NationalFixture f, GameResult r, bool live, string planNote = "")
     {
         var job = NationalJobState;
         if (job.Code is not { } code) return;
         var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, r.Home.Points, r.Away.Points, f.Day, live);
+        LearnNationalPlan(f.Home == code ? r.Home : r.Away);
         job.Games.Add(g);
         CountCaps(f.Home == code ? r.Home : r.Away);
         if (live) return; // you watched it: the box score follows

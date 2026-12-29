@@ -272,6 +272,8 @@ public sealed partial class TacticsViewModel
 
     /// <summary>H648 (run 492): "Keep my system?" with No picked read only "Off.", and nothing said what Yes does.</summary>
     public const string KeepSystemOff = "Off. Yes keeps your system all game, so your players learn it.";
+    /// <summary>N1 (run 577): a plan is not learned in college, so the page doesn't promise it there.</summary>
+    public const string KeepSystemOffCollege = "Off. Yes keeps your system all game.";
 
     private IReadOnlyList<ChoiceRow> GameDayRows()
     {
@@ -286,9 +288,9 @@ public sealed partial class TacticsViewModel
             // K52 (run 463): keep your own system and scheme all game; the assistant sets the star matchup and the double per opponent.
             new("Keep my system?", new[]
             {
-                Mine("Yes", KeepSystem, () => KeepSystem = true, "Your system and scheme stay all game (a late-game plan you pick below still takes over), so your players keep learning them. Before every game your assistant sets the star matchup and the double for that opponent."),
-                Mine("No", !KeepSystem, () => KeepSystem = false, "The halftime choice above decides."),
-            }, Tac.Auto || Tac.AssistantPlans ? "Your staff play their own plan." : KeepSystem ? "Your plan all game; the assistant adjusts the matchups per opponent." : KeepSystemOff),
+                Mine("Yes", KeepSystem, () => AnswerKeep(true), "Your system and scheme stay all game (a late-game plan you pick below still takes over)" + (IsCollege ? "" : ", so your players keep learning them: about 20 games makes a plan fluid, and every shot gains a little") + ". Before every game your assistant sets the star matchup and the double for that opponent."),
+                Mine("No", !KeepSystem, () => AnswerKeep(false), "The halftime choice above decides."),
+            }, Tac.Auto || Tac.AssistantPlans ? "Your staff play their own plan." : KeepSystem ? (IsCollege ? "Your plan all game; the assistant only adjusts the matchups." : "Your plan all game, so your players learn it; the assistant only adjusts the matchups.") : IsCollege ? KeepSystemOffCollege : KeepSystemOff),
             new("Close game, late?", LateGameOptions.Select(o => Mine(o == NoPreset ? "Same plan" : o, o == LateGame, () => LateGame = o, "The last 5 minutes and overtime, within 6 points.")).ToList(),
                 Presets.Count == 0 ? "Save a plan below to use it here." : "Last 5 minutes, within 6 points."),
         };
