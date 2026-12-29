@@ -19,7 +19,7 @@ public enum CampusGreen { Fountain = 0, Statue = 1, Gardens = 2 }
 public sealed record CampusLook(CampusStyle Style = CampusStyle.Brick, CampusGreen Green = CampusGreen.Fountain, CampusTime? Time = null, string Arena = "")
 {
     public static readonly CampusLook Plain = new();
-    public const int NameMax = 30;
+    public const int NameMax = 40;
 
     /// <summary>A typed name as it can be painted on a floor: Latin letters, digits and plain marks, single spaces, at most <see cref="NameMax"/> long; "" when nothing with a letter or a digit is left.</summary>
     public static string Clean(string? typed)
@@ -44,6 +44,8 @@ public sealed record CampusShop(string Name, string Sign, int Gate, ShopState St
     private static readonly (string Name, string Sign, int Gate)[] All = { ("coffee shop", "COFFEE", 250), ("grill", "GRILL", 160), ("bookshop", "BOOKS", 100), ("team shop", "TEAM SHOP", 60), ("hotel", "HOTEL", 30) };
     /// <summary>A place that is open stays open until the program is this far past its mark, so a rank or two never shuts it.</summary>
     public const double Slack = 1.2;
+    /// <summary>The rank it is open at today: a new place at its gate, one that has stood before a little earlier.</summary>
+    public int OpensAt => State == ShopState.Lot ? Gate : (int)(Gate * Slack);
 
     /// <summary>
     /// Main Street for a program ranked <paramref name="now"/> whose best rank on record is <paramref name="best"/>. A place it once opened stands empty when the program has fallen too far, and a sliding program loses its grandest open one.

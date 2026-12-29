@@ -63,6 +63,8 @@ public sealed class CampusLog
             int rank = c.PrestigeRanks().GetValueOrDefault(t.Id);
             b.Campus = log = new CampusLog { Since = today, FromHire = today.DayNumber - s.Job.HiredOn.DayNumber <= 1, Arena = arena, Gym = gym, Center = center, Seats = t.ArenaCapacity, Settled = b.Ready, Pending = b.Pending, SincePending = b.Pending, SinceRank = rank, BestRank = c.BestRank(t, null, rank) };
         }
+        // A log begun before Main Street: what the program's long-run standing had built (its rank on the first day stays unknown).
+        log.BestRank ??= c.BestRank(t, null, c.Programs.Count);
         // Books first opened after a summer can open higher than the campus stood at the hire: that is a new level like any other. Lower, and the picture never stood higher.
         if (!log.Settled) { log.Arena = Math.Min(log.Arena, b.Ready ? b.ArenaBase : arena); log.Gym = Math.Min(log.Gym, b.Ready ? b.GymBase : gym); log.Settled = b.Ready; }
         if (b.Pending != log.Pending) { log.Pending = b.Pending; log.OrderedOn = b.Pending == null ? null : today; }

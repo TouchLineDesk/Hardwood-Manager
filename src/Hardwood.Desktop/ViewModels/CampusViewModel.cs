@@ -89,7 +89,7 @@ public sealed partial class CampusViewModel : PageViewModel
         _ = s.MyProgramBooks;   // as the Program page: the books are set up before anything is bought
         var t = s.HumanTeam; var line = CampusTimeline.Of(s); var r = line.Frames[^1].Read; SetFrames(line);
         // A new day opens on its own hour: game night when there is a home game.
-        if (_day != s.Today || _team != t.Id) { Night = r.Tonight; if (_team != t.Id) { Picked = null; Customizing = false; } Reply = ""; (_day, _team) = (s.Today, t.Id); }
+        if (_day != s.Today || _team != t.Id) { Night = r.Tonight; ArenaNote = ""; if (_team != t.Id) { Picked = null; Customizing = false; } Reply = ""; (_day, _team) = (s.Today, t.Id); }
         Show(r, t);
     }
 

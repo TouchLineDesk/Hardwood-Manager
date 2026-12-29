@@ -44,7 +44,7 @@ public sealed partial class CampusViewModel
         };
     }
 
-    private void Take(CampusLook look) { if (!CanCustomize) return; Session.SetCampusLook(look); bool night = Night; Refresh(); Night = night; Choose(); }
+    private void Take(CampusLook look) { if (!CanCustomize) return; ArenaNote = ""; Session.SetCampusLook(look); bool night = Night; Refresh(); Night = night; Choose(); }
 
     [RelayCommand]
     private void NameArena()
@@ -71,6 +71,7 @@ public sealed partial class CampusViewModel
         CardLevel = open == 0 ? "Nothing open" : $"{open} of {r.Street.Count} open"; Pips = r.Street.Select(x => x.State == ShopState.Open ? SquadHeaderModel.Gold : Track).ToList();
         var next = r.Street.FirstOrDefault(x => x.State != ShopState.Open);
         var lines = new List<string>(); if (open > 0) lines.Add($"Open: {List(ShopState.Open)}."); if (List(ShopState.Closed) is { Length: > 0 } shut) lines.Add($"Closed: {shut}.");
-        lines.Add(r.PrestigeRank > 0 ? $"The street follows the program's prestige, No.\u00A0{r.PrestigeRank} in the country{(next == null ? "." : next.Gate >= r.PrestigeRank ? $": the {next.Name} needs a winning season." : $": the {next.Name} opens at No.\u00A0{next.Gate}.")}" : "The street follows the program's prestige."); CardText = string.Join("\n", lines);
+        if (Past) lines.Add($"The program was No.\u00A0{r.PrestigeRank} in the country by prestige.");
+        else lines.Add(r.PrestigeRank > 0 ? $"The street follows the program's prestige, No.\u00A0{r.PrestigeRank} in the country{(next == null ? "." : next.OpensAt >= r.PrestigeRank ? $": the {next.Name} needs a winning season." : $": the {next.Name} opens at No.\u00A0{next.OpensAt}.")}" : "The street follows the program's prestige."); CardText = string.Join("\n", lines);
     }
 }
