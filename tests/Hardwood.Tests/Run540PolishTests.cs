@@ -180,8 +180,8 @@ public class Run540PolishTests
         Assert.True(RealCareers.PpgKnown("LeBron James", Of("LeBron James")));
         Assert.True(RealCareers.PpgKnown("A Made Up Man", new CareerTotals { Games = 3 }));
         // His points are on record and his games aren't: the total stays, the average goes.
-        var doncic = all.First(p => p.Name.StartsWith("Luka Don"));
-        Assert.Equal($"{league.Careers[doncic.Id].Points:N0} pts", RealCareers.AveragesLine(doncic.Name, league.Careers[doncic.Id]));
+        var sga = all.First(p => p.Name == "Shai Gilgeous-Alexander");   // (Dončić until run 578 found his real games)
+        Assert.Equal($"{league.Careers[sga.Id].Points:N0} pts", RealCareers.AveragesLine(sga.Name, league.Careers[sga.Id]));
         // Ten seasons in the game later the guess hardly shows.
         var later = Of("Tyus Jones"); int real = later.Games; later.Games = real * 3;
         Assert.True(RealCareers.PpgKnown("Tyus Jones", later));
