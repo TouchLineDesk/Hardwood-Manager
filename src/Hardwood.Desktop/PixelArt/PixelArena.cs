@@ -261,7 +261,7 @@ public sealed class PixelArena
         // Behind the baskets, clear of the hoops' stands; along the far side, over the second row.
         var left = new[] { (150, 154), (140, 198), (150, 288), (140, 330) }; int top = Hall.Gym ? FarFirst - 36 : FarFirst - 56; var far = new[] { (Hall.HasScreen ? 430 : 526, top), (690, FarFirst - 36), (850, top), (594, FarFirst - 36) }; var right = new[] { (852, 154), (Hall.Gym ? 852 : 872, 290), (852, 330) };
         var ours = night.Signs; int k = 0;
-        if (night.Ultras) left = left.Where(p => p.Item2 != 288).ToArray(); if (night.Nation) left = left.Where(p => p.Item2 != 198).ToArray(); if (night.Nation) far = far.Where(p => p.Item1 != 690).ToArray();   // (somebody stands there, or a great flag flies: visual run V20)
+        if (night.Ultras) left = left.Where(p => p.Item2 is not (154 or 288)).ToArray(); if (night.Nation) left = left.Where(p => p.Item2 != 198).ToArray(); if (night.Nation) far = far.Where(p => p.Item1 != 690).ToArray();   // (somebody stands there, or a great flag flies: visual run V20)
         foreach (var (x, y) in split ? right.Concat(far.Where(p => p.Item1 > 560)) : left.Take(2).Concat(far.Take(1)).Concat(left.Skip(2)).Concat(far.Skip(1))) if (k < ours.Count) Up(ours[k++], x, y, true, x < 160 || x > 840);
         k = 0;
         foreach (var (x, y) in split ? left.Take(3).Append((246, FarFirst - 36)).Append((440, FarFirst - 56)) : new[] { (222, FarFirst - 36), (Hall.Gym ? 312 : 286, top) }.Take(AwaySeats >= 26 && !night.Nation ? 2 : AwaySeats >= 12 ? 1 : 0)) if (k < night.AwaySigns.Count) Up(night.AwaySigns[k++], x, y, false, x < 160);

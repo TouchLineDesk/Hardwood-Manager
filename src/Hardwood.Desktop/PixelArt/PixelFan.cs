@@ -114,7 +114,7 @@ public sealed partial class PixelFan
     }
     /// <summary>Visual run V8: him anywhere, his feet at (x, y): the students on the floor.</summary>
     public void DrawAt(PixelCanvas to, int x, int y, FanMood m, bool beat, int hop, bool left) { var s = Art(m, beat, false); to.Blit(s, x - W / 2, y - Foot - (s.H - H) - hop, flip: _from == Seat.Side && left); }
-    private bool Beat(FanMood m, double clock) => Gear == FanGear.Notebook ? Writes(clock) : m == FanMood.Sway ? Math.Sin(clock * 9 + _seed % 2 * Math.PI) > 0 : Math.Sin(clock * (m == FanMood.Cheer ? 13 : 15) + _own) > 0;
+    private bool Beat(FanMood m, double clock) => Gear == FanGear.Notebook ? Writes(clock) : Gear == FanGear.BigDrum ? PixelCrowd.OnBeat(clock) : m == FanMood.Sway ? Math.Sin(clock * 9 + _seed % 2 * Math.PI) > 0 : Math.Sin(clock * (m == FanMood.Cheer ? 13 : 15) + _own) > 0;
     private PixelCanvas Art(FanMood m, bool beat, bool up) => _moods[(int)m * 4 + (up ? 2 : 0) + (beat ? 1 : 0)] ??= Make(m, beat, up);
 
     /// <summary>An empty chair on the bench, as a man leaves it.</summary>
