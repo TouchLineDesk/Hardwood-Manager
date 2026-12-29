@@ -40,10 +40,25 @@ public sealed partial class GameSession
     /// <summary>A man's lower-league career so far (finished seasons and this one), or null for a man with no game in them.</summary>
     public LowerTotals? LowerCareerOf(int playerId)
     {
-        var past = LowerCareers.Past.GetValueOrDefault(playerId);
+        var past = PastOf(playerId);
         var now = LowerSeasonLines().GetValueOrDefault(playerId);
         if (past == null && now == null) return null;
         return Sum(past, now);
+    }
+
+    /// <summary>His finished seasons in the book, with the years before it (H957).</summary>
+    private LowerTotals? PastOf(int id) =>
+        LowerCareers.Before?.GetValueOrDefault(id) is { } before ? Sum(before, LowerCareers.Past.GetValueOrDefault(id)) : LowerCareers.Past.GetValueOrDefault(id);
+
+    /// <summary>H957 (run 576): the day the book opens, every man already a pro below the top league gets the years he had before it. Not a
+    /// man with games in the top league's book: his career is told there.</summary>
+    private void OpenLowerCareers()
+    {
+        var before = new Dictionary<int, LowerTotals>();
+        foreach (var t in PyramidLeagues.SelectMany(c => c.Clubs))
+            foreach (var (id, past) in Season.LowerCareers.YearsBefore(t.Roster, Today))
+                if (!(League.Careers.TryGetValue(id, out var top) && top.Games > 0)) before.TryAdd(id, past);
+        LowerCareers.Before = before;
     }
 
     private static LowerTotals Sum(LowerTotals? a, LowerTotals? b) => new()
@@ -52,10 +67,7 @@ public sealed partial class GameSession
         Rebounds = (a?.Rebounds ?? 0) + (b?.Rebounds ?? 0), Assists = (a?.Assists ?? 0) + (b?.Assists ?? 0),
     };
 
-    private static int Of(LowerTotals t, string stat) => stat switch
-    {
-        "points" => t.Points, "rebounds" => t.Rebounds, "assists" => t.Assists, _ => t.Games,
-    };
+    private static int Of(LowerTotals t, string stat) => t.Of(stat);
 
     /// <summary>After the day's games (<see cref="EndDay"/>, the world's played first): the round numbers passed today.</summary>
     private void LowerMilestonesDay(List<GameResult> played)
@@ -69,15 +81,16 @@ public sealed partial class GameSession
             if (Phase == SessionPhase.Offseason && Offseason != null && book.Through < Offseason.Season
                 && PyramidLeagues.Any(c => c.Season.Year == Offseason.Season)) { KeepLowerCareers(); now = LowerSeasonLines(); }
             // The first day the book is kept (a new world, or an older save): what's already behind a man is noted, not told.
+            if (book.Past.Count == 0) OpenLowerCareers();
             foreach (var pid in now.Keys.Union(book.Past.Keys).OrderBy(x => x).ToList())
-                foreach (var m in Passed(pid, Sum(book.Past.GetValueOrDefault(pid), now.GetValueOrDefault(pid)), null)) book.Add(m);
+                foreach (var m in Passed(pid, Sum(PastOf(pid), now.GetValueOrDefault(pid)), null)) book.Add(m);
             book.Seeded = true;
             return;
         }
         Dictionary<int, (Player P, Team T)>? where = null;
         foreach (var (pid, line) in now.OrderBy(kv => kv.Key))
         {
-            var total = Sum(book.Past.GetValueOrDefault(pid), line);
+            var total = Sum(PastOf(pid), line);
             if (!Season.LowerCareers.Steps.Any(s => s.At.Any(at => Of(total, s.Stat) >= at && !book.Has(pid, s.Stat, at)))) continue;
             where ??= PyramidLeagues.SelectMany(c => c.Clubs).SelectMany(t => t.Roster.Select(p => (p, t))).GroupBy(x => x.p.Id)
                 .ToDictionary(g => g.Key, g => g.First());
@@ -110,7 +123,7 @@ public sealed partial class GameSession
     {
         string title = $"Milestone: {p.Name} passes {m.Threshold:N0} {m.Stat}";
         bool mine = Employed && club != null && club == HumanTeam;
-        if (mine && Season.LowerCareers.Yours(m.Stat, m.Threshold))
+        if (mine && Season.LowerCareers.Letter(m.Stat, m.Threshold))
         {
             var r = played.FirstOrDefault(g => g.Home.Team == club || g.Away.Team == club);
             var box = r == null ? null : r.Home.Team == club ? r.Home : r.Away;
@@ -177,6 +190,7 @@ public sealed partial class GameSession
         // Review (PR #574): the book keeps the men still playing; a retired man's career is finished and his steps told.
         var retired = League.Retired.Select(p => p.Id).ToHashSet();
         foreach (var id in book.Past.Keys.Where(retired.Contains).ToList()) book.Past.Remove(id);
+        if (book.Before is { } before) foreach (var id in before.Keys.Where(retired.Contains).ToList()) before.Remove(id);
         if (book.Milestones.RemoveAll(m => retired.Contains(m.PlayerId)) > 0) book.Reindex();
     }
 
@@ -196,7 +210,7 @@ public sealed partial class GameSession
         var now = LowerSeasonLines();
         foreach (var p in t.Roster.Where(p => !p.IsHurt(Today)).OrderBy(p => p.Id))
         {
-            var past = LowerCareers.Past.GetValueOrDefault(p.Id);
+            var past = PastOf(p.Id);
             var season = now.GetValueOrDefault(p.Id);
             var total = Sum(past, season);
             if (total.Games == 0) continue;

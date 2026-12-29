@@ -562,7 +562,7 @@ public sealed partial class GameSession
         int ours = g.HomeId == us ? g.HomePts!.Value : g.AwayPts!.Value, theirs = g.HomeId == us ? g.AwayPts!.Value : g.HomePts!.Value;
         string title = rv.Name != null ? $"{rv.Name}: {(won ? "a win" : "a loss")} against {opp.City}, {ours}-{theirs}"
             : $"{(won ? "Beat" : "Lost to")} {(rv.InState ? "in-state rival" : "rival")} {opp.City}, {ours}-{theirs}";
-        string body = $"{(won ? "You won" : "You lost")} {rv.Label} {(g.HomeId == us ? "at home" : g.IsNeutral() ? "on a neutral court" : "on the road")}. "
+        string body = $"{(won ? "You won" : "You lost")} {rv.Label} {RivalryPlace(g, us)}. "
             + (cw.SeriesLine(us, them) is { } line ? line + "." : "");
         // Slice 9 (run 200): the rival's head coach has his say, in his own voice.
         if (cw.BenchOf(them) is { } coach)
@@ -570,6 +570,17 @@ public sealed partial class GameSession
             body += $"\n\n{coach.Name}, the {Possessive(opp.FullName)} head coach {coach.SeasonText}: "
                 + College.RivalCoaches.RivalryQuote(coach, !won, HumanTeam.City, rv.Label, g.Date.DayNumber);
         Post(title, body, "League");
+    }
+
+    /// <summary>H958 (run 576): where a rivalry game was played. The neutral floor is asked first (the bracket lists one side as the home side:
+    /// Duke lost the ACC tournament final "at home"), and the event is named: "on a neutral court, in the ACC tournament final".</summary>
+    internal string RivalryPlace(College.CollegeGame g, int us)
+    {
+        if (!g.IsNeutral()) return g.HomeId == us ? "at home" : "on the road";
+        string ev = g.Event!;
+        bool final = g.Stage is "Conference tournament" or "Invitational" or "March Madness" && World.College!.Season.RoundDates.TryGetValue(ev, out var days) && days.Count > 1 && g.Round == days.Count - 1;
+        return "on a neutral court, in " + (ev.StartsWith("The ", StringComparison.Ordinal) ? "the " + ev[4..] : ev == College.CollegeWorld.Madness ? final ? "the national final" : ev : "the " + ev)
+            + (final && ev != College.CollegeWorld.Madness ? " final" : "");
     }
 
     private void RecordAbroad(WorldCompetition comp, Fixture f, GameResult r)

@@ -100,7 +100,13 @@ public sealed partial class GameSession
     /// <summary>H255 (run 250): the cup's bulletins reach a coach outside the top league as world news.</summary>
     private void PostCup(string title, string body)
     {
-        if (Employed && !InCollege && !InNabl) PostWorld(title, body);
+        if (Employed && !InCollege && !InNabl)
+        {
+            // H951 (run 576): the week's news kept every bulletin as it was written: "the final is set" six days after the final. Each one
+            // takes the place of the cup's last.
+            WorldDigest.RemoveAll(d => d.Title.StartsWith($"The {NbaCup.Name}: ", StringComparison.Ordinal));
+            PostWorld(title, body);
+        }
         else PostPro(title, body);
     }
 

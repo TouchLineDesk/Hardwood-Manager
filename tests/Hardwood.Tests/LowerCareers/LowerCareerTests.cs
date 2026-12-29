@@ -41,6 +41,7 @@ public class LowerCareerTests
         Assert.True(s.LowerCareers.Seeded);
         // Play into the season so every man has a line.
         Until(s, () => s.Today >= new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 21));
+        s.LowerCareers.Before!.Clear();   // H957 (run 576): this test gives him a past of its own
         var star = s.HumanTeam.Roster.Where(p => !p.IsHurt(s.Today))
             .OrderByDescending(p => s.LowerCareerOf(p.Id)?.Points ?? 0).ThenBy(p => p.Id).First();
         var now = s.LowerCareerOf(star.Id)!;

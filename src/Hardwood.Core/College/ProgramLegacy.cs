@@ -67,8 +67,11 @@ public sealed class LegacyInductee
     /// <summary>A coach's line: "312-140 in 14 seasons, 9 NCAA bids, 1 national title".</summary>
     public string? CoachRecord { get; init; }
 
-    [JsonIgnore] public string Years => ProgramLegacy.Span(First, Last);
-    [JsonIgnore] public string Line => IsCoach ? CoachRecord ?? "" : G == 0 ? "" : $"{Pts:N0} points, {Reb:N0} rebounds, {Ast:N0} assists in {G} games";
+    /// <summary>H949 (run 576): a graduate was there four years (nobody transfers, sits out or leaves early), also when the book began later:
+    /// a senior in the career's first spring was "2026-27". His <see cref="Line"/> says from when his games are counted.</summary>
+    [JsonIgnore] public string Years => ProgramLegacy.Span(IsCoach ? First : Math.Min(First, Last - 3), Last);
+    [JsonIgnore] public string Line => IsCoach ? CoachRecord ?? "" : G == 0 ? "" : $"{Pts:N0} points, {Reb:N0} rebounds, {Ast:N0} assists in {G} games"
+        + (First > Last - 3 ? First == Last ? $" in {ProgramLegacy.Span(First, First)}" : $" since {ProgramLegacy.Span(First, First)}" : "");
 }
 
 /// <summary>

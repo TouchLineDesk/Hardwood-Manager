@@ -301,6 +301,7 @@ public sealed partial class MainViewModel : ViewModelBase
         var page = Page(name);
         if (page is RotationViewModel rv && !ReferenceEquals(CurrentPage, page)) rv.NewVisit();   // run 344: a new Reset point
         if (page is InboxViewModel ib && !ReferenceEquals(CurrentPage, page)) ib.NewVisit();   // K77 (run 501): opens on the newest worth reading
+        if (page is RecruitingViewModel rec && !ReferenceEquals(CurrentPage, page)) rec.NewVisit();   // H955 (run 576)
         if (page is OffseasonViewModel so && !ReferenceEquals(CurrentPage, page)) so.NewVisit();   // H925 (run 568)
         page.Refresh();
         _back.Clear();

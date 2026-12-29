@@ -117,7 +117,7 @@ public static class PlayerStories
         if (walkOn && (st.Mpg >= WalkOnMpg || st.Gs >= WalkOnStarts))
             yield return ("walkon", $"From walk-on to the rotation: {p.Name}",
                 $"Nobody gave {p.Name} a scholarship. He walked on at {school} and has earned his minutes: "
-                + (st.Gs > 0 ? $"{st.Gs} starts, " : "") + $"{st.Mpg:F1} minutes a game ({Line(st)}). "
+                + (st.Gs > 0 ? $"{st.Gs} start{(st.Gs == 1 ? "" : "s")}, " : "") + $"{st.Mpg:F1} minutes a game ({Line(st)}). "
                 + (cy.Final ? "He leaves with the seniors this summer." : "If a scholarship opens up this summer, it's his."));
         if (cy.Final && priorG >= BreakoutPriorGames && st.Ppg >= BreakoutPpg && st.Ppg >= priorPts / (double)priorG + BreakoutJump)
             yield return ("breakout", $"The senior's breakout: {p.Name}",
@@ -129,7 +129,7 @@ public static class PlayerStories
     public static (string Title, string Body) Hometown(IReadOnlyList<(Player P, StatLine St)> men, Team t)
     {
         string names = string.Join(", ", men.SkipLast(1).Select(m => m.P.Name)) + $" and {men[^1].P.Name}";
-        string starts(StatLine st) => st.Gs >= MinGames ? $"{st.Gs} starts, " : "";
+        string starts(StatLine st) => st.Gs >= MinGames ? $"{st.Gs} start{(st.Gs == 1 ? "" : "s")}, " : "";
         return ($"The hometown heroes: {(men.Count <= 3 ? names : $"{men.Count} of your players")}",
             $"{names} grew up in {CollegeWorld.StateName(CollegeWorld.HomeState(t))} and stayed home to play for {t.FullName}. The home crowd loves them for it.\n\n"
             + string.Join("\n", men.Select(m => $"{m.P.Name}: {starts(m.St)}{Line(m.St)}.")));

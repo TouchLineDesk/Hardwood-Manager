@@ -384,14 +384,21 @@ public sealed partial class GameSession
         {
             var mine = HumanTeam.Roster.Select(p => p.Id).ToHashSet();
             // H384 (run 332): name only the players the window's twelves called on (NBA clubs keep theirs, K42).
-            var released = NationalTeams.For(this, Today, window: true).ToDictionary(t => t.Nation.Code);
+            // H950 (run 576): from the names the window called up, kept since its eve. Worked out again today, a man hurt when it began "went"
+            // and one hurt during it "didn't". An NBA club's men have no such record: they are read as the window's first day had them.
+            var named = NationalTeams.HeldForWindows(this, HumanTeam) ? null : h.Duty?.FirstOrDefault(d => d.Key == rec.Key);
+            var start = FibaCalendar.InYear(Today.Year).Concat(FibaCalendar.InYear(Today.Year - 1))
+                .FirstOrDefault(e => e.Kind == FibaEventKind.Window && Qualifying.KeyOf(e) == rec.Key)?.Start ?? Today;
+            var released = named != null ? new() : NationalTeams.For(this, start, window: true).ToDictionary(t => t.Nation.Code);
+            List<Hardwood.Core.Model.Player> WentWith(NationalTeam t) => named != null
+                ? HumanTeam.Roster.Where(p => named.Lines.Any(l => l.PlayerId == p.Id && l.Nation == t.Nation.Name)).ToList()
+                : released.TryGetValue(t.Nation.Code, out var r) ? r.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => x.Player).ToList() : new();
             var kept = new List<string>();
-            foreach (var t in ranked.Where(t => t.Squad.Any(x => mine.Contains(x.Player.Id))
-                || (released.TryGetValue(t.Nation.Code, out var rr) && rr.Squad.Any(x => mine.Contains(x.Player.Id)))))
+            foreach (var t in ranked.Where(t => t.Squad.Any(x => mine.Contains(x.Player.Id)) || WentWith(t).Count > 0))
             {
                 var gs = rec.Games.Where(g => g.Home == t.Nation.Code || g.Away == t.Nation.Code).ToList();
                 if (gs.Count == 0) continue;
-                var went = released.TryGetValue(t.Nation.Code, out var r) ? r.Squad.Where(x => mine.Contains(x.Player.Id)).Select(x => x.Player).ToList() : new();
+                var went = WentWith(t);
                 kept.AddRange(t.Squad.Where(x => mine.Contains(x.Player.Id) && !went.Contains(x.Player)).Select(x => $"{x.Player.Name} ({t.Name})"));
                 if (went.Count == 0) continue;
                 lines.Add($"{t.Name} (with " + string.Join(", ", went.Select(p => p.Name)) + "): "

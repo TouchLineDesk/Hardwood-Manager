@@ -130,6 +130,9 @@ public sealed partial class LiveGameViewModel
         // N3b (run 327): a summer tournament game is at a neutral site: the tournament, not the home side's country.
         Commentary = (Session.LiveTournamentTitle is { } tour && Session.LiveNational is { } tf
                 ? $"Welcome to the {tour}: {ClubNames.Call(AwayTeam, HomeTeam)} v {ClubNames.Call(HomeTeam, AwayTeam)}, {tf.Group}."
+                // H956 (run 576): nobody's home on a neutral floor: the host city and the event.
+                : Session.LiveFinalFour is { } four ? $"Welcome to {four.City} and the Final Four: {ClubNames.Call(AwayTeam, HomeTeam)} v {ClubNames.Call(HomeTeam, AwayTeam)}."
+                : Session.LiveCup is { Neutral: true } cupTie ? $"Welcome to {Hardwood.Core.Season.NbaCup.Venue} and the {Hardwood.Core.Season.NbaCup.Name} {cupTie.Round.ToLowerInvariant()}: {ClubNames.Call(AwayTeam, HomeTeam)} v {ClubNames.Call(HomeTeam, AwayTeam)}."
                 : $"Welcome to {HomeTeam.City}: {ClubNames.Call(AwayTeam, HomeTeam)} at {ClubNames.Call(HomeTeam, AwayTeam)}.") +
             (cupNight != null ? $" {Hardwood.Core.Season.NbaCup.Name} night: {cupNight.Group.Name}, {Hardwood.Core.Season.GameSession.CupNightWords(cupNight)}." : "") +
             " Press Play.";
@@ -157,7 +160,7 @@ public sealed partial class LiveGameViewModel
         else if (!IsNationalGame)
         {
             // K82 (run 502): a playoff series game names the game, the series and what tonight does.
-            NeutralFloor = Session.LiveFinalFour != null;   // H934 (run 570): nobody is at home at the EuroLeague's Final Four
+            NeutralFloor = Session.LiveFinalFour != null || Session.LiveCup is { Neutral: true };   // H934 (run 570): nobody is at home at the EuroLeague's Final Four
             _seriesTip = Session.LiveSeriesAtTip(HomeTeam, AwayTeam); _seriesLateSaid = false;
             if (_seriesTip != null) _tipNotes.Add(Hardwood.Core.Season.GameSession.SeriesTipLine(_seriesTip, Short(HomeTeam), Short(AwayTeam)));
             // K82 (run 562): a one-game knockout says what the winner and the loser get (a National Cup tie's tip already does).
@@ -202,7 +205,7 @@ public sealed partial class LiveGameViewModel
         // Run 223: a cup knockout game: the cup's floor, both clubs' fans; Las Vegas for the semi-finals and final.
         if (s.LiveCup is { } tie)
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, cup: Hardwood.Core.Season.NbaCup.Name)
-                with { Sideline = $"{(tie.Neutral ? Hardwood.Core.Season.NbaCup.Venue.ToUpperInvariant() : home.City.ToUpperInvariant())} · {tie.Round.ToUpperInvariant()}" };
+                with { Sideline = $"{(tie.Neutral ? Hardwood.Core.Season.NbaCup.Venue.ToUpperInvariant() : home.City.ToUpperInvariant())} · {tie.Round.ToUpperInvariant()}", Neutral = tie.Neutral };
         // Run 499: a National Cup tie: the cup's floor at the smaller club's arena, both clubs' fans.
         if (s.LiveNationalCup is { } ntie)
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, s.World.LeagueOf(home)?.Profile.Short ?? Hardwood.Core.Names.Brand.TopShort, cup: Hardwood.Core.Season.NationalCup.Name)

@@ -84,8 +84,8 @@
                 <TextBlock Grid.Column="5" Text="GB"/>
                 <TextBlock Grid.Column="6" Text="HOME"/>
                 <TextBlock Grid.Column="7" Text="AWAY"/>
-                <TextBlock Grid.Column="8" Text="LAST 5"/>
-                <TextBlock Grid.Column="9" Text="STRK"/>
+                <TextBlock Grid.Column="8" Text="LAST 5" ToolTip.Tip="League games only: cup ties and the playoffs aren't counted here"/>
+                <TextBlock Grid.Column="9" Text="STRK" ToolTip.Tip="League games only: cup ties and the playoffs aren't counted here"/>
                 <TextBlock Grid.Column="10" Text="PPG"/>
                 <TextBlock Grid.Column="11" Text="OPP"/>
                 <TextBlock Grid.Column="12" Text="DIFF"/>
