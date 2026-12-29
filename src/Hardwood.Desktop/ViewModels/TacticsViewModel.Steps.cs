@@ -101,8 +101,8 @@ public sealed partial class TacticsViewModel
     public bool CanStepAction => Step == MatchupsTab ? CanPickPlan && Pairs.Count > 0 : Yours;
     public string StepActionReason => Step == MatchupsTab && Pairs.Count == 0 ? NoMatchups : LockedReason;
     private string NoMatchups => NextGame == null ? "No game ahead yet" : "Not enough healthy players";
-    /// <summary>Roles and halftime are yours unless tactics are delegated on Staff &amp; Training (the staff then reset the roles every game).</summary>
-    private bool Yours => Working && !Tac.Auto;
+    /// <summary>Roles and halftime are yours unless your assistant runs the games (he then sets the roles every game).</summary>
+    private bool Yours => Working && !Tac.BenchCalls;
     [RelayCommand]
     private void DoStepAction()
     {
@@ -115,11 +115,12 @@ public sealed partial class TacticsViewModel
         Status = "Everyone is in his best role.";
     }
 
-    // Who sets the plan: the same two-button choice as every other question.
+    // Who sets the plan: the same choice as every other question. SA1 (run 579): the third hands him the lineup, halftime and the rest too.
     public ChoiceRow WhoRow => new("Who sets the plan?", new[]
     {
-        new Choice("Me", !AssistantDecides, () => LetAssistantDecide = false, "You pick every step.", Enabled: CanToggleAssistant, Locked: LockedReason),
-        new Choice("My assistant", AssistantDecides, () => LetAssistantDecide = true, AssistantStripTip, Enabled: CanToggleAssistant, Locked: LockedReason),
+        new Choice("Me", !AssistantDecides, () => LetAssistantDecide = false, RunsGames ? "You pick every step, starting from your own plan." : "You pick every step.", Enabled: CanToggleAssistant, Locked: LockedReason),
+        new Choice("My assistant", AssistantDecides && !RunsGames, () => { if (Tac.AssistantRuns) OnlyThePlan(); else LetAssistantDecide = true; }, AssistantStripTip, Enabled: CanToggleAssistant, Locked: LockedReason),
+        new Choice("My assistant runs the games", RunsGames, () => { if (!RunsGames) SetRunsGames(true); }, RunsTip, Enabled: CanToggleAssistant, Locked: LockedReason),
     });
 
     /// <summary>Run 377: one "do it for me" in place of three (the roster's set-up, the opponent's plan and the suggested
@@ -195,7 +196,7 @@ public sealed partial class TacticsViewModel
     }
 
     private Choice Pick(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null, bool yours = false) =>
-        new(label, on, pick, tip, stars, sub, color, yours ? Working : CanPickPlan, LockedReason);
+        new(label, on, pick, tip, stars, sub, color, yours ? Yours : CanPickPlan, LockedReason);   // SA1 (run 579): what is yours isn't while he runs the games
 
     private Choice Mine(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null) => Pick(label, on, pick, tip, stars, sub, color, yours: true);
     private Choice His(string label, bool on, Action pick, string tip = "", double stars = -1, string sub = "", Color? color = null) => Pick(label, on, pick, tip, stars, sub, color);
@@ -235,8 +236,8 @@ public sealed partial class TacticsViewModel
             PlanRows.Pressure(His, Tac.DefensiveAggression, v => Aggression = v, College),
             PlanRows.Double(His, ShownDouble, v => DoubleStar = v, Fives()?.Star, Tac.AssistantMatches ? ConfirmDouble : null),
         };
-        // The press is yours while your assistant plans; only a staff you've delegated tactics to call it themselves.
-        if (IsCollege) rows.Add(PlanRows.Press(Tac.Auto ? His : Mine, Tac.Auto ? CoachAi.Presses(CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today), true) : FullCourtPress, v => FullCourtPress = v, PressFitText));
+        // The press is yours while your assistant plans; only one who runs the games calls it himself.
+        if (IsCollege) rows.Add(PlanRows.Press(Tac.BenchCalls ? His : Mine, Tac.BenchCalls ? CoachAi.Presses(CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today), true) : FullCourtPress, v => FullCourtPress = v, PressFitText));
         return rows;
     }
 
@@ -284,7 +285,7 @@ public sealed partial class TacticsViewModel
             {
                 Mine("Yes", HalftimeAdjust, () => HalftimeAdjust = true, "Your assistant switches to the counter for the second half. Your saved plan doesn't change."),
                 Mine("No", !HalftimeAdjust, () => HalftimeAdjust = false, "The plan stays the same all game."),
-            }, Tac.Auto ? "Your staff play their own plan." : KeepSystem && !Tac.AssistantPlans ? "Off while you keep your system." : HalftimeAdjust ? "Your assistant counters what they're running." : "You keep the same plan all game."),
+            }, Tac.BenchCalls ? "He counters what they're running." : KeepSystem && !Tac.AssistantPlans ? "Off while you keep your system." : HalftimeAdjust ? "Your assistant counters what they're running." : "You keep the same plan all game."),
             // K52 (run 463): keep your own system and scheme all game; the assistant sets the star matchup and the double per opponent.
             new("Keep my system?", new[]
             {

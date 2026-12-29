@@ -90,6 +90,10 @@ public sealed class Team
     /// <summary>Run 196 (review): seniors honoured on Senior Night this season.</summary>
     public HashSet<int> HonouredIds { get; } = new();
 
+    /// <summary>SA1 (run 579): the assistant runs this club's games, the lineup too. A coach who sets a rotation of his own has taken
+    /// everything but the plan back (the Rotation page calls <see cref="Engine.CoachAi.TakeBackGames"/>).</summary>
+    public bool AssistantRunsGames => Tactic.AssistantRuns && DepthChart == null;
+
     public List<Staff> Staff { get; } = new();
     public TrainingPlan Training { get; set; } = new();
 
@@ -148,6 +152,14 @@ public sealed class Tactic
     /// scouting report, as an auto coach would. Your roles, sliders and presets stay yours.
     /// </summary>
     public bool AssistantPlans { get; set; }
+    /// <summary>SA1 (run 579, Danny's "my assistant runs the games"): on top of the plan (<see cref="AssistantPlans"/>, always on with
+    /// it) the assistant has the roles, the press, halftime and the lineup. Set and cleared by <see cref="Engine.CoachAi.HandOverGames"/>
+    /// and <see cref="Engine.CoachAi.TakeBackGames"/>. False when off, and then not written.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AssistantRuns { get; set; }
+    /// <summary>SA1: the bench picks the roles and the press itself: a computer coach, or an assistant who runs the games.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore]
+    public bool BenchCalls => Auto || AssistantRuns;
     public List<DefensiveScheme> RecentSchemes { get; set; } = new();
 
     /// <summary>K52 (run 463): how familiar the side is with each offensive system (by the enum's value, 0–1), grown by
@@ -265,6 +277,14 @@ public sealed class OwnSetup
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<int, int>? Matchups { get; set; }
 
+    /// <summary>SA1 (run 579): what else he had set when the assistant took over the games. Null when only the plan was handed over,
+    /// and then not written.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public OwnGames? Games { get; set; }
+
+    /// <summary>A deep copy, exactly what a reload would give.</summary>
+    public OwnSetup Copy() => Persistence.SaveFile.FromJson<OwnSetup>(Persistence.SaveFile.ToJson(this))!;
+
     public static OwnSetup Of(Tactic t) => new()
     {
         System = t.System, Scheme = t.Scheme, Pace = t.Pace, DefensiveAggression = t.DefensiveAggression,
@@ -279,6 +299,39 @@ public sealed class OwnSetup
         t.StarStopperId = StarStopperId; t.DoubleStar = DoubleStar; t.Levers = Levers?.Clone();
         t.Assignments = Assignments is { Count: > 0 } a ? new Dictionary<int, DefAssignment>(a) : null;
         t.Matchups = Matchups is { Count: > 0 } m ? new Dictionary<int, int>(m) : null;
+    }
+}
+
+/// <summary>SA1 (run 579): what a coach had set beyond the plan when his assistant took over the games: the rotation, the roles, the
+/// press, halftime, the late-game plan and the three dials the assistant leaves at Normal.</summary>
+public sealed class OwnGames
+{
+    /// <summary>His rotation (null: it was automatic), and who was on the roster then, so men who came since can be told from men he left out.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DepthChart? Depth { get; set; }
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public List<int>? Roster { get; set; }
+    /// <summary>The plan was the assistant's already, so taking the games back leaves it with him.</summary>
+    public bool HePlanned { get; set; }
+    public Dictionary<int, Role> Roles { get; set; } = new();
+    public bool FullCourtPress { get; set; }
+    public bool HalftimeAdjust { get; set; } = true;
+    public string? LateGamePreset { get; set; }
+    public int ThreePointEmphasis { get; set; } = 50;
+    public int CrashGlass { get; set; } = 50;
+    public int StarUsage { get; set; } = 50;
+
+    public static OwnGames Of(Tactic t) => new()
+    {
+        Roles = new(t.Roles), FullCourtPress = t.FullCourtPress, HalftimeAdjust = t.HalftimeAdjust, LateGamePreset = t.LateGamePreset,
+        ThreePointEmphasis = t.ThreePointEmphasis, CrashGlass = t.CrashGlass, StarUsage = t.StarUsage,
+    };
+
+    /// <summary>Everything but the rotation, back on the tactic.</summary>
+    public void ApplyTo(Tactic t)
+    {
+        t.Roles = new(Roles); t.FullCourtPress = FullCourtPress; t.HalftimeAdjust = HalftimeAdjust; t.LateGamePreset = LateGamePreset;
+        t.ThreePointEmphasis = ThreePointEmphasis; t.CrashGlass = CrashGlass; t.StarUsage = StarUsage;
     }
 }
 

@@ -63,7 +63,7 @@ public sealed partial class LiveGameViewModel
     {
         var was = _tip;
         DropTip();
-        if (!BenchShown || Complete || _possIndex == 0 || Sides(playing: true) is not { } sides) return;
+        if (AssistantRuns || !BenchShown || Complete || _possIndex == 0 || Sides(playing: true) is not { } sides) return;
         bool plans = !LateOn && _possIndex - _planAt >= LiveAdvice.Rest, subs = !_live.LineupPending(Us) && _possIndex - _subsAt >= LiveAdvice.Rest;
         var box = UsHome ? _live.Result.Home : _live.Result.Away;
         // The five in the picture, though the engine may have changed them after this trip: going quiet would give that away.
@@ -93,6 +93,7 @@ public sealed partial class LiveGameViewModel
         if (TimeoutWaiting) return new("WAITING", "Timeout at the next dead ball.", "Cancel timeout", CancelTimeout);
         if (InTimeout && WhitePick is { } picked) return new("PICKED", $"{PlayName(picked.Play)} for {Nm(picked.Man)}, when you press Play.", "Drop it", () => { WhitePick = null; Status = "Play called off."; UpdateBenchRow(); });
         if (PlayWaiting) return new("WAITING", $"{PlayChip}.", "Cancel play", CancelPlay);
+        if (AssistantRuns) return new(he, "I'm running this one: lineup, plan, subs and timeouts.", "Take over", TakeOver);   // SA1 (run 579)
         if (Sides(playing: true) is not { } sides) return new(he, "", "", null);
         var (us, them) = sides;
         bool college = _live.Rules.OneAndOne;

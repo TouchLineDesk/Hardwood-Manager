@@ -138,6 +138,7 @@ public sealed partial class GameSession
         // so a loaded career plays on exactly as the career that saved it would have (the save restarts its streams too).
         // Play then reuses the numbers those load steps drew (the constructor's season and staff, a catch-up); harmless.
         session.RestartStreams();
+        session.MoveOldTacticsDuty();   // SA1 (run 579): draws nothing
         if (save.UpgradedFrom is { } old)
         {
             session.Post("Save upgraded", $"This career was saved by an older version of the game (save format {old}) and has been upgraded to format {SaveFile.SchemaVersion}. "

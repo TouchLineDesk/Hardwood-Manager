@@ -101,7 +101,7 @@ public sealed partial class LiveGameViewModel
             if (Complete || _live.Complete || _possIndex - _callAt >= CallStays || Stale(c, us, them, star)) Call = null;
             return;
         }
-        if (Complete || _live.Complete || _possIndex - _callAt < CallGap) return;
+        if (AssistantRuns || Complete || _live.Complete || _possIndex - _callAt < CallGap) return;   // SA1 (run 579): he doesn't ask a coach who handed him the games
         if (FindSwitch(_live.Result.Plays, Us.Tactic, Playing(Us, UsHome ? _clutchHome : _clutchAway).Scheme, us, them, star) is not { } found || !_offered.Add((found.Hot.Id, found.Out.Id))) return;
         _callAt = _possIndex;
         Call = found;

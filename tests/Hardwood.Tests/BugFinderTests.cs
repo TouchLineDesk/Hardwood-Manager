@@ -774,12 +774,13 @@ public class BugFinderFixTests
         try
         {
             for (int i = 0; i < 10; i++) s.AdvanceDay();
-            // Staff & Training's "delegate tactics" sets Auto; a load used to run the new-career setup and switch it off.
+            // Staff & Training's old "delegate tactics" set Auto; a load used to run the new-career setup and switch it off. SA1 (run
+            // 579): it loads as "my assistant runs the games".
             s.HumanTeam.Tactic.Auto = true;
             s.HumanTeam.Tactic.System = Hardwood.Core.Model.OffensiveSystem.Motion;
             s.SaveNow();
             var loaded = GameSession.Load(path);
-            Assert.True(loaded.HumanTeam.Tactic.Auto);
+            Assert.True(loaded.AssistantRunsGames);
             Assert.Equal(Hardwood.Core.Model.OffensiveSystem.Motion, loaded.HumanTeam.Tactic.System);
             // A hand-run tactic loads as it was saved too.
             s.HumanTeam.Tactic.Auto = false;

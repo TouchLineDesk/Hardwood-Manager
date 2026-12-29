@@ -306,8 +306,9 @@ public static class CoachAi
         if (rot.Count == 0) return;
         (t.System, t.Scheme) = PlanFor(team, opp, on, college);
         // The press is the auto coach's own call; a manual coach whose assistant plans keeps his own press setting.
-        if (t.Auto) t.FullCourtPress = Presses(rot, college);
-        if (t.Auto) t.Roles.Clear();
+        // SA1 (run 579): an assistant who runs the games calls the press and the roles as well.
+        if (t.BenchCalls) t.FullCourtPress = Presses(rot, college);
+        if (t.BenchCalls) t.Roles.Clear();
         t.Matchups = null;   // run 349 review: his matchups are by position, with his stopper on their star (the page shows them so)
         (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);   // run 350: the same call the page shows
         if (team.Coach != null) { t.AssistantsMatchups = true; if (t.Auto) t.OwnMatchups = false; }   // run 578: your side's, so a coach who takes the plan back hasn't chosen them
@@ -392,6 +393,49 @@ public static class CoachAi
         t.Own = null;
     }
 
+    /// <summary>
+    /// SA1 (run 579, Danny: "is there currently a way to have my assistant handle everything tactical?"): the assistant runs the games. The plan is handed
+    /// over as <see cref="HandOver"/> does; the lineup, the roles, the press, halftime and the late game go with it, and the
+    /// coach's own are kept (<see cref="OwnSetup.Games"/>) until <see cref="TakeBackGames"/>. Subs and timeouts are the bench's already.
+    /// </summary>
+    public static void HandOverGames(Team team, Team? opp, DateOnly? on, bool college = false, double paceNormal = Paces.Nba)
+    {
+        var t = team.Tactic;
+        if (team.AssistantRunsGames) return;
+        // Already running all but the rotation (the coach set one since): only that is new.
+        var games = t.AssistantRuns ? t.Own?.Games : null;
+        if (games == null) { games = OwnGames.Of(t); games.HePlanned = t.AssistantPlans && !t.AssistantRuns; }
+        if (team.DepthChart is { } chart) { games.Depth = chart; games.Roster = team.Roster.Select(p => p.Id).ToList(); }
+        HandOver(team, opp, on, college, paceNormal);
+        t.Own!.Games = games;
+        t.AssistantRuns = true;
+        team.DepthChart = null;
+        t.Roles = new();
+        var rot = Rotation(team, on);
+        if (rot.Count > 0) t.FullCourtPress = Presses(rot, college);
+        t.HalftimeAdjust = true;
+        t.LateGamePreset = null;
+        t.ThreePointEmphasis = t.CrashGlass = t.StarUsage = 50;
+    }
+
+    /// <summary>SA1 (run 579): the coach takes his games back. His rotation, roles, press and the rest are as he left them, and so is his plan;
+    /// with <paramref name="planToo"/> false the assistant goes on setting the plan for each opponent (null: as it was before the switch). A
+    /// rotation he has set since stays.</summary>
+    public static void TakeBackGames(Team team, DateOnly? on, bool? planToo = null)
+    {
+        var t = team.Tactic;
+        if (!t.AssistantRuns) return;
+        bool plan = planToo ?? t.Own?.Games?.HePlanned != true;
+        t.AssistantRuns = false;
+        if (t.Own?.Games is { } games)
+        {
+            games.ApplyTo(t);
+            if (team.DepthChart == null && games.Depth is { } chart) Lineups.Restore(team, chart, games.Roster, on);
+            t.Own.Games = null;
+        }
+        if (plan) TakeBack(team, null, on, keepHis: false);
+    }
+
     private static void WriteHisPlan(Team team, Team? opp, DateOnly? on, bool college)
     {
         var t = team.Tactic;
@@ -442,7 +486,7 @@ public static class CoachAi
             lines.Add($"{rare.Name} ({rare.PrimaryPosition}) {Unicorns.Words(gift)}: " + (gift == UnicornGift.Passer ? "his team-mates get open shots while he is on the floor." : "nobody at his position is used to guarding it."));
         }
         // Run 194: a pressing college opponent is named in the report (the press is chosen from the roster, so it's scoutable).
-        if (college && (opp.Tactic.Auto ? Presses(oppRot, true) : opp.Tactic.FullCourtPress))
+        if (college && (opp.Tactic.BenchCalls ? Presses(oppRot, true) : opp.Tactic.FullCourtPress))
             lines.Add("Expect them to press full court after every basket: take care of the ball, and a broken press means layups.");
         lines.Add($"Assistant's suggestion: {Systems.Name(ourSystem).ToLower()} on offense, {Systems.Name(ourScheme).ToLower()} on defense"
                   + (college && Presses(ourRot, true) ? ", and press them full court." : "."));

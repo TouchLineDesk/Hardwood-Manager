@@ -513,13 +513,13 @@ public sealed partial class PreGameViewModel : PageViewModel
         var us = s.HumanTeam; var them = game.Opponent; bool college = s.InCollege;
         var t = us.Tactic; bool his = t.Auto || t.AssistantPlans;
         var rot = CoachAi.Rotation(us, game.Date);
-        PlanTitle = his ? "YOUR PLAN · ASSISTANT DECIDES" : "YOUR PLAN";
+        PlanTitle = us.AssistantRunsGames ? "THE PLAN · YOUR ASSISTANT RUNS THE GAME" : his ? "YOUR PLAN · ASSISTANT DECIDES" : "YOUR PLAN";
         Plan = new[]
         {
             new PlanRow("Offence", Systems.Name(_system), rot.Count == 0 ? -1 : Systems.Fit(_system, rot, FitLevel.Of(us, college)) * 5, "Stars: how well your rotation suits it"),
             new PlanRow("Defence", Systems.Name(_scheme), rot.Count == 0 ? -1 : Systems.Fit(_scheme, rot, FitLevel.Of(us, college)) * 5, "Stars: how well your rotation suits it"),
             new PlanRow("Pace", Paces.Word(t.Pace, s.PaceNormalOf(us)), -1, "Your pace setting, against your league's normal"),
-            new PlanRow("Late game", !t.Auto && t.LateGamePreset is { Length: > 0 } late && t.Presets.Any(p => p.Name == late) ? late : "As is", -1, "The preset that takes over late in a close game"),
+            new PlanRow("Late game", t.LateGamePreset is { Length: > 0 } late && t.Presets.Any(p => p.Name == late) ? late : "As is", -1, "The preset that takes over late in a close game"),
         };
         var (sys, sch) = CoachAi.TheirPlan(them, us, game.Date, college);
         // K88 (run 532): how sure he is, from his Coaching rating (the read allows for what they expect of you, and can be wrong).

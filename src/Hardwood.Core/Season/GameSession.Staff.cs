@@ -23,6 +23,10 @@ public sealed class Delegation
     public bool Signings { get; set; }
     /// <summary>K46: the general manager fills empty staff posts at the end of the summer. Off unless you switch it on.</summary>
     public bool StaffHiring { get; set; }
+    /// <summary>SA1 (run 579): the assistant ran the games at the club you last left, so he runs them at the next one. Written only
+    /// as you leave a club; the switch itself is <see cref="Tactic.AssistantRuns"/>.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Games { get; set; }
     /// <summary>What the staff did last (shown on the Staff page).</summary>
     public string LastTraining { get; set; } = "";
     public string LastRecruiting { get; set; } = "";

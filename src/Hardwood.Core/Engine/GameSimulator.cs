@@ -291,6 +291,9 @@ public sealed class GameSimulator
         public void RequestLineup(Team team, IEnumerable<Player> five) => _game.RequestLineup(team == Result.Home.Team, five);
         /// <summary>True while a requested five waits for the next dead ball (H55, run 86). Reads state only.</summary>
         public bool LineupPending(Team team) => _game.LineupPending(team == Result.Home.Team);
+        /// <summary>SA1 (run 579): the coach took the game back from his assistant: his own plan now counts as the one he brought, so his own answer
+        /// to "Adjust at halftime?" still decides the read.</summary>
+        public void PlanTakenBack(Team team) => _game.PlanTakenBack(team == Result.Home.Team);
         public void RefreshTargets(Team team) => _game.RefreshTargets(team == Result.Home.Team);
         /// <summary>
         /// The assistant's halftime read for <paramref name="team"/> (D75 A): the system and scheme that counter what the other
@@ -719,6 +722,12 @@ public sealed class GameSimulator
         /// <summary>The first half is over and the second hasn't opened.</summary>
         private bool AtHalftime => !_periodOpen && !Complete && (_period - 1) * 2 == _rules.Periods;
 
+        public void PlanTakenBack(bool home)
+        {
+            var us = home ? _home : _away;
+            us.TipPlan = (us.Team.Tactic.System, us.Team.Tactic.Scheme);
+        }
+
         public bool TakeRead(bool home)
         {
             var (us, them) = home ? (_home, _away) : (_away, _home);
@@ -949,8 +958,11 @@ public sealed class GameSimulator
             var chart = side.Team.DepthChart;
             if (chart == null || chart.MinutesTargets.Count == 0) return;
             double scale = _cfg.RegulationMinutes / 48.0;
+            // Review (run 579): the minutes of the men who aren't here are shared out, as at the tip.
+            double total = side.Dressed.Where(p => !side.Hurt.Contains(p)).Sum(p => chart.MinutesTargets.GetValueOrDefault(p.Id));
+            double fill = total < 1 ? 1 : (240 - side.HurtMinutes * side.Hurt.Count) * scale / total;
             foreach (var p in side.Dressed)
-                side.TargetSeconds[p] = (side.Hurt.Contains(p) ? side.HurtMinutes : chart.MinutesTargets.GetValueOrDefault(p.Id)) * 60 * scale;
+                side.TargetSeconds[p] = (side.Hurt.Contains(p) ? side.HurtMinutes : chart.MinutesTargets.GetValueOrDefault(p.Id) * fill) * 60 * scale;
             side.Rotation.Clear();
             side.Rotation.AddRange(side.Dressed.Where(p => side.TargetSeconds[p] > 0).OrderByDescending(p => side.TargetSeconds[p]));
             if (side.Rotation.Count < 8) side.Rotation.AddRange(side.Dressed.Where(p => !side.Rotation.Contains(p)).Take(8 - side.Rotation.Count));
