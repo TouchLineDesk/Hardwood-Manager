@@ -65,7 +65,7 @@ public sealed partial class PixelMatch
                     if (!split) { for (int i = 5; i < 10; i++) { double there = ten[i].Go(t + 0.1 + (i - 5) * 0.16, new(22 + rank[i] * 4.6, 21), 14); ten[i].Does.Add((there, there + 0.7, Act.Signal, 0)); } s.Cheers.Add((t + 0.3, false, 1.1)); }
                     foreach (var c in p.Cards.Where(c => c.From >= t && c.From < end))
                     {
-                        var a = ten[c.Slot]; bool home = c.Slot < 5; int k = c.Slot % 5; var spot = new Spot((home ? 53.6 : 22) + rank[c.Slot] * 4.6, 21); double there = tunnel && home ? Out(s, a, c.From - 1.1, spot) : a.Go(c.From - 0.35, spot, 21);
+                        var a = ten[c.Slot]; bool home = c.Slot < 5; int k = c.Slot % 5; var spot = new Spot((home ? 53.6 : 22) + rank[c.Slot] * 4.6, 21); double there = tunnel && home ? Out(s, a, c.From - 1.1 - 0.17 * k, spot) : a.Go(c.From - 0.35, spot, 21);
                         a.Does.Add((there, Math.Max(there + 0.4, c.To + 0.1), k % 2 == 0 ? Act.Cheer : Act.Signal, k % 2 == 0 ? 5 : 0)); s.Pools.Add(new(c.From - 0.3, c.To - 0.25, a.Place, 26)); s.Cheers.Add((c.From + 0.1, home, 1.25));
                     }
                     if (split) s.Pools.Insert(0, new(dark, p.Cards[0].From - 0.3, _ => new(31, 21), 60)); for (int i = 0; i < 5; i++) { ten[i].Does.Add((end - 0.4, end + 0.2, Act.Cheer, 4)); }
