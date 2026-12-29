@@ -146,7 +146,7 @@ public sealed partial class ProfileViewModel
             bool waiting = from > s.League.Season;
             // H316: every season of the job you hold, not only this one.
             jobs.Add(new JobRow(s.HumanTeam, $"{s.HumanTeam.FullName} · {(waiting ? "from " + JobRecords.Season(from) : JobRecords.Season(from) + " to now")}",
-                (waiting ? "starts with the new season" : mine.Count == 0 ? "current job" : $"{mine.Sum(x => x.W)}-{mine.Sum(x => x.L)}{(mine.Count < s.League.Season - from + 1 ? $" in {Drawn.Plural(mine.Count, "listed season")}" : "")} · current job") + (coach.History.Count == 0 ? " · your first head job" : "")));
+                (waiting ? "starts with the new season" : mine.Count == 0 ? "current job" : $"{mine.Sum(x => x.W)}-{mine.Sum(x => x.L)}{(mine.Count < s.League.Season - (s.BetweenSeasons ? 1 : 0) - from + 1 ? $" in {Drawn.Plural(mine.Count, "listed season")}" : "")} · current job") + (coach.History.Count == 0 ? " · your first head job" : "")));
         }
         // H792 (run 544): the national teams you coached are jobs too.
         var nation = s.NationalJobState;
@@ -213,7 +213,8 @@ public sealed partial class ProfileViewModel
         string March(CoachSeason x) => x.Seed == 0 ? "No NCAA bid" : x.Reached >= 7 ? "NATIONAL CHAMPIONS" : x.Reached == 6 ? "NATIONAL FINAL" : $"{Reach(x.Reached)} · {x.Seed} seed";
         var seen = new HashSet<(int, int)>();
         bool done = c.SeasonLog.Any(x => x.Season == s.League.Season && x.TeamId == s.HumanTeam.Id) || book.Seasons.Any(x => x.Year == s.League.Season && x.ProgramId == s.HumanTeam.Id);
-        if (s.Employed && !done && !(s.Job.HiredSeason > s.League.Season) && s.OwnSeasonKnown() && (s.Phase != SessionPhase.Offseason || s.MyRecord.Games > 0))
+        // H979 (run 580): while your nation's tournament holds the summer, the clubs' year has moved on and MyRecord is still last season's (in the log).
+        if (s.Employed && !done && !s.BetweenSeasons && !(s.Job.HiredSeason > s.League.Season) && s.OwnSeasonKnown() && (s.Phase != SessionPhase.Offseason || s.MyRecord.Games > 0))
         {
             var rec = s.MyRecord; bool mid = s.Job.HiredSeason == s.League.Season;
             int w = Math.Max(0, rec.Wins - (mid ? s.Job.HiredWins ?? 0 : 0)), l = Math.Max(0, rec.Losses - (mid ? s.Job.HiredLosses ?? 0 : 0));
@@ -255,7 +256,7 @@ public sealed partial class ProfileViewModel
         int nationalFinals = book.Seasons.Count(x => x.Reached >= 6);
         Facts = new()
         {
-            new("SEASONS", seasons.ToString(), Drawn.Ink, "Counting this one."),
+            new("SEASONS", seasons.ToString(), Drawn.Ink, s.BetweenSeasons ? "The new one counts once it starts." : "Counting this one."),
             new(whole ? s.Employed && s.Abroad && !college ? "LEAGUE RECORD" : "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
             college ? new("MARCH", $"{Drawn.Plural(book.Bids + lateBid, "bid")} · {Drawn.Plural(nationalFinals, "final")}", Drawn.Ink, "NCAA tournaments and national finals.")
                     : new("PLAYOFFS", $"{Drawn.Plural(playoffs, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs and finals, counted at each review."),

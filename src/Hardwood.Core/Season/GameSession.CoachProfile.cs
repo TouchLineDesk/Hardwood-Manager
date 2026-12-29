@@ -25,7 +25,9 @@ public sealed partial class GameSession
             // The record's games are the club's last season when you left (your own plus any before you came, H225).
             int clubGames = h.Wins + h.Losses + h.HiredWins + h.HiredLosses;
             int seasonGames = FindTeam(h.TeamId) is { } t ? ContextOf(t).SeasonGames : 1;
-            if (toTheEnd ? clubGames >= seasonGames : h.Wins + h.Losses > 0) set.Add((h.TeamId, h.ToSeason));
+            // Run 580: or its review was written (a club that has gone up since is measured by its new league's length).
+            bool reviewed = Coach.SeasonLog.Any(x => x.TeamId == h.TeamId && x.Season == h.ToSeason);
+            if (toTheEnd ? clubGames >= seasonGames || reviewed : h.Wins + h.Losses > 0) set.Add((h.TeamId, h.ToSeason));
         }
         if (Employed)
         {
@@ -39,7 +41,11 @@ public sealed partial class GameSession
     }
 
     /// <summary>The seasons you've been a head coach (any club), counting the one under way.</summary>
-    public int SeasonsCoached() => CoachedSeasons().Select(x => x.Season).Distinct().Count();
+    public int SeasonsCoached() => CoachedSeasons().Where(x => !BetweenSeasons || x.Season < League.Season).Select(x => x.Season).Distinct().Count();
+
+    /// <summary>H979 (run 580): the summer's business is done, so the clubs' year has moved on, but the new season hasn't begun: your nation's
+    /// tournament can hold it here for weeks. <see cref="MyRecord"/> is still last season's.</summary>
+    public bool BetweenSeasons => Phase == SessionPhase.Offseason && Offseason is { Phase: OffseasonPhase.Complete };
 
     /// <summary>Your honours, newest first: titles and finals in the NBA, the leagues below and abroad and college, and Coach
     /// of the Year awards, each for a club you coached that season, and the medals of the national teams you coached.</summary>

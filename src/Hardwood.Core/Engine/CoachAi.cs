@@ -454,13 +454,13 @@ public static class CoachAi
     }
 
     /// <summary>A short scouting report on the next opponent, with what the assistant coach would do about it.</summary>
-    public static string ScoutingReport(Team us, Team opp, DateOnly? on, bool college = false) => string.Join(" ", ScoutingLines(us, opp, on, college));
+    public static string ScoutingReport(Team us, Team opp, DateOnly? on, bool college = false, Season.OpponentRead? read = null) => string.Join(" ", ScoutingLines(us, opp, on, college, read));
 
     /// <summary>H101 (run 112): the report's first sentence, for Home's next-game card. Splitting the joined report on
     /// ". " cut "St. Louis FC" to "St."; the headline is the first line as built.</summary>
-    public static string ScoutingHeadline(Team us, Team opp, DateOnly? on, bool college = false) => ScoutingLines(us, opp, on, college).FirstOrDefault() ?? "";
+    public static string ScoutingHeadline(Team us, Team opp, DateOnly? on, bool college = false) => ScoutingLines(us, opp, on, college, null).FirstOrDefault() ?? "";
 
-    static List<string> ScoutingLines(Team us, Team opp, DateOnly? on, bool college)
+    static List<string> ScoutingLines(Team us, Team opp, DateOnly? on, bool college, Season.OpponentRead? seen)
     {
         var oppRot = Rotation(opp, on);
         var ourRot = Rotation(us, on);
@@ -476,9 +476,15 @@ public static class CoachAi
         };
         // K88 (run 532): how sure he is of it.
         if (ReadWord(us) is { Length: > 0 } sure) lines.Add(sure == "Best guess" ? "That's my best guess: I can't be sure until the tip." : $"I'm {sure.ToLowerInvariant()} of that, but they can change it by the tip.");
-        if (star != null)
-            lines.Add($"Their go-to scorer is {star.Name} ({star.PrimaryPosition}). " + (dbl ? "He dominates their offense: consider doubling him." : "He isn't dominant enough to double; put a stopper on him.")
+        // K108 (run 580): with a read, their scorer is the man who has scored; the stopper and the double go to the man their
+        // plan runs through, who is named when he is somebody else.
+        if (star != null && (seen?.Scorer is not { } top || top == star))
+            lines.Add((seen?.Ppg != null ? $"{star.Name} ({star.PrimaryPosition}) is {seen.ScorerIs}. " : $"Their go-to scorer is {star.Name} ({star.PrimaryPosition}). ")
+                      + (dbl ? "He dominates their offense: consider doubling him." : "He isn't dominant enough to double; put a stopper on him.")
                       + (stopper != null ? $" Best stopper: {stopper.Name}." : ""));
+        else if (star != null)
+            lines.Add($"{seen!.Scorer!.Name} ({seen.Scorer.PrimaryPosition}) is {seen.ScorerIs}, but their plan should run through {star.Name} ({star.PrimaryPosition}). "
+                      + (dbl ? $"Consider doubling {star.LastName}." : $"Put a stopper on {star.LastName}.") + (stopper != null ? $" Best stopper: {stopper.Name}." : ""));
         // D99 (run 563): a man who plays in a way his position doesn't, and is used for it.
         if (oppRot.FirstOrDefault(p => Unicorns.Playing(p, opp.Tactic.Auto ? Roles.Best(p) : opp.Tactic.RoleOf(p)) != null) is { } rare)
         {

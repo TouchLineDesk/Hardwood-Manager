@@ -389,9 +389,10 @@ public sealed partial class HomeViewModel
             Compare.Add(new CompareRow("FORM (last 5)", uf.Count == 0 ? "-" : $"{uf.Count(x => x)}-{uf.Count(x => !x)}", tf.Count == 0 ? "-" : $"{tf.Count(x => x)}-{tf.Count(x => !x)}",
                 uf.Count == 0 ? 0.06 : Math.Max(0.06, uf.Count(x => x) / 5.0), tf.Count == 0 ? 0.06 : Math.Max(0.06, tf.Count(x => x) / 5.0),
                 uf.Count(x => x) >= tf.Count(x => x) ? Green : Ink, "Wins in each side's last five games") { UsAbbr = team.Abbreviation, ThemAbbr = opp.Abbreviation });
-        var (sys, scheme) = CoachAi.TheirPlan(opp, team, next.Date, s.InCollege);
-        var star = CoachAi.ScoutingReport(team, opp, next.Date, s.InCollege);
-        string watch = TheirScorer(s, opp, next.Date) is { } p ? $" Watch: {p}." : "";
+        var read = s.ReadOpponent(team, opp, next.Date);   // K111 (run 580): the Pre-game page's read, its man too
+        var (sys, scheme) = (read.System, read.Scheme);
+        var star = CoachAi.ScoutingReport(team, opp, next.Date, s.InCollege, read);
+        string watch = read.Scorer is { } p ? $" Watch: {p.Name}{(read.Ppg is { } v ? $" ({v:0.0} a game)" : "")}." : "";
         LikelyText = $"They'll likely run {Systems.Name(sys)} on offence and {Systems.Name(scheme).ToLowerInvariant()} on defence.{watch}";
         NextTip = string.Join("\n", new[] { NextDetail, CourtLine, StyleLine, star }.Where(x => !string.IsNullOrEmpty(x)));
     }
@@ -400,17 +401,9 @@ public sealed partial class HomeViewModel
     /// card and the Pre-game page read this one rule, run 353).</summary>
     public static double WinChance(GameSession s, MyGame next)
     {
-        double us = Hardwood.Core.World.QuickSim.Strength(s.HumanTeam, next.Date), them = Hardwood.Core.World.QuickSim.Strength(next.Opponent, next.Date);
-        var (margin, sd) = StudioShow.Line(s.InCollege, next.Home ? us - them : them - us);
-        if (next.Neutral) margin -= s.InCollege ? 2.5 : StudioShow.ProHomeEdge;
+        var (margin, sd) = s.TipLine(next.Home ? s.HumanTeam : next.Opponent, next.Home ? next.Opponent : s.HumanTeam, next.Date, next.Neutral);
         double homeChance = StudioShow.Chance(margin, sd);
         return next.Home ? homeChance : 1 - homeChance;
-    }
-
-    private static string? TheirScorer(GameSession s, Team opp, DateOnly on)
-    {
-        var rot = CoachAi.Rotation(opp, on);
-        return rot.OrderByDescending(p => p.CurrentAbility).FirstOrDefault()?.Name;
     }
 
     /// <summary>A club's last <paramref name="n"/> results (true = won), oldest first, from whichever book holds its games.</summary>

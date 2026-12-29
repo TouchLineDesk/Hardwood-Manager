@@ -37,8 +37,8 @@ public static class RailWords
     {
         var w = new List<RailWord> { new("Pressure", Pressure(t.DefensiveAggression), TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, t.DefensiveAggression, college: college)) };
         var stopper = t.StarStopperId is { } sid ? roster.FirstOrDefault(p => p.Id == sid) : null;
-        w.Add(new RailWord("Stopper", stopper?.LastName ?? "None", stopper == null ? "Normal matchups: nobody is assigned to their best scorer." : $"{stopper.Name} guards their best scorer."));
-        if (t.DoubleStar) w.Add(new RailWord("Double", "On", "Their best scorer is double-teamed: he shoots less and worse; his teammates get open looks."));
+        w.Add(new RailWord("Stopper", stopper?.LastName ?? "None", stopper == null ? "Normal matchups: nobody is assigned to their go-to man." : $"{stopper.Name} guards their go-to man."));
+        if (t.DoubleStar) w.Add(new RailWord("Double", "On", "Their go-to man is double-teamed: he shoots less and worse; his teammates get open looks."));
         if (college) w.Add(new RailWord("Press", t.FullCourtPress ? "On" : "Off",
             "Full-court press after every basket: more turnovers and a faster game, but a broken press gives up layups and tires your players." + (pressTip.Length > 0 ? " " + pressTip : "")));
         return w;

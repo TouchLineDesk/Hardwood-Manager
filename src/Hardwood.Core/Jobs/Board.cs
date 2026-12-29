@@ -1481,6 +1481,9 @@ public static class Board
     /// </summary>
     public const int ProgressShortWins = 1;
 
+    /// <summary>H982 (run 580): wins (per 82) short of the target at which a losing season whose goal was met says so.</summary>
+    public const int FarShort = 6;
+
     /// <summary>H607 (run 444): real wins (not per 82) past the target that make a pro season whose goal was met "pleased", not "satisfied".</summary>
     public const int PleasedPastTarget = 6;
 
@@ -2032,6 +2035,9 @@ public static class Board
             // H607 (run 444): the goal met with the record well past the target is "pleased" (Phoenix 52-30 against 46 read "satisfied").
             : diff == 0 && !relegated && !ctx.IsCollege && wins - e.TargetWins >= PleasedPastTarget   // review: real wins, not per 82
                 ? $"{owner} is pleased: the goal was met, and the record beat the {e.TargetWins}-win target by {wins - e.TargetWins}. Board confidence: {job.Confidence:0}/100."
+            // H982 (run 580): the pros' twin of K40: 28-54 against 44 met "top three in the division" and read a bare "satisfied".
+            : diff == 0 && !relegated && !ctx.IsCollege && !e.Survive && winsVsTarget <= -FarShort && wins < losses
+                ? $"{owner} accepts that the goal was met, but {wins}-{losses} is {e.TargetWins - wins} wins short of the target. Board confidence: {job.Confidence:0}/100."
             : diff == 0 && !relegated ? $"{owner} is satisfied."
             // H70: the verdict follows the whole season, so a record well past the target isn't met with "expected more".
             : relegated && wins > losses ? $"{owner} is disappointed: a winning record wasn't enough to stay up, last in the division. Board confidence: {job.Confidence:0}/100."
