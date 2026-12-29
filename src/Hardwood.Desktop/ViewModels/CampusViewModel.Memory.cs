@@ -40,16 +40,16 @@ public sealed partial class CampusViewModel
 
     private void WalkCard(CampusRead r)
     {
-        var (walk, before) = (r.Memory.Walk, r.Memory.Before); Plain(CampusSpot.Walk); string who = _visit == null ? "of your graduates" : "graduates since this career began"; int top = walk.Count(p => p.Top); string league = Hardwood.Core.Names.Brand.TopShort;
-        CardLevel = walk.Count == 0 ? "No plaques yet" : walk.Count == 1 ? "1 plaque" : $"{walk.Count} plaques";
-        var lines = new List<string>();
-        if (walk.Count == 0) lines.Add(Past ? "Nobody had left for the pros yet." : _visit == null ? "A stone goes in for every graduate of yours who turns pro." : "A stone goes in for every graduate who turns pro.");
-        else if (!Past) lines.Add($"{walk.Count} {who} turned pro, {(top == 0 ? "none" : $"{top}")} in the {league} now.");
-        string old = _visit == null ? "your time" : "this career"; if (before.Count > 0) lines.Add($"{before.Count} from before {old} {(before.Count == 1 ? "is" : "are")} in the {league} now.");
+        var (walk, before) = (r.Memory.Walk, r.Memory.Before); Plain(CampusSpot.Walk); int top = walk.Count(p => p.Top); string league = Hardwood.Core.Names.Brand.TopShort; bool one = walk.Count == 1;
+        CardLevel = walk.Count == 0 ? "No plaques yet" : one ? "1 plaque" : $"{walk.Count} plaques";
+        var lines = new List<string>(); string there = $"{(top == 0 ? "none" : $"{top}")} in the {league} now.";
+        if (walk.Count == 0) lines.Add(Past ? "Nobody had left for the pros yet." : _visit == null ? "A stone goes in for every graduate of yours who turns pro." : "No graduate of this career is playing as a pro yet.");
+        else if (!Past) lines.Add(_visit == null ? $"{walk.Count} of your graduates turned pro, {there}" : $"{walk.Count} graduate{(one ? "" : "s")} since this career began {(one ? "is" : "are")} playing as {(one ? "a pro" : "pros")}, {there}");
+        if (before.Count > 0) lines.Add($"{before.Count} {(before.Count == 1 ? "other" : "others")} from here {(before.Count == 1 ? "is" : "are")} in the {league} now.");
         CardText = string.Join("\n", lines);
-        // The men with a plaque first; where there is room, the best of those from before.
-        Members = walk.OrderByDescending(p => p.Top).ThenByDescending(p => p.Player.CurrentAbility).ThenBy(p => p.Player.Id).Select(p => new CampusMember(p.Player.Name, $"Class of {p.Class}" + (Past ? "" : $", {p.Now}"), p.Player))
-            .Concat(before.OrderByDescending(p => p.Player.CurrentAbility).ThenBy(p => p.Player.Id).Select(p => new CampusMember(p.Player.Name, $"Before {old}, {p.Now}", p.Player))).Take(MembersMost).ToList();
+        // The men with a plaque first; where there is room, the best of the others. A past day lists them by class.
+        CampusMember Man(CampusPlaque p) => new(p.Player.Name, (p.Class == 0 ? "Before this career" : $"Class of {p.Class}") + (p.Now.Length > 0 ? $", {p.Now}" : ""), p.Player);
+        Members = (Past ? walk : walk.OrderByDescending(p => p.Top).ThenByDescending(p => p.Player.CurrentAbility).ThenBy(p => p.Player.Id).Concat(before.OrderByDescending(p => p.Player.CurrentAbility).ThenBy(p => p.Player.Id))).Take(MembersMost).Select(Man).ToList();
         MembersMore = walk.Count + before.Count is var all && all > MembersMost ? $"And {all - MembersMost} more." : "";
     }
 
@@ -96,7 +96,7 @@ public sealed partial class CampusViewModel
     [RelayCommand]
     private void NameSection()
     {
-        if (!CanCustomize || Read is not { } r) return; string name = CampusLook.Clean(SectionDraft, StudentSection.NameMax);
+        if (!CanCustomize || Read is not { } r) return; string name = StudentSection.CleanName(SectionDraft);
         if (name.Length == 0) { ArenaNote = "Type a name first."; return; }
         Take(r.Look with { Section = name }); SectionDraft = name; ArenaNote = $"{name} it is. You will hear them at home games.";
     }

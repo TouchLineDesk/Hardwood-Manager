@@ -19,9 +19,11 @@ public sealed record StudentSection(string Name, StudentTradition Tradition)
     /// <summary>The program's section, or null when it has no name.</summary>
     public static StudentSection? Of(Team program) => program.Money.Program.Look is { Section.Length: > 0 } look ? new(look.Section, look.Tradition) : null;
 
-    /// <summary>The name inside a sentence ("the Dog Pound"), and at the start of one ("The Dog Pound").</summary>
+    /// <summary>A typed name, with no mark at its end: the sentences bring their own.</summary>
+    public static string CleanName(string? typed) => CampusLook.Clean(typed, NameMax).TrimEnd('!', '.', ',', '-', '&', ' ');
+
+    /// <summary>The name inside a sentence ("the Dog Pound").</summary>
     public string Said => Name.StartsWith("The ", StringComparison.OrdinalIgnoreCase) ? "the " + Name[4..] : Name;
-    public string Opens => Name.Length == 0 ? "" : char.ToUpperInvariant(Name[0]) + Name[1..];
 
     public static string TitleOf(StudentTradition t) => t switch { StudentTradition.RollCall => "Roll call", StudentTradition.Bounce => "The bounce", StudentTradition.Keys => "Keys out", _ => "None" };
     /// <summary>What they do, for the choice's tooltip.</summary>
@@ -34,7 +36,7 @@ public sealed record StudentSection(string Name, StudentTradition Tradition)
     };
 
     /// <summary>Before the tip: the roll call, by surname; null for any other tradition.</summary>
-    public string? Tip(IEnumerable<Player> starters) => Tradition == StudentTradition.RollCall && starters.Select(p => p.LastName).ToList() is { Count: > 1 } five ? $"Roll call from {Said}: {string.Join(", ", five.SkipLast(1))} and {five[^1]}." : null;
+    public string? Tip(IEnumerable<Player> starters) => Tradition == StudentTradition.RollCall && starters.Select(p => p.LastName).ToList() is { Count: > 1 } five ? $"Roll call from {Said}: {string.Join(", ", five.SkipLast(1))} and {five[^1].TrimEnd('.')}." : null;
     /// <summary>At a timeout, once a half.</summary>
     public string? AtTimeout(int half) => Tradition != StudentTradition.Bounce ? null : half <= 1 ? $"No sitting down for {Said}: they bounce through every timeout." : $"More bouncing from {Said}, end to end.";
     /// <summary>As a trip starts in the last minute.</summary>

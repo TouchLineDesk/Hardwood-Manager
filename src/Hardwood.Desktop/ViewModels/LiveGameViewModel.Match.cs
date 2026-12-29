@@ -150,7 +150,6 @@ public sealed partial class LiveGameViewModel
             if (Hardwood.Core.College.CollegeNights.Welcome(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), Nick(HomeTeam), Nick(AwayTeam)) is { } welcome)
                 Commentary = welcome + " Press Play.";
             _section = NeutralFloor ? null : Hardwood.Core.College.StudentSection.Of(HomeTeam); _bounced = 0; _keysOut = false;   // visual run V16
-            if (_section?.Tip(_live.HomeOnCourt) is { } roll) _tipNotes.Add(roll);
             _tipNotes.AddRange(Session.SeniorNightTip(game, _live.HomeOnCourt.Select(p => p.Id).ToHashSet(), Short(HomeTeam), Short(AwayTeam)));
             _tipNotes.AddRange(Hardwood.Core.College.CollegeNights.Stakes(cw, game, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam)));
         }
@@ -404,6 +403,7 @@ public sealed partial class LiveGameViewModel
         var notes = MediaNotes(mediaBefore);
         if (_possIndex == 0 && _cupNote != null) notes.Insert(0, _cupNote);
         if (_possIndex == 0) notes.InsertRange(_cupNote != null ? 1 : 0, _tipNotes);   // K61 C (run 440)
+        if (_possIndex == 0 && _section?.Tip(_live.HomeOnCourt) is { } roll) notes.Insert((_cupNote != null ? 1 : 0) + _tipNotes.Count, roll);   // visual run V16: the five in the picture, whoever was picked before the tip
         // K61 C: March's second half opens with the seeds and the score.
         if (!_secondHalfSaid && _bigNight != null && events.FirstOrDefault() is { Period: 2 } && r.Periods == 2 && Session.World.College is { } cw2
             && Hardwood.Core.College.CollegeNights.SecondHalf(cw2, _bigNight, HomeTeam, AwayTeam, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } half)

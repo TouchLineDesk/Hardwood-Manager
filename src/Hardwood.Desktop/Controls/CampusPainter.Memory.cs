@@ -44,6 +44,6 @@ public sealed partial class CampusPainter
     private void GymName(Block b)
     {
         if (_r.Gym > 2 || CollegeWorld.GivenGym(_team) is not { } name) return; double x = b.X - 1.6, y = b.Y + b.D + 1.2;
-        foreach (double e in new[] { x + .3, x + 4.9 }) Line(Ip(e, y), Ip(e, y, 1), C("#6B4A30"), 2); Box(x, y, 5.2, .15, .7, 1, "#F1EBDC"); Words(name.Length > 20 ? _r.Look.Gym.Split(' ')[^1] + " Center" : name, x + 2.6, y + .15, 1.2, 9, 4.9, C("#2A2F38"));
+        foreach (double e in new[] { x + .3, x + 4.9 }) Line(Ip(e, y), Ip(e, y, 1), C("#6B4A30"), 2); Box(x, y, 5.2, .15, .7, 1, "#F1EBDC"); Words(name.Length > 20 ? _r.Look.Gym.Split(' ').Last(w => w is not ("Jr." or "Sr." or "II" or "III" or "IV")) + " Center" : name, x + 2.6, y + .15, 1.2, 9, 4.9, C("#2A2F38"));
     }
 }
