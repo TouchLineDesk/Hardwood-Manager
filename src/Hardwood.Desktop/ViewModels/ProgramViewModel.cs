@@ -57,6 +57,8 @@ public sealed partial class ProgramViewModel : PageViewModel
     private static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
     private static readonly IBrush Track = B("#1D222C"), PipLine = B("#3A4150"), Dim = B("#9AA3B2");
 
+    /// <summary>Visual run V12: this page and the campus.</summary>
+    [ObservableProperty] private IReadOnlyList<ViewTab> _viewTabs = Array.Empty<ViewTab>();
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private string _headline = "";
     [ObservableProperty] private IBrush _headlineBrush = SquadHeaderModel.Muted;
@@ -99,6 +101,7 @@ public sealed partial class ProgramViewModel : PageViewModel
         var s = Session;
         IsOpen = s.Employed && s.InCollege && s.World.College != null;
         if (!IsOpen) { Headline = "Only a college coach has a program to build."; return; }
+        ViewTabs = CampusViewModel.TabsFor(Shell, false);
         var c = s.World.College!;
         var t = s.HumanTeam;
         var job = s.Job;
