@@ -37,7 +37,8 @@ public static class PixelNight
         {
             int x = R(PixelArena.Sx(at)), y = R(PixelArena.Sy(WordLine));
             PixelFont.Draw(c, s, x - PixelFont.Width(s, true) / 2, y, ink, true);
-            if (cup) Cup(c, x, y - 4, t.Kind == NightKind.Final ? Gold : ink, t.Kind == NightKind.Final ? GoldD : ink, 0);
+            if (cup && h.Night.Games > 0) PixelHost.Medals(c, x, y - 4, h.Paint);
+            else if (cup) Cup(c, x, y - 4, t.Kind == NightKind.Final ? Gold : ink, t.Kind == NightKind.Final ? GoldD : ink, 0);
         }
     }
 

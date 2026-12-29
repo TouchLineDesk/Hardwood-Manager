@@ -15,7 +15,7 @@ public sealed class PixelHall
     public int FarRows { get; } public int NearRows { get; } public int EndCols { get; }
     public bool Gym => Size == HallSize.Gym;
     /// <summary>The scoreboard on a gym's wall, or the big screen of the best buildings: its middle is over half court. Nobody sits behind it.</summary>
-    public bool HasScreen => Gym || Level >= 5;
+    public bool HasScreen => Gym || Level >= 5 || _h.Night is { Nation: true };
     public int ScreenHalf => Gym ? Level >= 5 ? 46 : 30 : 45;
     public const int ScreenX = PixelArena.X0 + PixelArena.CourtW / 2;
     public int ScreenTop => Gym ? 7 : 24;
@@ -38,6 +38,7 @@ public sealed class PixelHall
         _paint = h.Night != null ? Hex(h.Night.HomeColour) : h.Paint; _trim = h.Night != null ? Hex(h.Night.HomeTrim) : h.Trim;
         Chair = Gym ? Level >= 4 ? Mix(_paint, Bench, 0.3) : Bench : Level switch { 1 => Hex("#4B4A58"), 2 => Hex("#3C4058"), 3 => Hex("#343A63"), _ => Mix(_paint, Dark, 0.42) };
         (Riser, RiserB, Edge) = Gym ? (Plank, PlankB, PlankE) : (Hex("#1B1930"), Hex("#211F39"), Hex("#2C2A48"));
+        if (h.Night?.Host is { } host) { uint own = Hex(host.Colour); Chair = Mix(own, Dark, 0.42); (Riser, RiserB) = (Mix(Riser, own, 0.13), Mix(RiserB, own, 0.13)); }   // (visual run V21)
         // A gym's walls: pale blocks above, the club's colour below; the shade is the house lights'.
         _wall = Gym ? Hex("#8F8A80") : Hex("#17152A"); _wallD = Mix(_paint, Dark, Gym ? 0.3 : 0.62); _joint = Gym ? Hex("#7B766D") : Hex("#110F20");
     }
@@ -135,6 +136,7 @@ public sealed class PixelHall
         c.Rect(l - 2, t - 2, w + 4, d + 4, PixelHead.Ink); c.Rect(l - 1, t - 1, w + 2, d + 2, Rim); c.Rect(l, t, w, d, Glass);
         int page = (int)Math.Floor(clock / 7) % 3; uint ink = PixelKit.InkOn(_paint);
         if (shout.Length > 0) { bool on = (int)(clock * 3) % 2 == 0; c.Rect(l, t, w, d, on ? _paint : Glass); int big = PixelFont.Width(shout, true, 2) <= w - 6 ? 2 : 1; Mid(shout, ScreenX, t + d / 2 - PixelFont.Height(true, big) / 2, on ? ink : PixelHead.White, true, big); }
+        else if (n is { Nation: true }) PixelHost.Screen(c, n, l, t, w, home, away, time, clock);
         else if (page == 1 && n is { HomeArt.Length: > 0 }) { c.Rect(l, t, w, d, _paint); var (i1, i2) = PixelIcon.Inks(_paint, _trim); PixelIcon.Draw(c, n.HomeArt, ScreenX - 15, t + 4, 30, i1, i2); }
         else
         {

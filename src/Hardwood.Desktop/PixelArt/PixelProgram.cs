@@ -4,7 +4,7 @@ using Hardwood.Core.Presentation;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>Visual run V10: a big moment of the pixel view.</summary>
-public enum MomentKind { Banner, Seniors, Return, Lineups, Trophy, Versus, Handshake, Star }
+public enum MomentKind { Banner, Seniors, Return, Lineups, Trophy, Versus, Handshake, Star, Podium }
 
 /// <summary>Visual run V19: the player of the game as the final board names him, with his numbers on it.</summary>
 public sealed record PixelStar(Player Who, bool Home, string Club, IReadOnlyList<(string Number, string Of)> Stats);
@@ -21,7 +21,9 @@ public sealed class PixelProgram
     public sealed record Card(double From, double To, Player Who, int Slot, string Small, string Big, string Line, string Under = "");
 
     /// <summary>How long each act lasts, and how long the ten take to come to the centre circle at the end.</summary>
-    public const double BannerFor = 7.6, SeniorsFor = 8.4, ReturnFor = 6, LineupsFor = 11, ShortLineupsFor = 4.6, TrophyFor = 15, GatherFor = 1.9, VersusFor = 3, HandshakeFor = 6.2, StarFor = 4;
+    public const double BannerFor = 7.6, SeniorsFor = 8.4, ReturnFor = 6, LineupsFor = 11, ShortLineupsFor = 4.6, TrophyFor = 15, GatherFor = 1.9, VersusFor = 3, HandshakeFor = 6.2, StarFor = 4, PodiumFor = 15;
+    /// <summary>Visual run V21: when the gold, the silver and the bronze medallists are called up, and when their flags go up and for how long.</summary>
+    public static readonly double[] MedalAt = { 8.2, 6.3, 4.4 }; public const double FlagsAt = 10.2, FlagsFor = 2.6;
     /// <summary>The longest a show before the tip may be.</summary>
     public const double Longest = 16;
 
@@ -67,7 +69,7 @@ public sealed class PixelProgram
 
     /// <summary>The trophy, when the side that won tonight has won something by it.</summary>
     public static PixelProgram? After(ArenaNight? n, bool homeWon, IReadOnlyList<Player> who, Func<Player, int> number) =>
-        n == null || who.Count < 10 || (homeWon ? n.HomePrize : n.AwayPrize).Length == 0 ? null : new(n, new[] { (MomentKind.Trophy, TrophyFor) }, false, homeWon, who, number);
+        n == null || who.Count < 10 || (homeWon ? n.HomePrize : n.AwayPrize).Length == 0 ? null : new(n, new[] { n.Games > 0 ? (MomentKind.Podium, PodiumFor) : (MomentKind.Trophy, TrophyFor) }, false, homeWon, who, number);
 
     /// <summary>Visual run V19: the end of any game watched to its horn: the trophy if one was won; else the two sides shake hands and the player of the game has his card. After an upset the students have the floor, so nobody lines up on it.</summary>
     public static PixelProgram? Closing(ArenaNight? n, bool homeWon, IReadOnlyList<Player> who, Func<Player, int> number, PixelStar? star)
@@ -88,11 +90,18 @@ public sealed class PixelProgram
             MomentKind.Banner => $"Before the tip, a banner goes up: {string.Join(", and ", Night.Raise.Select(r => $"{r.Event} {r.Word.ToLowerInvariant()}, {r.Season}"))}.",
             MomentKind.Versus => $"{Faces.Away.Name} against {Faces.Home.Name}.",
             MomentKind.Handshake => "The two sides shake hands.",
+            MomentKind.Podium => Medals(t - p.From),
             MomentKind.Star when Star is { } best => $"Player of the game: {best.Who.Name}, {string.Join(", ", best.Stats.Take(3).Select(s => $"{s.Number} {s.Of.ToLowerInvariant()}"))}.",
             MomentKind.Seniors => "The seniors are introduced for the last time at home.",
             MomentKind.Lineups => OneByOne ? "The starting fives are introduced." : "And the home side's starting five.",
             _ => "",
         };
+    }
+
+    private string Medals(double t)
+    {
+        var (gold, silver) = HomeWon ? (Night.HomeName, Night.AwayName) : (Night.AwayName, Night.HomeName);
+        return t >= MedalAt[0] ? $"Gold: {gold}, the Olympic champions." : t >= MedalAt[1] ? $"Silver: {silver}." : t >= MedalAt[2] && Night.Third is { } third ? $"Bronze: {third.Name}." : "The medals are next.";
     }
 
     private static string Place(Position p) => p switch { Position.PG => "POINT GUARD", Position.SG => "SHOOTING GUARD", Position.SF => "SMALL FORWARD", Position.PF => "POWER FORWARD", _ => "CENTER" };

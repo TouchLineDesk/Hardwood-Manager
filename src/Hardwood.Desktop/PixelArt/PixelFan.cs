@@ -192,7 +192,7 @@ public sealed partial class PixelFan
             c.Blit(head, mid - 9, top - 18); if (Colours is { } own) Halves(c, mid, top - 18, skin, skinD, own); Cap(mid - 9, top - 18);
         }
         if (Costume != StudentNight.None) Dress(c, mid, _from == Seat.Side ? feet ? 18 : 22 : 21, beat, cheer, skin);
-        if (!sway) Hold(c, m, beat, mid, sh, skin, feet);
+        if (!sway) Hold(c, m, beat, mid, sh, skin, feet); Wave(c, m, beat, mid, skin);
         if (_camera) { c.Rect(mid + 5, 15, 7, 5, Hex("#4B5170")); c.Rect(mid + 12, 16, 2, 3, Hex("#9FD8FF")); c.Rect(mid + 6, 13, 4, 2, Hex("#363B58")); c.Rect(mid + 3, 19, 5, 2, skin); }
         if (Carries) c = Lifted(c, mid, glee, beat);
         c.Outline(Hex("#120F1A")); double night = Costume == StudentNight.Neon ? 0.04 : 0.18;

@@ -178,7 +178,10 @@ public sealed class PixelCourt : Control
         uint wood = PixelCanvas.Mix(U(MatchCourt.FloorTone(d)), 0xFFF2C68A, 0.3);
         uint? inner = MatchCourt.InnerTone(d) is { } i ? PixelCanvas.Mix(U(i), 0xFFF2C68A, 0.3) : null;
         PixelCanvas? mark = null; string centre = d.CentreText; uint ink = paint;
-        if (d.CrestTeam is { } club)
+        // Visual run V21: a tournament's middle is the tournament's, not one side's: its logo when he has one, else its name.
+        if (night is { Nation: true, Split: true }) { mark = Logo(d.Marks, 128, 96); centre = d.LeftBaseline; }
+        else if (night is { Nation: true } && d.CrestTeam is { } nation) mark = PixelMark.File(Graphics.LogoPackService.FileFor(nation)) ?? PixelHost.Badge(nation.Abbreviation, PixelCanvas.Hex(nation.PrimaryColor), PixelCanvas.Hex(nation.SecondaryColor));
+        else if (d.CrestTeam is { } club)
         {
             mark = PixelMark.File(Graphics.LogoPackService.FileFor(club));
             if (mark == null && cs is { CentreText.Length: > 0 } && cs.Centre != CentreMark.Circle) { centre = cs.CentreText; ink = cs.CentreColour.Length == 7 ? PixelCanvas.Hex(cs.CentreColour) : paint; }
@@ -186,9 +189,9 @@ public sealed class PixelCourt : Control
         }
         else if (d.CentreText.Length > 0) mark = Logo(d.EventLogo, 128, 96);   // visual run V9: an event's own logo, when he has it
         int seed = 17; foreach (char c in d.LeftBaseline + d.RightBaseline + d.TableText) seed = unchecked(seed * 31 + c) & 0xFFFFF;
-        return new PixelHouse(apron, trim, letters, wood, inner, lane, PixelCanvas.Hex(d.CrowdColour), d.AwayCrowdColour is { } a ? PixelCanvas.Hex(a) : null, d.Crowd,
+        return PixelHost.Dress(new PixelHouse(apron, trim, letters, wood, inner, lane, PixelCanvas.Hex(d.CrowdColour), d.AwayCrowdColour is { } a ? PixelCanvas.Hex(a) : null, d.Crowd,
             show?.LeftBaseline ?? d.LeftBaseline, show?.RightBaseline ?? d.RightBaseline, show?.SideBottom ?? d.Sideline, d.TableText, d.CrestTeam?.Abbreviation ?? "HSN",
-            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed, night, Floor(d, look, paint));
+            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed, night, Floor(d, look, paint)));
     }
 
     /// <summary>The first of the names with a logo file that can be read, made small.</summary>
