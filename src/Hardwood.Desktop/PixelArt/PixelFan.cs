@@ -8,7 +8,7 @@ namespace Hardwood.Desktop.PixelArt;
 public enum Seat { Facing, Away, Side }
 public enum FanMood { Sit, Clap, Cheer, Groan, Slump, Sway }
 /// <summary>Visual run V2: what somebody in the building holds or wears besides his shirt.</summary>
-public enum FanGear { None, Foam, Scarf, Popcorn, Phone, Glasses, Towel, Headset, Trumpet, Trombone, Tuba, Drum, Rally, Ice }
+public enum FanGear { None, Foam, Scarf, Popcorn, Phone, Glasses, Towel, Headset, Trumpet, Trombone, Tuba, Drum, Rally, Ice, Notebook, BigDrum }
 
 /// <summary>
 /// Visual run V1: somebody in the stands, in a chair: seen from the front along the far side, from the side behind the baskets, from the back along the near side. Each one is
@@ -87,7 +87,7 @@ public sealed partial class PixelFan
     /// <summary>Set apart from the others by this, 0 to 99.</summary>
     public int Lot => _seed / 13 % 100;
     /// <summary>The same person seen from another side, on his feet with no chair.</summary>
-    public PixelFan OnHisFeet(Seat from) => new(X, Y, Row, from, Dir, 0.97, Home, _shirt, _trim, _seat, _seed) { Gear = Gear, Standing = true, Hat = Hat, Paint = Paint, Young = true, Costume = Costume, Spirit = Spirit };
+    public PixelFan OnHisFeet(Seat from) => new(X, Y, Row, from, Dir, 0.97, Home, _shirt, _trim, _seat, _seed) { Gear = Gear, Wears = Wears, Colours = Colours, Standing = true, Hat = Hat, Paint = Paint, Young = true, Costume = Costume, Spirit = Spirit };
 
     /// <summary>What he does as his side is up (<paramref name="joy"/>) or down (<paramref name="gloom"/>), each fading from 1 to 0. Nobody moves in step.</summary>
     public FanMood MoodAt(double joy, double gloom, double clock)
@@ -114,7 +114,7 @@ public sealed partial class PixelFan
     }
     /// <summary>Visual run V8: him anywhere, his feet at (x, y): the students on the floor.</summary>
     public void DrawAt(PixelCanvas to, int x, int y, FanMood m, bool beat, int hop, bool left) { var s = Art(m, beat, false); to.Blit(s, x - W / 2, y - Foot - (s.H - H) - hop, flip: _from == Seat.Side && left); }
-    private bool Beat(FanMood m, double clock) => m == FanMood.Sway ? Math.Sin(clock * 9 + _seed % 2 * Math.PI) > 0 : Math.Sin(clock * (m == FanMood.Cheer ? 13 : 15) + _own) > 0;
+    private bool Beat(FanMood m, double clock) => Gear == FanGear.Notebook ? Writes(clock) : Gear == FanGear.BigDrum ? PixelCrowd.OnBeat(clock) : m == FanMood.Sway ? Math.Sin(clock * 9 + _seed % 2 * Math.PI) > 0 : Math.Sin(clock * (m == FanMood.Cheer ? 13 : 15) + _own) > 0;
     private PixelCanvas Art(FanMood m, bool beat, bool up) => _moods[(int)m * 4 + (up ? 2 : 0) + (beat ? 1 : 0)] ??= Make(m, beat, up);
 
     /// <summary>An empty chair on the bench, as a man leaves it.</summary>
@@ -148,7 +148,7 @@ public sealed partial class PixelFan
             c.Rect(mid - 5, top + 9, 10, 4, jean); c.Rect(mid - 5, top + 13, 3, 3, Shade(jean)); c.Rect(mid + 2, top + 13, 3, 3, Shade(jean)); c.Rect(mid - 5, top + 16, 4, 1, pale); c.Rect(mid + 1, top + 16, 4, 1, pale); }
             c.Rect(mid - 5, top, 10, 9, sh); c.Rect(mid - 6, top + 1, 1, 5, sh); c.Rect(mid + 5, top + 1, 1, 5, shD); c.Rect(mid + 4, top + 1, 1, 8, shD);
             if (Jacket != 0) { c.Rect(mid, top, 1, 9, _trim); c.Rect(mid - 3, top, 7, 1, _trim); }
-            else if (_jersey) { c.Rect(mid - 1, top, 3, 1, skinD); string n = _number ?? (Old ?? _seed % 55).ToString(System.Globalization.CultureInfo.InvariantCulture); if (Old != null) { c.Rect(mid - 5, top + 1, 1, 8, _trim); c.Rect(mid + 4, top + 1, 1, 8, _trim); c.Rect(mid - 5, top + 8, 10, 1, _trim); } PixelFont.Draw(c, n, mid - PixelFont.Width(n) / 2, top + 2, Luma(sh) > 0.55 ? PixelHead.Ink : PixelHead.White); }
+            else if (_jersey) { c.Rect(mid - 1, top, 3, 1, skinD); string n = _number ?? (Old ?? Wears ?? _seed % 55).ToString(System.Globalization.CultureInfo.InvariantCulture); if (Old != null) { c.Rect(mid - 5, top + 1, 1, 8, _trim); c.Rect(mid + 4, top + 1, 1, 8, _trim); c.Rect(mid - 5, top + 8, 10, 1, _trim); } PixelFont.Draw(c, n, mid - PixelFont.Width(n) / 2, top + 2, Luma(sh) > 0.55 ? PixelHead.Ink : PixelHead.White); }
             else if (_seed % 4 == 1) c.Rect(mid - 5, top + 4, 10, 1, _trim);
             uint sleeve = _jersey && Jacket == 0 ? skin : sh; int low = m == FanMood.Slump ? 5 : 0;
             // Forward in his chair, his forearms on his knees and his head down.
@@ -156,7 +156,7 @@ public sealed partial class PixelFan
             else if (cheer) { int a = beat ? 0 : 2; c.Rect(mid - 9, small + 8 + a, 2, 15 - a, sleeve); c.Rect(mid + 7, small + 10 - a, 2, 13 + a, sleeve); c.Rect(mid - 9, small + 6 + a, 2, 3, skin); c.Rect(mid + 7, small + 8 - a, 2, 3, skin); }
             else if (m == FanMood.Clap) { c.Rect(mid - 7, top + 2, 2, 4, sleeve); c.Rect(mid + 5, top + 2, 2, 4, sleeve); int g = beat ? 0 : 2; c.Rect(mid - 4 - g, top + 5, 4, 2, skin); c.Rect(mid + g, top + 5, 4, 2, skinD); }
             else { c.Rect(mid - 7, top + 2, 2, 6, sleeve); c.Rect(mid + 5, top + 2, 2, 6, shD); c.Rect(mid - 6, top + 8, 4, 2, skin); c.Rect(mid + 2, top + 8, 4, 2, skinD); }
-            c.Blit(head, mid - 9, top - 18 + low); Cap(mid - 9, top - 18 + low); if (Super) Painted(c, mid, top - 18 + low, skin, skinD);
+            c.Blit(head, mid - 9, top - 18 + low); Cap(mid - 9, top - 18 + low); if (Super) Painted(c, mid, top - 18 + low, skin, skinD); else if (Colours is { } own) Halves(c, mid, top - 18 + low, skin, skinD, own);
             if (m == FanMood.Groan) { c.Rect(mid - 8, top - 9, 3, 5, skin); c.Rect(mid + 5, top - 9, 3, 5, skin); }
         }
         else if (_from == Seat.Away)
@@ -189,7 +189,7 @@ public sealed partial class PixelFan
                 if (_seed % 5 < 3) { c.Line(mid + to, 5, mid + to + (beat ? 3 : -4), 0, stick, 2); c.Line(mid + to - 5, 6, mid + to - 5 + (beat ? 3 : -3), 1, stick, 2); }
             }
             else { c.Rect(mid - 1, top + 2, 2, 4, sleeve); c.Rect(mid, top + 5, 5 + (m == FanMood.Clap && beat ? 1 : 0), 2, skin); }
-            c.Blit(head, mid - 9, top - 18); Cap(mid - 9, top - 18);
+            c.Blit(head, mid - 9, top - 18); if (Colours is { } own) Halves(c, mid, top - 18, skin, skinD, own); Cap(mid - 9, top - 18);
         }
         if (Costume != StudentNight.None) Dress(c, mid, _from == Seat.Side ? feet ? 18 : 22 : 21, beat, cheer, skin);
         if (!sway) Hold(c, m, beat, mid, sh, skin, feet);
@@ -266,6 +266,8 @@ public sealed partial class PixelFan
             case FanGear.Towel when face: c.Rect(mid + 2, top, 3, 7, PixelHead.White); c.Rect(mid - 5, top, 3, 5, PixelHead.White); c.Rect(mid + 2, top + 5, 3, 1, _trim); break;
             case FanGear.Ice when face: c.Rect(mid + 1, top + 9, 5, 5, Hex("#DDF2FB")); c.Rect(mid + 1, top + 12, 5, 1, Hex("#8FC4E0")); c.Set(mid + 2, top + 10, Hex("#9FD8FF")); c.Set(mid + 4, top + 11, Hex("#9FD8FF")); c.Rect(mid + 2, top + 8, 3, 1, Hex("#3FA0D0")); break;
             case FanGear.Headset when face: c.Rect(mid - 7, top - 7, 2, 4, ink); c.Rect(mid + 5, top - 7, 2, 4, ink); c.Rect(mid - 5, top - 12, 10, 1, ink); c.Rect(mid - 6, top - 3, 4, 1, ink); c.Set(mid - 2, top - 3, Hex("#E2374F")); break;
+            case FanGear.BigDrum when side: Beater(c, mid, top, m != FanMood.Sit && beat, skin); break;
+            case FanGear.Notebook when face: Notes(c, mid, top, beat, skin); break;
             case FanGear.Trumpet when side: { int y = top - 3 - (m is FanMood.Clap or FanMood.Cheer ? 1 : -6); c.Rect(mid + 3, y, 7, 2, brass); c.Rect(mid + 10, y - 1, 2, 4, brass); c.Rect(mid + 5, y + 2, 3, 2, brassD); break; }
             case FanGear.Trombone when side: { int y = top - 3 - (m is FanMood.Clap or FanMood.Cheer ? 1 : -6), x = beat ? 2 : 0; c.Rect(mid + 3, y, 7 + x, 1, brass); c.Rect(mid + 3, y + 3, 7 + x, 1, brass); c.Rect(mid + 9 + x, y, 1, 4, brassD); break; }
             case FanGear.Tuba when side: c.Oval(mid + 4, top - 13, 5.4, 4.4, brass); c.Oval(mid + 4, top - 13, 3, 2.2, brassD); c.Rect(mid + 3, top - 9, 3, 12, brass); c.Oval(mid + 4, top + 5, 4, 4, brass); c.Oval(mid + 4, top + 5, 1.6, 1.6, brassD); break;
