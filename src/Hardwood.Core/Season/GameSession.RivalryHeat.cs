@@ -68,7 +68,7 @@ public sealed partial class GameSession
             League.RivalryHeat.CoreClubId = HumanTeam.Id;
             League.RivalryHeat.Core = HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).Take(RivalryRules.CoreSize).Select(p => p.Id).ToList();
         }
-        TellRivalries(risen, "after the season");
+        TellRivalries(risen, "this season");
     }
 
     /// <summary>At the new season's start: a star of yours who now plays for a club you meet heats that rivalry (pros only;

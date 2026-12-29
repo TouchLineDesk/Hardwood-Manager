@@ -179,6 +179,8 @@ public sealed partial class HomeViewModel
         Last5Sub = last.Count == 0 ? "No games yet" : $"{lw}-{ll}" + (streak >= 2 ? $" · {(kind == true ? "won" : "lost")} the last {streak}" : "");
         Last5SubBrush = last.Count == 0 ? Muted2 : lw > ll ? SoftGreen : lw < ll ? SoftRed : Ink;
         Last5Tip = "Your last five games in every competition, oldest on the left";
+        // H937 (run 576): the Standings' last five is the league's own; say so here when a cup tie or a playoff game is among these.
+        if (!s.InCollege && played.Skip(Math.Max(0, played.Count - Math.Max(5, streak))).Any(g => g.Group != Hardwood.Core.Season.ScheduleFilter.Regular)) Last5Sub += " · all games";
         Tiles.Add(new HomeTile("LAST 5 GAMES", "", Ink, Last5Sub, Last5SubBrush, Last5Tip, PanelLine, Last5.ToList()));
 
         // BOARD APPROVAL RATING (Danny's name for the board's confidence).

@@ -90,7 +90,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
     partial void OnClosedTextChanged(string value) => OnPropertyChanged(nameof(IsOpen));
     partial void OnEmptyTextChanged(string value) => OnPropertyChanged(nameof(HasEmpty));
     partial void OnReplyChanged(string value) => OnPropertyChanged(nameof(HasReply));
-    partial void OnViewChanged(string value) { if (!_loading) { Reply = ""; Fill(); } }
+    /// <summary>H955 (run 576): the list is settled: the page's first look opens on "Best fits" while your board is empty, and your own pick always stands.</summary>
+    private bool _viewChosen;
+    partial void OnViewChanged(string value) { if (!_loading) _viewChosen = true; if (!_loading) { Reply = ""; Fill(); } }
     partial void OnAssistantRecruitsChanged(bool value)
     {
         if (_loading) return;
@@ -184,6 +186,13 @@ public sealed partial class RecruitingViewModel : PageViewModel
     {
         var s = Session;
         Board.Clear();
+        if (!_viewChosen && s.TrailOpen && s.TrailWorld is { } trail)
+        {
+            var mine = s.HumanTeam.Id;
+            _viewChosen = true;   // decided once: the first call you make from "Best fits" doesn't turn the page
+            View = trail.ClassOf(trail.RecruitingClass(s.Today)).Select(p => trail.Recruits[p.Id]).Any(r => r.CourtedBy == mine && (r.OnBoard || r.Offered) || r.CommittedTo == mine)
+                ? "My board" : "Best fits";
+        }
         Filters = Views.Select(v => new RecruitFilter(v, v == View, v == View ? SquadHeaderModel.Gold : PillBg, v == View ? GoldInk : Grey,
             v == View ? SquadHeaderModel.Gold : PillLine, new RelayCommand(() => View = v))).ToList();
         if (!s.TrailOpen || s.TrailWorld is not { } c)
@@ -336,7 +345,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
             .OrderBy(x => x.by ?? DateOnly.MaxValue).ThenBy(x => x.r.Rank).FirstOrDefault();
         if (mine.p == null)
         {
-            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : "Your board is empty: open Best fits and start with a call.";
+            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : View == "Best fits" ? "Your board is empty: start with a call to one of these." : "Your board is empty: open Best fits and start with a call.";
             HeadlineBrush = SquadHeaderModel.Muted; return;
         }
         var st = c.Standing(me, mine.p, mine.r, board, ranks);

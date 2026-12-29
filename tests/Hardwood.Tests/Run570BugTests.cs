@@ -231,6 +231,8 @@ public class Run570BugTests
             Assert.True(start.IsCompleted);
             var live = win.GetVisualDescendants().OfType<Control>().Select(c => c.DataContext).OfType<LiveGameViewModel>().First();
             Assert.True(live.NeutralFloor);
+            Assert.StartsWith("Welcome to Abu Dhabi and the Final Four: ", live.Commentary);   // H956 (run 576)
+            Assert.DoesNotContain(" at ", live.Commentary);
             var dress = LiveGameViewModel.DressFor(s, live.HomeTeam, live.AwayTeam, null);
             Assert.True(dress.Neutral);
             Assert.Equal("ABU DHABI · FINAL FOUR", dress.Sideline);

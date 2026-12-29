@@ -33,7 +33,7 @@ public sealed partial class GameSession
         string league = NextSeasonLeagueName;
         return $"{HumanTeam.TheFullNameCap} have {have} players signed for next season and need at least {min} to start it in {league}. "
              + $"Sign {need} more on the Free agents tab (a one-year minimum deal that fills the roster always fits the budget)"
-             + (waiting.Count > 0 ? $" or renew some of the {waiting.Count} whose contracts are up" : "")
+             + (waiting.Count == 0 ? "" : waiting.Count == 1 ? " or renew the one man whose contract is up" : $" or renew some of the {waiting.Count} whose contracts are up")
              + ", or let your sporting director make the end-of-summer signings (Staff page, Delegate).";
     }
 
@@ -62,6 +62,7 @@ public sealed partial class GameSession
         RelegationOutlook() is { } down ? down.League
         : !InNabl && GoingUp() && HumanLeague?.Key == UsaPyramid.Tier2 ? $"the {Hardwood.Core.Names.Brand.Top}"
         : InNabl ? $"the {Hardwood.Core.Names.Brand.Top}"   // H925
+        : HumanLeague is { } l && UsaPyramid.IsPyramid(l.Key) && !HumanLeagueName.StartsWith("The ", StringComparison.Ordinal) ? $"the {HumanLeagueName}"   // H954 (run 576)
         : HumanLeagueName;
 
     /// <summary>Post the hold once for each roster count, so pressing Continue again doesn't fill the inbox.</summary>

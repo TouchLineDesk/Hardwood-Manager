@@ -250,10 +250,23 @@ public sealed partial class GameSession
         Coach.Reputation = Math.Clamp(Coach.Reputation + rep, 0, 100);
         job.ReputationEarned = Math.Round(job.ReputationEarned + rep, 1);
         int w = mine.Count(g => g.Won(code));
-        Post($"{job.Name}: {w}-{mine.Count - w} in the {rec.Target} qualifiers' window",
-            $"Your {job.Name} went {w}-{mine.Count - w} in the window ({rec.Dates}). "
+        var (placeTitle, placeLine) = QualifiedLines(rec.Target);
+        Post(placeTitle.Length > 0 ? placeTitle : $"{job.Name}: {w}-{mine.Count - w} in the {rec.Target} qualifiers' window",
+            placeLine + $"Your {job.Name} went {w}-{mine.Count - w} in the window ({rec.Dates}). "
             + (rep > 0 ? $"Beating the ranking's expectations lifts your reputation by {rep:0.0}." : rep < 0 ? $"Falling short of the ranking's expectations costs you {-rep:0.0} reputation." : "About what the ranking expected: your reputation holds.")
             + $" Reputation now {Coach.Reputation:0}/100.", "World");
+    }
+
+    /// <summary>H959 (run 576): the cycle's last window decides who goes, and its letter leads with it: "Egypt are going to the World Cup".
+    /// Empty before the last window. Reads only: the group page's own rule (<see cref="MyQualifyingGroup"/>).</summary>
+    internal (string Title, string Line) QualifiedLines(string target)
+    {
+        var job = NationalJobState;
+        if (job.Code == null || MyQualifyingGroup(NationalTeams.Ranked(this)) is not { Done: true, Mine: { } me } group || group.Target != target) return ("", "");
+        string year = target[..4], where = $"{Ordinal(me.Pos)} in {group.Group}, {me.Won}-{me.Lost}";
+        return me.InPlace
+            ? ($"{job.Name} are going to the {group.Event}", $"We've qualified for the {year} {group.Event}: {where}. That's what the federation asked for.\n\n")
+            : ($"{job.Name} miss the {group.Event}", $"The last qualifying window is over and we aren't going to the {year} {group.Event}: {where}, outside the places.\n\n");
     }
 
     /// <summary>I6b: after a summer tournament your nation played, the federation's verdict: reputation, and perhaps the sack.</summary>

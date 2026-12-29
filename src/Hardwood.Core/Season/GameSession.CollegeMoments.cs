@@ -106,7 +106,7 @@ public sealed partial class GameSession
         lines.Add(open > 0 ? $"{(open == 1 ? "One scholarship is" : $"{open} scholarships are")} still open." : "Every scholarship in the class is taken.");
         if (rank.Count > 0)
             lines.Add("The top classes: " + string.Join(" · ", rank.Take(3).Select((x, i) => $"{i + 1}. {x.Program.FullName} ({x.Commits} signed)")) + ".");
-        Post(mine.Count == 0 ? $"Early signing period: nobody signs with us yet" : $"Early signing period: {mine.Count} sign with us",
+        Post(mine.Count == 0 ? $"Early signing period: nobody signs with us yet" : $"Early signing period: {mine.Count} {(mine.Count == 1 ? "signs" : "sign")} with us",
             string.Join("\n", lines), "Roster");
     }
 
@@ -149,6 +149,21 @@ public sealed partial class GameSession
     /// <summary>"four", "fifteen": a small count in words (digits from 17).</summary>
     private static string Words(int n) => n >= 0 && n < SmallNumbers.Length ? SmallNumbers[n] : n.ToString();
 
+    /// <summary>What the conference tournament means for March, as the bracketology stands on its eve.</summary>
+    internal static string MarchStakes(CollegeWorld c, BracketProjection p, int id, int toWin, bool plays = true)
+    {
+        string status = p.StatusOf(id);
+        bool lockIn = p.Seeds.TryGetValue(id, out var seed) && seed <= 8 && !p.AutoBids.ContainsKey(id);
+        return lockIn || (seed > 0 && seed <= 8)
+            ? $"Bracketology has us as a No. {seed} seed for March Madness already: these games are about the seed line and a trophy."
+            : p.LastFourIn.Contains(id) ? "We're one of the last four in: a win or two this week should be enough; an early loss leaves it to the committee."
+            : p.FirstFourOut.Contains(id) || p.NextFourOut.Contains(id) ? $"We're on the wrong side of the bubble ({status.ToLowerInvariant()}): a run to the final would change that, and the title takes the automatic bid."
+            : p.AutoBids.ContainsKey(id) ? c.AtLargeHope(p, id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
+                : "We lead the conference, but the committee is unlikely to take us without the title: win the tournament, and the automatic bid is ours."
+            : p.In(id) ? $"Bracketology has us in as a No. {seed} seed{(plays ? ": a win makes sure of it, and an early loss would make for a nervous Sunday" : ", with nothing left to play")}."   // H947 (run 576)
+            : $"Our only way into March Madness is the automatic bid: win {Words(toWin)} games in {Words(toWin)} days.";
+    }
+
     private void ChampionshipWeek(CollegeWorld c)
     {
         var conf = MyConference;
@@ -166,15 +181,7 @@ public sealed partial class GameSession
         bool bye = firstRound > 0;
         int toWin = days.Count - Math.Max(0, firstRound);
         var p = c.Bracketology();
-        string status = p.StatusOf(HumanTeam.Id);
-        bool lockIn = p.Seeds.TryGetValue(HumanTeam.Id, out var seed) && seed <= 8 && !p.AutoBids.ContainsKey(HumanTeam.Id);
-        string stakes = lockIn || (seed > 0 && seed <= 8)
-            ? $"Bracketology has us as a No. {seed} seed for March Madness already: these games are about the seed line and a trophy."
-            : p.LastFourIn.Contains(HumanTeam.Id) ? "We're one of the last four in: a win or two this week should be enough; an early loss leaves it to the committee."
-            : p.FirstFourOut.Contains(HumanTeam.Id) || p.NextFourOut.Contains(HumanTeam.Id) ? $"We're on the wrong side of the bubble ({status.ToLowerInvariant()}): a run to the final would change that, and the title takes the automatic bid."
-            : p.AutoBids.ContainsKey(HumanTeam.Id) ? c.AtLargeHope(p, HumanTeam.Id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
-                : "We lead the conference, but the committee is unlikely to take us without the title: win the tournament, and the automatic bid is ours."
-            : $"Our only way into March Madness is the automatic bid: win {Words(toWin)} games in {Words(toWin)} days.";
+        string stakes = MarchStakes(c, p, HumanTeam.Id, toWin, plays: firstRound >= 0);
         var mine = games.FirstOrDefault(g => g.HomeId == HumanTeam.Id || g.AwayId == HumanTeam.Id);
         bool inField = firstRound >= 0;
         var table = c.ConferenceTable(conf.Key);
