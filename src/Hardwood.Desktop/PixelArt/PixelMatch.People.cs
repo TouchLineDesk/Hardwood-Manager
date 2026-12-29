@@ -18,7 +18,7 @@ public sealed partial class PixelMatch
     private (bool Out, double X, double Y, double Vx, double Vy, int Slot, bool Home, bool There)[] _help = new (bool, double, double, double, double, int, bool, bool)[2]; private readonly PixelGait[] _helpGait = { new(), new() };
 
     /// <summary>What the game knows of the men, as this trip began.</summary>
-    public CourtPeople People { get => _people; set { if (ReferenceEquals(_people, value)) return; if (!_people.Captains.SetEquals(value.Captains)) _men.Clear(); _people = value; } }
+    public CourtPeople People { get => _people; set { if (ReferenceEquals(_people, value)) return; if (!_people.Captains.SetEquals(value.Captains) || _people.Carrying.Count != value.Carrying.Count) _men.Clear(); _people = value; } }
     /// <summary>Field goals each man on the floor has made in a row, this trip's so far included (tests read it).</summary>
     public int[] Rows { get; } = new int[10];
 

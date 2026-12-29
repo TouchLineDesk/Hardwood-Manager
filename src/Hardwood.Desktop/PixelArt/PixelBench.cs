@@ -53,7 +53,7 @@ public sealed class PixelBench
                         var p = men[i]; bool fresh = !been.Contains(p), ice = over && people.Hurt.ContainsKey(p);
                         bool towel = !fresh && !ice && off.TryGetValue(p, out int at) && input.Index - at <= TowelFor;
                         var seat = new PixelFan(PixelSideline.SeatX(home, i + 2), y, _look(p), kit, fresh ? -1 : _number(p), chair, p.Id) { Jacket = fresh ? kit.WarmUp : 0, Gear = ice ? FanGear.Ice : towel ? FanGear.Towel : FanGear.None };
-                        if (!_standing.TryGetValue(p, out var up)) _standing[p] = up = new PixelMan(_look(p), kit, _number(p));
+                        if (!_standing.TryGetValue(p, out var up)) _standing[p] = up = new PixelMan(_look(p), kit, _number(p)) { NightShoes = PixelWear.Shoes(_arena.House.Night?.Theme, p.Id, kit) };
                         _men.Add((p, home, seat, up));
                     }
                 }

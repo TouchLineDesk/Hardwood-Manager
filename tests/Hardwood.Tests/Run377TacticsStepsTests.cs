@@ -119,7 +119,12 @@ public class Run377TacticsStepsTests
 
                 // 1 Offence: every row writes the setting it names; the plays are behind Fine-tune.
                 t.SelectedTab = TacticsViewModel.OffenceTab; Settle();
+                bool same = tac.System == OffensiveSystem.Motion;
                 Press("What do you run?", "Motion"); Assert.Equal(OffensiveSystem.Motion, tac.System); Assert.Equal("Motion", t.Steps[0].Now);
+                if (!same) Assert.Equal(college ? "" : TacticsViewModel.KeepNowOn, t.Status);   // N1 (run 577): told once, on the page
+                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();
+                Check(w, $"{label} own pick", problems); Snap(w, $"run377-{label}-pick");
+                w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
                 Press("How fast?", "Slow"); Assert.Equal(t.PaceNormal - 5, tac.Pace);
                 Press("How many threes?", "Let it fly"); Assert.Equal(70, tac.ThreePointEmphasis);
                 Press("Who shoots?", "Share the ball"); Assert.Equal(30, tac.StarUsage);
@@ -169,6 +174,9 @@ public class Run377TacticsStepsTests
                 // N1 (run 577): his own picks above turned it on, except in college, where a plan isn't learned.
                 Assert.Equal(!college, tac.KeepSystem); Assert.Equal(!college, t.PlanWords.Any(x => x.Label == "Familiar"));
                 Press("Keep my system?", "Yes"); Assert.True(tac.KeepSystem);
+                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();
+                Check(w, $"{label} keep my system", problems); Snap(w, $"run377-{label}-keep");
+                w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
                 Assert.Contains("Off while you keep your system.", t.StepRows.Single(r => r.Ask == "Adjust at halftime?").Line);
                 Press("Keep my system?", "No"); Assert.False(tac.KeepSystem);
                 t.PickSystem(t.Systems.First(o => o.System == OffensiveSystem.Isolation)); Assert.False(tac.KeepSystem);   // he said no
