@@ -6,7 +6,7 @@ using static Hardwood.Desktop.PixelArt.PixelCanvas;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>Visual run V18: who has which seat besides the crowd itself: the painted man (always the same place), children at their first game, fathers with a little one on their shoulders.</summary>
-public enum Guest { None, Super, Kid, Father }
+public enum Guest { None, Super, Kid, Father, Scout }
 
 /// <summary>What the building's people sell.</summary>
 public enum Stall { HotDogs, Drinks, IceCream, Shirts }
@@ -29,20 +29,22 @@ public sealed class PixelGuests
     public IReadOnlyList<Card> Cards { get; } = Array.Empty<Card>();
 
     // ---------------------------------------------------------------- who sits where
-    /// <summary>The seats given to somebody before the rest of the crowd comes in. <paramref name="visitors"/>: the seats that are the other side's.</summary>
-    public static Dictionary<int, Guest> Seat(ArenaNight? n, IReadOnlyList<(int X, int Y, int Row, Seat From)> seats, Func<int, bool> visitors)
+    /// <summary>The seats given to somebody before the rest of the crowd comes in. <paramref name="visitors"/>: the seats that are the other side's; <paramref name="own"/>: those that are always the same person's (visual run V20).</summary>
+    public static Dictionary<int, Guest> Seat(ArenaNight? n, IReadOnlyList<(int X, int Y, int Row, Seat From)> seats, Func<int, bool> visitors, Func<int, bool>? own = null)
     {
         var who = new Dictionary<int, Guest>(); if (n == null) return who;
         void Give(Guest g, Seat from, int row, double x, double y, Func<(int X, int Y, int Row, Seat From), bool> fits)
         {
             int best = -1; double near = double.MaxValue;
-            for (int i = 0; i < seats.Count; i++) { var s = seats[i]; if (s.From != from || s.Row != row || visitors(i) || !fits(s)) continue; double d = Math.Abs(s.X - x) + Math.Abs(s.Y - y); if (d < near) (best, near) = (i, d); }
+            for (int i = 0; i < seats.Count; i++) { var s = seats[i]; if (s.From != from || s.Row != row || visitors(i) || g != Guest.Super && own?.Invoke(i) == true || who.ContainsKey(i) || !fits(s)) continue; double d = Math.Abs(s.X - x) + Math.Abs(s.Y - y); if (d < near) (best, near) = (i, d); }
             if (best >= 0) who[best] = g;
         }
         // (A child's card and a man on his feet need room: nobody of these sits within three places of another.)
         bool Free((int X, int Y, int Row, Seat From) s, int wide) => who.Keys.All(k => seats[k].From != s.From || Math.Abs(seats[k].X - s.X) + Math.Abs(seats[k].Y - s.Y) >= wide);
         const int half = PixelArena.W / 2;
         if (n.Superfan > 0) Give(Guest.Super, PixelArt.Seat.Facing, 0, 612 + n.Superfan % 9 * 16, PixelArena.FarFirst, s => s.X > half + 60);
+        // Visual run V20: the scouts, side by side in the front row as near the middle as there are chairs (four in the smallest gap: beside a big screen, or on a neutral floor).
+        for (int k = 0; k < n.Scouts; k++) Give(Guest.Scout, PixelArt.Seat.Facing, 0, half, PixelArena.FarFirst, _ => true);
         Give(Guest.Kid, PixelArt.Seat.Facing, 0, half + 100 + n.Turn % 160, PixelArena.FarFirst, s => s.X > half && Free(s, 48));
         if (n.Turn / 7 % 2 == 0) Give(Guest.Kid, PixelArt.Seat.Side, 0, PixelArena.W, 290 + n.Turn / 11 % 40, s => s.X > half && s.Y > 280);
         for (int k = 0; k < 2; k++) Give(Guest.Father, PixelArt.Seat.Facing, k, half - 60 + (n.Turn / (13 + 6 * k)) % 330, PixelArena.FarFirst - 20 * k, s => s.X > 380 && Free(s, 48));

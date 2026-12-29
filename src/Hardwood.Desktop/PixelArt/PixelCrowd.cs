@@ -81,20 +81,21 @@ public sealed partial class PixelCrowd
         Step(ref _lamps, over ? special && (lead > 0 || _split) : late && stopped || kind == NightKind.BlackOut && index <= 1 && clock < 7, took, 0.8);
 
         Unroll(index, clock, over, skipped);
-        Keep(f, index, clock, lead, stopped, over, took);
+        Keep(f, index, clock, lead, stopped, over, took); Sing(clock, stopped, over, took);
         Storm(lead > 0 && _n is { Upset: true, Students: true, Split: false } ? since : null);
     }
 
     /// <summary>The people of the far side and the ends, or of the near side.</summary>
     public void Draw(PixelCanvas to, bool near, double[] joy, double[] gloom, double clock)
     {
-        if (!near) Lit = Swaying = Risen = Keeping = 0; var fans = _a.Fans; bool waving = Waving; double front = (clock - _waveFrom) / Lap;
+        if (!near) Lit = Swaying = Risen = Keeping = Singers = 0; var fans = _a.Fans; bool waving = Waving; double front = (clock - _waveFrom) / Lap;
         for (int i = 0; i < fans.Count; i++)
         {
-            var fan = fans[i]; if (fan.Row >= PixelArena.NearRow != near) continue; int side = fan.Home ? 0 : 1, lot = fan.Lot; FanMood? act = null; bool up = _stand[side] > 0.05 + lot * 0.009;
+            var fan = fans[i]; if (fan.Row >= PixelArena.NearRow != near) continue; if (fan.Works) { fan.Draw(to, 0, 0, 0, 0, clock); continue; } int side = fan.Home ? 0 : 1, lot = fan.Lot; FanMood? act = null; bool up = _stand[side] > 0.05 + lot * 0.009;
             // Up and down again as it goes by: an eighth of the building at a time. The visitors sit it out.
             if (waving && fan.Home) { double by = front - _round[i]; if (by >= 0 && by < Laps - 1 + 0.999 && by % 1 < WaveWide) { (act, up) = (by % 1 is > 0.02 and < WaveWide - 0.02 ? FanMood.Cheer : FanMood.Clap, true); Risen++; } }
             if (_sing > 0.1 + lot * 0.008 && !fan.Home && joy[1] < 0.4) (act, up) = (fan.Gear == FanGear.Scarf ? FanMood.Cheer : FanMood.Clap, true);
+            if (_song > 0.1 + lot * 0.008 && Singer(fan)) { (act, up) = (Band(fan) || !OnBeat(clock) ? FanMood.Clap : FanMood.Cheer, true); Singers++; }   // (visual run V20)
             // The people behind his basket who want him to miss.
             if (_sway > 0.1 + lot * 0.008 && fan.Dir == -_swayEnd && fan.Row < 8 && fan.Home == _swayEnd < 0 && IsEnd(fan) && !Band(fan)) { (act, up) = (FanMood.Sway, true); Swaying++; }
             if (_kept > 0.1 + lot * 0.008 && Ours(fan)) { (act, up) = (_keeps == StudentTradition.Bounce && (clock * 2.2 + lot * 0.004) % 1 > 0.5 ? FanMood.Clap : FanMood.Cheer, true); Keeping++; }
@@ -107,14 +108,14 @@ public sealed partial class PixelCrowd
         if (_lamps > 0.33) { if (near) Dusk(to, 0, end, PixelArena.W, PixelArena.H, deep); else { Dusk(to, 0, 0, PixelArena.W, far, deep); Dusk(to, 0, far + 12, l, end, deep); Dusk(to, r, far + 12, PixelArena.W, end, deep); } }
         for (int i = 0; i < fans.Count; i++)
         {
-            var fan = fans[i]; if (fan.Row >= PixelArena.NearRow != near || fan.Gone || fan.Lot >= 45 || !fan.Home && !_split) continue; if (_lamps < 0.2 + fan.Lot * 0.015) continue;
+            var fan = fans[i]; if (fan.Row >= PixelArena.NearRow != near || fan.Gone || fan.Works || fan.Lot >= 45 || !fan.Home && !_split) continue; if (_lamps < 0.2 + fan.Lot * 0.015) continue;
             bool up = _stand[fan.Home ? 0 : 1] > 0.05 + fan.Lot * 0.009; int x = fan.X + (fan.Lot % 2 == 0 ? 7 : -8) + R(Math.Sin(clock * 1.3 + fan.Lot) * 2), y = fan.Y - PixelFan.Foot + 3 - (up ? 7 : 0); Lit++;
             to.Rect(x - 1, y, 4, 2, Glow); to.Rect(x, y - 1, 2, 4, Glow); to.Rect(x, y, 2, 2, 0xFFFFFFFF); to.Rect(x, y + 3, 2, 4, Sleeve);
         }
     }
     private static readonly uint Glow = Hex("#A9D4FF"), Sleeve = Hex("#3A3550");
     private static bool IsEnd(PixelFan f) => f.Row < PixelArena.NearRow && (f.X < PixelArena.X0 - PixelArena.ApronX || f.X > PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX) && f.Y > PixelArena.FarFirst + 20;
-    private static bool Band(PixelFan f) => f.Gear is FanGear.Trumpet or FanGear.Trombone or FanGear.Tuba or FanGear.Drum;
+    private static bool Band(PixelFan f) => f.Gear is FanGear.Trumpet or FanGear.Trombone or FanGear.Tuba or FanGear.Drum or FanGear.BigDrum;
 
     /// <summary>A part of the picture at three quarters of its light, or under two thirds.</summary>
     private static void Dusk(PixelCanvas c, int x0, int y0, int x1, int y1, bool deep)
