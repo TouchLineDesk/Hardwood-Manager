@@ -222,6 +222,21 @@ public class Run581MonthlyGrowthTests
         _out.WriteLine(note ?? "nobody moved six points");
     }
 
+    /// <summary>In college, and in a summer your nation's tournament holds (the season's year has moved on by then).</summary>
+    [Fact]
+    public void A_college_summer_and_a_held_one_look_to_the_next_year_too()
+    {
+        var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026, GameSession.DefaultFullSim);
+        var s = GameSession.NewGame(31, world.College!.Programs.First(t => t.City == "Dayton").Id, null);
+        Assert.Equal(new DateOnly(2027, 7, 1), s.GrowthSummer);
+        for (int i = 0; i < 330 && s.Phase != SessionPhase.Offseason; i++) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
+        Assert.Equal(new DateOnly(2028, 7, 1), s.GrowthSummer);
+        Assert.All(s.HumanTeam.Roster, p => Assert.Equal(s.World.College!.ExpectedGrowth(s.HumanTeam, p, new DateOnly(2028, 7, 1)), s.Projection(p)));
+
+        var (held, _) = Run327TournamentLiveTests.HeldAtTheOpener(null);
+        Assert.Equal((SessionPhase.Offseason, 2027, new DateOnly(2028, 7, 1)), (held.Phase, held.League.Season, held.GrowthSummer));
+    }
+
     /// <summary>The pages say what he has gained this season and what is still to come.</summary>
     [AvaloniaFact]
     public void The_pages_tell_the_season_so_far()

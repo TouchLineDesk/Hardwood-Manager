@@ -146,10 +146,10 @@ public sealed partial class PlayerViewModel
         if (s.InCollege && p.TeamId == s.HumanTeam.Id && s.ClassYearOf(p) is { Final: false })
         {
             var (change, fromProgram) = s.Projection(p);
-            double mpg = s.World.College!.SeasonMpg(s.HumanTeam, p, Hardwood.Core.College.CollegeWorld.NextSummer(s.Today));
+            double mpg = s.World.College!.SeasonMpg(s.HumanTeam, p, s.GrowthSummer);
             string ahead = Math.Abs(change) < 0.5 ? "steady" : $"{change:+0;-0} to come";
             ability = $"potential {pa} · {(grown > 0 ? $"+{grown} so far, {ahead}" : ahead)}";
-            summer += $"\nStill to come by July 1, before luck: {change:+0.0;-0.0;0} at {mpg:0} minutes a game; your program's share of the year {Math.Round(fromProgram, 1) + 0.0:+0.0;-0.0;0}.";
+            summer += $"\nStill to come by July 1, {s.GrowthSummer.Year}, before luck: {change:+0.0;-0.0;0} at {mpg:0} minutes a game; your program's share of the year {Math.Round(fromProgram, 1) + 0.0:+0.0;-0.0;0}.";
         }
 
         PlayerTile contract;

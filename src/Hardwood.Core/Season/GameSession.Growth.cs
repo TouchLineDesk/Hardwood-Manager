@@ -13,8 +13,9 @@ public sealed partial class GameSession
         World.GrowMonth(Today, Seed);
     }
 
-    /// <summary>The July 1 a player's growth is heading for. In the summer this year's is already paid, so it is the next one.</summary>
-    public DateOnly GrowthSummer => InCollege ? College.CollegeWorld.NextSummer(Today) : new(League.Season + (Phase == SessionPhase.Offseason ? 2 : 1), 7, 1);
+    /// <summary>The July 1 a player's growth is heading for. Once the summer has begun this year's is paid, so it is the
+    /// next one (a summer held by your nation's tournament already has the new season's year).</summary>
+    public DateOnly GrowthSummer => new(League.Season + (StaffSummerDone ? 2 : 1), 7, 1);
 
     /// <summary>What he has gained since the season began (0 in the summer and for a man who isn't growing).</summary>
     public static int GrownThisSeason(Player p) => p.Growth?.Grown ?? 0;
