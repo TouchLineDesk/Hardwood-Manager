@@ -338,7 +338,7 @@ public sealed partial class TeamViewModel : PageViewModel
             .Select(h => new HallOfFameRow($"Class of {h.Class}", $"{h.Name} ({h.Pos})", h.Years, h.Line, string.Join(" · ", h.Why.Take(4)), h.Jersey != null)).ToList();
         var tables = new List<LegacyTable>();
         LegacyTable Career(string title, Func<Hardwood.Core.College.LegacyCareer, int> of) =>
-            new(title, book.Leaders(of).Select((c, i) => new LegacyRecordRow(i + 1, of(c).ToString("N0"), c.Name, c.Done ? c.Years : $"{Hardwood.Core.College.CollegeAwards.SeasonText(c.First)} on · still playing", !c.Done)).ToList());
+            new(title, book.Leaders(of).Select((c, i) => new LegacyRecordRow(i + 1, of(c).ToString("N0"), c.Name, c.Done ? c.Years + (c.First == book.FirstYear && c.Last - c.First < 3 ? " · earlier not kept" : "") : $"{Hardwood.Core.College.CollegeAwards.SeasonText(c.First)} on · still playing", !c.Done)).ToList());
         LegacyTable Single(string title, Func<Hardwood.Core.College.LegacySeason, int> of) =>
             new(title, book.BestSeasons(of).Select((x, i) => new LegacyRecordRow(i + 1, of(x).ToString("N0"), x.Name, $"{Hardwood.Core.College.CollegeAwards.SeasonText(x.Year)} · {x.G} games", false)).ToList());
         tables.Add(Career("Career points", c => c.Pts));

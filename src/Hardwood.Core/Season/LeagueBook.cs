@@ -396,10 +396,16 @@ public sealed class LeagueBook
         // Review: an older season saved before the part pass says what it holds (the board judges the same count).
         if (!grouped && clubs > 1 && c.Season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason) is var held and > 0)
             extraGames = Math.Max(0, (int)Math.Round(2.0 * held / clubs) - (clubs - 1) * perOpp);
-        list.Add(("Season", (grouped ? $"{c.Season.Groups!.Count} groups of {clubs}, drawn by strength. " : "") + $"{(perOpp == 1 ? "Everyone plays everyone once" : perOpp == 2 ? "Home and away against everyone" : $"Everyone plays everyone {perOpp} times")}"
-                           + (extraGames > 0 ? $", and {extraGames} more" : "") + $" ({(clubs - 1) * perOpp + extraGames} games), from {new DateOnly(2000, p.Start.Month, p.Start.Day):MMMM d}"
-                           + (p.RegularEnd is { } re ? $" to {new DateOnly(2001, re.Month, re.Day):MMMM d}." : ".")));
-        list.Add(("Playoffs", p.DivisionPlayoffs && clubs == UsaPyramid.ProSize
+        // H960 (run 576): a 32-club tier's own 50 games (run 470), not "home and away against everyone (62 games)". A season drawn before then counts 62.
+        int each = clubs == 0 ? 0 : 2 * c.Season.Fixtures.Count(f => f.Stage == CompetitionSeason.RegularSeason) / clubs;
+        bool tier = p.DivisionSchedule && !grouped && UsaPyramid.HasDivisionLayout(p.Key, c.Clubs) && each is 0 or UsaPyramid.DivisionScheduleGames;
+        string from = $"from {new DateOnly(2000, p.Start.Month, p.Start.Day):MMMM d}" + (p.RegularEnd is { } last ? $" to {new DateOnly(2001, last.Month, last.Day):MMMM d}." : ".");
+        if (tier) list.Add(("Season", $"{UsaPyramid.DivisionScheduleGames} games, {from} Each division rival four times, the rest of the conference twice, and 14 of the 16 clubs in the other conference once."));
+        else list.Add(("Season", (grouped ? $"{c.Season.Groups!.Count} groups of {clubs}, drawn by strength. " : "") + $"{(perOpp == 1 ? "Everyone plays everyone once" : perOpp == 2 ? "Home and away against everyone" : $"Everyone plays everyone {perOpp} times")}"
+                           + (extraGames > 0 ? $", and {extraGames} more" : "") + $" ({(clubs - 1) * perOpp + extraGames} games), {from}"));
+        list.Add(("Playoffs", p.DivisionPlayoffs && clubs == UsaPyramid.ProSize && p.Key == UsaPyramid.Tier2
+            ? $"The second-placed club in each division (8 clubs), seeded 1-4 by record within their conference: conference semi-finals best of five, conference finals and the final best of seven. The division winners play for promotion instead. The eight third-placed teams play the {Postseason.ThirdPlaceName} (best of three) for a trophy and prize money."
+            : p.DivisionPlayoffs && clubs == UsaPyramid.ProSize
             ? $"The top two in each division (16 teams), seeded 1-8 by record within their conference: first round and conference semi-finals best of five, conference finals and the final best of seven. The eight third-placed teams play the {Postseason.ThirdPlaceName} (best of three) for a trophy and prize money."
             : p.DivisionPlayoffs ? "None this season: the table decides the title (the division playoffs start once the league has four divisions of four in each conference)."
             : p.Playoffs.Length == 0 ? "None: the table decides the title."

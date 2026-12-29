@@ -50,6 +50,11 @@ public sealed class CareerTotals
     /// above. False in careers started before v0.359.0, where those count only the seasons played here.</summary>
     public bool RealHonours;
 
+    /// <summary>H961 (run 576): whether he surely played more for this club than for any other: the games whose club isn't known could all have
+    /// been for the next one.</summary>
+    public bool SurelyMost(int teamId) => GamesByTeam.TryGetValue(teamId, out int here)
+        && here > GamesByTeam.Where(kv => kv.Key != teamId).Select(kv => kv.Value).DefaultIfEmpty(0).Max() + Math.Max(0, Games - GamesByTeam.Values.Sum());
+
     public double Ppg => Games == 0 ? 0 : (double)Points / Games;
     public double Rpg => Games == 0 ? 0 : (double)Rebounds / Games;
     public double Apg => Games == 0 ? 0 : (double)Assists / Games;

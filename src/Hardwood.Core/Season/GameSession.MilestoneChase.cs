@@ -98,7 +98,7 @@ public sealed partial class GameSession
         List<GameAhead>? ahead = null; int played = World.LeagueOf(t)!.Season.Fixtures.Count(f => f.Played && (f.HomeId == t.Id || f.AwayId == t.Id));
         foreach (var p in t.Roster.OrderBy(p => p.Id))
         {
-            var past = LowerCareers.Past.GetValueOrDefault(p.Id); var season = now.GetValueOrDefault(p.Id);
+            var past = PastOf(p.Id); var season = now.GetValueOrDefault(p.Id);
             var all = Sum(past, season);
             if (all.Games == 0) continue;
             foreach (var (stat, steps) in Season.LowerCareers.Steps)
