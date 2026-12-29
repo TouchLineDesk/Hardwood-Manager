@@ -27,8 +27,19 @@ public sealed partial class GameSession
     /// <summary>How far above a buyer's eighth man a player must be for the buyer to want him (a rotation upgrade).</summary>
     public const int RelegationSaleNeed = 3;
 
+    /// <summary>K1 (run 573): how far above a club's tenth man a player leaving a relegated club must be for it to have him (a place in its ten).</summary>
+    public const int RelegationLeaverNeed = 3;
+
+    /// <summary>K1 (run 573): this far above the top league's rotation bar (about its starters) a player always leaves a club
+    /// going down if a top-league club has a place for him. Below it he stays once more departures would leave the club's best
+    /// eight under the league below's average, so it can still compete there.</summary>
+    public const int RelegationStarMargin = 20;
+
     /// <summary>The sales of the last summer that ran them (player, from, to, fee), for the probe and tests; not saved.</summary>
     public List<(Player Player, Team From, Team To, long Fee)> RelegationSold { get; } = new();
+
+    /// <summary>K1 (run 573): who left a club going down on a free that summer (player, from, to), for the probe and tests; not saved.</summary>
+    public List<(Player Player, Team From, Team To)> RelegationLeft { get; } = new();
 
     /// <summary>
     /// Right after the release clauses (<see cref="UseReleaseClauses"/>): every computer club going down sells up to
@@ -43,6 +54,7 @@ public sealed partial class GameSession
     private void RelegationSales()
     {
         RelegationSold.Clear();
+        RelegationLeft.Clear();
         if (InCollege || Offseason == null || !League.Finance.OpenMarket || !RelegationSalesOn) return;
         var t2 = World.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2);
         if (t2 == null) return;
@@ -78,10 +90,60 @@ public sealed partial class GameSession
                 RelegationSold.Add((p, seller, buyer, fee));
             }
         }
-        foreach (var g in RelegationSold.GroupBy(x => x.From))
-            World.News.Add(($"{g.Key.FullName} sell as they go down",
-                $"Going down, the {g.Key.FullName} sell {string.Join(", ", g.Select(x => $"{x.Player.Name} to the {x.To.FullName} (${x.Fee / 1e6:F2}M)"))}. "
-                + $"{(g.Count() == 1 ? "He stays" : "They stay")} in the {Hardwood.Core.Names.Brand.Top}."));
+        LeaveOnRelegation(down, bar);
+        // One story a club: who was sold, and who left on a free.
+        foreach (var club in down.OrderBy(t => t.Id))
+        {
+            var sold = RelegationSold.Where(x => x.From == club).ToList();
+            var left = RelegationLeft.Where(x => x.From == club).ToList();
+            if (sold.Count + left.Count == 0) continue;
+            string body = "";
+            if (sold.Count > 0) body += $"Going down, the {club.FullName} sell {string.Join(", ", sold.Select(x => $"{x.Player.Name} to the {x.To.FullName} (${x.Fee / 1e6:F2}M)"))}. ";
+            if (left.Count > 0) body += $"Leaving on a free rather than going down: {string.Join(", ", left.Select(x => $"{x.Player.Name} to the {x.To.FullName}"))}. ";
+            World.News.Add((sold.Count > 0 ? $"{club.FullName} sell as they go down" : $"{club.FullName} lose players as they go down",
+                body + $"{(sold.Count + left.Count == 1 ? "He stays" : "They stay")} in the {Hardwood.Core.Names.Brand.Top}."));
+        }
+    }
+
+    /// <summary>
+    /// K1 (run 573; Danny, Dec 21: "any player good enough for the NBA, not only the release-clause stars, can leave for an NBA
+    /// club"): after the sales, whoever is still under contract at a computer club going down and good enough to stay up
+    /// (<see cref="UsaPyramid.ReleaseMargin"/> under the rotation bar, at any age) leaves on a free if a top-league club has a
+    /// place in its ten for him. Best first over all the clubs, each to the club he helps most. He keeps his wage and years; if
+    /// nobody can carry the wage he takes less, down to <see cref="Season.Offseason.SettleShare"/> of his ask. A full club waives a
+    /// bench man for him, as it does for a prime free agent. Nobody wants him: he stays. No random number is read.
+    /// The club keeps a core (<see cref="RelegationStarMargin"/>). Without that, relegated clubs won 13 to 20 of 50 games below
+    /// (Dallas 4-46) and went down again; before this run they won 32 to 35 (Miami 45-5) with Randle (CA 154), Ingram (140) and
+    /// Irving (135) on their books. With it: 23 to 30. (Six seeds, four summers; `claude/runs/run-573.md`.)
+    /// Your own club's players still go only by a release clause or a bid you accept.
+    /// </summary>
+    private void LeaveOnRelegation(List<Team> down, double bar)
+    {
+        var o = Offseason!;
+        var fin = League.Finance;
+        double BestEight(Team t, Player? without = null) => t.Roster.Where(x => x != without).Select(x => (double)x.CurrentAbility).OrderByDescending(x => x).Take(8).DefaultIfEmpty(0).Average();
+        int Tenth(Team t) => t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(9).DefaultIfEmpty(0).First();
+        var leavers = down.SelectMany(t => t.Roster.Where(p => p.Contract is { Years: >= 1 } && p.CurrentAbility >= bar - UsaPyramid.ReleaseMargin).Select(p => (p, t)))
+            .OrderByDescending(x => x.p.CurrentAbility).ThenBy(x => x.p.Id).ToList();
+        double level = World[UsaPyramid.Tier2].Clubs.Average(t => BestEight(t));
+        foreach (var (p, from) in leavers)
+        {
+            if (p.CurrentAbility < bar + RelegationStarMargin && BestEight(from, without: p) < level) continue;
+            long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(o.Date), fin);
+            long own = p.Contract!.Salary, least = Math.Min(own, Math.Max(fin.MinSalary, (long)Math.Round(ask * Season.Offseason.SettleShare / 10_000) * 10_000));
+            long Spare(Team t) => Math.Max(o.AiPayrollLimit(t, star: false), ContractRules.NbaMeans(t)) - ContractMarket.Payroll(t);
+            var to = League.Teams
+                .Where(t => t.Id != ControlledTeamId && !o.IsGoingDown(t) && t.Money.Ready && !SoldLately(p, t)
+                            && (t.Roster.Count < fin.RosterMax || o.BenchToWaive(t, p) != null)
+                            && p.CurrentAbility >= Tenth(t) + RelegationLeaverNeed && Spare(t) >= least)
+                .OrderByDescending(t => p.CurrentAbility - Tenth(t)).ThenBy(t => t.Id).FirstOrDefault();
+            if (to == null) continue;
+            long wage = Math.Max(least, Math.Min(own, Spare(to) / 10_000 * 10_000));
+            if (to.Roster.Count >= fin.RosterMax) o.Waive(to, o.BenchToWaive(to, p)!);
+            ContractRules.OwnerCovers(to, ContractMarket.Payroll(to) + wage, League.Season + 1);
+            CompleteTransfer(p, from, to, 0, wage, p.Contract.Years);
+            RelegationLeft.Add((p, from, to));
+        }
     }
 
     /// <summary>Off only for the probe's A/B.</summary>

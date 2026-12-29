@@ -396,7 +396,16 @@ public sealed class Offseason
     /// players are keener to stay on a winning team. (Without this, stars drained from contenders to the teams with
     /// the most cap room every summer and the league flattened out; balance audit, Nov 9.)
     /// </summary>
-    public void AiReSign(Team team)
+    public void AiReSign(Team team) => AiReSign(team, TooGoodToGoDown());
+
+    /// <summary>K1 (run 573): the ability from which a player won't sign with a computer club that is going down: <see cref="RefusesDropMargin"/>
+    /// above the top league's rotation bar. The league below can sign him later, if nobody in the top league does. Read once per step, before anyone moves.</summary>
+    private double TooGoodToGoDown() => GoingDown == null ? double.MaxValue : World.UsaPyramid.RotationBar(_league.Teams) + RefusesDropMargin;
+    /// <summary>K1 (run 573): how far above the top league's rotation bar that ability is: a man sure of his place there.</summary>
+    public const double RefusesDropMargin = 10;
+    private bool RefusesToGoDown(Team team, Player p, double line) => p.CurrentAbility >= line && team.Id != HumanTeamId && IsGoingDown(team);
+
+    private void AiReSign(Team team, double line)
     {
         double winPct = LastWinPct(team);
         foreach (var p in Expiring[team.Id].OrderByDescending(x => ContractMarket.Value(x, Date)).ToList())
@@ -411,14 +420,15 @@ public sealed class Offseason
                                 // D81: an AI club goes past its budget, up to its means, for the players it most wants to keep
                                 // (a star, or its own young star); the rest stay within the budget.
                                 + (_league.Finance.OpenMarket && (value >= 140 || ContractRules.IsYoungStar(p, Date)) ? ContractRules.NbaKeepAllowance(team, p) : 0);
-            if (CanAfford(team, ask, p) && withinBudget && _rng.Chance(wantToKeep * wantToStay)) ReSign(team, p);
+            if (CanAfford(team, ask, p) && withinBudget && _rng.Chance(wantToKeep * wantToStay) && !RefusesToGoDown(team, p, line)) ReSign(team, p);
             else Release(team, p);
         }
     }
 
     public void AiReSignAll(int? exceptTeamId = null)
     {
-        foreach (var team in _league.Teams) if (team.Id != exceptTeamId) AiReSign(team);
+        double line = TooGoodToGoDown();
+        foreach (var team in _league.Teams) if (team.Id != exceptTeamId) AiReSign(team, line);
     }
 
     // ------------------------------------------------------------------------------------------
@@ -645,6 +655,7 @@ public sealed class Offseason
     public void AiFreeAgency(int? humanTeamId)
     {
         var fin = _league.Finance;
+        double line = TooGoodToGoDown();   // K1 (run 573)
         // Would this AI team make this signing? It must be possible, and (except minimum deals) within its budget.
         bool AiCan(Team t, long ask, bool star)
         {
@@ -657,7 +668,7 @@ public sealed class Offseason
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
             var choice = _league.Teams
                 .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum
-                            && !(ContractMarket.IsPrime(p, Date) && IsGoingDown(t)))   // run 338: a prime player doesn't join a club going down
+                            && !(ContractMarket.IsPrime(p, Date) && IsGoingDown(t)) && !RefusesToGoDown(t, p, line))   // run 338: a prime player doesn't join a club going down
                 .OrderByDescending(t => LastWinPct(t) + _rng.NextDouble() * 0.35 + PositionNeed(t, p) * 0.05 + Pull(t, p))
                 .FirstOrDefault();
             if (choice != null) SignFreeAgent(choice, p, wage: AskOf(choice, p, ask));
@@ -671,7 +682,7 @@ public sealed class Offseason
             {
                 var pick = _league.FreeAgents
                     .Select(p => (p, ask: AskOf(team, p, ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin))))
-                    .Where(x => AiCan(team, x.ask, star: false))
+                    .Where(x => !RefusesToGoDown(team, x.p, line) && AiCan(team, x.ask, star: false))
                     .OrderByDescending(x => ContractMarket.Value(x.p, Date) + PositionNeed(team, x.p) * 5)
                     .FirstOrDefault();
                 if (pick.p == null) continue;
@@ -791,7 +802,7 @@ public sealed class Offseason
 
     /// <summary>Run 338: the bench player a full club would let go to sign <paramref name="p"/>: its weakest on a minimum-level
     /// deal (up to twice the minimum), at least 20 below him, never a player in his prime.</summary>
-    private Player? BenchToWaive(Team team, Player p)
+    internal Player? BenchToWaive(Team team, Player p)
     {
         var fin = _league.Finance;
         return team.Roster.Where(x => (x.Contract?.Salary ?? 0) <= fin.MinSalary * 2 && x.CurrentAbility <= p.CurrentAbility - 20 && !ContractMarket.IsPrime(x, Date))
