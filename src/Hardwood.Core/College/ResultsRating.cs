@@ -29,7 +29,7 @@ public sealed partial class CollegeWorld
 
     /// <summary>One program's rating at the end of a season with these results of its own, everyone else as rated today (the March page's
     /// "what moves you"). It is where <see cref="ResultsRatings"/> puts it once every game is played.</summary>
-    private double SettledAgainst(int id, IEnumerable<CollegeGame> results, Func<int, double> today)
+    internal double SettledAgainst(int id, IEnumerable<CollegeGame> results, Func<int, double> today)
     {
         var mine = results.Where(g => g.Played && (g.HomeId == id || g.AwayId == id)).Select(g =>
         {

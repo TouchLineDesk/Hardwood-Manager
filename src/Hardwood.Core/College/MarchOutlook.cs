@@ -133,7 +133,8 @@ public sealed partial class CollegeWorld
     }
 
     /// <summary>Where a program stands once it has won these of its regular-season games left and lost the rest. Run 574: it is judged as the
-    /// committee will then, on its results alone, against everyone else as rated today; the rest of the conference's games only fill the table.</summary>
+    /// committee will then, on its results alone, against everyone else as rated today; the rest of the
+    /// conference's games only fill the table and the winning record an at-large place needs. Early on it flatters a strong finish a little (the rivals have fewer results in).</summary>
     private MarchSpot WhatIf(int id, IReadOnlySet<CollegeGame> won, Func<int, double> today)
     {
         string conf = ConferenceOf[id];

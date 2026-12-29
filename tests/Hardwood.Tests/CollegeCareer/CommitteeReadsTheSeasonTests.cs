@@ -81,10 +81,21 @@ public class CommitteeReadsTheSeasonTests
         c.Season.Elo[me] -= 300;   // had October thought far less of them
         var doubted = c.MarchScenarios(me);
         c.Season.Elo[me] += 300;
-        // His own rating doesn't move at all; a rival or two in his league does, through the league's share of October (today's rule for them).
+        // Next to nothing: only his league's share of October, in his rivals' ratings today.
         for (int i = 0; i < rows.Count; i++) Assert.InRange(Math.Abs(Reads(rows[i].Best) - Reads(doubted[i].Best)), 0, 5);
         // More wins never read worse.
         for (int i = 1; i < rows.Count; i++) Assert.True(Reads(rows[i - 1].Best) >= Reads(rows[i].Best));
+    }
+
+    /// <summary>One program settled against the others is where the whole solve puts it, once October is gone: the rows end at the real rating.</summary>
+    [Fact]
+    public void A_row_with_every_game_played_is_the_committees_own_rating()
+    {
+        var (c, sim, rng) = World(77);
+        c.PlayThrough(new DateOnly(2027, 2, 20), sim, rng);
+        var today = c.SelectionRating();
+        foreach (var t in c.Programs.Where((_, i) => i % 40 == 0))
+            Assert.Equal(today(t.Id), c.SettledAgainst(t.Id, c.Season.Games, today), 2);
     }
 
     [Theory]

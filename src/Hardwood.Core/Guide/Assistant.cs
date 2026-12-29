@@ -824,7 +824,7 @@ public static class Assistant
         ["College"] = ("The Recruiting tab is yours: 24 coach hours a week for high-school prospects. Pitch what a kid wants (it's on his card), call, visit, then offer. No offer, no commitment.",
                        "Look at Leaning before you spend hours: a prospect who prefers three schools to you needs an official visit, not a call."),
         ["Home"] = ("Your program at a glance: the overall record, the conference race (from January), the next game and news. Press Continue to move a day forward.",
-                    "The committee counts every game alike, against whom and where; conference games also decide the conference tournament's seeds."),
+                    "Every game counts for the committee, November's as much as February's: who you play and where matter. Conference games also decide the conference tournament's seeds."),
         ["Roster"] = ("Your scholarship players (13, plus up to 2 walk-ons). Nobody is paid. Players stay four years, until they turn 22, then graduate into the pros.",
                       "Watch who graduates next summer (the chip at the top) and who grows into their minutes."),
         ["Board"] = ("Your athletic director: the season goal (judged by March Madness), how confident the AD is in you, and the program's prestige and national rank. ADs fire coaches.",
