@@ -119,7 +119,12 @@ public class Run377TacticsStepsTests
 
                 // 1 Offence: every row writes the setting it names; the plays are behind Fine-tune.
                 t.SelectedTab = TacticsViewModel.OffenceTab; Settle();
+                bool same = tac.System == OffensiveSystem.Motion;
                 Press("What do you run?", "Motion"); Assert.Equal(OffensiveSystem.Motion, tac.System); Assert.Equal("Motion", t.Steps[0].Now);
+                if (!same) Assert.Equal(college ? "" : TacticsViewModel.KeepNowOn, t.Status);   // N1 (run 577): told once, on the page
+                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();
+                Check(w, $"{label} own pick", problems); Snap(w, $"run377-{label}-pick");
+                w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
                 Press("How fast?", "Slow"); Assert.Equal(t.PaceNormal - 5, tac.Pace);
                 Press("How many threes?", "Let it fly"); Assert.Equal(70, tac.ThreePointEmphasis);
                 Press("Who shoots?", "Share the ball"); Assert.Equal(30, tac.StarUsage);
@@ -146,6 +151,7 @@ public class Run377TacticsStepsTests
                 Press("How do you defend?", "2-3 zone"); Assert.Equal(DefensiveScheme.Zone23, tac.Scheme);
                 Press("How aggressive?", "Gamble"); Assert.Equal(70, tac.DefensiveAggression);
                 Press("Double their star?", "Yes"); Assert.True(tac.DoubleStar);
+                Assert.Equal(!college, tac.OwnMatchups);   // N1 (run 577): his call, so the assistant leaves it
                 Assert.Equal(college, t.StepRows.Any(r => r.Ask == "Full-court press?"));
                 if (college) { Press("Full-court press?", "Yes"); Assert.True(tac.FullCourtPress); }
 
@@ -166,9 +172,18 @@ public class Run377TacticsStepsTests
                 t.SelectedTab = TacticsViewModel.GameDayTab; Settle();
                 Press("Adjust at halftime?", "No"); Assert.False(tac.HalftimeAdjust);
                 // K52 (run 463): keep my system, adjust per opponent.
-                Press("Keep my system?", "Yes"); Assert.True(tac.KeepSystem);
+                // N1 (run 577): his own picks above turned it on, except in college, where a plan isn't learned.
+                Assert.Equal(!college, tac.KeepSystem); Assert.Equal(!college, t.PlanWords.Any(x => x.Label == "Familiar"));
+                if (!college) Assert.Contains("your matchups stay too", t.StepRows.Single(r => r.Ask == "Keep my system?").Line);
+                if (!college) Press("Keep my system?", "No");
+                Press("Keep my system?", "Yes"); Assert.True(tac.KeepSystem); Assert.False(tac.OwnMatchups);   // hands the matchups back
+                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();
+                Check(w, $"{label} keep my system", problems); Snap(w, $"run377-{label}-keep");
+                w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
                 Assert.Contains("Off while you keep your system.", t.StepRows.Single(r => r.Ask == "Adjust at halftime?").Line);
                 Press("Keep my system?", "No"); Assert.False(tac.KeepSystem);
+                t.PickSystem(t.Systems.First(o => o.System == OffensiveSystem.Isolation)); Assert.False(tac.KeepSystem);   // he said no
+                t.PickSystem(t.Systems.First(o => o.System == OffensiveSystem.Motion)); Settle();
                 t.NewPresetName = "Small ball"; t.SavePresetCommand.Execute(null); Settle();
                 Press("Close game, late?", "Small ball"); Assert.Equal("Small ball", tac.LateGamePreset);
                 tac.System = OffensiveSystem.Isolation; t.Refresh(); Settle();

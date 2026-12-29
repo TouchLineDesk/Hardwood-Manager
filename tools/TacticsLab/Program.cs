@@ -1,4 +1,24 @@
 using Hardwood.Core; using Hardwood.Core.Engine; using Hardwood.Core.Generation; using Hardwood.Core.Model; using Hardwood.Core.World;
+// N1 (run 577): which benches the lab reads: `--league nba` (the default), a league's key abroad (`esp`, `eel`: 40 minutes,
+// FIBA rules), `nations` (national twelves on FibaNational) or `college`.
+string leagueKey = "nba";
+if (Array.IndexOf(args, "--league") is >= 0 and var at && at + 1 < args.Length) { leagueKey = args[at + 1]; args = args.Where((_, i) => i != at && i != at + 1).ToArray(); }
+(List<Team> Teams, Rules Rules) Benches(ulong seed)
+{
+    var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed);
+    if (leagueKey == "nba") return (league.Teams.ToList(), league.Rules);
+    world.SyncFitLevels();
+    if (leagueKey == "college") return (world.College!.Programs.OrderByDescending(t => QuickSim.Strength(t)).Take(80).ToList(), Rules.College);
+    if (leagueKey == "nations")
+    {
+        var s = new Hardwood.Core.Season.GameSession(league, league.Teams[0], seed, world: world);
+        int id = -1;
+        return (Hardwood.Core.International.NationalTeams.For(s, s.Today).Where(t => t.Rank > 0).OrderBy(t => t.Rank).Take(32).Select(t => { var side = t.Side(id--); side.Tactic.OneEventOnly = false; return side; }).ToList(), Rules.FibaNational);
+    }
+    var c = world[leagueKey];
+    if (c.Clubs.Count == 0) return (c.Season.Participants.Select(id => world.Clubs.First(t => t.Id == id)).ToList(), c.Profile.Rules);   // the EuroLeague owns no clubs
+    return (c.Clubs.ToList(), c.Profile.Rules);
+}
 // Tactics lab across several matchups: each option for team A vs B on auto; win % averaged over matchups.
 if (args.Length > 0 && args[0] == "centers")
 {
@@ -129,15 +149,14 @@ if (args.Length > 0 && args[0] == "familiar")
     double so = 0, sd = 0; int nn = 0;
     foreach (ulong seed in new ulong[] { 11, 12, 13 })
     {
-        var lg = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed).League;
+        var (teams, rules) = Benches(seed);
         var rng = new Random((int)seed);
-        var teams = lg.Teams.ToList();
         for (int round = 0; round < 82; round++)
         {
             var order = teams.OrderBy(_ => rng.Next()).ToList();
             for (int i = 0; i + 1 < order.Count; i += 2)
             {
-                fsim.Simulate(order[i], order[i + 1], lg.Rules, (ulong)(seed * 100000 + (ulong)(round * 100 + i)));
+                fsim.Simulate(order[i], order[i + 1], rules, (ulong)(seed * 100000 + (ulong)(round * 100 + i)));
                 if (round < 20) continue;
                 foreach (var t in new[] { order[i], order[i + 1] })
                 { so += Familiarity.Of(t.Tactic, t.Tactic.System); sd += Familiarity.Of(t.Tactic, t.Tactic.Scheme); nn++; }
@@ -153,12 +172,14 @@ var labCfg = new EngineConfig();
 if (Environment.GetEnvironmentVariable("HW_FAMK") is { } famk) labCfg.FamiliarityLogit = double.Parse(famk, System.Globalization.CultureInfo.InvariantCulture);
 var sim = new GameSimulator(labCfg);
 var results = new Dictionary<string, List<double>>();
+bool keepOnly = args.Contains("--keep"); args = args.Where(x => x != "--keep").ToArray();   // N1 (run 577): only the two "K" rows
 int nGames = int.Parse(args.Length > 0 ? args[0] : "160");
 foreach (ulong seed in new ulong[] { 11, 12, 13, 14, 15, 16 })
 {
-    var lg = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed).League; // real teams only (D61 B, #478)
-    var teams = lg.Teams.OrderBy(t => QuickSim.Strength(t)).ToList();
-    var a = teams[15]; var b = teams[14];
+    var (benches, rules) = Benches(seed); // real teams only (D61 B, #478)
+    bool college = rules.Periods == 2;
+    var teams = benches.OrderBy(t => QuickSim.Strength(t)).ToList();
+    var a = teams[teams.Count / 2]; var b = teams[teams.Count / 2 - 1];
     double early = 0, late = 0;   // K52 (run 463): win % in the first 20 games and after (familiarity grows with use)
     double Win(Action<Team> set, bool everyGame = false)
     {
@@ -174,7 +195,7 @@ foreach (ulong seed in new ulong[] { 11, 12, 13, 14, 15, 16 })
             // (a fixed system or "keep my system") learns it here.
             if (a.Tactic.Auto || everyGame) { a.Tactic.SystemFamiliarity = null; a.Tactic.SchemeFamiliarity = null; }
             b.Tactic.SystemFamiliarity = null; b.Tactic.SchemeFamiliarity = null;
-            var r = i % 2 == 0 ? sim.Simulate(a, b, lg.Rules, (ulong)(5000 + i)) : sim.Simulate(b, a, lg.Rules, (ulong)(5000 + i));
+            var r = i % 2 == 0 ? sim.Simulate(a, b, rules, (ulong)(5000 + i)) : sim.Simulate(b, a, rules, (ulong)(5000 + i));
             var mine = r.Home.Team == a ? r.Home : r.Away; var them = r.Home.Team == a ? r.Away : r.Home;
             if (mine.Points > them.Points) { w++; if (i < 20) we++; else wl++; }
         }
@@ -186,6 +207,8 @@ foreach (ulong seed in new ulong[] { 11, 12, 13, 14, 15, 16 })
     double autoEarly = early, autoLate = late;
     Add("auto", 0);
     void Split(string k) { Add(k + " g1-20", early - autoEarly); Add(k + " g21+", late - autoLate); }
+    if (!keepOnly)
+    {
     // The halftime read is on by default (D20), so every row but "scout+half" turns it off to measure the choice alone (review #10).
     // A manual coach who copies, before the game, exactly what auto would pick: measures the cost of being "read".
     Add("M mirror-auto", Win(t => { t.Tactic.Auto = true; CoachAi.Prepare(t, b, null); t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; }, everyGame: true) - auto);
@@ -197,9 +220,12 @@ foreach (ulong seed in new ulong[] { 11, 12, 13, 14, 15, 16 })
         t.Tactic.System = CoachAi.BestSystem(rot, td); t.Tactic.Scheme = CoachAi.BestScheme(rot, ts); }, everyGame: true) - auto);
     foreach (var os in Enum.GetValues<OffensiveSystem>()) { Add($"O {os}", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; t.Tactic.System = os; t.Tactic.Scheme = CoachAi.BestScheme(CoachAi.Rotation(t, null)); }) - auto); Split($"O {os}"); }
     foreach (var d in Enum.GetValues<DefensiveScheme>()) { Add($"D {d}", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = false; t.Tactic.Scheme = d; t.Tactic.System = CoachAi.BestSystem(CoachAi.Rotation(t, null)); }) - auto); Split($"D {d}"); }
+    }
     // K52 (run 463): "keep my system, adjust per opponent": the roster's best system and scheme, kept all game, with the
     // assistant's star matchup and double for the night.
-    Add("K keep best", Win(t => { t.Tactic.Auto = false; t.Tactic.KeepSystem = true; var rot = CoachAi.Rotation(t, null); t.Tactic.System = CoachAi.BestSystem(rot); t.Tactic.Scheme = CoachAi.BestScheme(rot); }) - auto); Split("K keep best");
+    Add("K keep best", Win(t => { t.Tactic.Auto = false; t.Tactic.KeepSystem = true; var rot = CoachAi.Rotation(t, null); t.Tactic.System = CoachAi.BestSystem(rot, null, FitLevel.Of(t, college)); t.Tactic.Scheme = CoachAi.BestScheme(rot, null, FitLevel.Of(t, college)); }) - auto); Split("K keep best");
+    // N1 (run 577): the same plan without it: the halftime read may switch (what a coach who picks a system had by default).
+    Add("K best, read at half", Win(t => { t.Tactic.Auto = false; t.Tactic.HalftimeAdjust = true; var rot = CoachAi.Rotation(t, null); t.Tactic.System = CoachAi.BestSystem(rot, null, FitLevel.Of(t, college)); t.Tactic.Scheme = CoachAi.BestScheme(rot, null, FitLevel.Of(t, college)); }) - auto); Split("K best, read at half");
     Console.Error.WriteLine($"seed {seed} auto {auto:F1}");
 }
 foreach (var (k, l) in results) Console.WriteLine($"{k,-22} {l.Average():+0.0;-0.0}  [{string.Join(" ", l.Select(x => x.ToString("+0;-0")))}]");

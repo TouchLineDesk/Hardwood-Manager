@@ -42,6 +42,7 @@ public sealed class NationalTeam
         var t = new Team { Id = id, City = Name, Name = "", Abbreviation = Nation.Code, Division = "FIBA", PrimaryColor = primary, SecondaryColor = secondary };
         foreach (var x in Squad) t.Roster.Add(x.Player);
         NationalSetup.Dress(t, Setup);
+        t.Tactic.OneEventOnly = Setup == null;   // N1 (run 577): only your nation learns a plan, so no other result moves
         return t;
     }
 }

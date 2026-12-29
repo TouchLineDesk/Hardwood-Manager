@@ -28,7 +28,9 @@ public class Run327TournamentLiveTests
         while (s.Offseason!.Phase != OffseasonPhase.FreeAgency && guard++ < 1200) s.AdvanceOffseason();
         var nation = WorldCup.Play(s, 2027)!.Teams[3];
         var job = s.NationalJobState;
-        job.Code = nation.Code; job.Name = nation.Name; job.Picks.Clear(); job.Setup = null; job.Games.Clear();
+        job.Code = nation.Code; job.Name = nation.Name; job.Picks.Clear(); job.Games.Clear();
+        // N1 (run 577): with a plan of its own, so a game teaches the nation the same live, by the assistant and after a reload.
+        job.Setup = new NationalSetup { Tactic = new Hardwood.Core.Model.Tactic { Auto = false, KeepSystem = true, System = Hardwood.Core.Model.OffensiveSystem.Motion } };
         s.AdvanceOffseason(); // free agency closes; the World Cup opens and holds the summer
         // Run 430: the U19 World Cup (late June) comes first: its call-up opens, and the next step names the assistant's twelve.
         while (!s.InSummerTournament && guard++ < 1210) s.AdvanceOffseason();
@@ -90,6 +92,9 @@ public class Run327TournamentLiveTests
             _out.WriteLine($"live {g.HomePts}-{g.AwayPts}, assistant {bg.HomePts}-{bg.AwayPts}");
             Assert.Equal((g.HomePts, g.AwayPts), (bg.HomePts, bg.AwayPts));
             Assert.False(bg.Live);
+            double[] Known(GameSession x) => x.NationalSetupNow!.Tactic.SystemFamiliarity!;
+            Assert.True(Known(s)[(int)Hardwood.Core.Model.OffensiveSystem.Motion] > Hardwood.Core.Engine.Familiarity.OffCentre);
+            Assert.Equal(Known(s), Known(b));
 
             // The card after it: your result, and the group's first day in the table.
             card = s.MySummerTournament!;
@@ -109,6 +114,10 @@ public class Run327TournamentLiveTests
             Assert.Equal(job.Games.Select(x => x with { Lines = null }), back.NationalJobState.Games.Select(x => x with { Lines = null }));
             Assert.Equal(s.SummerNextGameDay, back.SummerNextGameDay);
             Assert.Equal(s.Today, back.Today);
+            Assert.Equal(Known(s), Known(back));
+            back.AdvanceOffseason(); b.AdvanceOffseason();   // the next game, with what the first one taught them
+            Assert.Equal((b.NationalJobState.Games[1].HomePts, b.NationalJobState.Games[1].AwayPts), (back.NationalJobState.Games[1].HomePts, back.NationalJobState.Games[1].AwayPts));
+            Assert.Equal(Known(b), Known(back));
 
             // Play the rest with the assistant: the World Cup keeps your live score.
             int guard = 0;
