@@ -1199,7 +1199,12 @@ public static class Program
     private static bool SetCommittee(string[] args)
     {
         if (ArgValue(args, "--october") is { } o)
-            Hardwood.Core.College.CollegeWorld.OctoberGoneBy = o == "old" ? double.PositiveInfinity : double.Parse(o, System.Globalization.CultureInfo.InvariantCulture);
+        {
+            double games = double.PositiveInfinity;
+            if (o != "old" && !(double.TryParse(o, System.Globalization.CultureInfo.InvariantCulture, out games) && games > 0))
+            { Console.Error.WriteLine("--october takes a number of games above 0, or old"); return false; }
+            Hardwood.Core.College.CollegeWorld.OctoberGoneBy = games;
+        }
         if (ArgValue(args, "--spread") is { } sp) Hardwood.Core.College.CollegeWorld.ResultsSpread = double.Parse(sp, System.Globalization.CultureInfo.InvariantCulture);
         return true;
     }

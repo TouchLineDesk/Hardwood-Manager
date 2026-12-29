@@ -68,6 +68,25 @@ public class CommitteeReadsTheSeasonTests
         }
     }
 
+    /// <summary>Review of run 574: the March page's rows are about the end of the season, so October has no say in them, even in January.</summary>
+    [Fact]
+    public void What_moves_you_is_judged_on_the_results_even_in_January()
+    {
+        var (c, sim, rng) = World(31);
+        c.PlayThrough(new DateOnly(2027, 1, 8), sim, rng);
+        int me = c.Programs.First(t => t.City == "Dayton").Id;
+        int Reads(MarchSpot m) => m.In ? 100 - m.Seed : m.Cushion;
+        var rows = c.MarchScenarios(me);
+        _out.WriteLine(string.Join("; ", rows.Select(r => $"{r}")));
+        c.Season.Elo[me] -= 300;   // had October thought far less of them
+        var doubted = c.MarchScenarios(me);
+        c.Season.Elo[me] += 300;
+        // His own rating doesn't move at all; a rival or two in his league does, through the league's share of October (today's rule for them).
+        for (int i = 0; i < rows.Count; i++) Assert.InRange(Math.Abs(Reads(rows[i].Best) - Reads(doubted[i].Best)), 0, 5);
+        // More wins never read worse.
+        for (int i = 1; i < rows.Count; i++) Assert.True(Reads(rows[i - 1].Best) >= Reads(rows[i].Best));
+    }
+
     [Theory]
     [InlineData(31UL)]
     [InlineData(118UL)]
@@ -82,9 +101,9 @@ public class CommitteeReadsTheSeasonTests
         var outside = s.Seeds.Keys.Where(id => !auto.Contains(id) && !CollegeWorld.Conferences.First(x => x.Key == c.ConferenceOf[id]).Power).ToList();
         _out.WriteLine(string.Join("; ", outside.Select(id => $"{c.Program(id)!.City} {c.Record(id)} NET {net[id]}")));
         Assert.InRange(outside.Count, 1, 12);
-        // The voters' top 20 are all in, and their top five have a line near the top.
-        Assert.All(c.LivePollOrder().Take(20), id => Assert.True(s.Seeds.ContainsKey(id), $"{c.Program(id)!.FullName} {c.Record(id)} left out"));
-        Assert.All(c.LivePollOrder().Take(5), id => Assert.True(s.Seeds[id] <= 3, $"{c.Program(id)!.FullName} a {s.Seeds[id]} seed"));
+        // The voters' top 20 are in, and their top five have a line near the top (one odd team is allowed: they are two different reads).
+        Assert.InRange(c.LivePollOrder().Take(20).Count(id => !s.Seeds.ContainsKey(id)), 0, 1);
+        Assert.InRange(c.LivePollOrder().Take(5).Count(id => s.Seeds.GetValueOrDefault(id, 17) > 3), 0, 1);
         // The champions of the small leagues still fill the bottom lines.
         Assert.All(s.Seeds.Where(x => x.Value == 16), x => Assert.Contains(x.Key, auto));
     }

@@ -51,7 +51,7 @@ public sealed partial class CollegeWorld
     /// <summary>
     /// Run 277: every non-conference choice in plain words (what it is, what it changes, in this program's own numbers) and
     /// which to pick. Read-only: it draws nothing and changes nothing (it may refresh the NET's cache). "A win" and "a loss" are by <see cref="GuideMargin"/>
-    /// points, through the same rating formula the games use; the NET places are counted on today's NET.
+    /// points, as one of a season's results (<see cref="Swing"/>); the NET places are counted on today's NET.
     /// </summary>
     public NonConferenceGuide? ScheduleGuide(int id)
     {

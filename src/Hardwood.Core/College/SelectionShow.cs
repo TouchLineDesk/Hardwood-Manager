@@ -139,7 +139,7 @@ public static class SelectionShow
             return $"The No. 1 seed in the {reg}: {a.School} at {a.Record}. They open in {site} against {b.School}.";
         if (pair == 7)
             return $"{a.School} ({a.Record}) is the No. 2 seed in the {reg}, and opens against {b.School} in {site}.";
-        bool close = b.TeamId > 0 && Math.Abs(elo(a.TeamId) - elo(b.TeamId)) < 40;
+        bool close = b.TeamId > 0 && elo(a.TeamId) - elo(b.TeamId) < 40;
         if (a.Seed == 5 && b.Seed == 12)
             return close
                 ? $"Circle this one: {b.School} over {a.School} is my 12-over-5 upset pick. These two are closer than the seeds say."

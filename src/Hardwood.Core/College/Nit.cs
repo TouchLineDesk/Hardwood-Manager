@@ -36,7 +36,7 @@ public sealed partial class CollegeWorld
     private Dictionary<int, int> _netRanks = new();
 
     /// <summary>The committee's rating for every program: this season's results (<see cref="ResultsRatings"/>), with October's rating
-    /// (the season's own, plus half the gap between its conference's average and the whole division's in a real world) fading out by
+    /// (the season's own as it stands, which began there, plus half the gap between its conference's average and the whole division's in a real world) fading out by
     /// <see cref="OctoberGoneBy"/> games (K107, run 574).</summary>
     public Func<int, double> SelectionRating() => SelectionRating(Season);
 

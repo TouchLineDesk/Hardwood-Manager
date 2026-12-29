@@ -65,13 +65,13 @@ public sealed partial class CollegeWorld
     /// projection made once the conference tournaments are over is exactly the bracket.
     /// </summary>
     /// <summary>How much of its conference's strength October's part of a real world's selection rating carries (R3). K107 (run 574): the
-    /// results' part needs none, because a league's strength shows in its games against the others.</summary>
+    /// results' part has none: a league's strength shows in its games against the others (see <see cref="ResultsSpread"/>).</summary>
     public static double ScheduleWeight = 0.5;
 
-    private BracketProjection Project(IReadOnlyDictionary<int, string> auto, bool final, int decided, CollegeSeason? season = null)
+    private BracketProjection Project(IReadOnlyDictionary<int, string> auto, bool final, int decided, CollegeSeason? season = null, Func<int, double>? rated = null)
     {
         // Run 193: the committee's rating is the NET, which the bubble's quadrants rank by. K107 (run 574): this season's results.
-        var Rating = SelectionRating(season ?? Season);
+        var Rating = rated ?? SelectionRating(season ?? Season);
         var autoIds = auto.Keys.ToHashSet();
         // H130 (run 133): the committee doesn't take an at-large team at .500 or worse (Cincinnati went in at 14-14 as an
         // 8-seed). Before any game, everyone is eligible (the preseason projection).
@@ -144,7 +144,7 @@ public sealed partial class CollegeWorld
         return p.NextFourOut.Count == 0 || rating(id) >= rating(p.NextFourOut[^1]);
     }
 
-    private BracketProjection ProjectNow(CollegeSeason s)
+    private BracketProjection ProjectNow(CollegeSeason s, Func<int, double>? rated = null)
     {
         var auto = new Dictionary<int, string>();
         int decided = 0;
@@ -153,7 +153,7 @@ public sealed partial class CollegeWorld
             if (s.EventWinners.ContainsKey($"{conf.Short} tournament")) decided++;
             auto.TryAdd(AutoBidHolder(conf, s), conf.Short);
         }
-        return Project(auto, final: false, decided, s);
+        return Project(auto, final: false, decided, s, rated);
     }
 
     /// <summary>The region (0-3, see <see cref="MadnessBracket.Regions"/>) a team plays in, or -1.</summary>
