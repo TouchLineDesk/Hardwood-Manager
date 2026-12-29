@@ -210,7 +210,7 @@ public class VisualRun14Tests
             foreach (var x in s.MyFacilities.Proposals.ToList()) _out.WriteLine($"{s.Today:yyyy-MM-dd} {Franchise.Describe(x)}: {s.ApproveFacility(s.MyFacilities.Proposals.IndexOf(x)) ?? "approved"}");
             foreach (int m in new[] { 1, 7 }) if (s.Today.Month == m && s.Today.Day >= 15 && seen.Add($"{s.Today.Year}-{m}"))
             {
-                var r = s.BlockOf(s.HumanTeam); using var bmp = new RenderTargetBitmap(new PixelSize(1480, 690)); using (var g = bmp.CreateDrawingContext()) BlockPainter.Paint(g, r, false); bmp.Save(Path.Combine(dir, $"years-{tier}-{s.Today:yyyy-MM}.png"));
+                var r = s.BlockOf(s.HumanTeam); using var bmp = new RenderTargetBitmap(new PixelSize(2960, 1380)); using (var g = bmp.CreateDrawingContext()) using (g.PushTransform(Matrix.CreateScale(2, 2))) BlockPainter.Paint(g, r, false); bmp.Save(Path.Combine(dir, $"years-{tier}-{s.Today:yyyy-MM}.png"));
                 _out.WriteLine($"{s.Today:yyyy-MM-dd} {s.HumanTeam.FullName}, {r.League}, {r.Town}, moved {r.Moved}, {r.Record.W}-{r.Record.L}, arena {r.Arena} practice {r.Practice} medical {r.Medical}, {r.Seats} seats, {r.Fill:0.00}, built {r.ArenasBuilt}, works {string.Join(", ", r.Works.Select(w => $"{w.Kind} {w.Progress:0.00}"))}, dated {string.Join(",", r.Dated)}; {string.Join(", ", r.Banners.Select(b => $"{b.Count} {b.What}"))}");
             }
             s.Job.Confidence = Math.Max(s.Job.Confidence, 80); if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();
