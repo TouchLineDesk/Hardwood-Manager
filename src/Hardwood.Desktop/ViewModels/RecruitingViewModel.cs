@@ -90,9 +90,13 @@ public sealed partial class RecruitingViewModel : PageViewModel
     partial void OnClosedTextChanged(string value) => OnPropertyChanged(nameof(IsOpen));
     partial void OnEmptyTextChanged(string value) => OnPropertyChanged(nameof(HasEmpty));
     partial void OnReplyChanged(string value) => OnPropertyChanged(nameof(HasReply));
-    /// <summary>H955 (run 576): the list is settled: the page's first look opens on "Best fits" while your board is empty, and your own pick always stands.</summary>
-    private bool _viewChosen;
-    partial void OnViewChanged(string value) { if (!_loading) _viewChosen = true; if (!_loading) { Reply = ""; Fill(); } }
+    /// <summary>H955 (run 576): the list is settled for this visit: a visit opens on your board, or on "Best fits" while it is empty. A list you
+    /// picked yourself stays until the next class.</summary>
+    private bool _viewSettled, _viewPicked;
+    private int _viewYear;
+    /// <summary>The page is opened again.</summary>
+    public void NewVisit() { if (!_viewPicked) _viewSettled = false; }
+    partial void OnViewChanged(string value) { if (!_loading) _viewSettled = _viewPicked = true; if (!_loading) { Reply = ""; Fill(); } }
     partial void OnAssistantRecruitsChanged(bool value)
     {
         if (_loading) return;
@@ -186,11 +190,12 @@ public sealed partial class RecruitingViewModel : PageViewModel
     {
         var s = Session;
         Board.Clear();
-        if (!_viewChosen && s.TrailOpen && s.TrailWorld is { } trail)
+        if (s.TrailOpen && s.TrailWorld is { } trail && trail.RecruitingClass(s.Today) is var cls && (!_viewSettled || _viewYear != cls))
         {
             var mine = s.HumanTeam.Id;
-            _viewChosen = true;   // decided once: the first call you make from "Best fits" doesn't turn the page
-            View = trail.ClassOf(trail.RecruitingClass(s.Today)).Select(p => trail.Recruits[p.Id]).Any(r => r.CourtedBy == mine && (r.OnBoard || r.Offered) || r.CommittedTo == mine)
+            if (_viewYear != cls && _viewYear != 0) _viewPicked = false;
+            _viewSettled = true; _viewYear = cls;   // once a visit: the first call you make from "Best fits" doesn't turn the page
+            if (!_viewPicked) View = trail.ClassOf(cls).Select(p => trail.Recruits[p.Id]).Any(r => r.CourtedBy == mine && (r.OnBoard || r.Offered) || r.CommittedTo == mine)
                 ? "My board" : "Best fits";
         }
         Filters = Views.Select(v => new RecruitFilter(v, v == View, v == View ? SquadHeaderModel.Gold : PillBg, v == View ? GoldInk : Grey,
@@ -345,7 +350,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
             .OrderBy(x => x.by ?? DateOnly.MaxValue).ThenBy(x => x.r.Rank).FirstOrDefault();
         if (mine.p == null)
         {
-            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : View == "Best fits" ? "Your board is empty: start with a call to one of these." : "Your board is empty: open Best fits and start with a call.";
+            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : View == "Best fits" && Board.Count > 0 ? "Your board is empty: start with a call to one of these." : "Your board is empty: open Best fits and start with a call.";
             HeadlineBrush = SquadHeaderModel.Muted; return;
         }
         var st = c.Standing(me, mine.p, mine.r, board, ranks);

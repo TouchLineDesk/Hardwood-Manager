@@ -6,7 +6,7 @@ namespace Hardwood.Core.Season;
 /// Run 529 (broadcast package item 6, Danny's canvas board "Milestone chase", `danny-broadcast-graphics-dec22`): the career round
 /// numbers within reach this season: your players', your own coaching wins, and the league's biggest. The steps are the ones the game
 /// already tells on their own (<see cref="CareerWatch.Big"/>, <see cref="LowerCareers.Yours"/>, 1,000 college points,
-/// <see cref="College.CoachingLegacy.WinMarks"/>), so a player's chase ends in your inbox too (a pro coach's own wins are told here and on
+/// <see cref="College.CoachingLegacy.WinMarks"/>), so a player's chase ends in your inbox too, or below the top league (<see cref="LowerCareers.Letter"/>) at least on this board (a pro coach's own wins are told here and on
 /// the Profile page only). Built by
 /// <see cref="GameSession.MilestoneChase"/>. Read only: nothing is saved and nothing random is drawn.
 /// </summary>

@@ -43,6 +43,7 @@ public class LowerCareerTests
         Until(s, () => s.Today >= new DateOnly(2026, 11, 20), new DateOnly(2026, 11, 21));
         var star = s.HumanTeam.Roster.Where(p => !p.IsHurt(s.Today))
             .OrderByDescending(p => s.LowerCareerOf(p.Id)?.Points ?? 0).ThenBy(p => p.Id).First();
+        s.LowerCareers.Before!.Clear();   // H957 (run 576): this test gives him a past of its own
         var now = s.LowerCareerOf(star.Id)!;
         Assert.True(now.Games > 0);
         // Put him 3 points short of 1,000 below the top league (as if he had played seasons here before).

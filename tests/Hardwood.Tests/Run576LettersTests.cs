@@ -80,6 +80,15 @@ public class Run576LettersTests
             Assert.True(s.LowerCareers.Has(old.Id, "points", 1_000));
             Assert.True(s.LowerCareerOf(old.Id)!.Points >= before[old.Id].Points);
             Assert.True(s.LowerCareers.Milestones.Count < 50, $"{s.LowerCareers.Milestones.Count} kept");
+            // The milestone board reads the same book: a man five short of 5,000 is chasing it.
+            var chaser = s.HumanTeam.Roster.OrderByDescending(p => p.CurrentAbility).First(p => before.ContainsKey(p.Id) && !p.IsHurt(s.Today));
+            var kept = before[chaser.Id];
+            before[chaser.Id] = new LowerTotals { Games = 300, Points = 4_995 - (s.LowerCareerOf(chaser.Id)!.Points - kept.Points), Rebounds = 700, Assists = 700 };
+            var board = s.MilestoneChase();
+            var chases = board.Others.Prepend(board.Lead!).Where(c => c.In == MilestoneChase.Ledger.Lower && c.Player != null).ToList();
+            Assert.All(chases, c => Assert.Equal(s.LowerCareerOf(c.Player.Id)!.Of(c.Stat), c.Total));
+            Assert.Contains(chases, c => c.Player == chaser && c.Stat == "points" && c.At == 5_000 && c.Total == 4_995);
+            before[chaser.Id] = kept;
             // Loaded again, the same; the same man has the same past in a new career.
             s.SaveNow();
             var back = GameSession.Load(path);
@@ -153,8 +162,10 @@ public class Run576LettersTests
                 bool inPlace = s.MyQualifyingGroup(ranked)!.Mine!.InPlace;
                 Assert.Equal(inPlace ? $"{job.Name} are going to the World Cup" : $"{job.Name} miss the World Cup", title);
                 Assert.Contains($" in {group}, ", line);
+                Assert.Equal(job.Name == WorldCup.EventIn(2027)!.Where, line.Contains("as its hosts"));
+                Assert.Equal(inPlace && !line.Contains("as its hosts"), line.Contains("We've qualified"));
                 if (inPlace) going++; else missing++;
-                if (code is "EGY" or "GBR") _out.WriteLine(title + "\n" + line);
+                if (code is "EGY" or "GBR" or "QAT") _out.WriteLine(title + "\n" + line);
                 Assert.Equal(("", ""), s.QualifiedLines("2029 continental championships"));
             }
         _out.WriteLine($"{going} going, {missing} not");
@@ -195,7 +206,7 @@ public class Run576LettersTests
         var p = s.HumanTeam.Roster[0];
         string Told(int games, params (int Club, int Games)[] by)
         {
-            s.League.Careers[p.Id] = new CareerTotals { PlayerId = p.Id, Seasons = 14, Games = games, GamesByTeam = by.ToDictionary(x => x.Club, x => x.Games) };
+            s.League.Careers[p.Id] = new CareerTotals { PlayerId = p.Id, Seasons = 14, Games = games, RealHonours = true, GamesByTeam = by.ToDictionary(x => x.Club, x => x.Games) };
             return s.LegendFarewells(new[] { p });
         }
         var bridges = Told(923, (us, 373));   // 550 real games, all in Charlotte: the book has no club for them
@@ -204,6 +215,13 @@ public class Run576LettersTests
         Assert.Contains("in your colours, more than for anyone else.", Told(1200, (us, 1200)));
         Assert.Contains("more than for anyone else", Told(900, (us, 500), (other, 400)));
         Assert.DoesNotContain("more than for anyone else", Told(900, (us, 400), (other, 500)));
+        // The games with no club could have been for the other one: 350 known and 150 not make 500.
+        Assert.DoesNotContain("more than for anyone else", Told(900, (us, 400), (other, 350)));
+        Assert.DoesNotContain("longest with", Lineage.CareerLine(s.League.Careers[p.Id], _ => "Phoenix Suns"));
+        // A real man the book had nothing on before the career.
+        s.League.Careers[p.Id] = new CareerTotals { PlayerId = p.Id, Seasons = 7, Games = 480, GamesByTeam = { [us] = 480 } };
+        Assert.DoesNotContain("more than for anyone else", s.LegendFarewells(new[] { p }));
+        Told(900, (us, 500), (other, 400));
         var line = Lineage.CareerLine(s.League.Careers[p.Id], _ => "Phoenix Suns");
         Assert.EndsWith("mostly with the Phoenix Suns", line);
         Told(923, (us, 373));
@@ -220,6 +238,8 @@ public class Run576LettersTests
         Assert.StartsWith("Bracketology has us in as a No. 9 seed: a win makes sure of it", GameSession.MarchStakes(c, p, 1, 4));
         Assert.StartsWith("We're one of the last four in", GameSession.MarchStakes(c, p, 2, 4));
         Assert.StartsWith("Bracketology has us as a No. 5 seed", GameSession.MarchStakes(c, p, 3, 4));
+        Assert.Equal("Bracketology has us among the last four in, with nothing left to play.", GameSession.MarchStakes(c, p, 2, 4, plays: false));
+        Assert.Equal("Bracketology has us in as a No. 5 seed, with nothing left to play.", GameSession.MarchStakes(c, p, 3, 4, plays: false));
         Assert.StartsWith("Our only way into March Madness is the automatic bid: win four games in four days.", GameSession.MarchStakes(c, p, 5, 4));
     }
 
@@ -333,9 +353,13 @@ public class Run576LettersTests
             // The first man you put on the board doesn't turn the page.
             s.BoardProspect(page.Board[0].Player); page.Refresh();
             Assert.Equal("Best fits", page.View);
-            page.View = "My board";
+            // The next visit opens on the board, now that a man is on it.
+            vm.Navigate("Home"); Settle(win); vm.Navigate("Recruiting"); Settle(win);
+            Assert.Equal("My board", page.View);
             Assert.Single(page.Board);
+            // A list you picked yourself stays.
             page.View = "Committed"; page.Refresh();
+            vm.Navigate("Home"); Settle(win); vm.Navigate("Recruiting"); Settle(win);
             Assert.Equal("Committed", page.View);
         });
         // With a man on it, the board is the page.

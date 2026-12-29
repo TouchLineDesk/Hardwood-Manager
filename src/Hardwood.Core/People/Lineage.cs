@@ -134,7 +134,7 @@ public static class Lineage
         {
             var (team, games) = c.GamesByTeam.OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key).Select(kv => (kv.Key, kv.Value)).First();
             // H961 (run 576): games whose club the book doesn't know could all have been for one other club.
-            if (teamName(team) is { Length: > 0 } name && (games * 2 >= c.Games || games > c.Games - c.GamesByTeam.Values.Sum()))
+            if (teamName(team) is { Length: > 0 } name && (games * 2 >= c.Games || c.SurelyMost(team)))
                 line += (games * 2 >= c.Games ? ", mostly with the " : ", longest with the ") + name;
         }
         return line;

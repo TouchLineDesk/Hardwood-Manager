@@ -25,7 +25,7 @@ public sealed partial class GameSession
             if (!League.Careers.TryGetValue(p.Id, out var c) || c.GamesByTeam.GetValueOrDefault(HumanTeam.Id) is var here && here < FarewellGames) continue;
             // H961 (run 576): the book doesn't know the clubs of every real season before the career (Miles Bridges' 550 games were all in
             // Charlotte): "more than for anyone else" only when no club could have had more of them.
-            bool longest = c.GamesByTeam.Values.Max() == here, most = longest && here > c.Games - c.GamesByTeam.Values.Sum();
+            bool longest = c.GamesByTeam.Values.Max() == here, most = c.SurelyMost(HumanTeam.Id) && (c.RealHonours || !People.SecondCareers.IsReal(p));   // a real man the career book has nothing on had a past too
             lines.Add($"{p.Name} leaves the game after {c.Seasons} season{(c.Seasons == 1 ? "" : "s")}, {here:N0} of his {c.Games:N0} games {(most ? "in your colours, more than for anyone else" : "in your colours")}. "
                 + $"Career: {c.Points:N0} points, {c.Rebounds:N0} rebounds, {c.Assists:N0} assists."
                 + (c.Titles > 0 ? $" {c.Titles} title{(c.Titles == 1 ? "" : "s")}." : "")

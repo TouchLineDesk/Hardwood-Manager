@@ -152,6 +152,8 @@ public sealed partial class GameSession
     /// <summary>What the conference tournament means for March, as the bracketology stands on its eve.</summary>
     internal static string MarchStakes(CollegeWorld c, BracketProjection p, int id, int toWin, bool plays = true)
     {
+        if (!plays && p.In(id))   // not in its conference's tournament: nothing it does this week changes anything
+            return $"Bracketology has us {(p.LastFourIn.Contains(id) ? "among the last four in" : $"in as a No. {p.Seeds[id]} seed")}, with nothing left to play.";
         string status = p.StatusOf(id);
         bool lockIn = p.Seeds.TryGetValue(id, out var seed) && seed <= 8 && !p.AutoBids.ContainsKey(id);
         return lockIn || (seed > 0 && seed <= 8)
@@ -160,7 +162,7 @@ public sealed partial class GameSession
             : p.FirstFourOut.Contains(id) || p.NextFourOut.Contains(id) ? $"We're on the wrong side of the bubble ({status.ToLowerInvariant()}): a run to the final would change that, and the title takes the automatic bid."
             : p.AutoBids.ContainsKey(id) ? c.AtLargeHope(p, id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
                 : "We lead the conference, but the committee is unlikely to take us without the title: win the tournament, and the automatic bid is ours."
-            : p.In(id) ? $"Bracketology has us in as a No. {seed} seed{(plays ? ": a win makes sure of it, and an early loss would make for a nervous Sunday" : ", with nothing left to play")}."   // H947 (run 576)
+            : p.In(id) ? $"Bracketology has us in as a No. {seed} seed: a win makes sure of it, and an early loss would make for a nervous Sunday."   // H947 (run 576)
             : $"Our only way into March Madness is the automatic bid: win {Words(toWin)} games in {Words(toWin)} days.";
     }
 

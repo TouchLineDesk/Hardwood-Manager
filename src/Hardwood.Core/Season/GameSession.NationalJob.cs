@@ -264,6 +264,9 @@ public sealed partial class GameSession
         var job = NationalJobState;
         if (job.Code == null || MyQualifyingGroup(NationalTeams.Ranked(this)) is not { Done: true, Mine: { } me } group || group.Target != target) return ("", "");
         string year = target[..4], where = $"{Ordinal(me.Pos)} in {group.Group}, {me.Won}-{me.Lost}";
+        // The host goes whatever its results (review of PR #690): nothing was won.
+        if (me.InPlace && group.Event == "World Cup" && int.TryParse(year, out int y) && WorldCup.EventIn(y)?.Where == job.Name)
+            return ($"{job.Name} are going to the {group.Event}", $"We're in the {year} {group.Event} as its hosts. In qualifying: {where}.\n\n");
         return me.InPlace
             ? ($"{job.Name} are going to the {group.Event}", $"We've qualified for the {year} {group.Event}: {where}. That's what the federation asked for.\n\n")
             : ($"{job.Name} miss the {group.Event}", $"The last qualifying window is over and we aren't going to the {year} {group.Event}: {where}, outside the places.\n\n");
