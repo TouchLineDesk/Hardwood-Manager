@@ -203,7 +203,7 @@ public class Run570BugTests
     public void Nobody_is_at_home_at_the_Final_Four()
     {
         var s = GameSession.NewGame(9, ClubId(9, "Baskonia"), null);
-        void Raise() { foreach (var p in s.HumanTeam.Roster) { p.PotentialAbility = 195; p.CurrentAbility = 195; p.Injury = null; } }
+        void Raise() { foreach (var p in s.HumanTeam.Roster) { p.PotentialAbility = 195; p.CurrentAbility = 195; p.Injury = null; foreach (var a in AttrInfo.All) p.Attributes[a] = Math.Max(p.Attributes[a], 17); } }   // run 577: the engine plays the attributes, not the ability, so the old side got there by luck
         Raise();
         var elite = s.World[Competitions.Elite];
         bool Mine(MyGame g) => g.Competition == elite.Profile.Name && FinalFourHost.IsRound(elite.Profile, g.Stage);
