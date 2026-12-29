@@ -58,11 +58,11 @@ public sealed partial class CollegeWorld
     /// <summary>Where a program stands in a projected field.</summary>
     public MarchSpot SpotIn(BracketProjection p, int id) => SpotIn(p, id, Season);
 
-    private MarchSpot SpotIn(BracketProjection p, int id, CollegeSeason s)
+    private MarchSpot SpotIn(BracketProjection p, int id, CollegeSeason s, Func<int, double>? rated = null)
     {
         if (!p.Seeds.TryGetValue(id, out var seed))
             return new(MarchStanding.Out, 0, -(p.Waiting.IndexOf(id) + 1));
-        var rating = SelectionRating(s);
+        var rating = rated ?? SelectionRating(s);
         int below = p.AtLarge.Count(x => x != id && rating(x) < rating(id));
         if (p.AutoBids.TryGetValue(id, out var conf))
         {
@@ -120,10 +120,11 @@ public sealed partial class CollegeWorld
         double Edge(CollegeGame g) => (g.HomeId == id ? 1 : -1) * (Season.Elo.GetValueOrDefault(g.HomeId, 1500) - Season.Elo.GetValueOrDefault(g.AwayId, 1500)
                                       + (g.IsNeutral() ? 0 : 60 * HomeCourtPoints(g.HomeId) / 2.5));
         var easiest = left.OrderByDescending(Edge).ToList();
+        var today = SelectionRating();
         return wins.OrderByDescending(w => w).Select(w =>
         {
-            var best = WhatIf(id, easiest.Take(w).ToHashSet());
-            var worst = w == 0 || w == n ? best : WhatIf(id, easiest.Skip(n - w).ToHashSet());
+            var best = WhatIf(id, easiest.Take(w).ToHashSet(), today);
+            var worst = w == 0 || w == n ? best : WhatIf(id, easiest.Skip(n - w).ToHashSet(), today);
             // The ratings can make either pick the better one: the row runs from the better field to the worse.
             return Rank(best) >= Rank(worst) ? new MarchScenario(w, n, best, worst) : new MarchScenario(w, n, worst, best);
         }).ToList();
@@ -131,8 +132,10 @@ public sealed partial class CollegeWorld
         static int Rank(MarchSpot m) => m.In ? 1000 - m.Seed * 20 + Math.Min(m.Cushion, 19) : m.Cushion;
     }
 
-    /// <summary>Where a program stands once it has won these of its regular-season games left and lost the rest.</summary>
-    private MarchSpot WhatIf(int id, IReadOnlySet<CollegeGame> won)
+    /// <summary>Where a program stands once it has won these of its regular-season games left and lost the rest. Run 574: it is judged as the
+    /// committee will then, on its results alone, against everyone else as rated today; the rest of the
+    /// conference's games only fill the table and the winning record an at-large place needs. Early on it flatters a strong finish a little (the rivals have fewer results in).</summary>
+    private MarchSpot WhatIf(int id, IReadOnlySet<CollegeGame> won, Func<int, double> today)
     {
         string conf = ConferenceOf[id];
         var s = Sketch(Season, new List<CollegeGame>(Season.Games.Count));
@@ -147,6 +150,8 @@ public sealed partial class CollegeWorld
             if (mine) MoveElo(s.Elo, played);
             s.Games.Add(played);
         }
-        return SpotIn(ProjectNow(s), id, s) with { InTournament = ConferenceTable(conf, s).FindIndex(r => r.TeamId == id) < TournamentPlaces(conf) };
+        double me = SettledAgainst(id, s.Games, today);
+        double Rated(int x) => x == id ? me : today(x);
+        return SpotIn(ProjectNow(s, Rated), id, s, Rated) with { InTournament = ConferenceTable(conf, s).FindIndex(r => r.TeamId == id) < TournamentPlaces(conf) };
     }
 }

@@ -14,8 +14,8 @@ public sealed record QuadRecord(int[] Wins, int[] Losses)
 /// <summary>
 /// Slice 3 of the revised launch plan (#1164, run 193): the NET, the quadrants and the NIT.
 /// <list type="bullet">
-/// <item>The NET is the committee's own rating, the one <see cref="Bracketology"/> picks the field by (the rating with half
-/// its conference's strength, in a real world), ranked 1 to 365.</item>
+/// <item>The NET is the committee's own rating, the one <see cref="Bracketology"/> picks the field by
+/// (<see cref="CollegeWorld.SelectionRating()"/>: this season's results), ranked 1 to 365.</item>
 /// <item>The quadrants sort every game by the opponent's NET rank and the floor, as the real committee does: Quad 1 is a
 /// home game against the top 30, a neutral one against the top 50 or a road game against the top 75.</item>
 /// <item>The NIT: the 32 best teams left out of March Madness (by NET, winning records first) on Selection Sunday. The
@@ -35,16 +35,21 @@ public sealed partial class CollegeWorld
     private CollegeSeason? _netCachedSeason;
     private Dictionary<int, int> _netRanks = new();
 
-    /// <summary>The committee's rating for every program (see <see cref="Project"/>): the rating, plus half the gap between
-    /// its conference's average and the whole division's in a real world.</summary>
+    /// <summary>The committee's rating for every program: this season's results (<see cref="ResultsRatings"/>), with October's rating
+    /// (the season's own as it stands, which began there, plus half the gap between its conference's average and the whole division's in a real world) fading out by
+    /// <see cref="OctoberGoneBy"/> games (K107, run 574).</summary>
     public Func<int, double> SelectionRating() => SelectionRating(Season);
 
     private Func<int, double> SelectionRating(CollegeSeason s)
     {
+        double october = OctoberShare(s);
+        var results = october < 1 ? ResultsRatings(s) : null;
+        if (october <= 0) return id => results!.GetValueOrDefault(id, 1500);
         var elo = s.Elo;
         var confElo = IsReal ? Programs.GroupBy(t => ConferenceOf[t.Id]).ToDictionary(g => g.Key, g => g.Average(t => elo.GetValueOrDefault(t.Id, 1500))) : null;
         double avg = confElo == null ? 1500 : Programs.Average(t => elo.GetValueOrDefault(t.Id, 1500));
-        return id => elo.GetValueOrDefault(id, 1500) + (confElo == null ? 0 : ScheduleWeight * (confElo[ConferenceOf[id]] - avg));
+        double Opening(int id) => elo.GetValueOrDefault(id, 1500) + (confElo == null ? 0 : ScheduleWeight * (confElo[ConferenceOf[id]] - avg));
+        return results == null ? Opening : id => october * Opening(id) + (1 - october) * results.GetValueOrDefault(id, 1500);
     }
 
     /// <summary>Every program's NET rank (1 = best), re-ranked after every game.</summary>

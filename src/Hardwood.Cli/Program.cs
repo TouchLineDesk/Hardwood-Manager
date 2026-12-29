@@ -1085,7 +1085,7 @@ public static class Program
                 if (w.Length > Hardwood.Core.College.CollegeWorld.FormWeights.Length) { Console.Error.WriteLine($"--weights takes at most {Hardwood.Core.College.CollegeWorld.FormWeights.Length} values"); return 2; }
                 for (int i = 0; i < Hardwood.Core.College.CollegeWorld.FormWeights.Length; i++) Hardwood.Core.College.CollegeWorld.FormWeights[i] = i < w.Length ? w[i] : 0;
             }
-            if (!SetLift(args)) return 2;
+            if (!SetLift(args) || !SetCommittee(args)) return 2;
             if (ArgValue(args, "--drift") is { } dr) // `--drift below,above`: the summer's pull back to the baseline
             {
                 var d = dr.Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
@@ -1099,10 +1099,18 @@ public static class Program
             return 0;
         }
 
+        if (cmd == "selection")
+        {
+            // K107 (run 574): what the committee goes by on Selection Sunday: `selection --seed 31 --seasons 6 [--october old|games] [--spread points]`.
+            if (!SetCommittee(args)) return 2;
+            Console.WriteLine(Hardwood.Core.Audit.SelectionAudit.Run(seed, int.Parse(ArgValue(args, "--seasons") ?? "6")));
+            return 0;
+        }
+
         if (cmd == "climb")
         {
             // K91 B (run 571): how far winning takes one program: `climb --school Drake --strength 80 --good 0-7 --seasons 12 [--lift 0]`.
-            if (!SetLift(args)) return 2;
+            if (!SetLift(args) || !SetCommittee(args)) return 2;
             string school = ArgValue(args, "--school") ?? "Drake";
             if (Hardwood.Core.RealWorld.RealColleges.Programs.All(p => p.School != school)) { Console.Error.WriteLine($"No program is called {school}"); return 2; }
             var span = (ArgValue(args, "--good") ?? "0-7").Split('-').Select(int.Parse).ToArray();
@@ -1183,6 +1191,21 @@ public static class Program
         if (v.Length is not (1 or 3)) { Console.Error.WriteLine("--lift takes one value or three: points,full to,gone at"); return false; }
         Hardwood.Core.College.CollegeWorld.LiftPerBid = v[0];
         if (v.Length == 3) (Hardwood.Core.College.CollegeWorld.LiftFullTo, Hardwood.Core.College.CollegeWorld.LiftGoneAt) = (v[1], v[2]);
+        return true;
+    }
+
+    /// <summary>K107 (run 574): `--october games` for `madness`, `climb` and `selection`: when October's rating stops counting for the committee ("old": never),
+    /// and `--spread points`.</summary>
+    private static bool SetCommittee(string[] args)
+    {
+        if (ArgValue(args, "--october") is { } o)
+        {
+            double games = double.PositiveInfinity;
+            if (o != "old" && !(double.TryParse(o, System.Globalization.CultureInfo.InvariantCulture, out games) && games > 0))
+            { Console.Error.WriteLine("--october takes a number of games above 0, or old"); return false; }
+            Hardwood.Core.College.CollegeWorld.OctoberGoneBy = games;
+        }
+        if (ArgValue(args, "--spread") is { } sp) Hardwood.Core.College.CollegeWorld.ResultsSpread = double.Parse(sp, System.Globalization.CultureInfo.InvariantCulture);
         return true;
     }
 
