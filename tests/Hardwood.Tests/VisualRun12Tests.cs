@@ -182,6 +182,22 @@ public class VisualRun12Tests
         finally { w?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
 
+    /// <summary>The page as it opens on a game day, by night and by day, twice the size for a picture people see.</summary>
+    private static void Page(GameSession s, string school, string dir)
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath; AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, StudioShow = false }); MainWindow? w = null;
+        try
+        {
+            var vm = new MainViewModel(); w = new MainWindow { DataContext = vm, Width = 1480, Height = 900 }; w.Show(); vm.AttachSession(s); vm.Navigate(MainViewModel.CampusPage); var page = (CampusViewModel)vm.CurrentPage!;
+            foreach (bool night in new[] { true, false })
+            {
+                page.Night = night; page.Picked = night ? null : CampusSpot.Arena; for (int i = 0; i < 8; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } w.CaptureRenderedFrame()?.Dispose();
+                using var f = w.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"v12-{school}-{(night ? "night" : "day")}.png"));
+            }
+        }
+        finally { w?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
+    }
+
     /// <summary>Opt-in: <c>HW_CAMPUS=Duke,Drake</c> with HW_SCREENSHOT_DIR plays a season from each school and pictures its campus as the months go by, with an arena level ordered in December.</summary>
     [AvaloniaFact]
     public void A_season_on_campus()
@@ -199,7 +215,7 @@ public class VisualRun12Tests
             {
                 var r = CampusRead.Of(s, s.HumanTeam);
                 if (s.Today >= new DateOnly(2026, 12, 5) && seen.Add("order")) { _out.WriteLine(s.BuildProgramFacility(FacilityKind.Arena)); }
-                if (r.Tonight && r.Tents && seen.Add("tents")) Shot("full-house", true); if (r.Tonight && !r.Tents && s.Today.Month == 1 && seen.Add("usual")) Shot("usual-night", true);
+                if (r.Tonight && r.Tents && seen.Add("tents")) { Shot("full-house", true); Page(s, school, dir); } if (r.Tonight && !r.Tents && s.Today.Month == 1 && seen.Add("usual")) Shot("usual-night", true);
                 foreach (var (m, d) in new[] { (11, 10), (1, 15), (4, 20), (7, 5) }) if (s.Today.Month == m && s.Today.Day >= d && seen.Add($"{m}")) Shot($"{s.Today:MM-dd}", false);
                 s.AdvanceDay();
             }
