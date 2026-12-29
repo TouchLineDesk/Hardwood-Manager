@@ -46,7 +46,9 @@ public class BracketologyTests
         Assert.All(p.FirstFourOut.Concat(p.NextFourOut), id => Assert.False(p.In(id)));
         // H130 (run 133): a team at .500 or worse can't take an at-large bid, so the bubble is ordered by a winning record
         // first, then the rating.
-        double Elo(int id) { var (w, l) = c.Record(id); return (w + l == 0 || w > l ? 100_000 : 0) + c.Season.Elo[id]; }
+        // K107 (run 574): the rating is the committee's, from the season's results.
+        var rating = c.SelectionRating();
+        double Elo(int id) { var (w, l) = c.Record(id); return (w + l == 0 || w > l ? 100_000 : 0) + rating(id); }
         Assert.True(p.LastFourIn.Min(Elo) >= p.FirstFourOut.Max(Elo));
         Assert.True(p.FirstFourOut.Min(Elo) >= p.NextFourOut.Max(Elo));
         Assert.StartsWith("Last four in", p.StatusOf(p.LastFourIn[0]));

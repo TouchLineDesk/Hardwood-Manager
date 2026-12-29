@@ -28,9 +28,12 @@ public sealed partial class CollegeWorld
     /// <summary>The win chance of a side rated <paramref name="me"/> against <paramref name="opp"/> (the rating's own formula).</summary>
     private static double WinChance(double me, double opp, double edge) => 1 / (1 + Math.Pow(10, (opp - me - edge) / 400));
 
-    /// <summary>The rating move for a result by <see cref="GuideMargin"/> points (<see cref="UpdateElo"/>'s formula).</summary>
-    private static double Swing(double me, double opp, double edge, bool win) =>
-        24 * Math.Log(GuideMargin + 1) * 0.6 * ((win ? 1 : 0) - WinChance(me, opp, edge));
+    /// <summary>K107 (run 574): the rating points one certain result by <see cref="GuideMargin"/> is worth on Selection Sunday, as one of a
+    /// season's thirty games (<see cref="ResultsRatings"/>: the scale over the pull of the other results).</summary>
+    public const double ResultWorth = 27;
+
+    /// <summary>What a result by <see cref="GuideMargin"/> points moves the committee's rating by the end of the season.</summary>
+    private static double Swing(double me, double opp, double edge, bool win) => ResultWorth * ((win ? 1 : 0) - WinChance(me, opp, edge));
 
     /// <summary>How many NET places a rating move of <paramref name="delta"/> is worth for <paramref name="id"/> today.</summary>
     private int NetPlaces(int id, double delta, Func<int, double> rating)
@@ -48,7 +51,7 @@ public sealed partial class CollegeWorld
     /// <summary>
     /// Run 277: every non-conference choice in plain words (what it is, what it changes, in this program's own numbers) and
     /// which to pick. Read-only: it draws nothing and changes nothing (it may refresh the NET's cache). "A win" and "a loss" are by <see cref="GuideMargin"/>
-    /// points, through the same rating formula the games use; the NET places are counted on today's NET.
+    /// points, as one of a season's results (<see cref="Swing"/>); the NET places are counted on today's NET.
     /// </summary>
     public NonConferenceGuide? ScheduleGuide(int id)
     {
@@ -141,7 +144,7 @@ public sealed partial class CollegeWorld
                      (show ? $"bid for a showcase on the Invitationals page ({Signed(showWin)} NET {Places(showWin)} for a win, {Signed(showLoss)} for a loss)." : $"skip the showcases (you'd win about {Pct(pShow)}: mostly one more loss against a winning record).");
 
         string standing = $"Where you stand today: {Ordinal(net)} of {of} in the NET (the committee's rating), prestige {PrestigeLetter(prestige)}. " +
-                          "The committee takes at-large teams by the NET, and only with a winning record. The NET is a rating every result moves against what was expected: beating a strong team moves it most, losing to a weak one costs most, so a hard schedule doesn't lift it by itself; winning those games does. " +
+                          "The committee takes at-large teams by the NET, and only with a winning record. The NET is a rating every result moves against what was expected: beating a strong team moves it most, losing to a weak one costs most, so a hard schedule doesn't lift it by itself; winning those games does. In the autumn it still leans on how strong each team looked in October; from about February only this season's results count. " +
                           "The bubble's quadrants sort games by the opponent's NET rank and the floor (Quad 1: at home against the top 30, neutral against the top 50, away against the top 75).";
         return new NonConferenceGuide(standing, mixes, holiday, showcaseGuide, unchanged, pick, show, rec, why);
     }
