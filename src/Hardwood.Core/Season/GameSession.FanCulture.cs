@@ -72,14 +72,17 @@ public sealed partial class GameSession
 
     /// <summary>A club's fan favourite: the roster's most loved (ability, seasons on his deal, a local), or null for an empty
     /// roster, a national side or a college program.</summary>
-    public Player? FanFavourite(Team t)
+    public Player? FanFavourite(Team t) => FansOrder(t).FirstOrDefault();
+
+    /// <summary>A club's men from the most loved to the least (<see cref="FanCulture.Favour"/>); empty for a national side or a college program.</summary>
+    public IReadOnlyList<Player> FansOrder(Team t)
     {
-        if (t.Roster.Count == 0 || t.Division == "FIBA" || IsCollegeProgram(t)) return null;
+        if (t.Roster.Count == 0 || t.Division == "FIBA" || IsCollegeProgram(t)) return Array.Empty<Player>();
         var place = PlaceOf(t);
         int season = League.Season;
         return t.Roster
             .Select(p => (p, s: FanCulture.Favour(p.CurrentAbility, p.Contract is { } c ? season - c.StartSeason : 0, IsHome(RootsOf(p), place))))
-            .OrderByDescending(x => x.s).ThenBy(x => x.p.Id).First().p;
+            .OrderByDescending(x => x.s).ThenBy(x => x.p.Id).Select(x => x.p).ToList();
     }
 
     /// <summary>The home crowd at the tip of your club's league home game: the house and why (a line, or none).</summary>

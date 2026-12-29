@@ -23,6 +23,8 @@ public sealed partial class PixelMatch
     private readonly List<PixelFan> _photographers = new();
     /// <summary>Visual run V18: the ushers, the carts, the shirt stand and the children's cards.</summary>
     public PixelGuests Guests { get; }
+    /// <summary>Visual run V20: the owner's suite, the man who leads the songs, a country's great flags.</summary>
+    public PixelFolk Folk { get; }
     private readonly PixelSideline _side; private string _shout = ""; private double _shoutAt = -9;
     /// <summary>Visual run V2: the people at work round the floor.</summary>
     public PixelSideline Sideline => _side;
@@ -57,9 +59,9 @@ public sealed partial class PixelMatch
         PlayerLook Official(int k) => PlayerLook.Of(9_100_000 + arena.House.Seed % 9973 * 2 + k, k == 0 ? Ethnicity.African : Ethnicity.Caucasian, 41, 185, 84) with { Extras = 1, Gear = 0, Cut = k == 0 ? HairCut.Fade : HairCut.Crop };
         _refNear = new PixelMan(Official(0), stripes, -1); _refFar = new PixelMan(Official(1), stripes, -1);
         int i = 0;
-        foreach (int dir in new[] { 1, -1 }) foreach (int y in new[] { 170, 186, 292, 308 })
+        foreach (int dir in new[] { 1, -1 }) foreach (int y in new[] { 170, 186, 292, 308 }) if (!(dir > 0 && y > 200 && arena.House.Night is { Ultras: true }))   // (the man who leads the songs stands there)
             _photographers.Add(new PixelFan(dir > 0 ? PixelArena.X0 - PixelArena.ApronX - 11 : PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 11, y, dir, Hex("#343A63"), arena.House.Seed + 31 * ++i));
-        _side = new PixelSideline(arena); Crowd = new PixelCrowd(arena); Marks = new PixelMarks(arena.House, home, away); _benches = new PixelBench(arena, home, away, look, number); Guests = new PixelGuests(arena, home, number);
+        _side = new PixelSideline(arena); Crowd = new PixelCrowd(arena); Marks = new PixelMarks(arena.House, home, away); _benches = new PixelBench(arena, home, away, look, number); Guests = new PixelGuests(arena, home, number); Folk = new PixelFolk(arena);
     }
 
     /// <summary>The man on the floor nearest a point of the picture, within half a body of it; null on the empty floor.</summary>
@@ -92,7 +94,7 @@ public sealed partial class PixelMatch
         React(f, real); Announce(f); Crowd.Follow(f, _beats, Final(f), _joy, real, RealClock, skipped && (first || t > 1));
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
-        Crowd.Draw(to, false, _joy, _gloom, RealClock); Guests.Draw(to, _joy, RealClock);
+        Crowd.Draw(to, false, _joy, _gloom, RealClock); Guests.Draw(to, _joy, RealClock); Folk.Draw(to, f.HomeScore - f.AwayScore, Final(f) != null, _joy, Crowd.Song, RealClock);
         a.Hall.Screen(to, f.HomeScore, f.AwayScore, f.Clock, Shouted(true), RealClock);
         PixelNight.Lights(to, a.House.Night?.Theme, RealClock);
         foreach (var flag in a.Flags) flag.Draw(to, _joy[flag.Home ? 0 : 1], RealClock);

@@ -9,7 +9,7 @@ public sealed partial class PixelFan
     private void Painted(PixelCanvas c, int mid, int hy, uint skin, uint skinD)
     {
         uint a = _shirt, b = PixelKit.Contrast(_shirt, _trim) >= 1.5 ? _trim : Luma(_shirt) > 0.5 ? PixelHead.Ink : PixelHead.White; int brow = hy + PixelHead.Top + 3;
-        for (int y = brow - 2; y < hy + PixelHead.Chin + 1; y++) for (int x = mid - 7; x < mid + 7; x++) if (c.Get(x, y) is var q && (q == skin || q == skinD || q == Lit(skin, 0.18))) { uint half = x < mid ? a : b; c.Set(x, y, q == skinD ? Shade(half, 0.85) : half); }
+        Halves(c, mid, hy, skin, skinD, (a, b));
         for (int y = hy - 1; y < brow + 6; y++) for (int x = mid - 11; x < mid + 11; x++)
         {
             double dx = (x + 0.5 - mid) / 10.5, dy = (y - (hy + 10)) / 11.0; if (dx * dx + dy * dy > 1 || y >= brow && Math.Abs(x + 0.5 - mid) < 6.5) continue;
