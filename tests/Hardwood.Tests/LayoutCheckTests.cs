@@ -228,6 +228,9 @@ public class LayoutCheckTests
             FacilityDemo(v.Session!);
             v.Navigate("Board");
         });
+        // Visual run V14: the club's block with a proposal's card open, and the block of the club with the longest name.
+        yield return ("The block", v => { FacilityDemo(v.Session!); v.Navigate(MainViewModel.BlockPage); var page = (BlockViewModel)v.CurrentPage!; page.Picked = null; page.Picked = Enum.GetValues<Hardwood.Desktop.Controls.BlockSpot>().Cast<Hardwood.Desktop.Controls.BlockSpot?>().FirstOrDefault(p => { page.Picked = p; return page.Offers.Count > 0; }) ?? Hardwood.Desktop.Controls.BlockSpot.Arena; });
+        yield return ("Block visit", v => { v.ShowBlock(v.Session!.World.Clubs.Where(v.Session!.HasBlock).MaxBy(t => t.FullName.Length)!); ((BlockViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.BlockSpot.Medical; });
         // The career path (run 61, #651): bigger jobs open while in work, one applied for, one offer, and Resign's confirm.
         yield return ("Career jobs", v =>
         {

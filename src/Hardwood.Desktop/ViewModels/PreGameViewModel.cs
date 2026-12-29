@@ -104,6 +104,9 @@ public sealed partial class PreGameViewModel : PageViewModel
     /// <summary>Visual run V13: an away game on a college's own floor: their campus is a click away.</summary>
     public bool AwayCampus { get; private set; }
     [RelayCommand] private void SeeCampus() => Shell.ShowCampus(ThemTeam!);
+    /// <summary>Visual run V14: a pro club's block, before an away game there.</summary>
+    public bool AwayBlock { get; private set; }
+    [RelayCommand] private void SeeBlock() => Shell.ShowBlock(ThemTeam!);
     public double WinShare { get; private set; }
     public Avalonia.Controls.GridLength UsBar => new(Math.Max(0.01, WinShare), Avalonia.Controls.GridUnitType.Star);
     public Avalonia.Controls.GridLength ThemBar => new(Math.Max(0.01, 1 - WinShare), Avalonia.Controls.GridUnitType.Star);
@@ -210,7 +213,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         bool neutral = game.Neutral || show.Neutral;
         Venue = neutral ? (game.Venue.Length > 0 ? game.Venue : game.Competition == NbaCup.Name ? NbaCup.Venue : "Neutral court")
             : show.Venue.Length > 0 ? (s.InCollege ? show.Venue : $"{show.Venue} · {host.ArenaCapacity:N0} seats") : host.City;
-        AwayCampus = !neutral && !game.Home && s.IsCollegeProgram(them);
+        AwayCampus = !neutral && !game.Home && s.IsCollegeProgram(them); AwayBlock = !neutral && !game.Home && s.HasBlock(them);
         WinShare = HomeViewModel.WinChance(s, game);
     }
 

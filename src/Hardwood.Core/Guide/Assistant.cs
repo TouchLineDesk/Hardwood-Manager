@@ -853,6 +853,8 @@ public static class Assistant
                      "Fix the unhappy ones early; low morale spreads and costs games."),
         ["Board"] = ("What the owner expects this season, how confident they are in you (let it fall too low and you can be sacked), and the club's money: revenue, wage budget and balance.",
                      "Track the target wins and any extra demands. The wage budget is the ceiling for signings."),
+        ["The block"] = ("Your club from above, as it stands today. Click a building for its level, and approve what the front office proposes for it.",
+                         "The streets follow the league: go up and the town grows round the arena, go down and shops close."),
         ["Staff & Training"] = ("Your assistant, development and strength coaches, physio and scout. Better staff mean better training, faster development, fewer injuries and, in college, more recruiting.",
                                 "Development coaches pay off with young rosters; a good physio matters for older ones."),
         ["Schedule & Results"] = ("Every game this season. Click a played game for its box score.",

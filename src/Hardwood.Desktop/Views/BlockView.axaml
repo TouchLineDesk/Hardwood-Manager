@@ -1,0 +1,120 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             x:Class="Hardwood.Desktop.Views.BlockView"
+             x:DataType="vm:BlockViewModel">
+  <!-- Visual run V14 (`danny-campus-dec24`, slice 3): a pro club's block, drawn from the save; the Board page's second view. -->
+  <ScrollViewer x:Name="BlockScroll" AllowAutoHide="False">
+    <StackPanel Spacing="10" Margin="0,0,8,12">
+      <WrapPanel>
+          <Button x:Name="BlockBack" Content="Back" Command="{Binding BackCommand}" IsVisible="{Binding Visiting}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="BlockName" Text="{Binding PageName}" Classes="h1" Margin="0,0,12,0" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Border x:Name="BlockTabs" IsVisible="{Binding Own}" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,12,0" VerticalAlignment="Center">
+            <ItemsControl ItemsSource="{Binding Tabs}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ViewTab">
+                  <Button Command="{Binding Go}" Height="26" Padding="12,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+                    <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Border>
+          <TextBlock x:Name="BlockHeadline" Text="{Binding Headline}" Foreground="#F0C56A" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </WrapPanel>
+
+      <WrapPanel IsVisible="{Binding IsOpen}">
+        <ItemsControl x:Name="BlockPlaces" ItemsSource="{Binding Places}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:CampusPlace">
+              <Button Command="{Binding Go}" Height="32" Padding="14,0" Margin="0,0,6,6" CornerRadius="6" BorderThickness="1" BorderBrush="{Binding Border}" Background="{Binding Bg}">
+                <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="BlockNight" Command="{Binding ToggleNightCommand}" Height="32" Padding="14,0" Margin="12,0,0,6" CornerRadius="6" BorderThickness="1" BorderBrush="#2C3340" Background="#14243F">
+          <TextBlock Text="{Binding NightLabel}" Foreground="#9CC4FF" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+        </Button>
+      </WrapPanel>
+
+      <Grid x:Name="BlockStage" RowDefinitions="Auto,Auto" IsVisible="{Binding IsOpen}">
+        <Border CornerRadius="8" ClipToBounds="True" VerticalAlignment="Top">
+          <c:BlockMap x:Name="BlockPicture" Read="{Binding Read}" Night="{Binding Night}" Picked="{Binding Picked, Mode=TwoWay}" AutomationProperties.Name="The block seen from above. The buttons above it pick a building."/>
+        </Border>
+        <Border x:Name="BlockCard" Classes="recruitCard" BorderBrush="#C9A24A" Padding="14" VerticalAlignment="Top" IsVisible="{Binding HasCard}">
+          <StackPanel Spacing="9">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock x:Name="BlockCardName" Text="{Binding CardName}" FontSize="18" FontWeight="ExtraBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button Grid.Column="1" Command="{Binding CloseCardCommand}" Width="30" Height="30" Padding="0" Margin="8,0,0,0" CornerRadius="6" BorderThickness="0" Background="#1D222C" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" VerticalAlignment="Top" ToolTip.Tip="Close" AutomationProperties.Name="Close the card">
+                <Path Data="M2 2l10 10M12 2L2 12" Stroke="#C8CDD6" StrokeThickness="2"/>
+              </Button>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Pips}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate><DataTemplate x:DataType="IBrush"><Border Height="9" Margin="0,0,4,0" CornerRadius="3" Background="{Binding}" BorderBrush="#3A4150" BorderThickness="1"/></DataTemplate></ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="{Binding CardLevel}" FontWeight="Bold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="BlockState" Text="{Binding CardState}" Foreground="{Binding CardStateBrush}" IsVisible="{Binding HasState}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding CardText}" FontSize="12" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+            <ItemsControl x:Name="BlockOffers" ItemsSource="{Binding Offers}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:BlockOffer">
+                  <StackPanel Spacing="4" Margin="0,2,0,6">
+                    <TextBlock Text="{Binding Title}" FontWeight="Bold" FontSize="13" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Price}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+                    <Button Command="{Binding Approve}" Padding="12,7" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" c:Greyed.Reason="{Binding Reason}">
+                      <TextBlock Text="Approve" Foreground="{Binding Fg}" FontWeight="ExtraBold" FontSize="13"/>
+                    </Button>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="BlockNote" Text="{Binding CardNote}" IsVisible="{Binding HasNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+            <TextBlock x:Name="BlockReply" Text="{Binding Reply}" IsVisible="{Binding HasReply}" Foreground="{Binding ReplyBrush}" FontSize="12" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <c:CardGrid MinItemWidth="400" MaxColumns="2" IsVisible="{Binding IsOpen}">
+        <Border Classes="recruitCard" Padding="14" Margin="0,0,10,10" VerticalAlignment="Stretch">
+          <StackPanel Spacing="10">
+            <ItemsControl x:Name="BlockNumbers" ItemsSource="{Binding Numbers}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CampusNumber">
+                  <StackPanel Margin="0,0,24,4" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Text="{Binding Value}" FontSize="22" FontWeight="ExtraBold"/>
+                    <TextBlock Text="{Binding Label}" Classes="muted" FontSize="12"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock x:Name="BlockNext" Text="{Binding NextLine}" FontSize="13" Foreground="#C8CDD6" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="recruitCard" Padding="14,0,14,12" Margin="0,0,0,10" VerticalAlignment="Stretch">
+          <Panel>
+            <ItemsControl x:Name="BlockBanners" ItemsSource="{Binding Banners}" IsVisible="{Binding HasBanners}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:CampusCloth">
+                  <Border Width="106" MinHeight="88" Margin="0,0,10,6" Padding="6,8" CornerRadius="0,0,6,6" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Count}" Foreground="{Binding Fg}" FontSize="26" FontWeight="Black" HorizontalAlignment="Center"/>
+                      <TextBlock Text="{Binding What}" Foreground="{Binding Fg}" FontSize="11" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Nothing in the rafters yet. A title or a promotion hangs the first banner." IsVisible="{Binding !HasBanners}" Classes="muted" TextWrapping="Wrap" Margin="0,14,0,0"/>
+          </Panel>
+        </Border>
+      </c:CardGrid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
