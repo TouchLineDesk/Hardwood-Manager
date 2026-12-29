@@ -129,7 +129,7 @@ public class Run572ShortHandedTests
         Assert.True(fitMinutes > limpMinutes * 1.4);
     }
 
-    /// <summary>H942's summer half and H918: a man who misses the start of the season draws a lower bid that says so; nobody else does.</summary>
+    /// <summary>H942's summer half: a man who misses the start of the season draws a lower bid that says so; nobody else does.</summary>
     [Fact]
     public void A_summer_bid_for_a_man_who_misses_the_autumn_is_lower()
     {
