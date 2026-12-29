@@ -367,6 +367,8 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>Any team's page: NABL, a club abroad, or a college program.</summary>
     public void ShowTeam(Team team) => Open(new TeamViewModel(this, team));
+    /// <summary>Visual run V13: look round a college program's campus; your own is the Program page's Campus view.</summary>
+    public void ShowCampus(Team program) { if (Session is { HasProgramBuilding: true } s && s.HumanTeam == program) Navigate(CampusPage); else Open(new CampusViewModel(this, program)); }
 
     public void ShowBoxScore(Core.Engine.GameResult result, Core.Presentation.CompetitionBrand? brand = null)
     {

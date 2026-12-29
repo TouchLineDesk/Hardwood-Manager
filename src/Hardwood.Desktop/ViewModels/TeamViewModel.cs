@@ -157,6 +157,8 @@ public sealed partial class TeamViewModel : PageViewModel
     public TeamViewModel(MainViewModel shell, Team team) : base(shell) { Team = team; Raised = new JerseyBoardModel(shell.ShowPlayerCard); }
 
     [RelayCommand] private void Back() => Shell.GoBack();
+    public bool HasCampus => Session.IsCollegeProgram(Team);   // visual run V13
+    [RelayCommand] private void SeeCampus() => Shell.ShowCampus(Team);
     [RelayCommand] private void OpenPlayer() { if (SelectedPlayer is { } r) Shell.ShowPlayer(r.Player); }
 
     public override void Refresh()

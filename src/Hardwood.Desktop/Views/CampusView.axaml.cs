@@ -1,7 +1,9 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Threading;
 using Hardwood.Desktop.Controls;
+using Hardwood.Desktop.ViewModels;
 
 namespace Hardwood.Desktop.Views;
 
@@ -9,7 +11,19 @@ namespace Hardwood.Desktop.Views;
 public partial class CampusView : UserControl
 {
     public const double CardOverMin = 1000;
-    public CampusView() { InitializeComponent(); CampusStage.SizeChanged += (_, e) => Place(e.NewSize.Width); CampusPicture.PropertyChanged += (_, e) => { if (e.Property == CampusMap.PickedProperty) Place(CampusStage.Bounds.Width); }; }
+    /// <summary>Visual run V13: how long Play stands at each stop. The timer runs only while it plays and the page is on screen.</summary>
+    public static readonly TimeSpan Stop = TimeSpan.FromSeconds(1.6);
+    private readonly DispatcherTimer _play = new() { Interval = Stop }; private CampusViewModel? _vm;
+    protected override void OnDataContextChanged(EventArgs e)
+    {
+        base.OnDataContextChanged(e); if (_vm != null) _vm.PropertyChanged -= Heard; _vm = DataContext as CampusViewModel; if (_vm != null) _vm.PropertyChanged += Heard; Run();
+    }
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); if (_vm != null) { _vm.PropertyChanged -= Heard; _vm.PropertyChanged += Heard; } Run(); }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); _play.Stop(); if (_vm != null) { _vm.PropertyChanged -= Heard; _vm.Playing = false; } }
+    private void Heard(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(CampusViewModel.Playing)) Run(); }
+    private void Run() { if (_vm?.Playing == true) _play.Start(); else _play.Stop(); }
+
+    public CampusView() { InitializeComponent(); _play.Tick += (_, _) => _vm?.Tick(); CampusStage.SizeChanged += (_, e) => Place(e.NewSize.Width); CampusPicture.PropertyChanged += (_, e) => { if (e.Property == CampusMap.PickedProperty) Place(CampusStage.Bounds.Width); }; }
 
     private void Place(double width)
     {
