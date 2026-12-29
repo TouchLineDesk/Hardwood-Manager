@@ -119,6 +119,7 @@ public class Run578HonestPagesTests
         var m = Assert.Single(s.Inbox, GameSession.IsProudMoment); _out.WriteLine($"{m.Title}\n{m.Body}");
         Assert.Equal($"Champions: we share the {conf} title", m.Title);
         Assert.StartsWith($"We finish level at the top with {rivals[0].FullName}: 2-1 in the {conf}.", m.Body);
+        s.Job.HiredOn = s.Today.AddDays(-1);   // Home shows what came after his first day
         Assert.Contains(s.ProudMoments(), x => x.Id == m.Id);
     }
 
