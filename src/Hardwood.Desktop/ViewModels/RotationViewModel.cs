@@ -198,9 +198,12 @@ public sealed partial class RotationViewModel : PageViewModel
     private DepthChart EditChart()
     {
         var team = Shell.ActiveTeam;
-        if (team.DepthChart == null && !_display) team.DepthChart = _chart;
+        if (team.DepthChart == null && !_display) { TakeRotation(); team.DepthChart = _chart; }
         return team.DepthChart ?? _chart;
     }
+
+    /// <summary>SA1 (run 579 review): a rotation of your own takes the games back from your assistant, all but the plan: the state Tactics calls "My assistant".</summary>
+    private void TakeRotation() => CoachAi.TakeBackGames(Shell.ActiveTeam, Session.Today, planToo: false);
 
     public override void Refresh()
     {
@@ -267,8 +270,9 @@ public sealed partial class RotationViewModel : PageViewModel
     /// <summary>Hidden out of work: there is nobody to set a rotation for.</summary>
     public bool ShowMode => Working;
     public string ModeTitle => Automatic ? "AUTOMATIC" : "YOUR ROTATION";
-    public string ModeLine => Automatic ? (Shell.ActiveTeam.AssistantRunsGames ? "Your assistant runs the games: he picks before each one. Change anything and the rotation is yours."
+    public string ModeLine => Automatic ? (Shell.ActiveTeam.AssistantRunsGames ? "Your assistant runs the games: he picks before each one. Change anything and the rotation and the roles are yours."
             : "Your assistant picks before every game, around injuries and tired legs. Change anything and it's yours.")
+        : Shell.ActiveTeam.Tactic.AssistantPlans ? "It stays as you set it all season. Your assistant still sets the plan for each game."
         : "It stays as you set it all season, until you change it.";
     public string ModeButton => Automatic ? "Set it myself" : "Back to automatic";
     public string ModeTip => Automatic ? "Take your assistant's usual five and minutes as your own, hurt men in their places: they stay the same from game to game until you change them"
@@ -285,7 +289,8 @@ public sealed partial class RotationViewModel : PageViewModel
     {
         if (!Working) return;
         bool mine = Automatic;
-        Shell.ActiveTeam.DepthChart = mine ? Suggest(Shell.ActiveTeam) : null;   // H397: the whole roster's, so a man out for two days isn't benched for good
+        if (mine) TakeRotation();   // the rotation you had before the switch comes back, if you had one
+        Shell.ActiveTeam.DepthChart = mine ? Shell.ActiveTeam.DepthChart ?? Suggest(Shell.ActiveTeam) : null;   // H397: the whole roster's, so a man out for two days isn't benched for good
         Refresh();
         Session.SaveNow();
         Shell.RefreshHeader();
@@ -313,6 +318,7 @@ public sealed partial class RotationViewModel : PageViewModel
     public void Reset()
     {
         if (!Working) return;
+        if (_resetAuto != true && _resetTo != null) TakeRotation();
         Shell.ActiveTeam.DepthChart = _resetAuto == true || _resetTo == null ? null : Copy(_resetTo);
         Refresh();
         Session.SaveNow();
@@ -527,6 +533,7 @@ public sealed partial class RotationViewModel : PageViewModel
         if (!Working) return;   // H52 (run 84)
         var team = Shell.ActiveTeam;
         string before = ChartKey(team.DepthChart);
+        TakeRotation();
         team.DepthChart = Suggest(team, SuggestDate(Session, team));   // run 344: for the next game (the button names its day)
         bool same = ChartKey(team.DepthChart) == before;
         Refresh();

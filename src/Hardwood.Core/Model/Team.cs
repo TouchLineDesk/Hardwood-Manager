@@ -90,8 +90,8 @@ public sealed class Team
     /// <summary>Run 196 (review): seniors honoured on Senior Night this season.</summary>
     public HashSet<int> HonouredIds { get; } = new();
 
-    /// <summary>SA1 (run 579): the assistant runs this club's games, the lineup too. Off again the moment the coach sets a rotation of
-    /// his own (the plan, the roles and the press then stay the assistant's, until the coach takes them back).</summary>
+    /// <summary>SA1 (run 579): the assistant runs this club's games, the lineup too. A coach who sets a rotation of his own has taken
+    /// everything but the plan back (the Rotation page calls <see cref="Engine.CoachAi.TakeBackGames"/>).</summary>
     public bool AssistantRunsGames => Tactic.AssistantRuns && DepthChart == null;
 
     public List<Staff> Staff { get; } = new();
@@ -308,6 +308,8 @@ public sealed class OwnGames
     public DepthChart? Depth { get; set; }
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public List<int>? Roster { get; set; }
+    /// <summary>The plan was the assistant's already, so taking the games back leaves it with him.</summary>
+    public bool HePlanned { get; set; }
     public Dictionary<int, Role> Roles { get; set; } = new();
     public bool FullCourtPress { get; set; }
     public bool HalftimeAdjust { get; set; } = true;

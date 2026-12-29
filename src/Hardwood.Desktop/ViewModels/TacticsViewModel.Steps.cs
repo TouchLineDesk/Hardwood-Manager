@@ -118,7 +118,7 @@ public sealed partial class TacticsViewModel
     // Who sets the plan: the same choice as every other question. SA1 (run 579): the third hands him the lineup, halftime and the rest too.
     public ChoiceRow WhoRow => new("Who sets the plan?", new[]
     {
-        new Choice("Me", !AssistantDecides, () => LetAssistantDecide = false, "You pick every step.", Enabled: CanToggleAssistant, Locked: LockedReason),
+        new Choice("Me", !AssistantDecides, () => LetAssistantDecide = false, RunsGames ? "You pick every step, starting from your own plan." : "You pick every step.", Enabled: CanToggleAssistant, Locked: LockedReason),
         new Choice("My assistant", AssistantDecides && !RunsGames, () => { if (Tac.AssistantRuns) OnlyThePlan(); else LetAssistantDecide = true; }, AssistantStripTip, Enabled: CanToggleAssistant, Locked: LockedReason),
         new Choice("My assistant runs the games", RunsGames, () => { if (!RunsGames) SetRunsGames(true); }, RunsTip, Enabled: CanToggleAssistant, Locked: LockedReason),
     });

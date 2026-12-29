@@ -875,6 +875,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         if (SelectedPreset == null) return;
         Tac.Presets.RemoveAll(p => p.Name == SelectedPreset);
         if (Tac.LateGamePreset == SelectedPreset) Tac.LateGamePreset = null;
+        if (Tac.Own?.Games is { } kept && kept.LateGamePreset == SelectedPreset) kept.LateGamePreset = null;
         Session.SaveNow();
         Refresh();
     }

@@ -403,7 +403,8 @@ public static class CoachAi
         var t = team.Tactic;
         if (team.AssistantRunsGames) return;
         // Already running all but the rotation (the coach set one since): only that is new.
-        var games = (t.AssistantRuns ? t.Own?.Games : null) ?? OwnGames.Of(t);
+        var games = t.AssistantRuns ? t.Own?.Games : null;
+        if (games == null) { games = OwnGames.Of(t); games.HePlanned = t.AssistantPlans && !t.AssistantRuns; }
         if (team.DepthChart is { } chart) { games.Depth = chart; games.Roster = team.Roster.Select(p => p.Id).ToList(); }
         HandOver(team, opp, on, college, paceNormal);
         t.Own!.Games = games;
@@ -418,11 +419,13 @@ public static class CoachAi
     }
 
     /// <summary>SA1 (run 579): the coach takes his games back. His rotation, roles, press and the rest are as he left them, and so is his plan;
-    /// with <paramref name="planToo"/> false the assistant goes on setting the plan for each opponent. A rotation he has set since stays.</summary>
-    public static void TakeBackGames(Team team, DateOnly? on, bool planToo = true)
+    /// with <paramref name="planToo"/> false the assistant goes on setting the plan for each opponent (null: as it was before the switch). A
+    /// rotation he has set since stays.</summary>
+    public static void TakeBackGames(Team team, DateOnly? on, bool? planToo = null)
     {
         var t = team.Tactic;
         if (!t.AssistantRuns) return;
+        bool plan = planToo ?? t.Own?.Games?.HePlanned != true;
         t.AssistantRuns = false;
         if (t.Own?.Games is { } games)
         {
@@ -430,7 +433,7 @@ public static class CoachAi
             if (team.DepthChart == null && games.Depth is { } chart) Lineups.Restore(team, chart, games.Roster, on);
             t.Own.Games = null;
         }
-        if (planToo) TakeBack(team, null, on, keepHis: false);
+        if (plan) TakeBack(team, null, on, keepHis: false);
     }
 
     private static void WriteHisPlan(Team team, Team? opp, DateOnly? on, bool college)

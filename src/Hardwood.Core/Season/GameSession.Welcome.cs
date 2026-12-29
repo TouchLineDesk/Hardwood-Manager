@@ -230,6 +230,7 @@ public sealed partial class GameSession
         var conf = MyConference;
         var text = $"Athletic director {HumanTeam.Owner.Name} has hired you as head coach of {HumanTeam.TheFullName}{(conf != null ? $" ({conf.Name})" : "")}."
             + (RivalLine() is { } rival ? " " + rival : "")
+            + (AssistantRunsGames ? " " + RunsHereToo : "")
             + "\n\n" + CollegeFirstGameLine("");
         return text + CollegeRecruitingLine();
     }

@@ -18,17 +18,18 @@ public sealed partial class LiveGameViewModel
     public void TakeOver()
     {
         if (!AssistantRuns || LastTrip()) return;
-        bool plan = Us.Tactic.Own != null;
         RestoreRead();
         ClearShouts();
         CoachAi.TakeBackGames(Us, Session.Today);
         // A national game is played on a copy of your nation's side: the one its next games are dressed from is taken back too.
         if (IsNationalGame && Session.NationalSide is { } nation) CoachAi.TakeBackGames(nation, Session.Today);
+        _live.PlanTakenBack(Us);
         _live.RefreshTargets(Us);
         KeepPlan();
         EndPlanCounts(); DropTip(); _planAt = _possIndex;
         foreach (var n in new[] { nameof(AssistantRuns), nameof(TakeOverInPanel), nameof(Pace), nameof(PaceOffset), nameof(ThreeEmphasis), nameof(CrashGlass), nameof(Aggression), nameof(StarUsage), nameof(DoubleStar), nameof(FullCourtPress), nameof(OffenseChoice), nameof(DefenseChoice) }) OnPropertyChanged(n);
         BuildPlan(); NotifyRail(); UpdateRead(); UpdateBenchRow();
-        Status = plan ? $"You run it now, and the games after it. Your own plan{(Us.DepthChart != null ? " and rotation are" : " is")} back." : "You run it now, and the games after it, from his plan.";
+        Status = "You run it now, and the games after it. " + (Us.Tactic.AssistantPlans ? "He still sets the plan before each one."
+            : $"Your own plan{(Us.DepthChart != null ? " and rotation are" : " is")} back.");
     }
 }

@@ -112,7 +112,7 @@ public sealed partial class TacticsViewModel
     private void SetAssistantDecides(bool on)
     {
         if (!Working || on == Tac.AssistantPlans) { Refresh(); return; }
-        if (Tac.AssistantRuns) { SetRunsGames(false); return; }   // SA1: he had more than the plan, so all of it comes back
+        if (Tac.AssistantRuns) { SetRunsGames(false, planToo: true); return; }   // SA1: he had more than the plan, so all of it comes back
         Status = "";
         var next = NextGame;
         if (on) CoachAi.HandOver(Me, next?.Opponent, next?.Date ?? Session.Today, College, PaceNormal);
@@ -147,15 +147,15 @@ public sealed partial class TacticsViewModel
     /// <summary>The assistant runs this side's games: the plan, the lineup, the roles, halftime, subs and timeouts.</summary>
     public bool RunsGames => Working && Me.AssistantRunsGames;
 
-    /// <summary>One press hands everything over, or takes it all back with your own plan and rotation.</summary>
-    private void SetRunsGames(bool on)
+    /// <summary>One press hands everything over, or takes it back as it was before the switch (<paramref name="planToo"/>: "Me", the plan as well).</summary>
+    private void SetRunsGames(bool on, bool? planToo = null)
     {
         if (!Working) return;
         var next = NextGame;
         _undo = null;
         bool rotation = Tac.Own?.Games?.Depth != null && Me.DepthChart == null;
         if (on) CoachAi.HandOverGames(Me, next?.Opponent, next?.Date ?? Session.Today, College, PaceNormal);
-        else CoachAi.TakeBackGames(Me, Session.Today);
+        else CoachAi.TakeBackGames(Me, Session.Today, planToo);
         Session.SaveNow();
         Refresh();
         Shell.RefreshHeader();
@@ -177,7 +177,8 @@ public sealed partial class TacticsViewModel
     public bool HasOwnSetup => Tac.AssistantPlans && (Tac.Own != null || RunsGames);
     public string TakeControlText => RunsGames ? "Take the games back" : "Go back to my plan";
     public string TakeControlTip => !RunsGames ? "You decide again, with the plan you had before. (Choosing Me keeps his.)"
-        : Tac.Own == null ? "You run the games again, starting from his last plan." : "You run the games again, with the plan, roles and rotation you had before.";
+        : $"You run the games again, with the {(Tac.Own?.Games?.HePlanned == true ? "roles" : "plan, roles")}{(Tac.Own?.Games?.Depth != null ? " and rotation" : "")} you had before."
+          + (Tac.Own?.Games?.HePlanned == true ? " He goes on setting the plan." : "");
     /// <summary>Run 347: the amber banner shows while the assistant (or the delegated staff) decide.</summary>
     public bool ShowAssistantBanner => AssistantDecides && Working;   // review: out of work the old club's Auto isn't yours
     public bool CanTakeControl => Working;

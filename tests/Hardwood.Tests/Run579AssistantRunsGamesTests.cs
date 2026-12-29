@@ -62,7 +62,10 @@ public class Run579AssistantRunsGamesTests
 
         // The plan was his already: the switch adds the rest, and all of it comes back.
         CoachAi.HandOver(team, s.NextClubGame!.Opponent, s.NextClubGame.Date);
+        string planned = Everything(team);
         s.HandOverGames(); s.TakeBackGames();
+        Assert.Equal(planned, Everything(team)); Assert.True(t.AssistantPlans);   // on and off: he plans, as before
+        s.HandOverGames(); CoachAi.TakeBackGames(team, s.Today, planToo: true);    // "Me": the plan too
         Assert.Equal(mine, Everything(team));
 
         // Only the lineup and the rest back: he still plans.
@@ -129,14 +132,34 @@ public class Run579AssistantRunsGamesTests
             s.TakeBackGames(); team.Tactic.Auto = true; if (!chart) team.DepthChart = null;
             string rotation = RotationViewModel.ChartKey(team.DepthChart);
             s.SaveNow(); loaded = GameSession.Load(path); var t = loaded.HumanTeam.Tactic;
-            Assert.False(t.Auto); Assert.True(t.AssistantRuns && t.AssistantPlans && t.HalftimeAdjust);
-            Assert.Equal(!chart, loaded.AssistantRunsGames);
+            Assert.False(t.Auto); Assert.True(t.AssistantPlans);
+            Assert.Equal(!chart, loaded.AssistantRunsGames); Assert.Equal(!chart, t.AssistantRuns);
+            Assert.Equal(!chart, t.HalftimeAdjust);                 // with your own rotation he only plans, and your "No" stands
+            loaded.TakeBackGames();
             Assert.Equal(rotation, RotationViewModel.ChartKey(loaded.HumanTeam.DepthChart));
-            loaded.HandOverGames(); loaded.TakeBackGames();        // nothing of it is lost by handing over the rest
-            Assert.Equal(rotation, RotationViewModel.ChartKey(loaded.HumanTeam.DepthChart));
-            Assert.False(t.AssistantPlans);
+            Assert.Equal((false, 30, 70, 70, "Late"), (t.HalftimeAdjust, t.ThreePointEmphasis, t.CrashGlass, t.StarUsage, t.LateGamePreset));   // his choices were kept
         }
         finally { if (File.Exists(path)) File.Delete(path); }
+    }
+
+    /// <summary>Review: taking over in the first half, his own "Adjust at halftime? Yes" still brings the read, as it would without the switch.</summary>
+    [AvaloniaFact]
+    public void Taking_over_early_keeps_your_own_halftime_answer()
+    {
+        var s = GameSession.NewGame(579, 5, null); var team = s.HumanTeam; var opp = s.NextMyGame!.Opponent; SetOwn(s); team.Tactic.HalftimeAdjust = true;
+        int plain = 0, taken = 0;
+        foreach (bool over in new[] { false, true })
+            for (ulong seed = 1; seed <= 6; seed++)
+            {
+                if (over) { s.HandOverGames(); CoachAi.Prepare(team, opp, s.Today); }
+                var live = new GameSimulator().StartLive(team, opp, s.League.Rules, seed, s.Today);
+                for (int i = 0; i < 10; i++) live.Step();
+                if (over) { s.TakeBackGames(); live.PlanTakenBack(team); live.RefreshTargets(team); }
+                while (live.Period < 3 && live.Step()) { }
+                live.Step();                                       // the second half opens with the read on
+                if (live.ReadInForce(team) != null) { if (over) taken++; else plain++; live.EndRead(team); }
+            }
+        Assert.True(plain > 0); Assert.Equal(plain, taken);
     }
 
     [Fact]
@@ -221,7 +244,15 @@ public class Run579AssistantRunsGamesTests
                 Look(college ? "tactics-college" : "tactics");
                 vm.Navigate("Rotation"); Settle(); Assert.Contains("runs the games", ((RotationViewModel)vm.Page("Rotation")!).ModeLine);
                 Look(college ? "rotation-college" : "rotation");
-                vm.Navigate("Tactics"); Settle();
+                // "Set it myself" there: the rotation you had is back, he goes on planning, and every page says so.
+                var rot = (RotationViewModel)vm.Page("Rotation")!; string chart = RotationViewModel.ChartKey(team.Tactic.Own!.Games!.Depth);
+                rot.SwitchMode(); Settle();
+                Assert.Equal(chart, RotationViewModel.ChartKey(team.DepthChart)); Assert.False(team.Tactic.AssistantRuns); Assert.True(team.Tactic.AssistantPlans);
+                Assert.Contains("still sets the plan", rot.ModeLine); Look(college ? "rotation-yours-college" : "rotation-yours");
+                vm.Navigate("Tactics"); Settle(); tp = (TacticsViewModel)vm.CurrentPage!;
+                Assert.True(tp.WhoRow.Choices[1].On); Assert.False(tp.WhoRow.Choices[2].On);
+                tp.TakeControlMineCommand.Execute(null); Settle(); Assert.Equal(mine, Everything(team));
+                tp.WhoRow.Choices[2].PickCommand.Execute(null); Settle();
                 ((Button)Part("TakeControlMine")!).Command!.Execute(null); Settle();
                 Assert.Equal(mine, Everything(team)); Assert.Contains("rotation is back", tp.Status);
 
