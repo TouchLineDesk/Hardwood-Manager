@@ -450,7 +450,7 @@ public sealed partial class HistoryViewModel
         {
             var top = t.Top!;
             return new RecordTile(t.Title, top.Value, top.Who, t.Leader, top.When, top.Ours && s.Employed, yours.Length > 0 || !s.InNabl || t.OurBest.Length == 0 ? "–" : t.OurBest,
-                string.Join("\n", t.Rows.Select(r => $"{r.Rank}. {r.Value}  {r.Who} · {r.When}")));
+                string.Join("\n", t.Rows.Select(r => $"{r.Rank}. {r.Value}  {r.Who}{(r.When.Length > 0 ? $" · {r.When}" : "")}")));
         }).ToList();
         RecordsToSet = ToSet(tables);
     }

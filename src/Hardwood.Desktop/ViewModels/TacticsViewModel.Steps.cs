@@ -310,13 +310,13 @@ public sealed partial class TacticsViewModel
     private void DeletePlan(string name) { _deleting = false; SelectedPreset = name; DeletePreset(); Status = $"Deleted \"{name}\"."; }
 
     // Choosing Me starts you from the assistant's plan (Danny's rule, run 347). Your own plan is one press away for the rest of that day.
-    private (OwnSetup Own, Team Team, DateOnly On)? _undo;
+    private (OwnSetup Own, Team Team, DateOnly On, bool OwnMatchups)? _undo;
     public bool HasUndo => Working && !AssistantDecides && _undo is { } u && ReferenceEquals(u.Team, Me) && u.On == Session.Today;
     [RelayCommand]
     private void UndoKeepHis()
     {
         if (!HasUndo) return;
-        _undo!.Value.Own.ApplyTo(Tac);
+        _undo!.Value.Own.ApplyTo(Tac); Tac.OwnMatchups = _undo.Value.OwnMatchups; Tac.AssistantsMatchups = false;   // run 578: his matchups are his again
         _undo = null;
         Session.SaveNow();
         Refresh();

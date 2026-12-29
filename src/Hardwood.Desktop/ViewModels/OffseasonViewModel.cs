@@ -199,7 +199,8 @@ public sealed partial class OffseasonViewModel : PageViewModel
     /// <summary>No button to the tab he is on.</summary>
     public bool CanGoToSeasonHold => HasSeasonHold && Tab != SeasonHoldTab && (SeasonHoldTab == RosterTab || ShowFreeAgency);
     /// <summary>Continue was pressed while the season is held: to the tab that ends it. Already there, the press still gets an answer.</summary>
-    public void HeldAgain() { bool move = CanGoToSeasonHold; GoToSeasonHold(); Status = move ? "" : "Not yet: the line below says what is missing."; }
+    public void HeldAgain() { bool move = CanGoToSeasonHold; GoToSeasonHold(); Status = move ? "" : HeldStatus; }
+    private const string HeldStatus = "Not yet: the line below says what is missing.";
     [RelayCommand] public void GoToSeasonHold() { if (CanGoToSeasonHold) Tab = SeasonHoldTab; }
     /// <summary>H37 (run 79): a college coach's summer has no contracts, free agents or talks.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowTalkPanel))] private bool _collegeSummer;
@@ -372,6 +373,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         ShowBuyouts = s.InNabl && !SummerClosed;   // run 365: seen all summer; the buttons open with free agency
         ContractsTabOpen = true;
         SeasonHoldText = s.SeasonStartHold() is { } hold ? "Start new season is held: " + hold : "";
+        if (!HasSeasonHold && Status == HeldStatus) Status = "";
         long committed = s.MyCommittedWages, budget = s.MySummerBudget;
         static string M(long v) => TalkViewModel.M(v);   // H84: the talk panel writes money the same way
         CapText = $"Wages committed {M(committed)} of a {M(budget)} budget · {(budget >= committed ? $"{M(budget - committed)} to spend" : $"{M(committed - budget)} over")}"
