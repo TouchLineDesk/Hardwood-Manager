@@ -59,7 +59,7 @@ public class VisualRun21Tests
     public void Every_nation_has_its_flag()
     {
         var codes = NationalTeams.All.Where(n => Flags.Iso(n.Code) != null).Select(n => n.Code).ToList(); Assert.Equal(codes.Order(StringComparer.Ordinal), PixelNation.Codes.Order(StringComparer.Ordinal)); Assert.False(PixelNation.Has("TPE")); Assert.Null(PixelNation.Draw("TPE", 50, 32));
-        foreach (var (w, h) in new[] { (PixelBigFlag.W, PixelBigFlag.H), (42, 28), (39, 26), (24, 16), (15, 10), (PixelHost.RailW, PixelHost.RailH) })
+        foreach (var (w, h) in new[] { (PixelBigFlag.W, PixelBigFlag.H), (42, 28), (39, 26), (24, 16), (15, 10), (PixelHost.SmallW, PixelHost.SmallH) })
         {
             var all = codes.Select(c => (Code: c, Art: PixelNation.Draw(c, w, h)!)).ToList(); foreach (var (c, art) in all) { Assert.Equal((w, h), (art.W, art.H)); Assert.DoesNotContain(0u, art.Px); }
             double Near(PixelCanvas a, PixelCanvas b) { double d = 0; for (int i = 0; i < a.Px.Length; i++) { uint p = a.Px[i], q = b.Px[i]; double D(int s) => (int)(p >> s & 255) - (int)(q >> s & 255); d += Math.Sqrt(D(16) * D(16) + D(8) * D(8) + D(0) * D(0)); } return d / a.Px.Length; }
@@ -98,13 +98,14 @@ public class VisualRun21Tests
         var games = new[] { (2028, "Los Angeles"), (2032, "Brisbane"), (2036, FibaCalendar.NoHost), (2040, FibaCalendar.NoHost) }.Select(g => Floor("FRA", "GER", $"Olympics {g.Item1}", g.Item2, g.Item1).Match.Arena.House).ToList(); Assert.Equal(4, games.Select(g => g.Paint).Distinct().Count()); Assert.All(games, g => { Assert.True(g.Floor!.Ribbons); Assert.True(PixelKit.Contrast(g.Lettering, g.Paint) >= 4); });
     }
 
-    /// <summary>Flags in the hands of both sides' people, and on the rail those of every nation at the tournament, a set at a time.</summary>
+    /// <summary>Flags in the hands of both sides' people, and on every third page of the board those of every nation at the tournament.</summary>
     [AvaloniaFact]
-    public void Flags_are_everywhere_and_everybody_has_a_turn()
+    public void Flags_are_in_the_crowd_and_on_the_board()
     {
         var field = NationalTeams.All.Take(32).Select(n => n.Code).ToList(); var (m, night) = Floor("ESP", "JPN", "World Cup 2027", "Qatar", nations: field); var fans = m.Arena.Fans; foreach (bool home in new[] { true, false }) Assert.InRange(fans.Count(f => f.Home == home && f.Flag != null) / (double)fans.Count(f => f.Home == home), 0.14, 0.34);
-        var seen = new HashSet<string>(); for (double t = 0; t < 4 * PixelHost.RailHold; t += 1) { var up = PixelHost.OnRail(night, t); Assert.InRange(up.Count, 1, PixelHost.RailRoom); seen.UnionWith(up); } Assert.Equal(field.Order(), seen.Order());
-        Assert.Empty(PixelHost.OnRail(night with { Nations = Array.Empty<string>() }, 3)); Assert.Empty(PixelHost.OnRail(night with { Nation = false }, 3)); Assert.Empty(PixelHost.OnRail(null, 3)); m.Draw(Trips()[1].Sample(1));
+        // (The board's ten seconds go by the watcher's clock, which a trip played over and over moves on.)
+        int pages = 0, others = 0; var c = Trips()[1]; for (int i = 0; m.RealClock < 6 * PixelSideline.BoardHold && i < 20_000; i++) { m.Draw((i / 60 % 2 == 0 ? c : Trips()[2]).Sample(i % 60 / 10.0)); if (m.Sideline.NationsUp.Count > 0) { pages++; Assert.Equal(field, m.Sideline.NationsUp); } else others++; }
+        _out.WriteLine($"{pages} frames with the flags, {others} without"); Assert.InRange(pages / (double)(pages + others), 0.2, 0.45); var qual = Floor("SEN", "COD").Match; qual.Draw(c.Sample(1)); Assert.Empty(qual.Sideline.NationsUp);
     }
 
     /// <summary>The three fives go up in turn, bronze first, each on its own step with its medal and nobody on another man's feet; no cup is lifted; without a game for third place there are two steps.</summary>
@@ -156,7 +157,12 @@ public class VisualRun21Tests
             Settle(); var n = page.PixelNight!; _out.WriteLine($"{s.Today}: {n.AwayName} v {n.HomeName}, {s.LiveTournamentTitle} {s.LiveNational!.Group}; host {n.Host?.Place ?? "unknown"}; {n.Nations.Count} nations; games {n.Games}; bronze {n.Third?.Name}: {string.Join(", ", n.Third?.Men.Select(m => $"{m.Who.Name} {m.Number}") ?? Array.Empty<string>())}; board {string.Join(" / ", n.Board)}");
             var court = w.GetVisualDescendants().OfType<PixelCourt>().First(c => c.Name == "PixelMatch"); using var b = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(1480, 900)); int steps = 0; page.Play(0.05); if (page.MomentUp) { for (int i = 0; i < 110; i++) { page.Play(0.05); if (i % 4 == 0) b.Render(court); } Shot("intro"); page.SkipMomentCommand.Execute(null); }
             for (; steps < 60_000 && !(page.Moment is { Pregame: false }) && !(page.Complete && !page.MomentUp); steps++) { page.Play(0.05); b.Render(court); if (steps == 200) { Shot("play"); page.SpeedIndex = 3; } }
-            if (page.Moment is { } show) { _out.WriteLine($"{string.Join(", ", show.Parts.Select(p => p.Kind))}, {show.Length:0.0} s"); int k = 0; var at = show.First == MomentKind.Podium ? new[] { 3.0, 5.6, 7.4, 9.6, 13.6 } : new[] { 3.0, 7, 12 }; while (page.Moment != null && steps++ < 61_000) { page.Play(0.05); if (page.Moment == null) break; b.Render(court); if (k < at.Length && page.MomentAt >= at[k]) { Shot($"end-{k++}"); _out.WriteLine($"  {page.MomentAt:0.0}: {page.Commentary}"); } } }
+            if (page.Moment is { } show) { _out.WriteLine($"{string.Join(", ", show.Parts.Select(p => p.Kind))}, {show.Length:0.0} s"); int k = 0; var at = show.First == MomentKind.Podium ? new[] { 3.0, 5.6, 7.4, 9.6, 13.6 } : new[] { 3.0, 7, 12 }; while (page.Moment != null && steps++ < 61_000)
+                {
+                    page.Play(0.05); if (page.Moment == null) break; b.Render(court); if (k >= at.Length || page.MomentAt < at[k]) continue; _out.WriteLine($"  {page.MomentAt:0.0}: {page.Commentary}");
+                    // (The court alone: the page's own clock runs on while a whole page is laid out.)
+                    foreach (bool whole in new[] { false, true }) { page.PixelWhole = whole; using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize((int)court.Bounds.Width, (int)court.Bounds.Height)); f.Render(court); f.Render(court); f.Save(Path.Combine(Dir!, $"v21-court-{tag}-end-{k}{(whole ? "-whole" : "")}.png")); } page.PixelWhole = false; k++;
+                } }
             var ms = court.FrameMs.Skip(5).OrderBy(x => x).ToList(); _out.WriteLine($"{steps} steps; {page.AwayScore}-{page.HomeScore}; {ms.Count} frames, median {ms[ms.Count / 2]:0.0} ms, 95% within {ms[(int)(ms.Count * 0.95)]:0.0} ms"); Assert.Null(PixelCourt.LastRenderError);
         }
         finally { w?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
@@ -169,6 +175,6 @@ public class VisualRun21Tests
         if (Dir == null) return; var c = Trips()[6]; var field = NationalTeams.All.Take(32).Select(n => n.Code).ToList();
         foreach (var (name, m) in new (string, PixelMatch)[] { ("qatar", Floor("ESP", "JPN", "World Cup 2027", "Qatar", nations: field).Match), ("la", Floor("USA", "SRB", "Olympics 2028", "Los Angeles", 2028, true, field.Take(12).ToList()).Match), ("brisbane", Floor("CAN", "AUS", "Olympics 2032", "Brisbane", 2032, false, field.Take(12).ToList()).Match), ("nohost", Floor("FRA", "GER", "EuroBasket 2029", FibaCalendar.NoHost, nations: field.Take(24).ToList()).Match), ("games36", Floor("GRE", "LTU", "Olympics 2036", FibaCalendar.NoHost, 2036, nations: field.Take(12).ToList()).Match),
             ("sen", Floor("SEN", "COD").Match), ("ltu", Floor("LTU", "TPE").Match), ("bra", Floor("BRA", "ARG").Match), ("tpe", Floor("TPE", "PHI").Match), ("ger", Floor("GER", "SUI").Match) })
-        { for (double t = 0; t < 5; t += 1 / 30.0) m.Draw(c.Sample(Math.Min(c.Length, t))); Save(m.Frame, "host-" + name, 2); }
+        { for (double t = 0; t < 5; t += 1 / 30.0) m.Draw(c.Sample(Math.Min(c.Length, t))); Save(m.Frame, "host-" + name, 2); if (name == "qatar") { for (int i = 0; m.Sideline.NationsUp.Count == 0 && i < 4000; i++) m.Draw(Trips()[i / 60 % 2 + 1].Sample(i % 60 / 10.0)); for (int i = 0; i < 6; i++) m.Draw(Trips()[1].Sample(i / 10.0)); Save(m.Frame, "board", 2); } }
     }
 }

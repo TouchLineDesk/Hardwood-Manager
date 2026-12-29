@@ -6,7 +6,7 @@ namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>
 /// Visual run V21 (`claude/danny-pixel-100-ideas-dec28.md`, I1 to I3): what makes a national game's building the host country's own (<see cref="HostLook"/>): its paint, the edge of its floor, its wood and what is stained into it, the
-/// chairs; the look of the Olympic Games; both nations' flags on the big screen, and those of everybody at the tournament along the rail. No flag is ever laid on the floor, and nothing here is a real venue's or an event's own mark.
+/// chairs; the look of the Olympic Games; both nations' flags on the big screen. No flag is ever laid on the floor, and nothing here is a real venue's or an event's own mark.
 /// </summary>
 public static class PixelHost
 {
@@ -88,7 +88,7 @@ public static class PixelHost
         for (int i = 10; i < d - 10; i++) for (int j = 0; j < 5; j++) if (Painted(edge, i - d / 2, j)) { c.Set(x0 + 6 - j, y0 + i, ink); c.Set(x0 + w - 7 + j, y0 + i, ink); }
     }
 
-    // ---------------------------------------------------------------- the big screen and the rail
+    // ---------------------------------------------------------------- the big screen
     /// <summary>Both flags over the score and the clock; every other few seconds the flags alone, larger.</summary>
     public static void Screen(PixelCanvas c, ArenaNight n, int l, int t, int w, int home, int away, string time, double clock)
     {
@@ -99,19 +99,8 @@ public static class PixelHost
         Mid(home.ToString(System.Globalization.CultureInfo.InvariantCulture), l + 17, t + (size == 2 ? 22 : 25), Hex("#FFC23C"), true, size); Mid(away.ToString(System.Globalization.CultureInfo.InvariantCulture), l + w - 17, t + (size == 2 ? 22 : 25), Hex("#FFC23C"), true, size); Mid(a, l + w / 2, t + 23, PixelHead.White); Mid(b, l + w / 2, t + 30, PixelHead.White);
     }
 
-    /// <summary>A small flag along the rail: its size, from one to the next, the seconds a set stays up, and the room for them left and right of the board (the visitors' own cloth hangs between).</summary>
-    public const int RailW = 12, RailH = 8, RailStep = 15; public const double RailHold = 9; private const int RailLeft = 4, RailLeftEnd = 146, RailRight = 820;
-    public static int RailRoom => Slots.Length;
-    private static readonly int[] Slots = Enumerable.Range(0, (RailLeftEnd - RailLeft) / RailStep).Select(i => RailLeft + i * RailStep).Concat(Enumerable.Range(0, (PixelArena.W - RailRight) / RailStep).Select(i => RailRight + i * RailStep)).ToArray();
-    /// <summary>The nations whose flags hang along the rail at a moment: all of them when there is room, else a set at a time.</summary>
-    public static IReadOnlyList<string> OnRail(ArenaNight? n, double clock)
-    {
-        if (n is not { Nation: true, Nations.Count: > 0 }) return Array.Empty<string>(); int sets = (n.Nations.Count + Slots.Length - 1) / Slots.Length, turn = (int)Math.Floor(Math.Max(0, clock) / RailHold) % sets; return n.Nations.Skip(turn * Slots.Length).Take(Slots.Length).ToList();
-    }
-    public static void Rail(PixelCanvas c, ArenaNight? n, double clock)
-    {
-        var up = OnRail(n, clock); const int y = PixelArena.FarFirst + 5; for (int i = 0; i < up.Count; i++) { var (p, q) = Core.International.NationColours.Of(up[i]); c.Rect(Slots[i] - 1, y - 1, RailW + 2, RailH + 2, PixelHead.Ink); c.Blit(PixelNation.Cloth(up[i], Hex(p), Hex(q), RailW, RailH), Slots[i], y); }
-    }
+    /// <summary>A small flag on the board, and from one to the next.</summary>
+    public const int SmallW = 12, SmallH = 8, SmallStep = 15;
 
     /// <summary>A nation's mark for the middle of its own floor: its letters on a disc in its colours. (Its flag is never laid down, and a club's emblem says nothing about a country.)</summary>
     public static PixelCanvas Badge(string code, uint paint, uint trim)
