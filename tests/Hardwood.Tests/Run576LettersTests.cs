@@ -353,7 +353,8 @@ public class Run576LettersTests
             // The first man you put on the board doesn't turn the page.
             s.BoardProspect(page.Board[0].Player); page.Refresh();
             Assert.Equal("Best fits", page.View);
-            // The next visit opens on the board, now that a man is on it.
+            // The next visit opens on the board, now that a man is on it, and lists only him.
+            page.Pick(page.Board[3].Player);
             vm.Navigate("Home"); Settle(win); vm.Navigate("Recruiting"); Settle(win);
             Assert.Equal("My board", page.View);
             Assert.Single(page.Board);

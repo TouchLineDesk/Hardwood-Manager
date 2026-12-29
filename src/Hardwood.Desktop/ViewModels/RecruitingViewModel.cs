@@ -195,8 +195,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
             var mine = s.HumanTeam.Id;
             if (_viewYear != cls && _viewYear != 0) _viewPicked = false;
             _viewSettled = true; _viewYear = cls;   // once a visit: the first call you make from "Best fits" doesn't turn the page
-            if (!_viewPicked) View = trail.ClassOf(cls).Select(p => trail.Recruits[p.Id]).Any(r => r.CourtedBy == mine && (r.OnBoard || r.Offered) || r.CommittedTo == mine)
+            string opens = _viewPicked ? View : trail.ClassOf(cls).Select(p => trail.Recruits[p.Id]).Any(r => r.CourtedBy == mine && (r.OnBoard || r.Offered) || r.CommittedTo == mine)
                 ? "My board" : "Best fits";
+            if (opens != View) { View = opens; Picked = null; }   // the man looked at on the other list isn't on this one
         }
         Filters = Views.Select(v => new RecruitFilter(v, v == View, v == View ? SquadHeaderModel.Gold : PillBg, v == View ? GoldInk : Grey,
             v == View ? SquadHeaderModel.Gold : PillLine, new RelayCommand(() => View = v))).ToList();
@@ -350,7 +351,8 @@ public sealed partial class RecruitingViewModel : PageViewModel
             .OrderBy(x => x.by ?? DateOnly.MaxValue).ThenBy(x => x.r.Rank).FirstOrDefault();
         if (mine.p == null)
         {
-            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : View == "Best fits" && Board.Count > 0 ? "Your board is empty: start with a call to one of these." : "Your board is empty: open Best fits and start with a call.";
+            Headline = c.Commits(me, Year) > 0 ? "Everyone on your board has decided. Open Best fits for more." : View == "Best fits" && Board.Count == 0 ? $"No scholarship is open for the Class of {Year}: nobody to call yet."
+                : View == "Best fits" ? "Your board is empty: start with a call to one of these." : "Your board is empty: open Best fits and start with a call.";
             HeadlineBrush = SquadHeaderModel.Muted; return;
         }
         var st = c.Standing(me, mine.p, mine.r, board, ranks);
