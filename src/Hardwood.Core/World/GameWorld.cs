@@ -660,6 +660,32 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>K110 B (run 581): one month's growth for every club and program outside the top league (<see cref="Season.MonthlyGrowth"/>), at the
+    /// quality <see cref="BeginSummer"/> trains them at. A league that hasn't played yet waits: the next month pays for both.</summary>
+    public void GrowMonth(DateOnly day, ulong seed)
+    {
+        var cfg = new DevelopmentConfig();
+        foreach (var comp in Competitions)
+        {
+            if (comp.Clubs.Count == 0 || comp.Season.Stats.Count == 0) continue;
+            foreach (var team in comp.Clubs)
+            foreach (var p in team.Roster)
+                Hardwood.Core.Season.MonthlyGrowth.Pro(p, day, Mpg(p.Id), 10 + StaffEffects.FacilityTraining(team, p, day), null, seed, cfg);
+        }
+        College?.GrowMonth(day, seed);
+    }
+
+    /// <summary>Headless (the audits): the world's season to its end, a month's growth falling on its day.</summary>
+    public void FinishSeasonsGrowing(GameSimulator sim, int season, ulong seed)
+    {
+        foreach (var day in Hardwood.Core.Season.MonthlyGrowth.Days(new DateOnly(season, 10, 1), new DateOnly(season + 1, 6, 30)))
+        {
+            PlayThrough(day.AddDays(-1), sim);
+            GrowMonth(day, seed);
+        }
+        FinishSeasons(sim);
+    }
+
     /// <summary>Play out every competition's season to the end (used before the yearly rollover).</summary>
     public void FinishSeasons(GameSimulator sim) => PlayThrough(DateOnly.MaxValue, sim);
 

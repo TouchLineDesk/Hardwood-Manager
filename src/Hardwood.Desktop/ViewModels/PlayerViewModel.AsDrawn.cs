@@ -135,13 +135,21 @@ public sealed partial class PlayerViewModel
         string ca = Scouting.Ability(p, k).ToString(), pa = PotentialText(s, p, k);
         var tier = PortraitTiers.Body(p.CurrentAbility);
         string ability = ca == pa ? "at his peak · of 200" : $"potential {pa} · of 200", summer = "";
-        // CP2 (run 131): your college players' growth this summer, at their minutes, with what your program adds.
+        // K110 B (run 581): what he has gained since the season began.
+        int grown = GameSession.GrownThisSeason(p);
+        if (grown > 0)
+        {
+            ability += $" · +{grown} this season";
+            summer = $"\nUp {grown} since the season began. Players grow month by month, November to July.";
+        }
+        // CP2 (run 131): your college players' growth still to come this year, at their minutes, with what your program adds.
         if (s.InCollege && p.TeamId == s.HumanTeam.Id && s.ClassYearOf(p) is { Final: false })
         {
             var (change, fromProgram) = s.Projection(p);
             double mpg = s.World.College!.SeasonMpg(s.HumanTeam, p, Hardwood.Core.College.CollegeWorld.NextSummer(s.Today));
-            ability = $"potential {pa} · {(Math.Abs(change) < 0.5 ? "steady" : $"{change:+0;-0}")} this summer";
-            summer = $"\nThis summer, before luck: {change:+0.0;-0.0;0} at {mpg:0} minutes a game; your program's share {Math.Round(fromProgram, 1) + 0.0:+0.0;-0.0;0}.";
+            string ahead = Math.Abs(change) < 0.5 ? "steady" : $"{change:+0;-0} to come";
+            ability = $"potential {pa} · {(grown > 0 ? $"+{grown} so far, {ahead}" : ahead)}";
+            summer += $"\nStill to come by July 1, before luck: {change:+0.0;-0.0;0} at {mpg:0} minutes a game; your program's share of the year {Math.Round(fromProgram, 1) + 0.0:+0.0;-0.0;0}.";
         }
 
         PlayerTile contract;

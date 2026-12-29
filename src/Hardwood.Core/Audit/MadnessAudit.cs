@@ -313,11 +313,12 @@ public static class MadnessAudit
         for (int t = 0; t < tournaments; t++, year++)
         {
             beforeSeason?.Invoke(cw, t);
-            cw.PlayThrough(new DateOnly(year + 1, 4, 30), sim, rng);
+            // K110 B (run 581): college players grow month by month, as in a career.
+            GrowThrough(new DateOnly(year, 10, 1), new DateOnly(year + 1, 4, 30));
             tally.Add(cw);
             tally.BeforeSummer(cw);
             if ((t + 1) % 10 == 0) progress?.Invoke($"{t + 1} tournaments: 1v16 {tally.Rate(1, 16):P0}, 1-seed titles {tally.TitlesBySeed[1]}/{tally.Tournaments}");
-            cw.PlayThrough(new DateOnly(year + 1, 6, 30), sim, rng);
+            GrowThrough(new DateOnly(year + 1, 4, 30), new DateOnly(year + 1, 6, 30));
             beforeSummer?.Invoke(cw);
             var pool = new List<Player>();
             gen = new PlayerGenerator(new Rng(rng.NextULong()), gen.NextId);
@@ -327,6 +328,12 @@ public static class MadnessAudit
             cw.StartSeason(year + 1, rng);
         }
         return (tally, sw.Elapsed, cw);
+
+        void GrowThrough(DateOnly from, DateOnly to)
+        {
+            foreach (var day in MonthlyGrowth.Days(from, to)) { cw.PlayThrough(day.AddDays(-1), sim, rng); cw.GrowMonth(day, seed); }
+            cw.PlayThrough(to, sim, rng);
+        }
     }
 
     /// <summary>K91 B (run 571): one program's climb. Its best eight are brought up to <paramref name="strength"/> (a 60th-68th best

@@ -25,8 +25,22 @@ public sealed class SeasonSimulator
     private readonly Rng _rng;
     private DateOnly? _date;   // running date through the postseason
 
+    /// <summary>K110 B (run 581): set (by <see cref="Career"/>), players grow month by month as the season is played (<see cref="MonthlyGrowth"/>).
+    /// Null: a season on its own, everyone as he starts.</summary>
+    public ulong? GrowthSeed { get; init; }
+    private DateOnly? _grownTo;
+    private Dictionary<int, PlayerSeasonStats> _running = new();
+    private League? _league;
+    private void GrowTo(DateOnly day)
+    {
+        if (GrowthSeed is not { } seed || _league == null) return;
+        foreach (var d in MonthlyGrowth.Days(_grownTo ?? new DateOnly(_league.Season, 10, 1), day)) MonthlyGrowth.TopLeague(_league, _running, d, seed);
+        _grownTo = day;
+    }
+
     private GameResult Play(Team home, Team away, Rules rules)
     {
+        if (_date is { } on) GrowTo(on);
         var r = _sim.Simulate(home, away, rules, _rng.NextULong(), date: _date);
         if (_date is { } d) _date = d.AddDays(2);
         return r;
@@ -47,7 +61,8 @@ public sealed class SeasonSimulator
         var allStarDate = new DateOnly(league.Season + 1, 2, 14);
         bool allStarDone = false;
         DateOnly? nextWeekly = null;
-        var running = new Dictionary<int, PlayerSeasonStats>();
+        var running = _running = new Dictionary<int, PlayerSeasonStats>();
+        _league = league; _grownTo = null;
         foreach (var g in schedule)
         {
             if (!allStarDone && g.Date >= allStarDate)
@@ -56,6 +71,7 @@ public sealed class SeasonSimulator
                 outcome.Midseason = new AwardsEngine(league, standings, stats, _rng).AllStar(league.Season, _sim, allStarDate);
                 allStarDone = true;
             }
+            GrowTo(g.Date);
             // Weekly: players' moods and team chemistry move (decision #64).
             if (nextWeekly == null) nextWeekly = g.Date.AddDays(7);
             else if (g.Date >= nextWeekly)
@@ -85,7 +101,7 @@ public sealed class SeasonSimulator
             // Danny's division format (D36): the same bracket the game plays, one day at a time.
             var post = new Postseason(league, standings, schedule.Count > 0 ? schedule.Last().Date : null);   // S1 (run 469): the playoff calendar
             var day = _date ?? new DateOnly(league.Season + 1, 4, 16);
-            while (!post.Complete) { post.PlayDay(_sim, _rng, day); day = day.AddDays(1); }
+            while (!post.Complete) { GrowTo(day); post.PlayDay(_sim, _rng, day); day = day.AddDays(1); }
             post.FillOutcome(outcome);
             return outcome;
         }

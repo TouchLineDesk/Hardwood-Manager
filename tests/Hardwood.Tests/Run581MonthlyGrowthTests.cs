@@ -1,0 +1,169 @@
+using Hardwood.Core;
+using Hardwood.Core.College;
+using Hardwood.Core.Generation;
+using Hardwood.Core.Model;
+using Hardwood.Core.Persistence;
+using Hardwood.Core.Season;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Hardwood.Tests;
+
+/// <summary>K110 B (run 581): players improve month by month during the season; the year's total is the one a single summer gave.</summary>
+public class Run581MonthlyGrowthTests
+{
+    private readonly ITestOutputHelper _out;
+    public Run581MonthlyGrowthTests(ITestOutputHelper output) => _out = output;
+
+    private static readonly DateOnly Autumn = new(2026, 10, 1), Summer = new(2027, 7, 1);
+    private static IEnumerable<DateOnly> Months => MonthlyGrowth.Days(Autumn, new DateOnly(2027, 6, 30));
+
+    private static List<Player> Men(int count, int ageInJuly, int ca, int pa)
+    {
+        var gen = new PlayerGenerator(new Rng(581));
+        return Enumerable.Range(0, count).Select(_ =>
+        {
+            var p = gen.Generate(Position.SF, ca, ageInJuly - 1, Autumn);
+            var q = new Player { Id = p.Id, FirstName = p.FirstName, LastName = p.LastName, BirthDate = Summer.AddYears(-ageInJuly).AddDays(-60), PrimaryPosition = p.PrimaryPosition, HeightCm = p.HeightCm, WingspanCm = p.WingspanCm, WeightKg = p.WeightKg, CurrentAbility = ca, PotentialAbility = pa };
+            foreach (var a in AttrInfo.All) q.Attributes[a] = p.Attributes[a];
+            return q;
+        }).ToList();
+    }
+
+    [Fact]
+    public void The_growth_days_are_the_first_of_each_month_from_November_to_June()
+    {
+        Assert.Equal(new[] { 11, 12, 1, 2, 3, 4, 5, 6 }, Months.Select(d => d.Month));
+        Assert.All(Months, d => Assert.Equal(Summer, MonthlyGrowth.SummerOf(d)));
+        Assert.False(MonthlyGrowth.FallsOn(new(2027, 7, 1)));
+        Assert.False(MonthlyGrowth.FallsOn(new(2026, 11, 2)));
+    }
+
+    [Theory]
+    [InlineData(20, 100, 150, 24)]
+    [InlineData(22, 130, 185, 30)]
+    [InlineData(24, 120, 140, 15)]
+    [InlineData(27, 120, 126, 20)]
+    [InlineData(29, 130, 134, 25)]
+    [InlineData(32, 140, 140, 25)]
+    public void A_year_in_months_adds_up_to_a_year_in_one_summer(int age, int ca, int pa, double mpg)
+    {
+        const int N = 6000;
+        var cfg = new DevelopmentConfig();
+        var once = Men(N, age, ca, pa); var monthly = Men(N, age, ca, pa);
+        var dev = new DevelopmentEngine(new Rng(7), cfg);
+        foreach (var p in once) dev.Develop(p, Summer, mpg);
+        var dev2 = new DevelopmentEngine(new Rng(7), cfg);
+        int down = 0, moved = 0; double inSeason = 0;
+        foreach (var p in monthly)
+        {
+            foreach (var d in Months)
+            {
+                int was = p.CurrentAbility;
+                MonthlyGrowth.Pro(p, d, mpg, 10, null, 99, cfg);
+                Assert.True(p.CurrentAbility >= was, "nobody loses ability in season");
+                if (d.Month == 1 && p.CurrentAbility > ca) moved++;
+            }
+            int june = p.CurrentAbility; inSeason += june - ca;
+            var r = dev2.Develop(p, Summer, mpg);
+            Assert.Equal(ca, r.OldCa); Assert.Null(p.Growth);
+            if (june > ca && p.CurrentAbility < june) down++;
+        }
+        double a = once.Average(p => p.CurrentAbility - ca), b = monthly.Average(p => p.CurrentAbility - ca);
+        double sa = Sd(once), sb = Sd(monthly), at = Attrs(once), bt = Attrs(monthly);
+        double ma = Group(once, AttrGroup.Mental), mb = Group(monthly, AttrGroup.Mental);
+        _out.WriteLine($"age {age} {ca}/{pa}: once {a:0.00} (sd {sa:0.00}), monthly {b:0.00} (sd {sb:0.00}), by June {inSeason / N:0.00}; moved by January {moved / (double)N:P0}; fell back in July {down}; attributes {at:0.000} v {bt:0.000}, mental {ma:0.00} v {mb:0.00}");
+        Assert.InRange(b - a, -0.3, 0.3);
+        Assert.InRange(sb - sa, -0.3, 0.3);
+        Assert.InRange(bt - at, -0.1, 0.1);
+        Assert.InRange(mb - ma, -0.15, 0.15);
+        Assert.True(down <= N / 200, $"{down} of {N} gained in season and lost it in July");
+        double Sd(List<Player> l) { double m = l.Average(p => p.CurrentAbility); return Math.Sqrt(l.Average(p => (p.CurrentAbility - m) * (p.CurrentAbility - m))); }
+        double Attrs(List<Player> l) => l.Average(p => AttrInfo.All.Average(x => (double)p.Attributes[x]));
+        double Group(List<Player> l, AttrGroup g) => l.Average(p => p.Attributes.Average(g));
+    }
+
+    [Fact]
+    public void A_college_year_in_months_adds_up_to_one_summer_and_a_senior_waits()
+    {
+        double Year(bool months, out double byJanuary)
+        {
+            var gen = new PlayerGenerator(new Rng(5), 1);
+            var c = CollegeWorld.Generate(gen, new Rng(6), Autumn, real: true);
+            var men = c.Programs.SelectMany(t => t.Roster).Where(p => p.Age(Summer) is >= 19 and <= 21).ToList();
+            var seniors = c.Programs.SelectMany(t => t.Roster).Where(p => p.Age(Summer) >= CollegeWorld.GraduateAge).ToList();
+            var was = men.Concat(seniors).ToDictionary(p => p.Id, p => p.CurrentAbility);
+            byJanuary = 0;
+            if (months)
+                foreach (var d in Months)
+                {
+                    c.GrowMonth(d, 31);
+                    if (d.Month == 1) byJanuary = c.Programs.Average(t => t.Roster.Count(p => was.TryGetValue(p.Id, out int w) && p.CurrentAbility > w));
+                }
+            Assert.All(seniors, p => Assert.Equal(was[p.Id], p.CurrentAbility));
+            c.Summer(Summer, new List<Player>(), gen, new DevelopmentEngine(new Rng(8)), new Rng(9));
+            Assert.All(men, p => Assert.Null(p.Growth));
+            return men.Average(p => p.CurrentAbility - was[p.Id]);
+        }
+        double once = Year(false, out _), monthly = Year(true, out double jan);
+        _out.WriteLine($"college: once {once:0.00}, monthly {monthly:0.00}; men a program up by January {jan:0.0}");
+        Assert.InRange(monthly - once, -0.3, 0.3);
+        Assert.True(jan >= 3, $"{jan:0.0}");
+    }
+
+    [Fact]
+    public void Minutes_and_training_in_a_month_count_for_that_month()
+    {
+        var cfg = new DevelopmentConfig();
+        double Gain(Func<DateOnly, double> mpg, Func<DateOnly, double> quality)
+        {
+            var men = Men(3000, 21, 100, 160);
+            foreach (var p in men) foreach (var d in Months) MonthlyGrowth.Pro(p, d, mpg(d), quality(d), null, 5, cfg);
+            return men.Average(p => p.CurrentAbility - 100);
+        }
+        double bench = Gain(_ => 5, _ => 10), starter = Gain(_ => 32, _ => 10), good = Gain(_ => 5, _ => 18), goodToMarch = Gain(_ => 5, d => d.Month is >= 11 or <= 2 ? 18 : 10);
+        _out.WriteLine($"bench {bench:0.00}, starter {starter:0.00}, good staff {good:0.00}, good staff to February {goodToMarch:0.00}");
+        Assert.True(starter > bench + 2);
+        Assert.InRange(goodToMarch, bench + 0.2, good - 0.2);
+    }
+
+    [Fact]
+    public void A_season_moves_players_by_midseason_and_a_save_keeps_the_year()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"hw-581-{Guid.NewGuid():N}.hwsave");
+        try
+        {
+            var s = GameSession.NewGame(31, 1, path);
+            var start = s.League.Teams.SelectMany(t => t.Roster).ToDictionary(p => p.Id, p => p.CurrentAbility);
+            while (s.Today < new DateOnly(2027, 1, 2)) s.AdvanceDay();
+            var moved = s.League.Teams.Select(t => t.Roster.Count(p => start.TryGetValue(p.Id, out int ca) && p.CurrentAbility > ca)).ToList();
+            _out.WriteLine($"up by Jan 2: {moved.Average():0.0} a club (least {moved.Min()}); {string.Join(", ", s.League.AllActivePlayers.OrderByDescending(p => p.CurrentAbility).Take(8).Select(p => $"{p.Name} {start.GetValueOrDefault(p.Id)}→{p.CurrentAbility}"))}");
+            Assert.True(moved.Average() >= 3, $"{moved.Average():0.0}");
+            Assert.All(s.League.AllActivePlayers.Where(p => start.ContainsKey(p.Id)), p => Assert.True(p.CurrentAbility >= start[p.Id]));
+            Assert.All(s.League.AllActivePlayers, p => Assert.Equal(p.CurrentAbility - start.GetValueOrDefault(p.Id, p.CurrentAbility), start.ContainsKey(p.Id) ? GameSession.GrownThisSeason(p) : 0));
+            Assert.Contains(s.World.Players, p => p.Growth is { Grown: > 0 });
+            Assert.Contains(s.World.College!.Players, p => p.Growth is { Grown: > 0 });
+
+            s.SaveNow();
+            var back = GameSession.Load(path);
+            var was = s.League.AllActivePlayers.Concat(s.World.Players).Concat(s.World.College.Players).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => (p.CurrentAbility, p.Growth));
+            var now = back.League.AllActivePlayers.Concat(back.World.Players).Concat(back.World.College!.Players).DistinctBy(p => p.Id).ToDictionary(p => p.Id, p => (p.CurrentAbility, p.Growth));
+            Assert.Equal(was.Count, now.Count);
+            Assert.All(was, kv => Assert.Equal(kv.Value, now[kv.Key]));
+
+            // A save from before run 581 has no such key: the year starts from where he is, and goes on.
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False"))
+            {
+                conn.Open(); using var cmd = conn.CreateCommand();
+                cmd.CommandText = "DELETE FROM people_meta WHERE key = 'growth'"; Assert.Equal(1, cmd.ExecuteNonQuery());
+            }
+            var old = GameSession.Load(path);
+            Assert.All(old.League.AllActivePlayers, p => Assert.Null(p.Growth));
+            var then = old.League.AllActivePlayers.ToDictionary(p => p.Id, p => p.CurrentAbility);
+            while (old.Today < new DateOnly(2027, 2, 2)) old.AdvanceDay();
+            Assert.Contains(old.League.AllActivePlayers, p => p.Growth != null);
+            Assert.All(old.League.AllActivePlayers.Where(p => then.ContainsKey(p.Id)), p => Assert.InRange(p.CurrentAbility - then[p.Id], 0, 4));
+        }
+        finally { try { File.Delete(path); } catch (IOException) { } }
+    }
+}

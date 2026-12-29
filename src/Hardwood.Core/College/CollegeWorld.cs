@@ -460,9 +460,10 @@ public sealed partial class CollegeWorld
     /// His minutes a game last season, counted over the program's games (a starter hurt in November played few): from the box
     /// scores once the program has played 8 games, otherwise his place in its depth by ability among its college players.
     /// </summary>
-    public double SeasonMpg(Team t, Player p, DateOnly summer)
+    public double SeasonMpg(Team t, Player p, DateOnly summer) => SeasonMpg(t, p, summer, GamesPlayed(t));
+    private int GamesPlayed(Team t) => Season.Games.Count(g => g.Played && (g.HomeId == t.Id || g.AwayId == t.Id));
+    private double SeasonMpg(Team t, Player p, DateOnly summer, int teamGames)
     {
-        int teamGames = Season.Games.Count(g => g.Played && (g.HomeId == t.Id || g.AwayId == t.Id));
         if (teamGames >= 8)
             return Season.Stats.TryGetValue(p.Id, out var st) && st.TeamId == t.Id ? st.Min / Math.Max(teamGames, st.G) : 0;
         var depth = t.Roster.Where(x => x.Age(summer) > YoungestAge + 4).OrderByDescending(x => x.CurrentAbility).ThenBy(x => x.Id).ToList();
@@ -485,7 +486,8 @@ public sealed partial class CollegeWorld
     /// <summary>Every roster player's minutes and the program's pivot, read before the seniors leave.</summary>
     public (Dictionary<int, double> Mpg, double Pivot) Minutes(Team t, DateOnly summer)
     {
-        var mpg = t.Roster.ToDictionary(p => p.Id, p => SeasonMpg(t, p, summer));
+        int teamGames = GamesPlayed(t);   // counted once a program (run 581: this is read every month)
+        var mpg = t.Roster.ToDictionary(p => p.Id, p => SeasonMpg(t, p, summer, teamGames));
         return (mpg, MinutesPivot(t, summer, mpg));
     }
 
@@ -510,7 +512,8 @@ public sealed partial class CollegeWorld
         var (mpg, pivot) = Minutes(t, summer);
         int g = Destined[p.Id], age = p.Age(summer);
         double edge = ProgramEdge(t, p, summer, mpg[p.Id], pivot);
-        double change = Math.Max(0, Math.Min(g * Share(age) + edge, p.PotentialAbility) - p.CurrentAbility);
+        // K110 B (run 581): the part of the year still to come; the months so far are in his ability.
+        double change = Math.Max(0, Math.Min(g * Share(age) + YearEdge(p.Growth, edge), p.PotentialAbility) - (p.CurrentAbility - (p.Growth?.Grown ?? 0))) * (1 - (p.Growth?.Done ?? 0));
         double average = PathStep(p, age) * (GrowthFactor(mpg[p.Id], AverageQuality, p.Hidden.Professionalism, pivot) - 1);
         return (change, edge - average);
     }
@@ -714,18 +717,50 @@ public sealed partial class CollegeWorld
     /// </summary>
     public void Grow(Team t, Player p, int age, DateOnly on, double mpg, double pivot, DevelopmentEngine dev, Rng rng)
     {
+        var year = p.Growth; p.Growth = null;   // K110 B (run 581): the months already paid, their minutes and training, and the year's luck
         int g = Destined.TryGetValue(p.Id, out var d) ? d : p.CurrentAbility;
         if (d > 0 && age > YoungestAge + 4)
         {
-            double shift = ProgramEdge(t, p, on, mpg, pivot) / Share(age);
+            double shift = YearEdge(year, ProgramEdge(t, p, on, mpg, pivot)) / Share(age);
             int whole = (int)Math.Floor(shift);
             int moved = whole + (rng.NextDouble() < shift - whole ? 1 : 0);
             if (moved != 0) Destined[p.Id] = g = Math.Clamp(g + moved, 20, Math.Max(20, Math.Max(g, p.PotentialAbility)));
         }
         int target = (int)Math.Round(g * Share(age));
-        int delta = target - p.CurrentAbility + (int)Math.Round(rng.NextGaussian(0, 2));
+        int delta = target - p.CurrentAbility + (int)Math.Round(year != null ? year.Luck * GrowthLuck : rng.NextGaussian(0, GrowthLuck));
         // Run 368 (`danny-training-plan-mockup-dec5`, drawn for a college program): your players work on their focus, or your week's lean.
-        if (delta > 0) dev.Nudge(p, delta, age, t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null);
+        if (delta > 0 || year is { Grown: > 0 })
+            dev.Nudge(p, Math.Max(0, delta), age, t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null, year?.Grown ?? 0);
+    }
+
+    /// <summary>The luck in a college player's year, in ability points.</summary>
+    private const double GrowthLuck = 2;
+
+    /// <summary>The year's program edge: what the months so far earned, and the rest of the year at today's <paramref name="edge"/>.</summary>
+    private static double YearEdge(GrowthYear? year, double edge) => year == null ? edge : year.Earned + (1 - year.Done) * edge;
+
+    /// <summary>K110 B (run 581): one month of every college player's year (<see cref="MonthlyGrowth"/>). He is heading where
+    /// <see cref="Grow"/> will take him on July 1, and a ninth of the way lands each month. Seniors turn pro in the summer and are
+    /// where they were heading already; high-school prospects still grow in the summer.</summary>
+    public void GrowMonth(DateOnly day, ulong seed)
+    {
+        var summer = NextSummer(day); var cfg = new DevelopmentConfig();
+        foreach (var t in Programs)
+        {
+            if (!t.Roster.Any(p => Growing(p, summer))) continue;
+            var (minutes, pivot) = Minutes(t, summer);
+            foreach (var p in t.Roster)
+            {
+                if (!Growing(p, summer)) continue;
+                var year = p.Growth ?? MonthlyGrowth.Start(seed, p, summer);
+                double share = MonthlyGrowth.ShareOn(day, year.Done), edge = ProgramEdge(t, p, summer, minutes[p.Id], pivot);
+                year = year with { Done = Math.Round(year.Done + share, 5), Earned = Math.Round(year.Earned + share * edge, 4) };
+                int age = p.Age(summer), start = p.CurrentAbility - year.Grown;
+                double ahead = Destined[p.Id] * Share(age) + YearEdge(year, edge) + year.Luck * GrowthLuck - start;
+                new DevelopmentEngine(MonthlyGrowth.StreamOf(seed, p, day), cfg)
+                    .GrowInSeason(p, year, year.Done * Math.Max(0, ahead), age, t.Id == ManagedProgramId ? t.Training.FocusFor(p.Id) : null);
+            }
+        }
     }
 
     /// <summary>

@@ -182,8 +182,9 @@ public sealed partial class GameSession
     }
 
     /// <summary>
-    /// A player's development heading into the summer, before luck: the expected CA change at his current minutes, and how much
-    /// of it your staff add (against average training, quality 10).
+    /// A player's development still to come by July 1, before luck: the expected CA change at his current minutes (K110 B, run 581: the
+    /// months already played are in his ability, <see cref="GrownThisSeason"/>), and how much your staff add over the whole year
+    /// (against average training, quality 10).
     /// </summary>
     public (double Change, double FromStaff) Projection(Player p)
     {
@@ -197,9 +198,10 @@ public sealed partial class GameSession
         // Run 286: outside the NBA your club grows in the world's summer at the league standard (10 plus facilities, no staff
         // and no focus: `GameWorld`), so the projection reads the same number rather than promising your staff's.
         double q = InNabl ? StaffEffects.TrainingQualityFor(HumanTeam, p, summer) : 10 + StaffEffects.FacilityTraining(HumanTeam, p, summer);
-        var (g, d) = DevelopmentEngine.Expected(p, age, mpg, q);
-        var (g0, d0) = DevelopmentEngine.Expected(p, age, mpg, 10);
-        double change = Math.Min(g - d, p.PotentialAbility - p.CurrentAbility);
+        int start = p.CurrentAbility - GrownThisSeason(p);
+        var (g, d) = DevelopmentEngine.Expected(p, age, mpg, q, from: start);
+        var (g0, d0) = DevelopmentEngine.Expected(p, age, mpg, 10, from: start);
+        double change = Math.Min(g * (1 - (p.Growth?.Done ?? 0)) - d, p.PotentialAbility - p.CurrentAbility);   // K110 B: the months so far are in his ability
         return (change, (g - d) - (g0 - d0));
     }
 

@@ -111,6 +111,9 @@ public sealed class Player
     /// <summary>S3 (run 504): what he carried into that last game (so the same day asked again reads the same).</summary>
     public double TiredTip { get; set; }
 
+    /// <summary>K110 B (run 581): this season's growth so far, or null (<see cref="Season.MonthlyGrowth"/>).</summary>
+    public Season.GrowthYear? Growth { get; set; }
+
     public Injury? Injury { get; set; }
     public List<Injury> InjuryHistory { get; } = new();
     public bool IsAvailable(DateOnly on) => !IsHurt(on) && !IsIneligible(on);
