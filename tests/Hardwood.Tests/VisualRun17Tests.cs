@@ -118,7 +118,7 @@ public class VisualRun17Tests
     }
 
     // ---------------------------------------------------------------- the hoop and the ball
-    /// <summary>The digits over both boards are red under five seconds and yellow before; the board's edge is lit when the shot clock is out or the horn has gone, and at no other time.</summary>
+    /// <summary>The digits over both boards are red under five seconds and yellow before; the board's edge is lit when the shot clock is out with the shot in the air or the horn has gone, and at no other time.</summary>
     [Fact]
     public void The_shot_clock_turns_red_and_the_edge_lights_at_zero()
     {
@@ -126,7 +126,7 @@ public class VisualRun17Tests
         foreach (var c in Games().SelectMany(g => g)) if (c.HornAt != null) Assert.False(PixelMatch.Expired(c.Sample(c.Length)), $"lit at the break, {c.Length - c.HornAt:0.00} s on");
         foreach (var c in Games().SelectMany(g => g).Where((c, i) => i % 6 == 0 || c.HornAt != null || Enumerable.Range(0, (int)(c.Length * 2)).Any(k => c.ShotClockAt(k / 2.0) is <= 1e-6))) for (double t = 0; t < c.Length; t += 0.5)
         {
-            var f = c.Sample(t); var left = c.ShotClockAt(t); bool horn = c.HornAt is { } h && t >= h && t < h + PixelMatch.HornGlow, lit = left is <= 1e-6 || horn; m.Draw(f); Assert.Equal(lit, PixelMatch.Expired(f));
+            var f = c.Sample(t); var left = c.ShotClockAt(t); bool horn = c.HornAt is { } h && t >= h && t < h + PixelMatch.HornGlow, lit = left is <= 1e-6 && f.Holder < 0 || horn; m.Draw(f); Assert.Equal(lit, PixelMatch.Expired(f));
             foreach (bool right in new[] { false, true })
             {
                 int d = right ? 1 : -1, board = PixelCanvas.R(PixelArena.Sx(right ? 88.75 : 5.25) + d * 9), y = PixelCanvas.R(PixelArena.Sy(25)); int Count(int x0, int y0, int w, int hh, uint col) { int n = 0; for (int y1 = y0; y1 < y0 + hh; y1++) for (int x = x0; x < x0 + w; x++) if (m.Frame.Get(x, y1) == col) n++; return n; }
@@ -139,6 +139,10 @@ public class VisualRun17Tests
         }
         _out.WriteLine($"red {reds}, yellow {calms}; the edge lit for the shot clock {outs}, for a horn {horns}, not lit {dark}"); Assert.True(reds > 40 && calms > 200 && outs > 4 && horns > 4 && hidden < (reds + calms) / 20, $"{hidden} hidden");
     }
+
+    /// <summary>The page's own shot clock at nothing reads 0 (it read "-0").</summary>
+    [Fact]
+    public void The_pages_shot_clock_ends_at_nought() { Assert.Equal("0", LiveGameViewModel.ShotClockWords(0)); Assert.Equal("1", LiveGameViewModel.ShotClockWords(0.4)); Assert.Equal("", LiveGameViewModel.ShotClockWords(null)); }
 
     /// <summary>Its shadow says how high the ball is: wider and fainter all the way up.</summary>
     [Fact]

@@ -52,8 +52,8 @@ public sealed partial class PixelMatch
     public static (double Wide, double Dark) ShadowOf(double up) { double u = Math.Clamp(up / 75, 0, 1); return (4 + 6 * u, 0.6 - 0.34 * u); }
 
     // ---- time runs out
-    /// <summary>The shot clock is at nothing, or the period's horn has just gone.</summary>
-    public static bool Expired(ChoreoFrame f) => f.Script is { } s && (s.ShotClockAt(f.Time) is <= 1e-6 || s.HornAt is { } h && f.Time >= h && f.Time < h + HornGlow);
+    /// <summary>The shot clock is at nothing with the shot in the air, or the period's horn has just gone. (Never with the ball still in a man's hands: the engine lets nobody hold it too long, and the picture must not say he did.)</summary>
+    public static bool Expired(ChoreoFrame f) => f.Script is { } s && (f.Holder < 0 && s.ShotClockAt(f.Time) is <= 1e-6 || s.HornAt is { } h && f.Time >= h && f.Time < h + HornGlow);
     /// <summary>The light the board's edge throws round it.</summary>
     private static void Glare(PixelCanvas c, int board, int y, int d, int k)
     {
