@@ -47,6 +47,10 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
     /// <summary>Visual run V2: a short sleeve on one elbow; sleeves on both calves.</summary>
     public bool Elbow => Worn(12, 100) < 10;
     public bool Calves => Worn(13, 100) < 11;
+    /// <summary>Visual run V17: tape round two fingers, a wrap on one wrist (0 none, 1 his left on the picture, 2 his right), a brace on one ankle.</summary>
+    public bool TapedFingers => Worn(14, 100) < 12;
+    public int WristWrap => Share(Worn(15, 100), (1, 5), (2, 5));
+    public bool AnkleBrace => Worn(16, 100) < 11;
     /// <summary>How high the socks come: 1 to 3.</summary>
     public int SockHigh => 1 + Worn(11, 3);
     /// <summary>−1: his own colour; else one of <see cref="Dyes"/>, all of it or (<see cref="DyedTips"/>) only the ends.</summary>

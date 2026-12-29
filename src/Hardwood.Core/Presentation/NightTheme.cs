@@ -30,6 +30,8 @@ public sealed record NightTheme(NightKind Kind)
     public bool Trophy { get; init; }
     /// <summary>How much of the crowd is in a red winter hat, 0 to 1: the days round Christmas, where the home club's country keeps it.</summary>
     public double Hats { get; init; }
+    /// <summary>Visual run V17: the holiday kept tonight, when it is one to celebrate; null on any other night, on a day of remembrance, and in a cup or the playoffs.</summary>
+    public HolidayLook? Day { get; init; }
 
     public static readonly NightTheme Plain = new(NightKind.Regular);
 
@@ -42,7 +44,7 @@ public sealed record NightTheme(NightKind Kind)
         string country = CountryOf(s, home); var day = s.MyGames().FirstOrDefault(g => g.Date == s.Today && (g.Opponent == home || g.Opponent == away)) is { } mine ? s.HolidayOf(mine) : null;
         double hats = Winter(s.Today, country);
         var signs = night.Signs.Concat(DaySigns(day, hats)).ToList();
-        return night with { Hats = hats, Signs = signs, Title = night.Title.Length > 0 || day == null || !Party(day) ? night.Title : day.Greeting, Floor = night.Floor.Length > 0 || day == null ? night.Floor : Word(day) };
+        return night with { Day = day != null && Party(day) ? day : null, Hats = hats, Signs = signs, Title = night.Title.Length > 0 || day == null || !Party(day) ? night.Title : day.Greeting, Floor = night.Floor.Length > 0 || day == null ? night.Floor : Word(day) };
     }
 
     private static NightTheme Occasion(GameSession s, Team home, Team away, CollegeGame? game, bool neutral, bool rival, IReadOnlyList<(DateOnly On, Team? Opp, bool Home, bool League, int Index)> ours)

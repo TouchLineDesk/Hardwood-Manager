@@ -72,7 +72,7 @@ public sealed partial class PixelMatch
 
     private readonly (double X, double Y, double Air, int Tall)[] _drawn = new (double, double, double, int)[10];
 
-    private Man Of(Player p, bool home) => _men.TryGetValue(p, out var m) ? m : _men[p] = new Man { Art = new PixelMan(_look(p), home ? _home : _away, _number(p)) { Captain = People.Captains.Contains(p.Id) } };
+    private Man Of(Player p, bool home) => _men.TryGetValue(p, out var m) ? m : _men[p] = new Man { Art = new PixelMan(_look(p), home ? _home : _away, _number(p)) { Captain = People.Captains.Contains(p.Id), NightShoes = PixelWear.Shoes(_arena.House.Night?.Theme, p.Id, home ? _home : _away), Sore = People.Carrying.TryGetValue(p, out var sore) ? sore : null } };
 
     /// <summary>The height of the ball above the floor, in art pixels, for the choreography's own heights (0 the floor, 0.6 a man's waist, 1 over his head or at the rim).</summary>
     private static double Lift(double z, double waist, double top) => z <= 0.6 ? 3 + z / 0.6 * (waist - 3) : z <= 1 ? waist + (z - 0.6) / 0.4 * (top - waist) : top + (z - 1) * 13;
@@ -84,7 +84,7 @@ public sealed partial class PixelMatch
         double t = f.Time;
         bool same = _beats != null && ReferenceEquals(_beats.Script, f.Script);
         double dt = same ? Math.Clamp(t - _last, 0, 0.25) : f.Script == null ? 0 : 1 / 60.0;
-        if (!same) { _beats = f.Script == null ? null : new PixelBeats(f.Script); NewTrip(f); }
+        if (!same) { Carry(f); _beats = f.Script == null ? null : new PixelBeats(f.Script); NewTrip(f); }
         bool skipped = !same || Math.Abs(t - _last) > 1, first = _beats == null || Clock == 0;
         _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
         React(f, real); Crowd.Follow(f, _beats, Final(f), _joy, real, RealClock, skipped && (first || t > 1));
@@ -121,7 +121,7 @@ public sealed partial class PixelMatch
         bool OnFloor(int x, int y) => x >= PixelArena.X0 && x < PixelArena.X0 + PixelArena.CourtW && y > PixelArena.Y0 && y < PixelArena.Y0 + PixelArena.CourtH;
         Marks.Floor(to, f);
         for (int i = 0; i < 10; i++) Shadow(to, Feet[i].X, Feet[i].Y, 7 - Math.Min(3, poses[i].Air / 5));
-        Shadow(to, ball.X, ball.Y, 4);
+        SoftShadow(to, ball.X, ball.Y, bz);
         if ((Marks.Show & Controls.CourtMarks.Ball) != 0 && f.Holder >= 0) Ring(to, Feet[f.Holder].X, Feet[f.Holder].Y, f.Holder < 5 ? _home : _away);
 
         var draw = new List<(double Y, int What)>();
@@ -196,7 +196,7 @@ public sealed partial class PixelMatch
         double t = f.Time, speed = f.Speeds.Length > i ? f.Speeds[i] : 0;
         var at = f.Players[i]; var toBall = Towards(at, f.Ball);
         var (wx, wy) = Unit(Math.Cos(f.Headings[i]) * PixelArena.FootX, Math.Sin(f.Headings[i]) * PixelArena.FootY);
-        var beat = _beats?.Of(i, t); bool shoots = beat is { Act: Act.Shoot or Act.Dunk or Act.Layup };
+        var beat = _beats?.Of(i, t) ?? Carried(f, i); bool shoots = beat is { Act: Act.Shoot or Act.Dunk or Act.Layup };
         // Off the ball a man standing about, or drifting, watches it; at a run he looks where he goes. (A defender's heading already does this.)
         m.Watches = speed < (m.Watches ? 4.5 : 3);
         if (i != f.Holder && i < 5 == f.HomeOffense && m.Watches && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
@@ -205,6 +205,7 @@ public sealed partial class PixelMatch
         else if (beat is { Act: Act.Post }) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = (-rim.X, -rim.Y); }   // his back to the rim
         else if (beat is { Act: Act.Pass or Act.Inbound, With: >= 0 } p) (wx, wy) = Towards(at, f.Players[p.With]);
         else if (beat is { Act: Act.Catch or Act.Reach or Act.Rebound or Act.Call or Act.Scoop } && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
+        else if (beat is { } said && Speaks(f, said) is { } way) (wx, wy) = way;   // (visual run V17)
         // (The man with the ball never turns his back on it: he backs up with it instead.)
         if (ball is { } b0 && !shoots && beat is not { Act: Act.Post } && Math.Abs(b0.X) > 3 && wx * b0.X < 0) (wx, wy) = (Math.Sign(b0.X), 0);
         int was = SideOf(m.Fx, m.Fy), now = Turned(was, wx, wy); bool first = !m.Known; (m.Known, m.Left) = (true, null);
@@ -253,7 +254,7 @@ public sealed partial class PixelMatch
         return new Pose(act, when, air, 0, Math.Clamp(speed / 11, 0, 1), m.Fx, m.Fy, hands, m.Gait, Eyes: (m.Ex, m.Ey))
         {
             Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
-            Points = act is Act.Idle or Act.Guard && _beats?.PointsAt(i, t) is >= 0 and var him ? Towards(at, f.Players[him]) : null,
+            Points = beat is { Act: Act.Thank or Act.Five, With: >= 0 } to ? Towards(at, f.Players[to.With]) : act is Act.Idle or Act.Guard && _beats?.PointsAt(i, t) is >= 0 and var him ? Towards(at, f.Players[him]) : null,
         };
     }
 
@@ -368,18 +369,19 @@ public sealed partial class PixelMatch
         PixelFont.Draw(c, code, pole - 3, right ? y - 9 - cw / 2 : y - 9 + cw / 2, h.Lettering, true, 1, right ? 1 : -1);
         for (int j = 0; j < 7; j++) { uint col = j is 0 or 6 ? ink : j == 1 ? steelL : j < 4 ? steel : Shade(steel); c.Line(pole + d * 2, y - 32 + j, board + d * 3, y - 52 + j + k, col); }
         for (int j = 0; j < 4; j++) c.Line(pole - d * 3 + j - 1, y - 26, pole - d * 1 + j - 1, y - 31, j is 0 or 3 ? ink : steel);
-        // The board, seen nearly from its edge: glass in a white frame.
+        // The board, seen nearly from its edge: glass in a white frame, which lights up red as time runs out (visual run V17).
+        bool lit = Expired(f); uint edge = lit ? Red : PixelHead.White; if (lit) Glare(c, board, y, d, k);
         for (int i = -14; i <= 14; i++) c.Rect(R(board - d * i * 0.34) - 1, y - 71 + i + k, 6, 30, ink);
         for (int i = -14; i <= 14; i++)
         {
             int x = R(board - d * i * 0.34); bool e = Math.Abs(i) >= 13;
-            c.Rect(x, y - 70 + i + k, 4, 28, e ? PixelHead.White : (i + 30) % 9 < 3 ? Hex("#E3F3FB") : Hex("#B4D3E4"));
-            if (!e) { c.Rect(x, y - 70 + i + k, 4, 2, PixelHead.White); c.Rect(x, y - 44 + i + k, 4, 2, PixelHead.White); if (Math.Abs(i) is 5) c.Rect(right ? x : x + 3, y - 60 + i + k, 1, 12, Orange); }
+            c.Rect(x, y - 70 + i + k, 4, 28, e ? edge : (i + 30) % 9 < 3 ? Hex("#E3F3FB") : Hex("#B4D3E4"));
+            if (!e) { c.Rect(x, y - 70 + i + k, 4, 2, edge); c.Rect(x, y - 44 + i + k, 4, 2, edge); if (Math.Abs(i) is 5) c.Rect(right ? x : x + 3, y - 60 + i + k, 1, 12, Orange); }
         }
         c.Rect(Math.Min(board, R(rimX + d * 6)), y - PixelArena.Rim + k, Math.Abs(board - R(rimX + d * 6)) + 2, 3, ink); c.Rect(Math.Min(board, R(rimX + d * 6)), y - PixelArena.Rim + 1 + k, Math.Abs(board - R(rimX + d * 6)) + 2, 1, OrangeD);
         // The shot clock over it.
         string clock = f.Script?.ShotClockAt(f.Time) is { } left ? Math.Max(0, Math.Ceiling(left - 1e-6)).ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "";
-        c.Rect(board - 7, y - 92 + k, 16, 10, ink); if (clock.Length > 0) PixelFont.Draw(c, clock, board + 1 - PixelFont.Width(clock) / 2, y - 89 + k, Hex("#FF5A48"));
+        c.Rect(board - 7, y - 92 + k, 16, 10, ink); if (clock.Length > 0) PixelFont.Draw(c, clock, board + 1 - PixelFont.Width(clock) / 2, y - 89 + k, f.Script?.ShotClockAt(f.Time) < Hurry ? Red : Calm);
     }
 
     private void Net(PixelCanvas c, bool right, ChoreoFrame f)
