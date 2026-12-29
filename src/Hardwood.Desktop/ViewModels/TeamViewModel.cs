@@ -159,6 +159,8 @@ public sealed partial class TeamViewModel : PageViewModel
     [RelayCommand] private void Back() => Shell.GoBack();
     public bool HasCampus => Session.IsCollegeProgram(Team);   // visual run V13
     [RelayCommand] private void SeeCampus() => Shell.ShowCampus(Team);
+    public bool HasBlock => Session.HasBlock(Team);   // visual run V14
+    [RelayCommand] private void SeeBlock() => Shell.ShowBlock(Team);
     [RelayCommand] private void OpenPlayer() { if (SelectedPlayer is { } r) Shell.ShowPlayer(r.Player); }
 
     public override void Refresh()
