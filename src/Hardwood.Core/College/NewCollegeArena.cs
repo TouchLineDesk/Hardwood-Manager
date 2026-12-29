@@ -24,6 +24,8 @@ public sealed class CollegeArena
     /// <summary>The seats it was drawn with when ground was broken, and those of the gym it replaced.</summary>
     public int Seats { get; set; }
     public int OldSeats { get; set; }
+    /// <summary>What its coach had called the old gym ("": nothing, so it goes by its real name). The name stays with that building.</summary>
+    public string OldName { get; set; } = "";
     /// <summary>The first season played in it (0: not open yet), and whether the story of its opening night has been told.</summary>
     public int FirstSeason { get; set; }
     public bool Told { get; set; }
@@ -132,7 +134,7 @@ public static class NewArena
     {
         if (GroundBlocked(t) is { } why) return why;
         var a = t.Money.Program.NewArena!; a.Stage = ArenaStage.Building; a.Ground = today; a.Seats = SeatsFor(t.ArenaCapacity);
-        return $"Ground is broken on a new arena with {N(a.Seats)} seats. The fund pays {ProgramBuilding.Money(Payment)} each summer for three summers, and it opens after the third.";
+        return $"Ground is broken on a new arena with {N(a.Seats)} seats. The fund pays {ProgramBuilding.Money(Payment)} a summer, three times, and it opens when the third is paid.";
     }
 
     /// <summary>
@@ -160,22 +162,28 @@ public static class NewArena
         if (coached) b.Fund -= Payment;
         a.Paid++;
         if (a.Paid < Payments) { lines.Add($"The new arena took {ProgramBuilding.Money(Payment)}, payment {a.Paid} of {Payments}; it opens in {OpensIn(season, a)}."); return lines; }
-        a.Stage = ArenaStage.Open; a.Opened = CollegeWorld.SummerAfter(season); a.FirstSeason = season + 1; a.OldSeats = t.ArenaCapacity; t.ArenaCapacity = Math.Max(t.ArenaCapacity, a.Seats); a.Seats = t.ArenaCapacity;
+        a.Stage = ArenaStage.Open; a.Opened = CollegeWorld.SummerAfter(season); a.FirstSeason = season + 1; a.OldSeats = t.ArenaCapacity;
+        if (b.Look is { Arena.Length: > 0 } look) { a.OldName = look.Arena; look = look with { Arena = "" }; b.Look = look == CampusLook.Plain ? null : look; }
+        t.ArenaCapacity = Math.Max(t.ArenaCapacity, a.Seats); a.Seats = t.ArenaCapacity;
         lines.Add($"The new arena is finished: {CollegeWorld.ArenaInWords(t) ?? $"{t.City} Arena"}, {N(a.Seats)} seats. The first home game of the season opens it.");
         return lines;
     }
 
     /// <summary>The year it opens if every summer from here is paid for, read once <paramref name="season"/>'s summer is over.</summary>
     private static int OpensIn(int season, CollegeArena a) => season + 1 + Payments - a.Paid;
-    /// <summary>The same for a page: <paramref name="nextSummer"/> is the year of the next summer still to come, and one not begun yet waits for the gifts first.</summary>
-    public static int OpensBy(CollegeWorld c, Team t, int nextSummer) => Of(t) is { Stage: ArenaStage.Building } a ? nextSummer + Payments - a.Paid - 1 : nextSummer + SummersToGround(c, t) + Payments - 1;
-
-    /// <summary>Summer gifts, at today's size, until the fund can break ground (0: now).</summary>
-    public static int SummersToGround(CollegeWorld c, Team t)
+    /// <summary>
+    /// How it goes from today if every summer brings today's gift: the year it opens (<paramref name="nextSummer"/> is the year of the next summer still to come), the summers of saving before ground breaks, and the summers the opening slips because the fund
+    /// can't meet a payment. Anger isn't guessed at.
+    /// </summary>
+    public static (int Opens, int Saving, int Slips) Forecast(CollegeWorld c, Team t, int nextSummer)
     {
-        double prestige = c.Prestige.GetValueOrDefault(t.Id, 50); long gift = Math.Max(1, ProgramBuilding.Gift(prestige, ProgramBuilding.BoostersOf(t, prestige))), short0 = GroundFund - ProgramBuilding.FundOf(t, prestige);
-        return short0 <= 0 ? 0 : (int)Math.Ceiling(short0 / (double)gift);
+        double prestige = c.Prestige.GetValueOrDefault(t.Id, 50); long gift = ProgramBuilding.Gift(prestige, ProgramBuilding.BoostersOf(t, prestige)), fund = ProgramBuilding.FundOf(t, prestige);
+        int saving = 0, slips = 0, paid = 0, year = nextSummer;
+        if (Of(t) is { Stage: ArenaStage.Building } a) paid = a.Paid; else for (; fund < GroundFund; year++) { fund += gift; saving++; }
+        // (A gift is never under $0.2M, so both loops end.)
+        for (; ; year++) { fund += gift; if (fund < Payment) { slips++; continue; } fund -= Payment; if (++paid >= Payments) return (year, saving, slips); }
     }
+    public static int OpensBy(CollegeWorld c, Team t, int nextSummer) => Forecast(c, t, nextSummer).Opens;
 
     /// <summary>The home court it would have once it has settled, against today's.</summary>
     public static (double Now, double First, double Settled) HomeCourt(CollegeWorld c, Team t)
@@ -188,11 +196,12 @@ public static class NewArena
     /// </summary>
     public static ArenaAdvice Advise(CollegeWorld c, Team t)
     {
-        var b = t.Money.Program; double fill = c.CampusFill(t, 0), prestige = c.Prestige.GetValueOrDefault(t.Id, 50), mood = ProgramBuilding.BoostersOf(t, prestige); int gym = CampusRead.LevelsOf(c, t).Gym, wait = SummersToGround(c, t); long cost = ProgramBuilding.Cost(FacilityKind.Practice, gym);
+        var b = t.Money.Program; double fill = c.CampusFill(t, 0), prestige = c.Prestige.GetValueOrDefault(t.Id, 50), mood = ProgramBuilding.BoostersOf(t, prestige); int gym = CampusRead.LevelsOf(c, t).Gym, built = gym + (b.Pending == FacilityKind.Practice ? 1 : 0); var (_, wait, slips) = Forecast(c, t, 0); long cost = ProgramBuilding.Cost(FacilityKind.Practice, gym);
         if (mood < Sour) return new("Poor", "The boosters are angry: they give little, and they won't pay for a summer's work. Win them back first.");
-        if (gym < 5) return new("Poor", $"The practice gym is at level {gym}. The next level costs {ProgramBuilding.Money(cost)} and makes your players grow faster; a new arena doesn't.");
+        if (built < 5) return new("Poor", $"The practice gym is at level {gym}. The next level costs {ProgramBuilding.Money(cost)} and makes your players grow faster; a new arena doesn't.");
         if (mood < 45) return new("OK", "The practice gym is at its best, but the boosters are restless. A bad season or two and the work stops for a year.");
         if (wait > 5) return new("OK", $"The practice gym is at its best, but at today's gifts it takes about {wait} summers just to break ground.");
+        if (slips > 0) return new("OK", $"The practice gym is at its best, but gifts of {ProgramBuilding.Money(ProgramBuilding.Gift(prestige, mood))} a summer don't keep up with the payments: the opening would slip {(slips == 1 ? "a year" : $"{slips} years")}.");
         if (fill < .65) return new("OK", $"The practice gym is at its best, but an ordinary night is {fill * 100:0}% full: the extra seats would stay empty.");
         return new("Good", $"The gym is at its best, the boosters are {ProgramBuilding.Mood(mood)} and an ordinary night is {fill * 100:0}% full. Nothing else you can build brings more recruits.");
     }

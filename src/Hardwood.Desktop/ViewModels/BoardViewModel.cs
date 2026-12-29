@@ -704,13 +704,13 @@ public sealed partial class BoardViewModel : PageViewModel
         string Pending(Hardwood.Core.Model.FacilityKind k) => b.Pending == k ? " · next level opens next summer" : "";
         ProgramBuildChips = new List<Hardwood.Desktop.Controls.Chip>
         {
-            new("Booster fund", M(b.Fund), b.LastGift > 0 ? $"to spend · {M(b.LastGift)} last summer" : "to spend", "team"),
+            new("Booster fund", M(b.Fund), Hardwood.Core.College.NewArena.Pledged(b) is > 0 and var pledged ? pledged == b.Fund ? "all pledged to the new arena" : $"{M(pledged)} pledged to the new arena" : b.LastGift > 0 ? $"to spend · {M(b.LastGift)} last summer" : "to spend", "team"),
             new("Boosters", Cap(Hardwood.Core.College.ProgramBuilding.Mood(b.Boosters)), // H199 (run 183): "Content", like "Level 3"
                 $"{b.Boosters:0}/100 · winning and rivalry wins please them", b.Boosters >= 60 ? "good" : b.Boosters < 30 ? "warn" : ""),
             new("Practice gym", $"Level {f.Practice.Level}", Built(Hardwood.Core.Model.FacilityKind.Practice) + Pending(Hardwood.Core.Model.FacilityKind.Practice), f.Practice.Level >= 4 ? "good" : f.Practice.Level <= 2 ? "warn" : ""),
             new("Arena", $"Level {f.Arena.Level}", Built(Hardwood.Core.Model.FacilityKind.Arena) + Pending(Hardwood.Core.Model.FacilityKind.Arena), f.Arena.Level >= 4 ? "good" : f.Arena.Level <= 2 ? "warn" : ""),
         };
-        double appeal = Hardwood.Core.College.ProgramBuilding.Appeal(t);
+        double appeal = Hardwood.Core.College.ProgramBuilding.Appeal(t, s.World.College!.Season.Year);
         int gymBuilt = Hardwood.Core.College.ProgramBuilding.Built(t, Hardwood.Core.Model.FacilityKind.Practice);
         ProgramAppeal = appeal > 0
             ? $"What you've built adds +{appeal:0} to your appeal with every recruit (two neighbouring programs are about 4 apart)"

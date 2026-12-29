@@ -19,8 +19,9 @@ public sealed partial class CollegeWorld
     {
         double tradition = Tradition.TryGetValue(programId, out var tr) ? tr : Prestige.GetValueOrDefault(programId, 40);
         double t = Math.Clamp((tradition - 20) / 70, 0, 1);
-        double c = Program(programId) is { } team ? Math.Clamp(((seats ?? team.ArenaCapacity) - 4000) / 14000.0, 0, 1) : 0.3;
-        double hush = seats == null && Program(programId) is { } home ? College.NewArena.Hush(home, Season.Year) : 0;   // run 575: a new building finds its voice
+        var team = Program(programId);
+        double c = team != null ? Math.Clamp(((seats ?? team.ArenaCapacity) - 4000) / 14000.0, 0, 1) : 0.3;
+        double hush = seats == null && team is { } home ? College.NewArena.Hush(home, Season.Year) : 0;   // run 575: a new building finds its voice
         return Math.Round(HomeCourtMin + 1.1 * t + 0.7 * c - hush, 1);
     }
 
@@ -28,8 +29,8 @@ public sealed partial class CollegeWorld
     public static string? ArenaOf(Team program) => GivenArena(program) ?? (College.NewArena.IsOpen(program) ? $"{program.City} Arena" : RealWorld.RealColleges.ArenaOf(program.City));   // run 575: a new building doesn't take the old one's name
     /// <summary>H928 (run 568): the arena in a sentence. Seven schools list two ("Finneran Pavilion / Xfinity Mobile Arena"): the campus one alone.</summary>
     public static string? ArenaInWords(Team program) => GivenArena(program) is { } given ? given : OneOf(program, ArenaOf(program));
-    /// <summary>Run 575: what the building a new arena replaced is called: its real name, or "The old gym" where none is on file.</summary>
-    public static string OldGymName(Team program) => OneOf(program, RealWorld.RealColleges.ArenaOf(program.City)) ?? "The old gym";
+    /// <summary>Run 575: what the building a new arena replaced is called: its own name, or "The old gym" where none is on file.</summary>
+    public static string OldGymName(Team program) => College.NewArena.Of(program) is { OldName.Length: > 0 } was ? was.OldName : OneOf(program, RealWorld.RealColleges.ArenaOf(program.City)) ?? "The old gym";
     private static string? OneOf(Team program, string? both) => both == null ? null
         : both.Split(" / ") is { Length: 2 } two ? CampusSecond.Contains(program.City) ? two[1] : two[0] : both;
     /// <summary>The schools whose campus gym is listed second: St. John's (after Madison Square Garden) and Seattle (after Climate Pledge).</summary>

@@ -10,7 +10,7 @@ public sealed partial class CampusViewModel
     private static string SiteName(CampusRead r) => r.NewOpen ? "The old gym" : "New arena";
 
     /// <summary>"The new arena is going up. It opens in 2034." or "".</summary>
-    private string SiteLine(CampusRead r) => _visit == null && r.NewArena > 0 && !r.NewOpen ? $"The new arena is going up. It opens in {NewArena.OpensBy(Session.World.College!, Session.HumanTeam, Session.NextProgramSummer)} if every summer is paid for." : "";
+    private string SiteLine(CampusRead r) => _visit == null && r.NewArena > 0 && !r.NewOpen ? $"The new arena is going up. It opens about {NewArena.OpensBy(Session.World.College!, Session.HumanTeam, Session.NextProgramSummer)} at today's gifts." : "";
 
     private void SiteCard(CampusRead r)
     {

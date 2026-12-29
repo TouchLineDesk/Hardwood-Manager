@@ -153,7 +153,6 @@ public abstract class PlacePainter
         }
     }
 
-    /// <summary>Levels 1 to 3: an old field house, one with a new lobby and a fresh roof, and a big one with glass above.</summary>
     /// <summary>A new arena on its way: raw concrete as high as it has got, steel round it, two cranes and the club's fence with the seats it will have.</summary>
     protected void Rising(Block b, double p, int seats, bool shade = true)
     {
@@ -166,6 +165,7 @@ public abstract class PlacePainter
         Works(b with { H = 7.6, X = b.X + .7, Y = b.Y + .7, W = b.W - 1.4, D = b.D - 1.4 }, p); Words($"New arena  {seats:N0} seats", b.X + b.W / 2, b.Y + b.D, .46, 10, b.W * .8, C(_ink)); Crane(b.X + 2.2, b.Y + b.D + .4, Math.Min(12, 6 + h * .6), -.7);
     }
 
+    /// <summary>Levels 1 to 3: an old field house, one with a new lobby and a fresh roof, and a big one with glass above.</summary>
     protected void Barrel(Block b)
     {
         int l = _arenaLevel; var (x, y, w, d) = (b.X, b.Y, b.W, b.D); double rh = b.H * .42, h = b.H - rh; string wall = l == 1 ? _oldBrick : l == 2 ? _brick : Cream, roof = l == 1 || _fading ? "#77675A" : _a;

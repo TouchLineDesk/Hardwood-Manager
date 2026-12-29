@@ -48,7 +48,7 @@ public sealed partial class ProgramViewModel
     partial void OnArenaReplyChanged(string value) => OnPropertyChanged(nameof(HasArenaReply));
     partial void OnArenaCanGoChanged(bool value) { OnPropertyChanged(nameof(ArenaGoBg)); OnPropertyChanged(nameof(ArenaGoFg)); ArenaNextCommand.NotifyCanExecuteChanged(); }
 
-    private (DateOnly, int) _arenaSeen;
+    private (DateOnly, int) _arenaSeen; private bool _arming;
     private static string Seats(int v) => v.ToString("N0", CultureInfo.InvariantCulture);
     private static string M(long v) => ProgramBuilding.Money(v);
 
@@ -59,6 +59,7 @@ public sealed partial class ProgramViewModel
     private void RefreshArena(CollegeWorld c, Team t)
     {
         var b = t.Money.Program; var a = b.NewArena; int level = t.Money.Facilities.Arena.Level;
+        if (!_arming) ArenaSure = false;   // looked away since: the first press asks again
         ShowArena = a != null || level >= NewArena.NeedLevel;
         ArenaNeeds = ArenaBuild = ArenaStay = Array.Empty<ArenaFact>(); (ArenaStatus, ArenaWhy, ArenaGo, ArenaGoWhy) = ("", "", "", ""); ArenaHasBar = ArenaCanGo = ArenaCanStop = false;
         if (!ShowArena) return;
@@ -75,7 +76,7 @@ public sealed partial class ProgramViewModel
         if (a is { Stage: ArenaStage.Building })
         {
             Tag("BEING BUILT", "ok"); ArenaHasBar = true; ArenaBar = 100.0 * a.Paid / NewArena.Payments; bool covered = b.Fund + gift >= NewArena.Payment, angry = b.Boosters < NewArena.Sour;
-            ArenaStatus = $"{a.Paid} of {NewArena.Payments} payments made. {Seats(a.Seats)} seats, opening in {opens}" + (a.Slipped > 0 ? $" ({a.Slipped} {(a.Slipped == 1 ? "summer" : "summers")} late)." : ".");
+            ArenaStatus = $"{a.Paid} of {NewArena.Payments} payments made. {Seats(a.Seats)} seats, opening about {opens} at today's gifts" + (a.Slipped > 0 ? $" ({a.Slipped} {(a.Slipped == 1 ? "summer" : "summers")} late)." : ".");
             ArenaWhy = $"Next summer's payment is {M(NewArena.Payment)}. The fund has {M(b.Fund)} and the boosters should give about {M(gift)}. " + (angry ? "But they are angry: if they still are by then, the work stops for a year." : covered ? "That is enough." : "That is not enough: the opening would slip a year.");
             return;
         }
@@ -83,7 +84,7 @@ public sealed partial class ProgramViewModel
         var (now, first, settled) = NewArena.HomeCourt(c, t); double fill = c.CampusFill(t, 0); int seats = NewArena.SeatsFor(t.ArenaCapacity), gym = t.Money.Facilities.Practice.Level; var plain = RecruitingViewModel.Grey;
         ArenaBuild = new ArenaFact[]
         {
-            new("Price", $"{M(NewArena.Price)}, {M(NewArena.Payment)} a summer for three summers", plain), new("Opens", $"about {opens}, at today's gifts", plain),
+            new("Price", $"{M(NewArena.Price)}, {M(NewArena.Payment)} a summer, three times", plain), new("Opens", $"about {opens}, at today's gifts", plain),
             new("Recruit appeal", $"+{NewArena.Appeal + NewArena.OpeningAppeal:0} in its first season, then +{NewArena.Appeal:0} for good", SquadHeaderModel.SoftGreen),
             new("Seats", seats > t.ArenaCapacity ? $"{Seats(t.ArenaCapacity)} to {Seats(seats)}" : $"{Seats(seats)}, as now", plain),
             new("Home court", $"+{first:0.0} at first, +{settled:0.0} from the third season", first < now ? SquadHeaderModel.SoftAmber : plain),
@@ -99,7 +100,7 @@ public sealed partial class ProgramViewModel
             var needs = NewArena.Needs(c, t); bool ready = needs.All(n => n.Met);
             if (!ready) ArenaNeeds = needs.Select(n => new ArenaFact(n.What, (n.Met ? "✓ " : "") + n.Now, n.Met ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber)).ToList();
             if (ready) Tag(advice.Word.ToUpperInvariant() + " NOW", advice.Word.ToLowerInvariant()); else Tag("NOT YET", "");
-            ArenaStatus = ready ? "The boosters would back a brand-new arena." : "The boosters want to see more before they back one:"; ArenaWhy = ready ? advice.Why : "";
+            ArenaStatus = ready ? b.Boosters < NewArena.Sour ? "The program has done enough for a brand-new arena, but not with the boosters in this mood." : "The boosters would back a brand-new arena." : "The boosters want to see more before they back one:"; ArenaWhy = ready ? advice.Why : "";
             ArenaGo = "Start saving"; ArenaCanGo = ready; ArenaGoWhy = NewArena.SaveBlocked(c, t) ?? "";
             if (ready) ArenaWhy += " Saving pledges the whole fund. You can stop, and have it back, until ground is broken.";
             return;
@@ -114,7 +115,7 @@ public sealed partial class ProgramViewModel
     private void ArenaNext()
     {
         if (Session.HumanTeam.Money.Program.NewArena == null) { Did(Session.SaveForNewArena(true)); return; }
-        if (!ArenaSure) { ArenaSure = true; ArenaReply = ""; Refresh(); return; }
+        if (!ArenaSure) { ArenaSure = true; ArenaReply = ""; _arming = true; Refresh(); _arming = false; return; }
         ArenaSure = false; Did(Session.BreakGroundOnArena());
     }
     [RelayCommand] private void ArenaStop() { ArenaSure = false; Did(Session.SaveForNewArena(false)); }

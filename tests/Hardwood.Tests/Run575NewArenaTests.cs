@@ -79,6 +79,34 @@ public class Run575NewArenaTests
         var other = Small(NewArena.GroundFund, 20); Assert.Contains("angry", NewArena.BreakGround(other, Day)); Assert.Equal(ArenaStage.Saving, NewArena.Of(other)!.Stage);
     }
 
+    [Theory]
+    [InlineData(40, 50, 15_000_000)] [InlineData(50, 80, 15_000_000)] [InlineData(70, 65, 15_000_000)] [InlineData(90, 100, 2_000_000)] [InlineData(40, 50, 0)] [InlineData(60, 60, 30_000_000)]
+    public void The_year_the_page_gives_is_the_year_it_opens_at_those_gifts(double prestige, double mood, long fund)
+    {
+        var s = _drake.Value; var c = s.World.College!; var t = s.HumanTeam; c.Prestige[t.Id] = prestige; var b = s.MyProgramBooks; b.Fund = fund; b.Boosters = mood; b.NewArena = null;
+        var (opens, saving, slips) = NewArena.Forecast(c, t, 2030); _out.WriteLine($"{prestige}/{mood}/{fund}: gift {ProgramBuilding.Gift(prestige, mood)}, saves {saving}, slips {slips}, opens {opens}");
+        t.Money.Facilities.Practice.Level = 5; if (slips > 0 && mood >= 45 && saving <= 5) Assert.Contains("slip", NewArena.Advise(c, t).Why);
+        b.NewArena = new CollegeArena { Since = Day }; int seats = t.ArenaCapacity, year = 2030, waited = 0;
+        for (; !NewArena.IsOpen(t); year++)
+        {
+            if (NewArena.GroundBlocked(t) == null) NewArena.BreakGround(t, new DateOnly(year, 5, 1));
+            if (NewArena.Of(t)!.Stage == ArenaStage.Saving) waited++; else Assert.Equal(opens, NewArena.OpensBy(c, t, year));
+            b.Fund += ProgramBuilding.Gift(prestige, mood); NewArena.Summer(t, year - 1, true);
+        }
+        Assert.Equal((opens, saving, slips), (year - 1, waited, NewArena.Of(t)!.Slipped)); t.ArenaCapacity = seats; b.NewArena = null;
+    }
+    private static readonly Lazy<GameSession> _drake = new(() => Career("Drake"));
+
+    [Fact]
+    public void The_old_gym_keeps_the_name_he_gave_it_and_every_floor_wears_the_new_one()
+    {
+        var t = new Team { Id = 5, City = "Drake", Name = "Bulldogs", Abbreviation = "DRKE", Division = "X", ArenaCapacity = 7000 }; var b = ProgramBuilding.Ensure(t, 50); b.Boosters = 60; b.Fund = NewArena.Price;
+        string floor = CourtRecords.For(t).Arena; b.Look = new CampusLook(CampusStyle.Stone, Arena: "Smith Fieldhouse"); Assert.Equal("SMITH FIELDHOUSE", CourtRecords.For(t).Arena);
+        b.NewArena = new CollegeArena { Since = Day }; NewArena.BreakGround(t, Day); for (int y = 2029; y < 2032; y++) NewArena.Summer(t, y, true);
+        Assert.Equal(("Drake Arena", "Smith Fieldhouse", "DRAKE ARENA"), (CollegeWorld.ArenaInWords(t), CollegeWorld.OldGymName(t), CourtRecords.For(t).Arena)); Assert.Equal(CampusStyle.Stone, b.Look!.Style); Assert.NotEqual("DRAKE ARENA", floor);
+        b.Look = b.Look with { Arena = "The Big House" }; Assert.Equal(("The Big House", "Smith Fieldhouse", "THE BIG HOUSE"), (CollegeWorld.ArenaInWords(t), CollegeWorld.OldGymName(t), CourtRecords.For(t).Arena));
+    }
+
     [Fact]
     public void Pledged_money_buys_nothing_else_until_he_stops()
     {
@@ -115,7 +143,7 @@ public class Run575NewArenaTests
         Past(c, t, (30, 5, 3), (20, 12, -1), (15, 15, -1), (15, 16, -1), (15, 16, -1), (15, 16, -1)); t.Money.Facilities.Arena.Level = 5;   // the great year is six seasons back
         Assert.Equal(new[] { true, false, false }, NewArena.Needs(c, t).Select(n => n.Met));
         c.Awards.Clear(); Qualify(s); Assert.All(NewArena.Needs(c, t), n => Assert.True(n.Met, n.What)); Assert.Null(NewArena.SaveBlocked(c, t));
-        Assert.Equal("Poor", NewArena.Advise(c, t).Word); t.Money.Facilities.Practice.Level = 5; s.MyProgramBooks.Boosters = 80; s.MyProgramBooks.Fund = NewArena.GroundFund; _out.WriteLine(NewArena.Advise(c, t).ToString()); Assert.NotEqual("Poor", NewArena.Advise(c, t).Word);
+        Assert.Equal("Poor", NewArena.Advise(c, t).Word); t.Money.Facilities.Practice.Level = 4; s.MyProgramBooks.Pending = FacilityKind.Practice; Assert.NotEqual("Poor", NewArena.Advise(c, t).Word); s.MyProgramBooks.Pending = null; t.Money.Facilities.Practice.Level = 5; s.MyProgramBooks.Boosters = 80; s.MyProgramBooks.Fund = NewArena.GroundFund; _out.WriteLine(NewArena.Advise(c, t).ToString()); Assert.NotEqual("Poor", NewArena.Advise(c, t).Word);
         // The assistant says so once, and again the day ground can be broken.
         var progress = new GuideProgress { SeasonsPlayed = 1, DaysPlayed = 400 }; for (int i = 0; i < 120 && FirstWeek.Owns(s, progress); i++) s.AdvanceDay();
         string? Card() => Assistant.Tasks(s, GuideStage.Strategy, progress).FirstOrDefault(x => x.Key.StartsWith("arena-", StringComparison.Ordinal))?.Title;
@@ -129,7 +157,7 @@ public class Run575NewArenaTests
         try
         {
             var path = Path.Combine(dir, "career.hwsave"); var s = Career("Drake", 31, path); Qualify(s); var c = s.World.College!; var t = s.HumanTeam; var b = s.MyProgramBooks;
-            Assert.Contains("saving for a new arena", s.SaveForNewArena(true)); b.Fund = NewArena.GroundFund; Assert.Contains("Ground is broken", s.BreakGroundOnArena());
+            Assert.Contains("saving for a new arena", s.SaveForNewArena(true)); b.Fund = NewArena.Price; Assert.Contains("Ground is broken", s.BreakGroundOnArena());
             Assert.Equal(2027, s.NextProgramSummer); Assert.Equal(2029, NewArena.OpensBy(c, t, s.NextProgramSummer));
             s = GameSession.Load(path); c = s.World.College!; t = s.HumanTeam; b = s.MyProgramBooks; var a = b.NewArena!; Assert.Equal((ArenaStage.Building, s.Today), (a.Stage, a.Ground!.Value));
             a.Paid = 2; b.Boosters = 70; b.Fund = NewArena.Payment; int was = t.ArenaCapacity; string old = CollegeWorld.OldGymName(t); double loud = c.HomeCourtPoints(t.Id);
@@ -144,6 +172,8 @@ public class Run575NewArenaTests
             var line = CampusTimeline.Of(s); var ground = line.Frames.Single(f => f.Title == "Ground broken on a new arena"); var opened = line.Frames.Single(f => f.Title == "The new arena opened");
             Assert.InRange(ground.Read.NewArena, .01, .2); Assert.Equal((1.0, "Drake Arena", t.ArenaCapacity), (opened.Read.NewArena, opened.Read.ArenaName, opened.Read.Seats)); Assert.Equal((old, was), (ground.Read.ArenaName, ground.Read.Seats)); Assert.True(line.Frames[^1].Now && line.Frames[^1].Read.NewOpen);
             for (int i = 1; i < line.Frames.Count; i++) Assert.True(line.Frames[i].Day >= line.Frames[i - 1].Day);
+            // A level opened after it, before a season there is written down, is drawn with the new building's seats.
+            b.Campus!.Opened.Add(new(a.Opened!.Value.AddDays(20), CampusPart.Center, 1)); Assert.Equal(t.ArenaCapacity, CampusTimeline.Of(s).Frames.Single(f => f.Title.StartsWith("Academic center level 1", StringComparison.Ordinal)).Read.Seats); b.Campus.Opened.RemoveAt(b.Campus.Opened.Count - 1);
             s.SaveNow(); var back = GameSession.Load(path); Assert.Equal(JsonSerializer.Serialize(NewArena.Of(t)), JsonSerializer.Serialize(NewArena.Of(back.HumanTeam))); Assert.Equal(t.ArenaCapacity, back.HumanTeam.ArenaCapacity);
             for (int i = 0; i < 5; i++) Step(back); Assert.Single(back.Inbox, m => m.Title.StartsWith("Opening night at", StringComparison.Ordinal));
         }
@@ -183,7 +213,7 @@ public class Run575NewArenaTests
             var p = Open(); Assert.False(p.ShowArena);
             _ = s.MyProgramBooks; t.Money.Facilities.Arena.Level = 5; p = Open(); Assert.True(p.ShowArena); Assert.Equal("NOT YET", p.ArenaTag); Assert.False(p.ArenaNextCommand.CanExecute(null)); Look("needs"); Campus("before");
             Qualify(s); t.Money.Facilities.Practice.Level = 5; s.MyProgramBooks.Boosters = 80; s.MyProgramBooks.Fund = 6_000_000; p = Open(); Assert.Equal("GOOD NOW", p.ArenaTag); Assert.True(Says("Stay where you are")); Look("choice");
-            p.ArenaNextCommand.Execute(null); Settle(); Assert.Equal("SAVING", p.ArenaTag); Assert.False(p.ArenaNextCommand.CanExecute(null)); Assert.Equal(40, p.ArenaBar, 3); Look("saving");
+            p.ArenaNextCommand.Execute(null); Settle(); Assert.Equal("SAVING", p.ArenaTag); Assert.False(p.ArenaNextCommand.CanExecute(null)); Assert.Equal(40, p.ArenaBar, 3); Look("saving"); vm.Navigate("Board"); Assert.Contains(Assert.IsType<BoardViewModel>(vm.CurrentPage).ProgramBuildChips, x => x.Sub.Contains("all pledged to the new arena")); vm.Navigate("Program"); Settle();
             p.ArenaStopCommand.Execute(null); Settle(); Assert.Equal("GOOD NOW", p.ArenaTag); Assert.Contains("free again", p.ArenaReply); p.ArenaNextCommand.Execute(null);
             s.MyProgramBooks.Fund = 16_000_000; p = Open(); p.ArenaNextCommand.Execute(null); Assert.Equal(ArenaStage.Saving, NewArena.Of(t)!.Stage); Assert.Equal("Yes, break ground: no way back", p.ArenaGo); Look("sure"); p.ArenaNextCommand.Execute(null); Settle();
             var a = NewArena.Of(t)!; Assert.Equal(ArenaStage.Building, a.Stage); Assert.Equal("BEING BUILT", p.ArenaTag); a.Ground = s.Today.AddDays(-200); Look("building"); Campus("ground");

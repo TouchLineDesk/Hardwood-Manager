@@ -104,7 +104,7 @@ public sealed record CampusTimeline(IReadOnlyList<CampusFrame> Frames, string No
         CampusRead Then(DateOnly day, int arena, int gym, int center, int seats, int march, CampusSeason? x = null, FacilityKind? pending = null, double progress = 0) => now with
         {
             Arena = arena, Gym = gym, Center = center, Seats = seats, Pending = x?.Pending ?? pending, Progress = x?.Progress ?? progress, Fill = x?.Fill ?? 0, NextFill = x?.Fill ?? 0, Next = null, NextCrowd = 0, BigNight = false, Tonight = false, Trucks = 0, Tents = false, Camping = false,
-            NewArena = Site(day), ArenaName = site is { Opened: { } o } && day < o && CollegeWorld.GivenArena(t) == null ? now.OldName : now.ArenaName,
+            NewArena = Site(day), ArenaName = site is { Opened: { } o } && day < o ? now.OldName : now.ArenaName,
             Fading = x?.Fading ?? false, Time = now.Look.Time ?? CampusRead.TimeOf(day, state), Street = log.StreetOn(day), Life = x is { Reached: >= 7 } ? new CampusLife(Parade: CampusLife.NationalTitle) : CampusLife.Quiet, Record = x == null ? (0, 0) : (x.Wins, x.Losses), Rank = x?.Rank, PrestigeRank = x?.PrestigeRank ?? 0, Banners = CampusRead.BannersOf(c, t, march),
         };
         const string HiredTitle = "The day you were hired"; bool drawn = true;   // drawn: what stood before the log began is known
@@ -129,7 +129,7 @@ public sealed record CampusTimeline(IReadOnlyList<CampusFrame> Frames, string No
         int seats = log.Seats;
         foreach (var (day, x, opened) in stops)
         {
-            if (x != null) seats = x.Seats;
+            if (x != null) seats = x.Seats; else if (site?.Opened is { } moved && day >= moved) seats = Math.Max(seats, site.Seats);   // run 575: the new building's, before a season there is written down
             int L(CampusPart p) => log.LevelOn(p, day); int march = log.Seasons.Where(y => y.Day <= day).Select(y => y.Year + 1).Append(LastMarch(day)).Max();
             var r = Then(day, L(CampusPart.Arena), L(CampusPart.Gym), L(CampusPart.Center), seats, march, x, opened.LastOrDefault()?.Pending, opened.LastOrDefault()?.Progress ?? 0);
             if (x != null) frames.Add(new(day, SeasonName(x.Year), Sentence($"{x.Wins}-{x.Losses}", x.Rank is { } n ? $"No. {n} in the last poll" : "", MarchOf(x.Reached), x.Crowd > 0 ? $"{x.Crowd.ToString("N0", CultureInfo.InvariantCulture)} at an average home game" : "", Came(x.Joined)), r, x));

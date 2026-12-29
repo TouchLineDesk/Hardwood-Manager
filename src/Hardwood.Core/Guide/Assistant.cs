@@ -499,8 +499,8 @@ public static class Assistant
             var c = s.World.College!;
             if (College.NewArena.GroundBlocked(team) == null)
                 yield return new($"arena-ground-{s.Seed}-{team.Id}", FundPriority, "The fund can break ground on the new arena",
-                    $"It holds {College.ProgramBuilding.Money(team.Money.Program.Fund)}. The building takes three summers at {College.ProgramBuilding.Money(College.NewArena.Payment)} each, and once ground is broken there is no way back.", "Program");
-            else if (College.NewArena.Of(team) == null && team.Money.Facilities.Practice.Level >= 5 && College.NewArena.SaveBlocked(c, team) == null)
+                    $"It holds {College.ProgramBuilding.Money(team.Money.Program.Fund)}. The arena takes three payments of {College.ProgramBuilding.Money(College.NewArena.Payment)}, one a summer, and at today's gifts it opens about {College.NewArena.OpensBy(c, team, s.NextProgramSummer)}. Once ground is broken there is no way back.", "Program");
+            else if (College.NewArena.Of(team) == null && team.Money.Facilities.Practice.Level >= 5 && College.NewArena.SaveBlocked(c, team) == null && College.NewArena.Advise(c, team).Word != "Poor")
                 yield return new($"arena-save-{s.Seed}-{team.Id}", FundPriority, "The boosters would back a brand-new arena",
                     $"{College.NewArena.Advise(c, team).Why} It costs {College.ProgramBuilding.Money(College.NewArena.Price)}; the Program page sets it beside staying where you are.", "Program");
         }
