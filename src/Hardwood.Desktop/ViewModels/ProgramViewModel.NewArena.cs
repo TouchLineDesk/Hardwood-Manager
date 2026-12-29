@@ -76,12 +76,12 @@ public sealed partial class ProgramViewModel
         if (a is { Stage: ArenaStage.Building })
         {
             Tag("BEING BUILT", "ok"); ArenaHasBar = true; ArenaBar = 100.0 * a.Paid / NewArena.Payments; bool covered = b.Fund + gift >= NewArena.Payment, angry = b.Boosters < NewArena.Sour;
-            ArenaStatus = $"{a.Paid} of {NewArena.Payments} payments made. {Seats(a.Seats)} seats, opening about {opens} at today's gifts" + (a.Slipped > 0 ? $" ({a.Slipped} {(a.Slipped == 1 ? "summer" : "summers")} late)." : ".");
+            ArenaStatus = $"{a.Paid} of {NewArena.Payments} payments made. {Seats(a.Seats)} seats, opening about {opens} at today's gifts" + (a.Slipped > 0 ? $" ({a.Slipped} {(a.Slipped == 1 ? "summer" : "summers")} lost so far)." : ".");
             ArenaWhy = $"Next summer's payment is {M(NewArena.Payment)}. The fund has {M(b.Fund)} and the boosters should give about {M(gift)}. " + (angry ? "But they are angry: if they still are by then, the work stops for a year." : covered ? "That is enough." : "That is not enough: the opening would slip a year.");
             return;
         }
         // The choice, before anything is built: what each side gives.
-        var (now, first, settled) = NewArena.HomeCourt(c, t); double fill = c.CampusFill(t, 0); int seats = NewArena.SeatsFor(t.ArenaCapacity), gym = t.Money.Facilities.Practice.Level; var plain = RecruitingViewModel.Grey;
+        var (now, first, settled) = NewArena.HomeCourt(c, t); double fill = c.CampusFill(t, 0); int seats = NewArena.SeatsFor(t.ArenaCapacity), gym = t.Money.Facilities.Practice.Level + (b.Pending == FacilityKind.Practice ? 1 : 0); var plain = RecruitingViewModel.Grey;
         ArenaBuild = new ArenaFact[]
         {
             new("Price", $"{M(NewArena.Price)}, {M(NewArena.Payment)} a summer, three times", plain), new("Opens", $"about {opens}, at today's gifts", plain),

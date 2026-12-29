@@ -40,7 +40,7 @@ public sealed partial class CampusViewModel
     private void SetFrames(CampusTimeline? line)
     {
         _setting = true; _frames = line?.Frames ?? Array.Empty<CampusFrame>(); FrameMax = Math.Max(1, _frames.Count - 1); FrameAt = _frames.Count - 1 > 0 ? _frames.Count - 1 : 0; _setting = false; _shown = Index;
-        FrameNote = string.Join(" ", new[] { line?.Note ?? "", _frames.Count > 1 && _frames[^1].Read.Look != CampusLook.Plain ? "Earlier seasons are drawn with today's look and arena name." : "" }.Where(x => x.Length > 0)); if (_frames.Count > 0) (FrameTitle, FrameLine) = (_frames[^1].Title, _frames[^1].Line);
+        FrameNote = string.Join(" ", new[] { line?.Note ?? "", _frames.Count > 1 && _frames[^1].Read.Look != CampusLook.Plain ? _frames[^1].Read.NewOpen ? "Earlier seasons are drawn with today's look." : "Earlier seasons are drawn with today's look and arena name." : "" }.Where(x => x.Length > 0)); if (_frames.Count > 0) (FrameTitle, FrameLine) = (_frames[^1].Title, _frames[^1].Line);
         OnPropertyChanged(nameof(HasTimeline)); OnPropertyChanged(nameof(Past)); TellCustomize();
     }
 

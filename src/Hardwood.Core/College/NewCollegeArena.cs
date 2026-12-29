@@ -161,7 +161,7 @@ public static class NewArena
         }
         if (coached) b.Fund -= Payment;
         a.Paid++;
-        if (a.Paid < Payments) { lines.Add($"The new arena took {ProgramBuilding.Money(Payment)}, payment {a.Paid} of {Payments}; it opens in {OpensIn(season, a)}."); return lines; }
+        if (a.Paid < Payments) { lines.Add($"The new arena took {ProgramBuilding.Money(Payment)}, payment {a.Paid} of {Payments}; it opens in {OpensIn(season, a)} at the earliest."); return lines; }
         a.Stage = ArenaStage.Open; a.Opened = CollegeWorld.SummerAfter(season); a.FirstSeason = season + 1; a.OldSeats = t.ArenaCapacity;
         if (b.Look is { Arena.Length: > 0 } look) { a.OldName = look.Arena; look = look with { Arena = "" }; b.Look = look == CampusLook.Plain ? null : look; }
         t.ArenaCapacity = Math.Max(t.ArenaCapacity, a.Seats); a.Seats = t.ArenaCapacity;
@@ -198,12 +198,13 @@ public static class NewArena
     {
         var b = t.Money.Program; double fill = c.CampusFill(t, 0), prestige = c.Prestige.GetValueOrDefault(t.Id, 50), mood = ProgramBuilding.BoostersOf(t, prestige); int gym = CampusRead.LevelsOf(c, t).Gym, built = gym + (b.Pending == FacilityKind.Practice ? 1 : 0); var (_, wait, slips) = Forecast(c, t, 0); long cost = ProgramBuilding.Cost(FacilityKind.Practice, gym);
         if (mood < Sour) return new("Poor", "The boosters are angry: they give little, and they won't pay for a summer's work. Win them back first.");
+        string best = gym < 5 ? "will be at its best next summer" : "is at its best", late = slips == 0 ? "" : $" At today's gifts the opening would slip {(slips == 1 ? "a year" : $"{slips} years")} as well.";
         if (built < 5) return new("Poor", $"The practice gym is at level {gym}. The next level costs {ProgramBuilding.Money(cost)} and makes your players grow faster; a new arena doesn't.");
-        if (mood < 45) return new("OK", "The practice gym is at its best, but the boosters are restless. A bad season or two and the work stops for a year.");
-        if (wait > 5) return new("OK", $"The practice gym is at its best, but at today's gifts it takes about {wait} summers just to break ground.");
-        if (slips > 0) return new("OK", $"The practice gym is at its best, but gifts of {ProgramBuilding.Money(ProgramBuilding.Gift(prestige, mood))} a summer don't keep up with the payments: the opening would slip {(slips == 1 ? "a year" : $"{slips} years")}.");
-        if (fill < .65) return new("OK", $"The practice gym is at its best, but an ordinary night is {fill * 100:0}% full: the extra seats would stay empty.");
-        return new("Good", $"The gym is at its best, the boosters are {ProgramBuilding.Mood(mood)} and an ordinary night is {fill * 100:0}% full. Nothing else you can build brings more recruits.");
+        if (mood < 45) return new("OK", $"The practice gym {best}, but the boosters are restless and give {ProgramBuilding.Money(ProgramBuilding.Gift(prestige, mood))} a summer. A bad season or two and the work stops for a year." + late);
+        if (wait > 5) return new("OK", $"The practice gym {best}, but at today's gifts it takes about {wait} summers just to break ground." + late);
+        if (slips > 0) return new("OK", $"The practice gym {best}, but gifts of {ProgramBuilding.Money(ProgramBuilding.Gift(prestige, mood))} a summer don't keep up with the payments: the opening would slip {(slips == 1 ? "a year" : $"{slips} years")}.");
+        if (fill < .65) return new("OK", $"The practice gym {best}, but an ordinary night is {fill * 100:0}% full: the extra seats would stay empty.");
+        return new("Good", $"The gym {best}, the boosters are {ProgramBuilding.Mood(mood)} and an ordinary night is {fill * 100:0}% full. Nothing else you can build brings more recruits.");
     }
 
     /// <summary>How much of it stands on a day, 0 to 1: a start's worth when ground is broken, then a summer's work at a time and the calendar between; it waits where it is when a summer slips.</summary>
