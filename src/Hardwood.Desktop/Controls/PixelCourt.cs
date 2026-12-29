@@ -55,6 +55,10 @@ public sealed class PixelCourt : Control
     public PixelProgram? Moment { get => GetValue(MomentProperty); set => SetValue(MomentProperty, value); }
     public double MomentAt { get => GetValue(MomentAtProperty); set => SetValue(MomentAtProperty, value); }
 
+    /// <summary>Visual run V18: the career mark just passed, or null.</summary>
+    public static readonly StyledProperty<PixelHonour?> HonourProperty = AvaloniaProperty.Register<PixelCourt, PixelHonour?>(nameof(Honour));
+    public PixelHonour? Honour { get => GetValue(HonourProperty); set => SetValue(HonourProperty, value); }
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -69,7 +73,7 @@ public sealed class PixelCourt : Control
 
     static PixelCourt()
     {
-        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty, EnergyProperty, ShotsProperty, PeopleProperty, MomentProperty, MomentAtProperty);
+        AffectsRender<PixelCourt>(FrameProperty, DressProperty, MarkingsProperty, HomeKitProperty, HomeTrimProperty, AwayKitProperty, AwayTrimProperty, NumbersProperty, MarksProperty, WholeProperty, OnProperty, NightProperty, EnergyProperty, ShotsProperty, PeopleProperty, MomentProperty, MomentAtProperty, HonourProperty);
         ClipToBoundsProperty.OverrideDefaultValue<PixelCourt>(true);
     }
 
@@ -96,7 +100,7 @@ public sealed class PixelCourt : Control
             var match = Ready();
             double dpi = Dpi();
             var size = new PixelSize(Math.Max(1, (int)Math.Round(Bounds.Width * dpi)), Math.Max(1, (int)Math.Round(Bounds.Height * dpi)));
-            var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace; match.People = People ?? CourtPeople.None;
+            var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace; match.People = People ?? CourtPeople.None; match.Honour = Honour;
             (marks.Show, marks.Energy, marks.Shots, marks.Letters, marks.HolderOnly) = (Marks, Energy, Shots, PixelMarks.LettersFor(scale, dpi), scale / dpi < NamesFrom);
             var pic = Moment is { } show ? match.Draw(f, show, MomentAt) : match.Draw(f);
             if (_bmp == null || _bmp.PixelSize != size) { _bmp?.Dispose(); _bmp = new WriteableBitmap(size, new Vector(96 * dpi, 96 * dpi), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque); }
@@ -145,10 +149,12 @@ public sealed class PixelCourt : Control
         if (Match != null && same && _tones == PixelTones.Version) return Match;
         var d = Dress ?? new ArenaDress("#1D3FA3", "#F0A33A", "#F4F1EA", "HOME", "HOME", "", null, "", false);
         var arena = same ? Match!.Arena : new PixelArena(House(d, Markings, U(HomeKit), U(AwayKit), Night));
+        var before = Night != null && ReferenceEquals(_night, Night) ? Match : null;
         (_key, _dress, _night, _tones) = (key, Dress, Night, PixelTones.Version);
         var on = On; var numbers = Numbers;
-        return Match = new PixelMatch(arena, PixelKit.Of(U(HomeKit), U(HomeTrim)), PixelKit.Of(U(AwayKit), U(AwayTrim)),
+        Match = new PixelMatch(arena, PixelKit.Of(U(HomeKit), U(HomeTrim)), PixelKit.Of(U(AwayKit), U(AwayTrim)),
             p => PlayerLook.Of(p, on, PixelTones.For(p)), p => numbers != null && numbers.TryGetValue(p, out int n) ? n : 0);
+        if (before != null) Match.TakeOver(before); return Match;
     }
 
     private static uint U(Color c) => PixelCanvas.Rgb(c.R, c.G, c.B);

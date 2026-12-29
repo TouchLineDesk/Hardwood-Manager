@@ -11,6 +11,8 @@ public enum BugPopKind { Three = 1, Stat = 2, Run = 3, Milestone = 4 }
 public sealed record BugPop(BugPopKind Kind, bool Home, string Kicker, string Head, string Sub)
 {
     public int Priority => (int)Kind;
+    /// <summary>Visual run V18: the career step passed, when that is what it tells.</summary>
+    public Season.CareerMark? Mark { get; init; }
 }
 
 /// <summary>
@@ -68,7 +70,7 @@ public sealed class BugPops
                     if (m.PlayerId != line.Player.Id || m.Stat == "games") continue;
                     int tonight = m.Stat switch { "points" => line.Points, "rebounds" => line.Rebounds, _ => line.Assists };
                     if (tonight >= m.Need && !Said(line.Player, $"career-{m.Stat}"))
-                        pops.Add((new BugPop(BugPopKind.Milestone, isHome, "MILESTONE", $"{m.Threshold:N0} {(m.Lower ? m.Stat.ToUpperInvariant() : $"CAREER {m.Stat.ToUpperInvariant()}")}", $"{line.Player.Name}{(m.Lower ? $" · {m.Where}" : "")}"), line.Player, new[] { $"career-{m.Stat}" }));
+                        pops.Add((new BugPop(BugPopKind.Milestone, isHome, "MILESTONE", $"{m.Threshold:N0} {(m.Lower ? m.Stat.ToUpperInvariant() : $"CAREER {m.Stat.ToUpperInvariant()}")}", $"{line.Player.Name}{(m.Lower ? $" · {m.Where}" : "")}") { Mark = m }, line.Player, new[] { $"career-{m.Stat}" }));
                 }
                 int tens = (line.Points >= 10 ? 1 : 0) + (line.Rebounds >= 10 ? 1 : 0) + (line.Assists >= 10 ? 1 : 0) + (line.Blocks >= 10 ? 1 : 0) + (line.Steals >= 10 ? 1 : 0);
                 if (tens >= 3 && !Said(line.Player, "triple"))

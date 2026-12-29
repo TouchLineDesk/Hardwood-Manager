@@ -74,7 +74,7 @@ public sealed partial class LiveGameViewModel
     }
 
     /// <summary>Sim to end, the final or a board: no pop-up left over.</summary>
-    private void ClearPop() { PopUp = false; _pendingPop = null; }
+    private void ClearPop() { PopUp = false; _pendingPop = null; PixelHonour = null; }
 
     // ---- The scores ticker ----
 

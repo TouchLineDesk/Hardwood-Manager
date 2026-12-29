@@ -210,13 +210,19 @@ public sealed class PixelArena
         if (split) for (int i = 0; i < seats.Count; i++) { if (seats[i].X < W / 2) theirs.Add(i); }
         else if (night != null) foreach (int i in Enumerable.Range(0, seats.Count).Where(i => seats[i].From == Seat.Facing && seats[i].X < W / 2).OrderBy(i => seats[i].Row * 52 + Math.Abs(seats[i].X - 246) + (seats[i].X < FarAisles[0] ? 90 : seats[i].X > FarAisles[1] ? 1000 : 0)).ThenBy(i => i).Take(R(night.AwayShare * seats.Count))) theirs.Add(i);
         else if (h.AwayFans != null) for (int i = 0; i < seats.Count; i++) if (seats[i] is { From: Seat.Facing, Row: < 4, X: > 164 and < 328 }) theirs.Add(i);
-        AwaySeats = theirs.Count;
+        AwaySeats = theirs.Count; var guests = PixelGuests.Seat(night, seats.Select(x => (x.X, x.Y, x.Row, x.From)).ToList(), theirs.Contains);   // visual run V18
+        var old = night?.OldNumbers ?? Array.Empty<int>();
         for (int i = 0; i < seats.Count; i++)
         {
             var s = seats[i]; n++; bool visitor = theirs.Contains(i), leftEnd = s.From == Seat.Side && s.Dir > 0, rightEnd = s.From == Seat.Side && s.Dir < 0;
             // The loud ends: the students' (or the home end) on the left, the band on the right.
             bool loud = night != null && (leftEnd || rightEnd && split) && s.Col < (students && !split ? 2 + R(night.StudentSize * 5) : 4), band = students && rightEnd && s.Col < 3 && Math.Abs(s.Y - 178) < 40;
             int seed = Roll(n + 50000, 100000), pick = Roll(n + 90000, 100), want = Roll(n + 130000, 100);
+            if (guests.TryGetValue(i, out var guest) && !band)
+            {
+                // (The painted man is himself whatever the night; the others are whoever has come.)
+                bool super = guest == Guest.Super; int id = super ? night!.Superfan : seed; Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, Math.Min(0.97, s.Light + 0.14) * (super ? 1 : lamps), true, home, homeTrim, Hall.Chair, id) { Gear = super ? FanGear.Foam : FanGear.None, Super = super, Kid = guest == Guest.Kid, Carries = guest == Guest.Father }); continue;
+            }
             if (!visitor && !band && Roll(n, 1000) >= (loud ? students && !split ? 0.4 + 0.6 * night!.StudentSize : Math.Min(1, h.Full + 0.25) : h.Full) * 1000 || visitor && split && Roll(n, 1000) >= Math.Min(1, h.Full + 0.1) * 1000) { Empty(s.X, s.Y, s.From, s.Dir, s.Light); continue; }
             uint club = visitor ? away : home, trim = visitor ? awayTrim : homeTrim;
             bool keen = visitor || loud || band; int mine = keen ? 86 : 56;
@@ -229,7 +235,8 @@ public sealed class PixelArena
                 : visitor ? want < 48 ? FanGear.Scarf : want < 56 ? FanGear.Foam : FanGear.None : loud ? want < 20 ? FanGear.Foam : want < 30 ? FanGear.Scarf : FanGear.None
                 : want < 6 ? FanGear.Foam : want < 13 ? FanGear.Popcorn : want < 18 ? FanGear.Scarf : want < 23 ? FanGear.Phone : want < 29 ? FanGear.Glasses : FanGear.None;
             if (!visitor && !band && Roll(n + 250000, 1000) < towels * 1000) gear = FanGear.Rally;
-            Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, (keen ? Math.Min(0.97, s.Light + 0.12) : s.Light) * lamps, !visitor, band ? home : shirt, trim, Hall.Chair, seed) { Gear = gear, Hat = Roll(n + 290000, 1000) < hats * 1000, Standing = (loud || band) && students, Young = (loud || band) && students, Paint = loud && students && want is >= 30 and < 52 ? want % 2 == 0 ? club : trim : 0, Costume = dressed, Spirit = loud && students ? night!.StudentSpirit : 0.35 });
+            int? legend = old.Count > 0 && !keen && night!.Theme.Kind is not (Core.Presentation.NightKind.WhiteOut or Core.Presentation.NightKind.BlackOut) && Roll(n + 330000, 100) < 9 ? old[Roll(n + 370000, old.Count)] : null; if (legend != null) shirt = Mix(home, gray, 0.22);
+            Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, (keen ? Math.Min(0.97, s.Light + 0.12) : s.Light) * lamps, !visitor, band ? home : shirt, trim, Hall.Chair, seed) { Gear = gear, Old = legend, Hat = Roll(n + 290000, 1000) < hats * 1000, Standing = (loud || band) && students, Young = (loud || band) && students, Paint = loud && students && want is >= 30 and < 52 ? want % 2 == 0 ? club : trim : 0, Costume = dressed, Spirit = loud && students ? night!.StudentSpirit : 0.35 });
         }
         if (night != null) Hold(night, split, home, homeTrim, away, awayTrim);
     }

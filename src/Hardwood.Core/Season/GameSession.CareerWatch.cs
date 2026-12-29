@@ -56,7 +56,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>A top-league regular-season game on <paramref name="date"/> between the two (the games career totals count).</summary>
-    private bool CountsForCareers(Team home, Team away, DateOnly date) =>
+    internal bool CountsForCareers(Team home, Team away, DateOnly date) =>
         Phase is (SessionPhase.Preseason or SessionPhase.RegularSeason) && League.Teams.Contains(home) && League.Teams.Contains(away)
         && Schedule.Any(x => x.Date == date && x.Home == home && x.Away == away && !Results.ContainsKey(x.Index));
 

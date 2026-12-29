@@ -411,7 +411,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void StepOne()
     {
         if (Complete || Running) return;
-        ClosePregame(); PassIntro();   // visual run V10
+        ClosePregame(); PassIntro(); PixelHonour = null;   // visual runs V10, V18
         EndBreakCard();
         string said = LeaveTimeout();   // run 549
         // M1: finish the possession on screen, or play the next one straight to its end.
