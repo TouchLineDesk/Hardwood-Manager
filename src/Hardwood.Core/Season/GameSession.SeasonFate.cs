@@ -158,7 +158,8 @@ public sealed partial class GameSession
                 relegated: GoingDown(), wonDivision: wonDivision, madnessRound: InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1,
                 goingUp: GoingUp(), seed: InCollege ? World.College!.SeedOf(HumanTeam.Id) : 0, overall: (all.Wins, all.Losses),
                 continentalTitle: InCollege ? null : ContinentalTitleWon(HumanTeam.Id), continentalRun: InCollege ? null : ContinentalSeason(HumanTeam.Id),
-                savedByPlayoff: SavedByPlayoff, conferencePlace: InCollege ? MyConferencePlace() : 0, marchWins: InCollege ? World.College!.MadnessWins(HumanTeam.Id) : null);
+                savedByPlayoff: SavedByPlayoff, conferencePlace: InCollege ? MyConferencePlace() : 0, marchWins: InCollege ? World.College!.MadnessWins(HumanTeam.Id) : null,
+                conferenceTitles: InCollege ? World.College!.ConferenceHonourOf(HumanTeam.Id, League.Season).Line : "");
             // K27 (run 180): the program's arc, said where the season is judged (the summer applies it).
             if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
             if (!InCollege) body += CupReviewLine();   // K95 (run 546)

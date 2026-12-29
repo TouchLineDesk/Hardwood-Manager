@@ -45,7 +45,7 @@ public sealed partial class GameSession
                 double fill = FanCulture.Fill(me.Money.FanBase, mood);
                 bool sold = FanCulture.SoldOut(fill);
                 streak = sold ? streak + 1 : 0;
-                nights.Add(new FanNight(g.Date, g.Opponent, mood, fill, FanCulture.Crowd(me.ArenaCapacity, fill), sold, g.Won, streak));
+                nights.Add(new FanNight(g.Date, g.Opponent, mood, fill, FanCulture.Crowd(me.ArenaCapacity, fill, me.Id, g.Date, g.Opponent.Id), sold, g.Won, streak));
             }
             results.Add(g.Won);
         }
@@ -88,7 +88,7 @@ public sealed partial class GameSession
         var lines = new List<string>();
         if (!FansFollowed || home != HumanTeam || FanNightTonight() == null || MyFanMood() is not { } mood) return lines;
         double fill = FanCulture.Fill(home.Money.FanBase, mood);
-        int crowd = FanCulture.Crowd(home.ArenaCapacity, fill);
+        int crowd = FanCulture.Crowd(home.ArenaCapacity, fill, home.Id, Today, away.Id);
         int streak = MySellOutStreak();
         string where = Hardwood.Core.World.RealClubs.ArenaOf(home) ?? "the arena";
         if (FanCulture.SoldOut(fill))

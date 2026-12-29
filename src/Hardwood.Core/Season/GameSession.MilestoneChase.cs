@@ -79,6 +79,7 @@ public sealed partial class GameSession
             var s = Phase == SessionPhase.Offseason ? null : Stats.GetValueOrDefault(p.Id);
             foreach (var (stat, steps) in RecordBook.MilestoneSteps)
             {
+                if (stat == "games" && c != null && !RealWorld.RealCareers.GamesKnown(p.Name, c)) continue;   // H971
                 int before = CareerOf(c, stat), season = SeasonOf(s, stat), total = before + season;
                 if (total == 0 || CareerWatch.Next(stat, total) is not { } at) continue;
                 if (told.Contains((p.Id, stat, at))) continue;

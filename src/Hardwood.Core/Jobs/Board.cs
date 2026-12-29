@@ -1600,7 +1600,7 @@ public static class Board
     public static (string title, string body, bool sacked) SeasonReview(JobState job, Coach coach, LeagueContext ctx, Team team, SeasonGoal achieved,
         int wins, int losses, IReadOnlyDictionary<int, PlayerSeasonStats> stats, DateOnly today, int season, bool relegated = false, bool wonDivision = false, int madnessRound = -1,
         bool? goingUp = null, int seed = 0, (int Wins, int Losses)? overall = null, string? continentalTitle = null, Season.ContinentalRun? continentalRun = null,
-        bool savedByPlayoff = false, int conferencePlace = 0, int? marchWins = null)
+        bool savedByPlayoff = false, int conferencePlace = 0, int? marchWins = null, string conferenceTitles = "")
     {
         var e = job.Current ?? SetExpectations(ctx, team, season);
         // H372 (run 340): a continental title ("EuroLeague") won this season. Real Madrid won the EuroLeague and read only
@@ -1707,6 +1707,7 @@ public static class Board
         // CS2 (run 126): in college the target is the regular season's, and the line says so; the overall record (with the
         // conference tournament and March) sits beside it. The seed says what the March run was worth.
         if (ctx.IsCollege && seed > 0) result += $" as {SeedPhrase(seed)}";
+        if (ctx.IsCollege && conferenceTitles.Length > 0) result += $"; {conferenceTitles}";   // K106 (run 578): said, not judged
         string record = ctx.IsCollege
             ? $"regular season {wins}-{losses}{(overall is { } all && all.Wins + all.Losses > wins + losses ? $", {all.Wins}-{all.Losses} overall" : "")}; target {e.TargetWins} wins"
             : $"{wins}-{losses}{(midSeasonHire ? $", {mineW}-{mineL} under you" : "")}, target {e.TargetWins} wins";

@@ -8,7 +8,7 @@ namespace Hardwood.Core.College;
 /// CS5 / K12a (run 135, critic review #18 item 6): one college season's honours, voted the day the national champion is
 /// crowned. Names and programs are kept with the ids, so a winner who has since turned pro (or left the game) is still named.
 /// </summary>
-public sealed class CollegeAwards
+public sealed partial class CollegeAwards
 {
     public int Year { get; init; }
     public List<VoteLine> PlayerOfYear { get; init; } = new();
@@ -174,6 +174,8 @@ public sealed partial class CollegeWorld
             OutstandingId = mop, OutstandingLine = mopLine,
             AllAmerica = allAmerica, AllConference = allConference, ConferencePlayer = confPlayer,
             Names = names, ProgramOf = programOf,
+            ConferenceWinners = Active.Select(c => (c.Key, Won: ConferenceWinners(c.Key))).Where(x => x.Won.Count > 0).ToDictionary(x => x.Key, x => x.Won),   // K106
+            TournamentWinners = new Dictionary<string, int>(s.ConferenceChampions),
             Records = Programs.ToDictionary(t => t.Id, t => Record(t.Id) is var (w, l) ? new[] { w, l, MadnessReached(t.Id) } : new int[3]),
         };
     }

@@ -177,7 +177,7 @@ public sealed class Tactic
     public bool ChoseOwnPlan()
     {
         if (Auto || AssistantPlans || KeepSystem || KeepSystemAnswered) return false;
-        OwnMatchups = StarStopperId != null || DoubleStar || Matchups is { Count: > 0 };
+        OwnMatchups = !AssistantsMatchups && (StarStopperId != null || DoubleStar || Matchups is { Count: > 0 });
         return KeepSystem = true;
     }
 
@@ -185,6 +185,10 @@ public sealed class Tactic
     /// himself, so the assistant leaves them alone. False when not, and then not written.</summary>
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool OwnMatchups { get; set; }
+    /// <summary>Run 578 (577's review): the stopper, the double and the matchups now set are the assistant's, from a plan he filled in or
+    /// played, so a coach who then picks a system hasn't chosen them. False when not known, and then not written.</summary>
+    [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool AssistantsMatchups { get; set; }
     /// <summary>The assistant sets the star matchup and the double before each game, inside the system the coach keeps.</summary>
     [global::System.Text.Json.Serialization.JsonIgnore]
     public bool AssistantMatches => KeepSystem && !OwnMatchups;

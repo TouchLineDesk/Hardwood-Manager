@@ -217,12 +217,12 @@ public class Run377TacticsStepsTests
                 Assert.False(tac.AssistantPlans);
 
                 // Me starts from his plan, and your own is still one press away.
-                tac.Pace = t.PaceNormal + 5; tac.Matchups = new() { [-1] = -1 }; t.Refresh(); Settle();
+                tac.Pace = t.PaceNormal + 5; tac.Matchups = new() { [-1] = -1 }; bool his = tac.OwnMatchups = true; t.Refresh(); Settle();
                 t.WhoRow.Choices[1].PickCommand.Execute(null); t.WhoRow.Choices[0].PickCommand.Execute(null); Settle();
                 Assert.Equal(t.PaceNormal, tac.Pace); Assert.True(t.HasUndo);
                 Check(w, $"{label} undo", problems);
                 Named("UndoButton").Command!.Execute(null); Settle();
-                Assert.Equal(t.PaceNormal + 5, tac.Pace); Assert.False(t.HasUndo);
+                Assert.Equal(t.PaceNormal + 5, tac.Pace); Assert.False(t.HasUndo); Assert.Equal((his, false), (tac.OwnMatchups, tac.AssistantsMatchups));   // run 578
                 // Filling in keeps other opponents' matchups.
                 Named("FillButton").Command!.Execute(null); Settle();
                 Assert.True(tac.Matchups!.ContainsKey(-1));

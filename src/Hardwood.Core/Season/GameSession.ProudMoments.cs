@@ -102,6 +102,27 @@ public sealed partial class GameSession
         return true;
     }
 
+    /// <summary>K106 (run 578): your conference won, the night nobody can catch you any more (or the night the last of those level with you has played).
+    /// Told once a season, before the field for March is out: a message of its own, and Home's card for a week.</summary>
+    internal void TellLeagueTitle(CollegeWorld c)
+    {
+        int me = HumanTeam.Id;
+        if (c.Season.LeagueTitleTold != 0 || c.Season.Selected || !CoachingThisCollegeSeason || MyConference is not { } conf) return;
+        var won = c.ConferenceWinners(conf.Key);
+        if (!won.Contains(me)) return;
+        c.Season.LeagueTitleTold = me;
+        var (w, l) = c.ConferenceRecord(me); var (aw, al) = c.Record(me);
+        int left = c.GamesOf(me).Count(g => g.Stage == "Conference" && !g.Played);
+        string tonight = c.GamesOf(me).LastOrDefault(g => g.Played) is { } last && last.Date == Today && last.WinnerId == me && last.Stage == "Conference"
+            ? $"We beat {c.Program(last.HomeId == me ? last.AwayId : last.HomeId)?.FullName ?? "them"} {Math.Max(last.HomePts!.Value, last.AwayPts!.Value)}-{Math.Min(last.HomePts!.Value, last.AwayPts!.Value)}" : "";
+        var level = won.Where(id => id != me).Select(id => c.Program(id)?.FullName).OfType<string>().ToList();
+        string how = level.Count > 0 ? $"{(tonight.Length > 0 ? tonight + " and finish" : "We finish")} level at the top with {string.Join(" and ", level)}"
+            : tonight.Length > 0 ? tonight + (left > 0 ? " and nobody can catch us now" : " and finish first") : left > 0 ? "Nobody can catch us now" : "We finish first";
+        string body = $"{how}: {w}-{l} in the {conf.Short}{(left > 0 ? $", with {left} to play" : "")}. We're {aw}-{al} in all.";
+        if (!c.Season.EventWinners.ContainsKey($"{conf.Short} tournament")) body += $" The automatic bid to March Madness goes to the winner of the {conf.Short} tournament.";
+        Post($"{ChampionsLead}{(level.Count > 0 ? $"we share the {conf.Short} title" : $"we win the {conf.Short}")}", body, "Awards");
+    }
+
     /// <summary>Your conference's honours when one of your players won an award (the Player, Defensive Player or Freshman of the
     /// Year): a message of its own, the day they are voted. True when it was told (it then isn't in the results message).</summary>
     private bool TellConferenceHonour()

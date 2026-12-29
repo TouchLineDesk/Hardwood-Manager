@@ -8,12 +8,12 @@ using Hardwood.Core.Presentation;
 namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>Run 377: one button of a <see cref="ChoiceRow"/>: a name, and under it stars or one short word.</summary>
-public sealed record Choice(string Label, bool On, Action Pick, string Tip = "", double Stars = -1, string Sub = "", Color? SubColor = null, bool Enabled = true, string Locked = "")
+public sealed record Choice(string Label, bool On, Action Pick, string Tip = "", double Stars = -1, string Sub = "", Color? SubColor = null, bool Enabled = true, string Locked = "", Action? Again = null)
 {
     public bool HasStars => Stars >= 0;
     public bool HasSub => Sub.Length > 0;
     public IBrush SubBrush => new SolidColorBrush(SubColor ?? Controls.StatChip.Muted);
-    public IRelayCommand PickCommand => new RelayCommand(() => { if (Enabled && !On) Pick(); });
+    public IRelayCommand PickCommand => new RelayCommand(() => { if (!Enabled) return; if (!On) Pick(); else Again?.Invoke(); });
 }
 
 /// <summary>
@@ -134,7 +134,7 @@ public sealed partial class TacticsViewModel
         var next = NextGame;
         var others = Tac.Matchups;   // other opponents' matchups stay (Merge below replaces only this one's)
         CoachAi.AssistantSetup(Me, College);
-        Tac.Matchups = others; Tac.OwnMatchups = false;   // N1 (run 577): his calls, so he goes on making them for each opponent
+        Tac.Matchups = others; Tac.OwnMatchups = false; Tac.AssistantsMatchups = true;   // N1 (run 577): his calls, so he goes on making them for each opponent
         if (next != null)
         {
             (Tac.System, Tac.Scheme, Tac.StarStopperId, Tac.DoubleStar) = CoachAi.HisCall(Me, next.Opponent, next.Date, College);
@@ -233,7 +233,7 @@ public sealed partial class TacticsViewModel
         {
             PlanRows.Scheme(His, Schemes, ShownScheme, PickSystem, Against),
             PlanRows.Pressure(His, Tac.DefensiveAggression, v => Aggression = v, College),
-            PlanRows.Double(His, ShownDouble, v => DoubleStar = v, Fives()?.Star),
+            PlanRows.Double(His, ShownDouble, v => DoubleStar = v, Fives()?.Star, Tac.AssistantMatches ? ConfirmDouble : null),
         };
         // The press is yours while your assistant plans; only a staff you've delegated tactics to call it themselves.
         if (IsCollege) rows.Add(PlanRows.Press(Tac.Auto ? His : Mine, Tac.Auto ? CoachAi.Presses(CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today), true) : FullCourtPress, v => FullCourtPress = v, PressFitText));
@@ -310,13 +310,13 @@ public sealed partial class TacticsViewModel
     private void DeletePlan(string name) { _deleting = false; SelectedPreset = name; DeletePreset(); Status = $"Deleted \"{name}\"."; }
 
     // Choosing Me starts you from the assistant's plan (Danny's rule, run 347). Your own plan is one press away for the rest of that day.
-    private (OwnSetup Own, Team Team, DateOnly On)? _undo;
+    private (OwnSetup Own, Team Team, DateOnly On, bool OwnMatchups)? _undo;
     public bool HasUndo => Working && !AssistantDecides && _undo is { } u && ReferenceEquals(u.Team, Me) && u.On == Session.Today;
     [RelayCommand]
     private void UndoKeepHis()
     {
         if (!HasUndo) return;
-        _undo!.Value.Own.ApplyTo(Tac);
+        _undo!.Value.Own.ApplyTo(Tac); Tac.OwnMatchups = _undo.Value.OwnMatchups; Tac.AssistantsMatchups = false;   // run 578: his matchups are his again
         _undo = null;
         Session.SaveNow();
         Refresh();

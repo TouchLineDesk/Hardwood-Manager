@@ -118,7 +118,7 @@ public sealed partial class TacticsViewModel
         if (on) CoachAi.HandOver(Me, next?.Opponent, next?.Date ?? Session.Today, College, PaceNormal);
         else
         {
-            _undo = Tac.Own is { } own ? (own, Me, Session.Today) : null;
+            _undo = Tac.Own is { } own ? (own, Me, Session.Today, Tac.OwnMatchups) : null;
             CoachAi.TakeBack(Me, next?.Opponent, next?.Date ?? Session.Today, keepHis: true, College);
         }
         Session.SaveNow();

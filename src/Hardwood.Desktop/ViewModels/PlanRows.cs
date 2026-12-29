@@ -61,10 +61,10 @@ public static class PlanRows
     public static ChoiceRow Pressure(PlanButton b, double v, Action<int> set, bool college) => Three(b, "How aggressive?", v, RailWords.Pressure, set,
         "You force fewer turnovers.", "A normal number of turnovers forced.", "You force more turnovers.", TacticsGuide.SliderLine(TacticsGuide.Slider.Aggression, v, college: college));
 
-    public static ChoiceRow Double(PlanButton b, bool on, Action<bool> set, Player? star) => new("Double their star?", new[]
+    public static ChoiceRow Double(PlanButton b, bool on, Action<bool> set, Player? star, Action? again = null) => new("Double their star?", new[]
     {
-        b("No", !on, () => set(false), "One man guards him."),
-        b("Yes", on, () => set(true), "He shoots less and worse; his teammates get open looks."),
+        b("No", !on, () => set(false), "One man guards him.") with { Again = again },
+        b("Yes", on, () => set(true), "He shoots less and worse; his teammates get open looks.") with { Again = again },
     }, on ? $"{star?.LastName ?? "Their star"} shoots less. Others get open looks." : "One man guards him.", Sub: star?.Name ?? "");
 
     public static ChoiceRow Press(PlanButton b, bool on, Action<bool> set, string tip) => new("Full-court press?", new[]

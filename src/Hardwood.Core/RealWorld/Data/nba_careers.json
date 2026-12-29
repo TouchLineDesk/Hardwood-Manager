@@ -1,7 +1,7 @@
 {
 "checked": "2026-11-12",
 "source": "Basketball-Reference.com active career leaders (regular season), fetched Nov 12, 2026 (site updated Nov 12, 5:01 AM): games, points, total rebounds, assists, steals and blocks, the top 100 active players in each. The scoring ladder is the retired players with 25,000+ points in the top 40 of Basketball-Reference's career points list (pts_career.html, fetched Nov 12, 2026), NBA-only careers: players with ABA points in that list (Erving, Moses Malone, Issel, Gervin, Barry, Gilmore) are left out.",
-"notes": "Totals run through 2025-26: the source's totals include 2026-27 so far, so this season's games (games x per-game, from nba_players.json) are taken off; a total can be a few out from rounding. A player who isn't in a list's top 100 has no number for that stat here (the list's cut-off is in \"cutoff\"), and the game counts his career from his first game in the game. \"s\" is the seasons he has played through 2025-26: the Exp column of Basketball-Reference's 2026-27 team pages, read Dec 28, 2026 (run 570). Titles and All-Star selections are not in the source.",
+"notes": "Totals run through 2025-26: the source's totals include 2026-27 so far, so this season's games (games x per-game, from nba_players.json) are taken off; a total can be a few out from rounding. A player who isn't in a list's top 100 has no number for that stat here (the list's cut-off is in \"cutoff\"), and the game counts his career from his first game in the game. \"s\" is the seasons he has played through 2025-26: the Exp column of Basketball-Reference's 2026-27 team pages, read Dec 28, 2026 (run 570). The games of Dončić, Markkanen and Maxey, below the games list, are their Basketball-Reference pages' season totals through 2025-26 (read Dec 29, 2026, run 578). Titles and All-Star selections are not in the source.",
 "cutoff": {
 "g": 551,
 "pts": 6938,
@@ -662,7 +662,7 @@
 "reb": 4172,
 "blk": 529
 },
-"Luka Dončić": {
+"Luka Dončić": {"g": 514, 
 "s": 8,
 "pts": 15053,
 "reb": 4381,
@@ -703,7 +703,7 @@
 "reb": 4055,
 "blk": 947
 },
-"Lauri Markkanen": {
+"Lauri Markkanen": {"g": 492, 
 "s": 9,
 "pts": 9323,
 "reb": 3490
@@ -722,7 +722,7 @@
 "pts": 8449,
 "blk": 846
 },
-"Tyrese Maxey": {
+"Tyrese Maxey": {"g": 388, 
 "s": 6,
 "pts": 8182,
 "ast": 1864

@@ -28,13 +28,13 @@ public sealed partial record ArenaNight
     public string CrowdLine => Attendance is not { } n ? "" : $"{(SoldOut ? "SOLD OUT ·" : "ATTENDANCE")} {n.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)}";
 
     /// <summary>The crowd at your club's league home game (the number the tip's line gives), or nothing.</summary>
-    private static (int? Crowd, bool Full) CrowdOf(GameSession s, Team home) => s.FanFillTonight(home) is { } fill ? (FanCulture.Crowd(home.ArenaCapacity, fill), FanCulture.SoldOut(fill)) : (null, false);
+    private static (int? Crowd, bool Full) CrowdOf(GameSession s, Team home, Team away) => s.FanFillTonight(home) is { } fill ? (FanCulture.Crowd(home.ArenaCapacity, fill, home.Id, s.Today, away.Id), FanCulture.SoldOut(fill)) : (null, false);
 
     private ArenaNight WithGuests(GameSession s, Team home, Team away, bool college, bool nation)
     {
         uint h = 2166136261; foreach (int v in new[] { s.Today.DayNumber, home.Id, away.Id }) for (int b = 0; b < 32; b += 8) h = unchecked((h ^ (uint)(v >> b & 255)) * 16777619); h ^= h >> 15; h = unchecked(h * 2246822519); h ^= h >> 13;
         var night = this with { Turn = (int)(h % 1_000_000) }; if (nation || Shared) return night;
-        var (crowd, full) = CrowdOf(s, home);
+        var (crowd, full) = CrowdOf(s, home, away);
         return night with
         {
             Attendance = crowd, SoldOut = full, Superfan = 1 + ClubIdentity.Pick(home, "superfan", 90_000), OldNumbers = s.RetiredShirtsOf(home).OrderBy(n => n).ToList(),

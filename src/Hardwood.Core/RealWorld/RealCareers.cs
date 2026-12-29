@@ -22,6 +22,11 @@ public static class RealCareers
     /// once the seasons played in the game are most of the career.
     /// </summary>
     public static bool PointsKnown(string name, CareerTotals c) => On(name, c, l => l.Points != null);
+    /// <summary>H971 (run 578): are his real games on record? Below the games list they are a guess from last season's average, and a man who has got
+    /// better comes out short (Maxey 286, really 388): kept for the sums, never printed and never a milestone.</summary>
+    public static bool GamesKnown(string name, CareerTotals c) => On(name, c, l => l.Games != null);
+    /// <summary>"492 games", or "" when they aren't on record.</summary>
+    public static string GamesText(string name, CareerTotals c) => GamesKnown(name, c) ? $"{c.Games.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} games" : "";
     /// <summary>The same for the averages: the games must be on record too (Dončić's points are, his games aren't).</summary>
     public static bool PpgKnown(string name, CareerTotals c) => On(name, c, l => l.Points != null && l.Games != null);
     public static bool RpgKnown(string name, CareerTotals c) => On(name, c, l => l.Rebounds != null && l.Games != null);

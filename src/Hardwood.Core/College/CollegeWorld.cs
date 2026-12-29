@@ -49,7 +49,7 @@ public sealed record GameStar(int PlayerId, string Name, int Pts, int Reb, int A
 }
 
 /// <summary>A college season (decision #96) and everything it decides. Saved as JSON with the world.</summary>
-public sealed class CollegeSeason
+public sealed partial class CollegeSeason
 {
     public int Year { get; set; }
     public List<CollegeGame> Games { get; set; } = new();
