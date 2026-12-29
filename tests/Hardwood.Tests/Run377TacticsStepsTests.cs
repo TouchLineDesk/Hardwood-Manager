@@ -151,6 +151,7 @@ public class Run377TacticsStepsTests
                 Press("How do you defend?", "2-3 zone"); Assert.Equal(DefensiveScheme.Zone23, tac.Scheme);
                 Press("How aggressive?", "Gamble"); Assert.Equal(70, tac.DefensiveAggression);
                 Press("Double their star?", "Yes"); Assert.True(tac.DoubleStar);
+                Assert.Equal(!college, tac.OwnMatchups);   // N1 (run 577): his call, so the assistant leaves it
                 Assert.Equal(college, t.StepRows.Any(r => r.Ask == "Full-court press?"));
                 if (college) { Press("Full-court press?", "Yes"); Assert.True(tac.FullCourtPress); }
 
@@ -173,7 +174,9 @@ public class Run377TacticsStepsTests
                 // K52 (run 463): keep my system, adjust per opponent.
                 // N1 (run 577): his own picks above turned it on, except in college, where a plan isn't learned.
                 Assert.Equal(!college, tac.KeepSystem); Assert.Equal(!college, t.PlanWords.Any(x => x.Label == "Familiar"));
-                Press("Keep my system?", "Yes"); Assert.True(tac.KeepSystem);
+                if (!college) Assert.Contains("your matchups stay too", t.StepRows.Single(r => r.Ask == "Keep my system?").Line);
+                if (!college) Press("Keep my system?", "No");
+                Press("Keep my system?", "Yes"); Assert.True(tac.KeepSystem); Assert.False(tac.OwnMatchups);   // hands the matchups back
                 w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();
                 Check(w, $"{label} keep my system", problems); Snap(w, $"run377-{label}-keep");
                 w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();

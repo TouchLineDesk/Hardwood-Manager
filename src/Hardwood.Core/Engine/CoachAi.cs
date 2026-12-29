@@ -295,7 +295,7 @@ public static class CoachAi
             // K52 (run 463): "keep my system, adjust per opponent": his system and scheme stay; the assistant sets the
             // star matchup and the double for tonight's opponent (his misses and all, as for every call he makes). Review:
             // only the two calls are taken from HisCall, so the assistant's suggestion elsewhere stays his own counter.
-            if (t.KeepSystem && Rotation(team, on).Count > 0) (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);
+            if (t.AssistantMatches && Rotation(team, on).Count > 0) (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);
             return;
         }
         var rot = Rotation(team, on);

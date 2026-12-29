@@ -40,6 +40,19 @@ public class Run577KeepSystemTests
         Assert.False(t.ChoseOwnPlan());
         Assert.False(t.KeepSystem);
 
+        // Review: a star matchup he set himself stays his; with none set, the assistant sets it for each opponent.
+        var lg = Hardwood.Core.RealWorld.RealWorldData.NewWorld(11).League;
+        var (a, b) = (lg.Teams[0], lg.Teams[1]);
+        var his = a.Roster[^1].Id;
+        a.Tactic = new Tactic { Auto = false, StarStopperId = his, DoubleStar = true };
+        Assert.True(a.Tactic.ChoseOwnPlan());
+        CoachAi.Prepare(a, b, null);
+        Assert.Equal((his, true), (a.Tactic.StarStopperId, a.Tactic.DoubleStar));
+        a.Tactic = new Tactic { Auto = false };
+        Assert.True(a.Tactic.ChoseOwnPlan());
+        CoachAi.Prepare(a, b, null);
+        Assert.Equal(CoachAi.HisCall(a, b, null).Item3, a.Tactic.StarStopperId);
+
         // Saved, and an older save (neither field) reads as nobody having answered.
         var back = JsonSerializer.Deserialize<Tactic>(JsonSerializer.Serialize(t))!;
         Assert.True(back.KeepSystemAnswered);

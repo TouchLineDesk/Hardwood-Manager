@@ -2,7 +2,7 @@ using Hardwood.Core; using Hardwood.Core.Engine; using Hardwood.Core.Generation;
 // N1 (run 577): which benches the lab reads: `--league nba` (the default), a league's key abroad (`esp`, `eel`: 40 minutes,
 // FIBA rules), `nations` (national twelves on FibaNational) or `college`.
 string leagueKey = "nba";
-if (Array.IndexOf(args, "--league") is >= 0 and var at) { leagueKey = args[at + 1]; args = args.Where((_, i) => i != at && i != at + 1).ToArray(); }
+if (Array.IndexOf(args, "--league") is >= 0 and var at && at + 1 < args.Length) { leagueKey = args[at + 1]; args = args.Where((_, i) => i != at && i != at + 1).ToArray(); }
 (List<Team> Teams, Rules Rules) Benches(ulong seed)
 {
     var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed);
@@ -13,7 +13,7 @@ if (Array.IndexOf(args, "--league") is >= 0 and var at) { leagueKey = args[at + 
     {
         var s = new Hardwood.Core.Season.GameSession(league, league.Teams[0], seed, world: world);
         int id = -1;
-        return (Hardwood.Core.International.NationalTeams.For(s, s.Today).Where(t => t.Rank > 0).OrderBy(t => t.Rank).Take(32).Select(t => t.Side(id--)).ToList(), Rules.FibaNational);
+        return (Hardwood.Core.International.NationalTeams.For(s, s.Today).Where(t => t.Rank > 0).OrderBy(t => t.Rank).Take(32).Select(t => { var side = t.Side(id--); side.Tactic.OneEventOnly = false; return side; }).ToList(), Rules.FibaNational);
     }
     var c = world[leagueKey];
     if (c.Clubs.Count == 0) return (c.Season.Participants.Select(id => world.Clubs.First(t => t.Id == id)).ToList(), c.Profile.Rules);   // the EuroLeague owns no clubs
