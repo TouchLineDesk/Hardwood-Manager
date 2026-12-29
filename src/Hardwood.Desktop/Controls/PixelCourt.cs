@@ -59,6 +59,10 @@ public sealed class PixelCourt : Control
     public static readonly StyledProperty<PixelHonour?> HonourProperty = AvaloniaProperty.Register<PixelCourt, PixelHonour?>(nameof(Honour));
     public PixelHonour? Honour { get => GetValue(HonourProperty); set => SetValue(HonourProperty, value); }
 
+    /// <summary>Visual run V19: the night's other games, for the board; null: none.</summary>
+    public static readonly StyledProperty<NightScores?> ScoresProperty = AvaloniaProperty.Register<PixelCourt, NightScores?>(nameof(Scores));
+    public NightScores? Scores { get => GetValue(ScoresProperty); set => SetValue(ScoresProperty, value); }
+
     public ChoreoFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
     public ArenaDress? Dress { get => GetValue(DressProperty); set => SetValue(DressProperty, value); }
     public CourtMarkings Markings { get => GetValue(MarkingsProperty); set => SetValue(MarkingsProperty, value); }
@@ -100,7 +104,7 @@ public sealed class PixelCourt : Control
             var match = Ready();
             double dpi = Dpi();
             var size = new PixelSize(Math.Max(1, (int)Math.Round(Bounds.Width * dpi)), Math.Max(1, (int)Math.Round(Bounds.Height * dpi)));
-            var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace; match.People = People ?? CourtPeople.None; match.Honour = Honour;
+            var marks = match.Marks; double scale = ScaleFor(size, Whole); match.Pace = Pace; match.People = People ?? CourtPeople.None; match.Honour = Honour; match.Sideline.Scores = Scores;
             (marks.Show, marks.Energy, marks.Shots, marks.Letters, marks.HolderOnly) = (Marks, Energy, Shots, PixelMarks.LettersFor(scale, dpi), scale / dpi < NamesFrom);
             var pic = Moment is { } show ? match.Draw(f, show, MomentAt) : match.Draw(f);
             if (_bmp == null || _bmp.PixelSize != size) { _bmp?.Dispose(); _bmp = new WriteableBitmap(size, new Vector(96 * dpi, 96 * dpi), Avalonia.Platform.PixelFormat.Bgra8888, Avalonia.Platform.AlphaFormat.Opaque); }

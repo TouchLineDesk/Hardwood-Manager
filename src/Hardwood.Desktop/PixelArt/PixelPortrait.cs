@@ -16,7 +16,8 @@ public static class PixelPortrait
 
     private static readonly int[,] Bayer = { { 0, 8, 2, 10 }, { 12, 4, 14, 6 }, { 3, 11, 1, 9 }, { 15, 7, 13, 5 } };
 
-    public static PixelCanvas Draw(PlayerLook l, PixelKit kit, string number, uint band = 0)
+    /// <param name="looks">Visual run V19: which way his eyes are turned: 0 at you (his card), −1 to the left of the picture, 1 to the right.</param>
+    public static PixelCanvas Draw(PlayerLook l, PixelKit kit, string number, uint band = 0, int looks = 0)
     {
         var c = new PixelCanvas(W, H);
         uint seed = l.Extras; int Bits(int at, int n) => (int)((seed >> at) % (uint)n);
@@ -65,7 +66,7 @@ public static class PixelPortrait
             c.Rect(x0 - 1, y - 2, 8, 2, dark); c.Rect(x0, y + 4, 6, 1, dark); if (tired > 0) c.Rect(x0 + 1, y + 6, 5, 1, dark);
             c.Rect(x0, y, 6, 4, Hex("#F6F1EA")); c.Set(x0, y + 3, dark); c.Set(x0 + 5, y + 3, dark);
             c.Rect(x0, y - 1, 6, 1, Hex("#221821")); c.Set(s < 0 ? x0 - 1 : x0 + 6, y, Hex("#221821"));
-            c.Rect(x0 + 2, y, 3, 4, iris); c.Rect(x0 + 3, y, 1, 3, Hex("#120D14")); c.Set(x0 + 2, y, PixelHead.White);
+            int at = x0 + 2 + (looks < 0 ? -2 : looks); c.Rect(at, y, 3, 4, iris); c.Rect(at + 1, y, 1, 3, Hex("#120D14")); c.Set(at, y, PixelHead.White);
             // The brow: thicker or thinner, straight or arched.
             int arch = Bits(20, 3);
             for (int i = -1; i < 7; i++) { int up = arch == 1 ? (i is 2 or 3 or 4 ? 1 : 0) : arch == 2 ? (s < 0 ? i < 2 ? 0 : 0 : i > 4 ? 0 : 0) + (s < 0 == i < 3 ? 1 : 0) : 0; c.Rect(x0 + i, y - 5 - up, 1, 1 + brow, browInk); }

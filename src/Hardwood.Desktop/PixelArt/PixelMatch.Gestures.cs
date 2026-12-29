@@ -32,7 +32,8 @@ public sealed partial class PixelMatch
     private (double X, double Y)? Speaks(ChoreoFrame f, PixelBeats.Beat b) => b.Act switch
     {
         Act.Plead => Unit((PixelArena.Sx(Math.Clamp(f.Ball.X + (f.HomeOffense ? -9 : 9), 8, 86)) - PixelArena.Sx(f.Players[b.Slot].X)) * 0.6, PixelArena.Y0 + PixelArena.CourtH + 6 - PixelArena.Sy(f.Players[b.Slot].Y)),
-        Act.Five when b.With >= 0 => Towards(f.Players[b.Slot], f.Players[b.With]),
+        Act.Stare when b.With >= 0 && f.Speeds.Length > b.Slot && f.Speeds[b.Slot] > StareUnder => null,
+        Act.Five or Act.Stare or Act.Bump when b.With >= 0 => Towards(f.Players[b.Slot], f.Players[b.With]),
         _ => null,
     };
 

@@ -7,7 +7,7 @@ namespace Hardwood.Desktop.ViewModels;
 /// save. The two draw the same frame, so changing over in the middle of a play changes nothing else (but the benches are on the other side of the floor, so a huddle or a sub already on his way finishes where he was going).</summary>
 public sealed partial class LiveGameViewModel
 {
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight), nameof(PixelPeople))] private bool _pixelView = AppSettings.Current.PixelMatch;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(DiscView), nameof(PixelNight), nameof(PixelPeople), nameof(PixelScores))] private bool _pixelView = AppSettings.Current.PixelMatch;
     partial void OnPixelViewChanged(bool value) { if (!value) { SkipMoment(); PixelHonour = null; } if (AppSettings.Current.PixelMatch == value) return; AppSettings.Current.PixelMatch = value; AppSettings.Current.Save(); }
     public bool DiscView => !PixelView;
     /// <summary>The Filters list's two buttons (one way, as on the Settings page).</summary>
@@ -51,6 +51,18 @@ public sealed partial class LiveGameViewModel
             if (_pixelNight != null || !PixelView || FloorDress == null) return _pixelNight;
             try { return _pixelNight = Hardwood.Core.Presentation.ArenaNight.For(Session, HomeTeam, AwayTeam, CollegeGameNow ? Session.World.College?.GameOn(Us.Id, Session.Today) : null, FloorDress); }
             catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("PixelNight", e); return null; }
+        }
+    }
+
+    private Hardwood.Core.Presentation.NightScores? _pixelScores; private bool _scoresRead;
+    /// <summary>Visual run V19: the night's other games in this league, for the board in the building (the day has played them; the board gives each as it stood after your last period). None in a national game, as on the page's own line of scores.</summary>
+    public Hardwood.Core.Presentation.NightScores? PixelScores
+    {
+        get
+        {
+            if (_scoresRead || !PixelView) return _pixelScores; _scoresRead = true;
+            try { if (!IsNationalGame) _pixelScores = Session.ScoresTonight(HomeTeam, AwayTeam, _played); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("PixelScores", e); }
+            return _pixelScores;
         }
     }
 

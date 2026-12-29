@@ -58,13 +58,47 @@ public static class PixelGestures
         }
     }
 
+    // ---- visual run V19
+    /// <summary>How hard a dunk was contested to be one over a man (the engine's 1 to 20; about 11 is an ordinary shot's: at 16 there are about two a game), and how near that man was in the picture (ft).</summary>
+    public const double OverHim = 16, Under = 7;
+    /// <summary>How long he looks at him (s), and how many points without an answer have two men jump into each other at the timeout after them (the commentary's own first call of a run).</summary>
+    public const double Look = 1.5; public const int RunFrom = GameCalls.FirstRun;
+
+    /// <summary>In a rivalry game a man who has dunked over somebody lands and looks at him. The engine names the defender and how hard he contested it; nothing is guessed.</summary>
+    public static void Stares(PixelBeats beats)
+    {
+        var c = beats.Script;
+        foreach (var d in beats.All.Where(b => b.Act == Act.Dunk).ToList())
+        {
+            var hit = c.Ball.FirstOrDefault(s => s.Mode == BallMode.Shot && s.Holder == d.Slot && s.T0 == d.At); if (hit is null || PixelBeats.ShotOf(c, hit) is not { Made: true, Contest: >= OverHim, Defender: { } man } e || Array.IndexOf(c.Players, e.Actor) != d.Slot) continue;
+            int him = Array.IndexOf(c.Players, man); if (him < 0 || him / 5 == d.Slot / 5 || c.PositionOf(him, d.At).DistanceTo(c.PositionOf(d.Slot, d.At)) > Under) continue;
+            double from = Math.Min(d.End + 0.34 + d.Hangs, c.Length - 0.05); beats.Add(new(d.Slot, Act.Stare, from, from + Look, d.End, d.End, 0, With: him));
+        }
+    }
+
+    /// <summary>At a timeout, two men of the side on a run jump into each other as the huddle forms: the pair standing side by side there. Their feet stay where the huddle has them.</summary>
+    /// <param name="run">The points without an answer: + the home side's.</param>
+    public static void Bumps(PixelBeats beats, int run)
+    {
+        var c = beats.Script; if (Math.Abs(run) < RunFrom || c.HuddleAt is not { } at) return; int first = run > 0 ? 0 : 5, a = -1, b = -1; double best = 0;
+        for (int i = first; i < first + 5; i++) for (int j = i + 1; j < first + 5; j++)
+        {
+            var (p, q) = (c.PositionOf(i, at + 0.5), c.PositionOf(j, at + 0.5)); double dx = Math.Abs(p.X - q.X) * PixelArena.FootX, dy = Math.Abs(p.Y - q.Y) * PixelArena.FootY; if (p.DistanceTo(q) > 4 || dx is < 8 or > 19 || dy > dx * 0.9) continue;
+            double fits = 100 - Math.Abs(dx - 12) - dy * 2;
+            // (Nobody of theirs stands before them.)
+            for (int k = first; k < first + 5; k++) if (k != i && k != j && c.PositionOf(k, at + 0.5) is var o && o.Y > Math.Min(p.Y, q.Y) - 0.2 && Math.Abs(o.X - (p.X + q.X) / 2) < 1.8) fits -= 40;
+            if (fits > best) (best, a, b) = (fits, i, j);
+        }
+        if (a < 0) return; foreach (var (me, him) in new[] { (a, b), (b, a) }) beats.Add(new(me, Act.Bump, at + 0.05, at + 1.15, at + 0.6, at + 0.6, 11, With: him));
+    }
+
     /// <summary>A gesture that wasn't over when its trip was: whose, at whom, and how far into the next trip it runs.</summary>
     public readonly record struct Left(Player Who, Player? At, PixelBeats.Beat Beat);
     /// <summary>What is left of a trip's gestures for the one after it.</summary>
     public static List<Left> Next(PixelBeats was)
     {
         var all = new List<Left>(); double end = was.Script.Length; var who = was.Script.Players;
-        foreach (var b in was.All) if (b.Act is Act.Three or Act.Thank && b.From < end && b.To > end + 0.05) all.Add(new(who[b.Slot], b.With < 0 ? null : who[b.With], b with { From = b.From - end, To = b.To - end, At = b.At - end, End = b.End - end }));
+        foreach (var b in was.All) if (b.Act is Act.Three or Act.Thank or Act.Stare && b.From < end && b.To > end + 0.05) all.Add(new(who[b.Slot], b.With < 0 ? null : who[b.With], b with { From = b.From - end, To = b.To - end, At = b.At - end, End = b.End - end }));
         return all;
     }
 }

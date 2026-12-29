@@ -70,7 +70,7 @@ public sealed class PixelGuests
         if (big) Open(Stall.IceCream, LeftStairs, 7, new(PixelHead.White, Hex("#F2719B"), black, Suit: true, Shorts: Hex("#F2719B")), Cart(Stall.IceCream));
         if (n.Star is { } star) Open(Stall.Shirts, RightWay, 8, jacket, Shop(star, home));
         Stands = stands;
-        uint[] crayons = { Hex("#C02A48"), Hex("#2456B0"), Hex("#1F7A46") }; Cards = arena.Fans.Where(f => f.Kid).Select((f, i) => { uint crayon = crayons[(n.Turn + i) % 3]; return new Card(f, OneLine("1ST GAME!", crayon), PixelSign.Make("MY FIRST|GAME", PixelHead.White, crayon)); }).ToList();
+        uint[] crayons = { Hex("#C02A48"), Hex("#2456B0"), Hex("#1F7A46") }; Cards = arena.Fans.Where(f => f.Kid).Select((f, i) => { uint crayon = crayons[(n.Turn + i) % 3]; var tall = f.From == PixelArt.Seat.Side ? PixelSign.Make("1ST|GAME!", PixelHead.White, crayon) : null; return new Card(f, tall ?? OneLine("1ST GAME!", crayon), tall ?? PixelSign.Make("MY FIRST|GAME", PixelHead.White, crayon)); }).ToList();
     }
     private static readonly Ethnicity[] Groups = { Ethnicity.African, Ethnicity.Caucasian, Ethnicity.SouthAmerican, Ethnicity.African, Ethnicity.SpanMed, Ethnicity.CentralEuropean, Ethnicity.Asian };
 
