@@ -30,6 +30,9 @@ public sealed record OpponentRead(OffensiveSystem System, DefensiveScheme Scheme
         return new(sys, sch, goTo, dbl, scorer, ppg);
     }
 
+    /// <summary>Only the man your stopper and a double-team are set on (<see cref="GoTo"/>), for a page that needs no more.</summary>
+    public static Player? GoToMan(Team us, Team opp, DateOnly on, bool college) => CoachAi.TheirStar(opp, on, us, college).star;
+
     /// <summary>The leading scorer among the men who will play. A man with fewer than half the games of the busiest of them
     /// doesn't lead on a hot week.</summary>
     public static (Player? Man, double? Ppg) MainScorer(IReadOnlyList<Player> rotation, IReadOnlyDictionary<int, (int G, double Ppg)> scoring)
@@ -65,8 +68,8 @@ public sealed partial class GameSession
         if (InNabl) return Stats.Where(kv => kv.Value.Games > 0 && ids.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => (kv.Value.Games, kv.Value.Ppg));
         var sum = new Dictionary<int, (int G, int Pts)>();
         foreach (var book in InCollege ? new[] { World.College!.Season.Stats } : World.Playing.Select(c => c.Season.Stats))
-        foreach (var (id, l) in book)
-            if (ids.Contains(id) && l.G > 0) { var o = sum.GetValueOrDefault(id); sum[id] = (o.G + l.G, o.Pts + l.Pts); }
+        foreach (int id in ids)
+            if (book.TryGetValue(id, out var l) && l.G > 0) { var o = sum.GetValueOrDefault(id); sum[id] = (o.G + l.G, o.Pts + l.Pts); }
         return sum.ToDictionary(kv => kv.Key, kv => (kv.Value.G, (double)kv.Value.Pts / kv.Value.G));
     }
 }

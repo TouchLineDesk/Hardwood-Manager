@@ -57,6 +57,20 @@ public class Run580OneTruthTests
         Compare(GameSession.NewGame(31, c.Programs.First(p => p.City == "Dayton").Id, null), 8);
     }
 
+    /// <summary>A neutral floor takes the home edge off, and a national side (no date) counts its whole twelve.</summary>
+    [Fact]
+    public void A_neutral_floor_has_no_home_edge()
+    {
+        var league = RealWorldData.NewWorld(31).League; var (a, b) = (league.Teams[0], league.Teams[1]);
+        double At(Team h, Team w, Rules rules, DateOnly? on) { var r = new GameSimulator().StartLive(h, w, rules, 7, on).Result; return GameFlow.HomeWinProbability(r, 0, r.Periods * r.PeriodSeconds); }
+        foreach (var (on, rules) in new (DateOnly?, Rules)[] { (new(2026, 12, 15), league.Rules), (null, Rules.FibaNational) })
+        {
+            var neutral = rules with { NeutralSite = true };
+            Assert.Equal(1, At(a, b, neutral, on) + At(b, a, neutral, on), 6);
+            Assert.True(At(a, b, rules with { NeutralSite = false }, on) > At(a, b, neutral, on));
+        }
+    }
+
     [Fact]
     public void The_leading_scorer_is_the_man_with_the_points()
     {
@@ -115,6 +129,7 @@ public class Run580OneTruthTests
         Assert.Single(profile.CareerRows);                                                                                             // H979
         var log = Assert.Single(s.Coach.SeasonLog);
         Assert.Equal($"{log.Wins}-{log.Losses}", profile.CareerRows[0].Record);
+        Assert.Contains(profile.JobRows, j => j.Sub == $"{log.Wins}-{log.Losses} · current job · your first head job");
 
         var tactics = new TacticsViewModel(vm); tactics.Refresh();
         vm.ShowNationCommand.Execute(null); tactics.Refresh();
@@ -123,11 +138,16 @@ public class Run580OneTruthTests
         Assert.Equal(5, tactics.Pairs.Count);
 
         s.AdvanceOffseason();   // the opener is played: the page moves on to the next one
-        if (s.MySummerTournament is { Next: { } n })
-        {
-            Assert.True(n.Day > next.Date);
-            Assert.Equal(n.Day, s.MyNationalNextGame!.Date);
-        }
+        var second = s.MySummerTournament!.Next!;
+        Assert.True(second.Day > next.Date);
+        Assert.Equal(second.Day, s.MyNationalNextGame!.Date);
+
+        // Resigning now keeps last season's record under last season, once.
+        s.Resign();
+        var job = Assert.Single(s.Coach.History);
+        Assert.Equal((2026, log.Wins, log.Losses), (job.ToSeason, job.Wins, job.Losses));
+        profile.Refresh();
+        Assert.Single(profile.CareerRows); Assert.Equal(1, s.SeasonsCoached());
     }
 
     [Fact]

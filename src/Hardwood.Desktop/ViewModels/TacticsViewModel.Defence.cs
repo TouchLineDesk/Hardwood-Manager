@@ -48,7 +48,7 @@ public sealed partial class TacticsViewModel
     [ObservableProperty] private IReadOnlyList<ProCon> _schemeLines = Array.Empty<ProCon>();
     [ObservableProperty] private IReadOnlyList<PressureStep> _pressureSteps = Array.Empty<PressureStep>();
     [ObservableProperty] private IReadOnlyList<ProCon> _pressureLines = Array.Empty<ProCon>();
-    [ObservableProperty] private string _doubleText = "Double-team their best scorer";
+    [ObservableProperty] private string _doubleText = "Double-team their go-to man";
     [ObservableProperty] private string _doubleNote = "";
     [ObservableProperty] private string _doubleTip = "";
     [ObservableProperty] private bool _hasStar;
@@ -88,7 +88,7 @@ public sealed partial class TacticsViewModel
         var theirs = TacticSetups.StartingFive(next.Opponent, next.Date, Rest);
         var ours = TacticSetups.StartingFive(Me, next.Date, Rest);   // H571 (run 508)
         if (theirs.Count < 5 || ours.Count < 5) return null;
-        var star = Session.ReadOpponent(Me, next.Opponent, next.Date).GoTo;
+        var star = Hardwood.Core.Season.OpponentRead.GoToMan(Me, next.Opponent, next.Date, College);
         return (theirs, ours, star != null && theirs.Contains(star) ? star : null);
     }
 
@@ -292,7 +292,7 @@ public sealed partial class TacticsViewModel
         // The double-team
         HasStar = f?.Star != null;
         var star = f?.Star;
-        DoubleText = ShownDouble ? $"✓ Double-teaming {star?.LastName ?? "their star"}" : "Double-team their best scorer";
+        DoubleText = ShownDouble ? $"✓ Double-teaming {star?.LastName ?? "their star"}" : "Double-team their go-to man";
         if (star != null && f is { } ff)
         {
             var open = ff.Theirs.Where(p => p != star).MaxBy(p => p.Attributes[Attr.ThreePoint]);

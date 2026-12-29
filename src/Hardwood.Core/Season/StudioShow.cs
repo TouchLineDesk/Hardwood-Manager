@@ -270,11 +270,11 @@ public sealed partial class GameSession
         var stats = InNabl ? Stats : MyStats;
         (Player p, PlayerSeasonStats? s)? Star(Team t)
         {
-            var avail = t.Roster.Where(p => p.PlaysFor(t, date)).ToList();
-            var withStats = avail.Select(p => (p, s: stats.GetValueOrDefault(p.Id))).Where(x => x.s is { Games: >= 3 } && x.s.TeamId == t.Id).OrderByDescending(x => x.s!.Ppg).FirstOrDefault();
-            if (withStats.p != null) return withStats;
-            var best = avail.OrderByDescending(p => p.CurrentAbility).FirstOrDefault();
-            return best == null ? null : (best, null);
+            // K111 (run 580): the man the Pre-game page names, by the same rule (abroad and in college the opponent's averages were never read here).
+            var (man, ppg) = OpponentRead.MainScorer(Engine.CoachAi.RotationTonight(t, date, college), ScoringOf(t));
+            if (man == null) return null;
+            var line = ppg == null ? null : (InNabl ? Stats : StatsOf(t)).GetValueOrDefault(man.Id);
+            return (man, line is { Games: > 0 } ? line : null);
         }
         string StatLine(PlayerSeasonStats? s) => s == null ? "" : $"{s.Ppg:F1} points, {s.Rpg:F1} rebounds and {s.Apg:F1} assists a night";
         var homeStar = Star(home); var awayStar = Star(away);
@@ -363,7 +363,7 @@ public sealed partial class GameSession
         if (homeStar is { } hsr && awayStar is { } asr)
         {
             watch.Add(new(host, $"The marquee matchup: {asr.p.Name} against {hsr.p.Name}."));
-            var bigger = (hsr.s?.Ppg ?? 0) >= (asr.s?.Ppg ?? 0) ? hsr : asr;
+            var bigger = hsr.s == null && asr.s == null ? (hsr.p.CurrentAbility >= asr.p.CurrentAbility ? hsr : asr) : (hsr.s?.Ppg ?? 0) >= (asr.s?.Ppg ?? 0) ? hsr : asr;
             var other = bigger.p == hsr.p ? asr : hsr;
             watch.Add(new(guard, bigger.s != null
                 ? $"{bigger.p.Name} is putting up {StatLine(bigger.s)}. {Pick("Give him the ball and get out of the way.", "That's a problem nobody has solved yet.", "He's the best player on the floor tonight and he knows it.")}"

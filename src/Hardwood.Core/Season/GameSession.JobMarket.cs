@@ -183,10 +183,21 @@ public sealed partial class GameSession
         InductMe(club); // slice 10 (run 201): leaving a college program after a long, winning spell puts you in its Hall
 
         if (Job.HiredSeason > League.Season) return new Jobs.JobRecord(club.Id, club.FullName, Job.HiredSeason, Job.HiredSeason, 0, 0, ended);
+        // H979 (run 580): resigning while your nation's tournament holds the summer: the clubs' year has moved on, and the record is still the
+        // season before's. A man hired since then has coached no games here.
+        int last = League.Season;
+        if (BetweenSeasons)
+        {
+            if (Job.HiredSeason >= last) return new Jobs.JobRecord(club.Id, club.FullName, Job.HiredSeason, Job.HiredSeason, 0, 0, ended);
+            last--;
+        }
         var rec = MyRecord;
         // H225 (run 228): a job taken mid-season records your own games there, not the club's before you came.
-        int hw = Job.HiredSeason == League.Season ? Job.HiredWins ?? 0 : 0, hl = Job.HiredSeason == League.Season ? Job.HiredLosses ?? 0 : 0;
-        return new Jobs.JobRecord(club.Id, club.FullName, Job.HiredSeason, League.Season, Math.Max(0, rec.Wins - hw), Math.Max(0, rec.Losses - hl), ended, hw, hl);
+        int hw = Job.HiredSeason == last ? Job.HiredWins ?? 0 : 0, hl = Job.HiredSeason == last ? Job.HiredLosses ?? 0 : 0;
+        // A college season is cleared by then: the log keeps it, your own games only.
+        if (last < League.Season && Coach.SeasonLog.LastOrDefault(x => x.TeamId == club.Id && x.Season == last) is { } log)
+            return new Jobs.JobRecord(club.Id, club.FullName, Job.HiredSeason, last, log.Wins, log.Losses, ended, hw, hl);
+        return new Jobs.JobRecord(club.Id, club.FullName, Job.HiredSeason, last, Math.Max(0, rec.Wins - hw), Math.Max(0, rec.Losses - hl), ended, hw, hl);
     }
 
     private void TakeJob(Team team)

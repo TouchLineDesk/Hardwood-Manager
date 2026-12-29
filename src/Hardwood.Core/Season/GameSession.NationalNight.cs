@@ -163,7 +163,7 @@ public sealed partial class GameSession
         var (w, l, target) = QualifyingRecord(new NationalFixture(g.Key, g.Group, g.Home, g.Away, g.Day), code);
         var next = latest ? MyNationalNextGame : null;
         return new(code, $"{target} qualifiers", g.Group, false, latest, $"{w}-{l}", $"in {g.Group}",
-            next != null ? $"{(next.Home ? "v" : "at")} {next.Opponent.Abbreviation}, {next.Date:ddd}" : "No qualifier drawn", next != null ? $"{next.Date:MMM d} · {next.Competition}" : "The next window comes later");
+            next != null ? $"{(next.Home || next.Neutral ? "v" : "at")} {next.Opponent.Abbreviation}, {next.Date:ddd}" : "No qualifier drawn", next != null ? $"{next.Date:MMM d} · {next.Competition}" : "The next window comes later");
     }
 
     /// <summary>N5a (review): a World Cup second-round record as the quarter-final table counts it (<c>WorldCup.Play</c>):

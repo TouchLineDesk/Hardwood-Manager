@@ -452,8 +452,6 @@ public sealed partial class TacticsViewModel : PageViewModel
     private static string EdgeWords(double edge) => MatchupRead.Words(edge);
     private static Avalonia.Media.IBrush EdgeBrushOf(double edge) => new Avalonia.Media.SolidColorBrush(edge >= MatchupRead.Notable ? Controls.StatChip.Good : edge <= -MatchupRead.Notable ? Controls.StatChip.Bad : Controls.StatChip.Muted);
 
-    private static (OffensiveSystem, DefensiveScheme) Planned((OffensiveSystem System, DefensiveScheme Scheme, int? Stopper, bool Double) his) => (his.System, his.Scheme);
-
     /// <summary>The diagram, the cards and the board follow the current tactic.</summary>
     private void RefreshOverhaul()
     {
@@ -461,7 +459,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         var next = NextGame;
         var on = next?.Date ?? Session.Today;
         bool assistantSets = Tac.Auto || Tac.AssistantPlans;
-        (PlannedSystem, PlannedScheme) = assistantSets && next != null ? Planned(CoachAi.HisCall(team, next.Opponent, on, College)) : (Tac.System, Tac.Scheme);
+        (PlannedSystem, PlannedScheme) = assistantSets && next != null ? CoachAi.PlanFor(team, next.Opponent, on, College) : (Tac.System, Tac.Scheme);
         DiagramSystem = ShownSystem; DiagramScheme = ShownScheme;   // run 347 review: the plan he'll play while he decides
         DefenceNote = PlayBook.DefenceNote(ShownScheme);
         var five = TacticSetups.StartingFive(team, on, Rest);   // H571 (run 508)
@@ -836,7 +834,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         bool same = PlanKey(false) == before;
         Session.SaveNow();
         Refresh();
-        Status = same ? $"Already the assistant's game plan for {opp.Name}. Nothing changed." : $"Game plan set for {opp.Name}.";
+        Status = same ? $"Already the assistant's game plan for {NickOf(opp)}. Nothing changed." : $"Game plan set for {NickOf(opp)}.";
     }
 
     [RelayCommand]
