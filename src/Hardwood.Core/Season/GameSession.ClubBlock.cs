@@ -62,9 +62,10 @@ public sealed record BlockRead(Team Club)
     };
 
     /// <summary>How much of a project is up: its finished summers and the part of this year gone since July 1, of all its summers. Something always shows, and it is never whole before it opens.</summary>
-    public static double ProgressOn(DateOnly day, int summersLeft, int summers)
+    /// <param name="closed">The summer's books have closed. That is in June, when the summers left are counted down and new projects are approved: until July 1 the new year has not begun.</param>
+    public static double ProgressOn(DateOnly day, int summersLeft, int summers, bool closed = false)
     {
-        var from = new DateOnly(day.Month >= 7 ? day.Year : day.Year - 1, 7, 1); double year = (day.DayNumber - from.DayNumber) / 365.0;
+        var from = new DateOnly(day.Month >= 7 ? day.Year : day.Year - 1, 7, 1); double year = closed && day.Month < 7 ? 0 : (day.DayNumber - from.DayNumber) / 365.0;
         return Math.Clamp((summers - summersLeft + year) / Math.Max(1, summers), .12, .92);
     }
 
@@ -85,13 +86,15 @@ public sealed partial class GameSession
         int Level(FacilityKind k) => f.Ready ? Math.Clamp(f.Get(k).Level, 1, 5) : 3;
         var works = f.Building.Where(p => p.Kind is FacilityKind.Practice or FacilityKind.Medical or FacilityKind.Arena or FacilityKind.NewArena).Select(p =>
         {
-            int all = Math.Max(Franchise.Info(p.Kind).BuildSeasons, p.SeasonsLeft); return new BlockWork(p.Kind, p.ToLevel, p.Renewal, BlockRead.ProgressOn(Today, p.SeasonsLeft, all), p.SeasonsLeft, p.Capacity);
+            int all = Math.Max(Franchise.Info(p.Kind).BuildSeasons, p.SeasonsLeft); return new BlockWork(p.Kind, p.ToLevel, p.Renewal, BlockRead.ProgressOn(Today, p.SeasonsLeft, all, Phase == SessionPhase.Offseason), p.SeasonsLeft, p.Capacity);
         }).ToList();
-        var next = Employed && !InCollege ? MyGames().Where(g => !g.Played && !g.Neutral && g.Date >= Today && (mine ? g.Home : !g.Home && g.Opponent == t)).OrderBy(g => g.Date).FirstOrDefault() : null;
+        // The top league's playoff games to come are in the series, not in MyGames.
+        var next = Employed && !InCollege ? MyGames().Concat(SeriesGamesAhead()).Where(g => !g.Played && !g.Neutral && g.Date >= Today && (mine ? g.Home : !g.Home && g.Opponent == t)).OrderBy(g => g.Date).FirstOrDefault() : null;
         double usual = FanCulture.Fill(t.Money.FanBase, mine && MyFanMood() is { } mood ? mood : 50);
         bool first = League.Teams.Contains(t); var league = first ? null : World.LeagueOf(t); string? state = level > 0 ? Derbies.State(t) : null;
         // As the arena itself draws them (ArenaDress.ForPro): a playoff house is full, a cup night at least 85%.
         double house = next == null ? usual : next.Group == ScheduleFilter.Playoffs ? 1 : next.Group == ScheduleFilter.Regular ? usual : Math.Max(usual, .85);
+        if (next is { Group: ScheduleFilter.Regular } && DerbyOf(t, mine ? next.Opponent : HumanTeam) != null) house = Math.Min(1, house + .1);   // a derby's house, as the live game draws it
         return new BlockRead(t)
         {
             ArenaName = ArenaNameOf(t), Arena = Level(FacilityKind.Arena), Practice = Level(FacilityKind.Practice), Medical = Level(FacilityKind.Medical), Known = f.Ready,
@@ -104,8 +107,8 @@ public sealed partial class GameSession
         };
     }
 
-    /// <summary>The building's own name, or "Tulsa Arena" where none is on file.</summary>
-    private string ArenaNameOf(Team t) => (League.Teams.Contains(t) && RealWorldData.IsReal(League) ? RealWorldData.Teams.FirstOrDefault(r => r.Abbr == t.Abbreviation && r.City == t.City)?.Arena : null) ?? RealClubs.ArenaOf(t) ?? $"{t.City} Arena";
+    /// <summary>The building's own name, whatever league an NBA club has gone down to, or "Tulsa Arena" where none is on file.</summary>
+    private string ArenaNameOf(Team t) => (RealWorldData.IsReal(League) ? RealWorldData.Teams.Concat(RealWorldData.Expansion).FirstOrDefault(r => r.City == t.City && r.Name == t.Name)?.Arena : null) ?? RealClubs.ArenaOf(t) ?? $"{t.City} Arena";
 
     /// <summary>At most four cloths, however much is won: the top league's titles, every other title, promotions and retired numbers, each with its count.</summary>
     private List<CampusBanner> BlockBanners(Team t)

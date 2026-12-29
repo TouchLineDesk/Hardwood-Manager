@@ -78,6 +78,8 @@ public class VisualRun14Tests
         var jan = new DateOnly(2027, 1, 10); Assert.Equal(CampusTime.Winter, BlockRead.TimeOf(jan, "MA", "")); Assert.Equal(CampusTime.Green, BlockRead.TimeOf(jan, "FL", "")); Assert.Equal(CampusTime.Winter, BlockRead.TimeOf(jan, null, "Lithuania")); Assert.Equal(CampusTime.Green, BlockRead.TimeOf(jan, null, "Australia"));
         // One summer's work from July to July; a new arena over three.
         Assert.Equal(.12, BlockRead.ProgressOn(new(2026, 7, 2), 1, 1)); Assert.InRange(BlockRead.ProgressOn(new(2027, 1, 1), 1, 1), .45, .55); Assert.Equal(.92, BlockRead.ProgressOn(new(2027, 6, 30), 1, 1));
+        // The books close in June: a project approved then has only begun, and one with two summers left doesn't run ahead and back.
+        Assert.Equal(.12, BlockRead.ProgressOn(new(2027, 6, 15), 1, 1, closed: true)); Assert.Equal(BlockRead.ProgressOn(new(2027, 7, 1), 2, 3), BlockRead.ProgressOn(new(2027, 6, 30), 2, 3, closed: true)); Assert.True(BlockRead.ProgressOn(new(2027, 6, 14), 3, 3) <= BlockRead.ProgressOn(new(2027, 6, 15), 2, 3, closed: true));
         double last = 0; foreach (var (day, left) in new[] { (new DateOnly(2026, 10, 1), 3), (new(2027, 6, 1), 3), (new(2027, 8, 1), 2), (new(2028, 8, 1), 1), (new(2029, 5, 1), 1) }) { double p = BlockRead.ProgressOn(day, left, 3); Assert.True(p > last, $"{day}"); last = p; }
     }
 
@@ -93,6 +95,8 @@ public class VisualRun14Tests
         var was = BlockPainter.BlockOf(r, BlockSpot.Arena); var lot = BlockPainter.BlockOf(r, BlockSpot.Site); f.Building.Clear(); f.ArenasBuilt++; r = s.BlockOf(t); var now = BlockPainter.BlockOf(r, BlockSpot.Arena); Assert.True(now.Y < was.Y); Assert.InRange(now.X + now.W / 2, lot.X, lot.X + lot.W);
         (t.Money.SeasonsAtLevel, t.Money.ParachuteYears) = (0, 0); Assert.Equal(1, s.BlockOf(t).Moved); t.Money.ParachuteYears = 2; Assert.Equal(-1, s.BlockOf(t).Moved); t.Money.SeasonsAtLevel = 1; Assert.Equal(0, s.BlockOf(t).Moved);
         Assert.False(s.HasBlock(s.World.College!.Programs[0]));
+        // A club that has gone down keeps its building's name.
+        string name = r.ArenaName; s.League.Teams.Remove(t); Assert.Equal(name, s.BlockOf(t).ArenaName); Assert.Equal("TD Garden", name);
     }
 
     [Fact]
@@ -173,6 +177,27 @@ public class VisualRun14Tests
         Ui(college, (vm, w, settle) => { vm.Navigate(MainViewModel.BlockPage); settle(); var page = Assert.IsType<BlockViewModel>(vm.CurrentPage); Assert.False(page.IsOpen); Assert.Null(page.Read); });
     }
 
+    /// <summary>The playoffs: the next home game comes from the series, its house is full, and the rival's block has the away game.</summary>
+    [AvaloniaFact]
+    public void The_playoffs_are_on_the_block()
+    {
+        var s = Pro(p => p.League.Teams.MaxBy(t => t.Roster.Select(x => (double)x.CurrentAbility).OrderByDescending(x => x).Take(8).Sum())!); int home = 0, away = 0;
+        while (s.Phase is SessionPhase.Preseason or SessionPhase.RegularSeason) { s.Job.Confidence = 90; s.AdvanceDay(); }
+        Ui(s, (vm, w, settle) =>
+        {
+            for (int i = 0; i < 40 && s.Phase == SessionPhase.Postseason && (home == 0 || away == 0); i++)
+            {
+                if (s.NextClubGame is { } g && g.Date == s.Today && g.Group == ScheduleFilter.Playoffs)
+                {
+                    var r = s.BlockOf(g.Home ? s.HumanTeam : g.Opponent); Assert.True(r.Tonight); Assert.Equal(1, r.NextFill); Assert.Equal(3, r.Trucks);
+                    if (g.Home) { home++; vm.Navigate(MainViewModel.BlockPage); var page = (BlockViewModel)vm.CurrentPage!; Assert.True(page.Night); Assert.StartsWith("Tonight: ", page.NextLine); settle(); Shoot(w, "v14-playoffs"); } else { away++; vm.ShowBlock(g.Opponent); Assert.StartsWith("You play here tonight", ((BlockViewModel)vm.CurrentPage!).NextLine); }
+                }
+                s.Job.Confidence = 90; s.AdvanceDay();
+            }
+        });
+        Assert.True(home > 0 && away > 0, $"{home} at home, {away} away");
+    }
+
     /// <summary>Opt-in: <c>HW_BLOCK=3:4</c> (a US tier and how many seasons) with HW_SCREENSHOT_DIR plays them with the tier's strongest club, approves what the front office proposes, and pictures the block each January and July.</summary>
     [AvaloniaFact]
     public void Years_on_the_block()
@@ -188,7 +213,7 @@ public class VisualRun14Tests
                 var r = s.BlockOf(s.HumanTeam); using var bmp = new RenderTargetBitmap(new PixelSize(1480, 690)); using (var g = bmp.CreateDrawingContext()) BlockPainter.Paint(g, r, false); bmp.Save(Path.Combine(dir, $"years-{tier}-{s.Today:yyyy-MM}.png"));
                 _out.WriteLine($"{s.Today:yyyy-MM-dd} {s.HumanTeam.FullName}, {r.League}, {r.Town}, moved {r.Moved}, {r.Record.W}-{r.Record.L}, arena {r.Arena} practice {r.Practice} medical {r.Medical}, {r.Seats} seats, {r.Fill:0.00}, built {r.ArenasBuilt}, works {string.Join(", ", r.Works.Select(w => $"{w.Kind} {w.Progress:0.00}"))}, dated {string.Join(",", r.Dated)}; {string.Join(", ", r.Banners.Select(b => $"{b.Count} {b.What}"))}");
             }
-            s.Job.Confidence = Math.Max(s.Job.Confidence, 80); s.AdvanceDay();
+            s.Job.Confidence = Math.Max(s.Job.Confidence, 80); if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();
         }
     }
 }

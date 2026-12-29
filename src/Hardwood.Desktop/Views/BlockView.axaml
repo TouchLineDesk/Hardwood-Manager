@@ -74,7 +74,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock x:Name="BlockNote" Text="{Binding CardNote}" IsVisible="{Binding HasNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-            <TextBlock x:Name="BlockReply" Text="{Binding Reply}" IsVisible="{Binding HasReply}" Foreground="#7FDCA0" FontSize="12" TextWrapping="Wrap"/>
+            <TextBlock x:Name="BlockReply" Text="{Binding Reply}" IsVisible="{Binding HasReply}" Foreground="{Binding ReplyBrush}" FontSize="12" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
       </Grid>

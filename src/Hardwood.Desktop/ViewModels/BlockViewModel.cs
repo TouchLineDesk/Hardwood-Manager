@@ -26,7 +26,7 @@ public sealed partial class BlockViewModel : PageViewModel
     public override string Title => _visit == null ? MainViewModel.BlockPage : "Block visit";
 
     private static IBrush B(string hex) => new SolidColorBrush(Color.Parse(hex));
-    private static readonly IBrush Track = B("#1D222C");
+    private static readonly IBrush Track = B("#1D222C"), Good = B("#7FDCA0"), Refused = B("#FF8A80");
 
     [ObservableProperty] private bool _isOpen;
     [ObservableProperty] private string _headline = "";
@@ -39,6 +39,7 @@ public sealed partial class BlockViewModel : PageViewModel
     [ObservableProperty] private IReadOnlyList<CampusCloth> _banners = Array.Empty<CampusCloth>();
     [ObservableProperty] private string _nextLine = "";
     [ObservableProperty] private string _reply = "";
+    [ObservableProperty] private IBrush _replyBrush = Good;
     // The picked building's card.
     [ObservableProperty] private string _cardName = "";
     [ObservableProperty] private string _cardLevel = "";
@@ -97,7 +98,7 @@ public sealed partial class BlockViewModel : PageViewModel
             new($"{r.Seats:N0}", "Seats", r.ArenaName),
             new($"{r.Fill * 100:0}%", "Full, usual night", _visit == null ? "An ordinary home game now. The fan base and your results fill it." : "An ordinary home game, from the club's fan base."),
         };
-        NextLine = r.Next is not { } g ? _visit == null ? "No more home games on the schedule." : ""
+        NextLine = r.Next is not { } g ? _visit == null ? s.MySeasonDone ? "No more home games this season." : "The next home game isn't set yet." : ""
             : _visit != null ? $"{(r.Tonight ? "You play here tonight" : $"You play here on {g.Date:MMM d}")}: about {FanCulture.Crowd(r.Seats, r.NextFill):N0} expected."
             : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {g.Opponent.FullName}, about {FanCulture.Crowd(r.Seats, r.NextFill):N0} expected ({r.NextFill * 100:0}% full).";
         var cloth = B(t.PrimaryColor); var ink = B(Hardwood.Core.Graphics.ClubIdentity.Luma(t.PrimaryColor) > .55 ? "#15181E" : "#FFFFFF");
@@ -120,7 +121,7 @@ public sealed partial class BlockViewModel : PageViewModel
         {
             Pips = Array.Empty<IBrush>(); CardState = "";
             if (r.NewArena is { } n) { CardLevel = $"{n.Seats:N0} seats, {Opens(n.SummersLeft)}"; CardText = "It opens at level 5. The club moves across the street, and the old lot becomes a park."; }
-            else { CardLevel = "Nothing going up"; CardText = $"The arena is {r.ArenaYears} {(r.ArenaYears == 1 ? "year" : "years")} old. The owner thinks of a new one after about {Franchise.ArenaLife}, or sooner for a small building or a rich club."; }
+            else { CardLevel = "Nothing going up"; CardText = $"Seasons in the arena: {Math.Max(1, r.ArenaYears)}. The owner thinks of a new one after about {Franchise.ArenaLife}, or sooner for a small building or a rich club."; }
         }
         else
         {
@@ -132,17 +133,17 @@ public sealed partial class BlockViewModel : PageViewModel
         if (!mine) return;
         Offers = f.Proposals.Where(p => p.Kind == kind).Select(p =>
         {
-            var (title, price) = BoardViewModel.ProposalWords(p); string? why = f.IsBuilding(p.Kind) ? "Building work is already under way." : p.Instalment > s.FacilityBudget ? $"The owner has {Franchise.Money(s.FacilityBudget)} to spend above the reserve." : null;
+            var (title, price) = BoardViewModel.ProposalWords(p); string? why = f.IsBuilding(p.Kind) ? "Building work is already under way." : p.Instalment > s.FacilityBudget ? s.FacilityBudget > 0 ? $"The owner has {Franchise.Money(s.FacilityBudget)} to spend above the reserve." : "The owner has nothing to spend above the reserve now." : null;
             return new BlockOffer(title, price, why == null, why ?? "", new RelayCommand(() => Approve(p, title), () => why == null));
         }).ToList();
-        if (Offers.Count == 0 && r.WorkOn(kind) == null) CardNote = s.Delegated.Facilities ? "Your general manager decides on projects each summer." : "No proposal for it now. The front office brings new ones each summer.";
+        if (Offers.Count == 0 && r.WorkOn(kind) == null) CardNote = f.IsBuilding(kind) ? spot == BlockSpot.Site ? "The arena is being worked on. A new one can't start until that is done." : "A new arena is on its way, so nothing more goes into this one." : s.Delegated.Facilities ? "Your general manager decides on projects each summer." : "No proposal for it now. The front office brings new ones each summer.";
         else if (Offers.Count > 0) CardNote = "The owner pays. You can also turn it down on the Board page.";
     }
 
     private void Approve(FacilityProject p, string title)
     {
         // By the proposal itself: the list may have changed since the card was drawn.
-        string said = Session.ApproveFacility(Session.MyFacilities.Proposals.IndexOf(p)) ?? $"Approved: {title}.";
-        Refresh(); Reply = said; Shell.RefreshHeader();
+        string? refused = Session.ApproveFacility(Session.MyFacilities.Proposals.IndexOf(p));
+        Refresh(); ReplyBrush = refused == null ? Good : Refused; Reply = refused ?? $"Approved: {title}."; Shell.RefreshHeader();
     }
 }
