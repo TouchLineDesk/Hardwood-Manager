@@ -391,8 +391,9 @@ public sealed partial class GameSession
     /// <summary>Your players' stats this season: NABL box scores, or every competition's lines abroad.</summary>
     public Dictionary<int, PlayerSeasonStats> MyStats => InNabl ? Stats : StatsOf(HumanTeam);
 
-    /// <summary>The same outside the NBA for any side's men, in its own shirt (run 580: the studio reads the opponent's too).</summary>
-    public Dictionary<int, PlayerSeasonStats> StatsOf(Team team)
+    /// <summary>The same outside the NBA for any side's men (run 580: the studio reads the opponent's too): in its own shirt, or with
+    /// <paramref name="anyClub"/> wherever they played this season, as the Pre-game page's averages count (<see cref="ScoringOf"/>).</summary>
+    public Dictionary<int, PlayerSeasonStats> StatsOf(Team team, bool anyClub = false)
     {
         var stats = new Dictionary<int, PlayerSeasonStats>();
         var mine = team.Roster.Select(p => p.Id).ToHashSet();
@@ -400,7 +401,7 @@ public sealed partial class GameSession
         foreach (var source in sources)
         foreach (var (id, l) in source)
         {
-            if (!mine.Contains(id) || l.TeamId != team.Id) continue;
+            if (!mine.Contains(id) || !anyClub && l.TeamId != team.Id) continue;
             if (!stats.TryGetValue(id, out var s)) stats[id] = s = new PlayerSeasonStats { PlayerId = id, TeamId = l.TeamId, Season = League.Season };
             s.Games += l.G; s.Starts += l.Gs; s.Minutes += l.Min; s.Points += l.Pts; s.DReb += l.Reb; s.Assists += l.Ast; s.Steals += l.Stl; s.Blocks += l.Blk;
             s.FGM += l.Fgm; s.FGA += l.Fga; s.ThreePM += l.Tpm; s.ThreePA += l.Tpa;

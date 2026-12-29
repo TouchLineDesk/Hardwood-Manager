@@ -267,13 +267,12 @@ public sealed partial class GameSession
 
         // --- Form, stars and injuries for both sides ---
         var form = new Dictionary<Team, (int w, int l, int streak)> { [home] = Form(home), [away] = Form(away) };
-        var stats = InNabl ? Stats : MyStats;
         (Player p, PlayerSeasonStats? s)? Star(Team t)
         {
             // K111 (run 580): the man the Pre-game page names, by the same rule (abroad and in college the opponent's averages were never read here).
             var (man, ppg) = OpponentRead.MainScorer(Engine.CoachAi.RotationTonight(t, date, college), ScoringOf(t));
             if (man == null) return null;
-            var line = ppg == null ? null : (InNabl ? Stats : StatsOf(t)).GetValueOrDefault(man.Id);
+            var line = ppg == null ? null : (InNabl ? Stats : StatsOf(t, anyClub: true)).GetValueOrDefault(man.Id);
             return (man, line is { Games: > 0 } ? line : null);
         }
         string StatLine(PlayerSeasonStats? s) => s == null ? "" : $"{s.Ppg:F1} points, {s.Rpg:F1} rebounds and {s.Apg:F1} assists a night";

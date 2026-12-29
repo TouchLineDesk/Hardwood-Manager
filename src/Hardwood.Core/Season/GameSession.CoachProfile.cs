@@ -25,7 +25,9 @@ public sealed partial class GameSession
             // The record's games are the club's last season when you left (your own plus any before you came, H225).
             int clubGames = h.Wins + h.Losses + h.HiredWins + h.HiredLosses;
             int seasonGames = FindTeam(h.TeamId) is { } t ? ContextOf(t).SeasonGames : 1;
-            if (toTheEnd ? clubGames >= seasonGames : h.Wins + h.Losses > 0) set.Add((h.TeamId, h.ToSeason));
+            // Run 580: or its review was written (a club that has gone up since is measured by its new league's length).
+            bool reviewed = Coach.SeasonLog.Any(x => x.TeamId == h.TeamId && x.Season == h.ToSeason);
+            if (toTheEnd ? clubGames >= seasonGames || reviewed : h.Wins + h.Losses > 0) set.Add((h.TeamId, h.ToSeason));
         }
         if (Employed)
         {
