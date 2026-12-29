@@ -431,7 +431,8 @@ public sealed partial class RotationViewModel : PageViewModel
         var chart = new DepthChart();
         // H397/H398 (run 336): the engine's own pick of the five (so a rotation left automatic shows the five that start),
         // drawn PG to C by the best fit (a guard never lands at centre while a centre starts).
-        var pool = Lineups.Dressed(team, on);
+        // H940 (run 572): a man who only plays hurt is never written into a rotation; the engine finds his minutes on the night.
+        var pool = Lineups.CanStart(team, Lineups.Dressed(team, on), on);   // with fewer than five fit, the five who start
         var starters = Lineups.Starters(null, pool);
         var ordered = Lineups.BySlot(starters);
         chart.Starters = ordered.Select(p => p.Id).ToList();
@@ -442,6 +443,11 @@ public sealed partial class RotationViewModel : PageViewModel
         for (int i = 0; i < s.Count; i++) chart.MinutesTargets[s[i].Id] = starterMins[i];
         var bench = pool.Where(p => !starters.Contains(p)).Take(5).ToList();
         for (int i = 0; i < bench.Count; i++) chart.MinutesTargets[bench[i].Id] = benchMins[i];
+        // A short side's fit men share out the rest, so the page doesn't show minutes left to hand out.
+        if (chart.MinutesTargets.Count is >= 5 and < Lineups.FullBench)
+            for (double left = 240 - chart.MinutesTargets.Values.Sum(); left > 0;)
+                foreach (var id in chart.MinutesTargets.OrderBy(k => k.Value).ThenBy(k => k.Key).Select(k => k.Key).ToList())
+                    if (left > 0 && chart.MinutesTargets[id] < 48) { chart.MinutesTargets[id]++; left--; }
         return chart;
     }
 
@@ -500,7 +506,7 @@ public sealed partial class RotationViewModel : PageViewModel
         var starterNoMinutes = fit.Where(r => r.IsStarter && r.Minutes < Math.Round(20 * MinuteScale)).Select(r => r.Player.LastName).ToList();
         if (hurtStarters.Count > 0) Status = $"Injured starters: {string.Join(", ", hurtStarters)}. Pick fit players to start, or the engine starts someone else.";
         else if (starterNoMinutes.Count > 0) Status = $"Starters with under {Math.Round(20 * MinuteScale):0} minutes: {string.Join(", ", starterNoMinutes)}";
-        else if (fit.Count(r => r.Minutes > 0) < 8) Status = "Give at least eight fit players minutes.";
+        else if (fit.Count(r => r.Minutes > 0) < Math.Min(8, fit.Count)) Status = fit.Count < 8 ? $"Only {fit.Count} are fit: give them all minutes." : "Give at least eight fit players minutes.";   // H940 (run 572)
         else Status = "";
         // K102 (run 562): a save restarts the random streams, so a look at the page mustn't save either.
         if (!_display) Session.SaveNow();

@@ -494,7 +494,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
             Act("Offer a scholarship", "Offered ✓", offered, CollegeWorld.OfferHours,
                 r.OfferPulled && ours ? "No new lift (you pulled an offer once)" : $"{Gain(Math.Min(100, CollegeWorld.InterestIn(r, me) + 8 * scale) - CollegeWorld.InterestIn(r, me))} · puts you on his list",
                 $" · uses an offer ({Math.Max(0, limit - outNow)} of {limit} left)",
-                offered ? "He has your offer" : closed ?? (limit == 0 ? "No scholarships left in his class" : outNow >= limit ? "No offers left" : null),
+                offered ? "He has your offer" : closed ?? (limit == 0 ? "No scholarships left in his class" : outNow >= limit ? "No offers left: take a man off your board to pull his" : null),
                 hours, () => Session.OfferProspect(p), "Offer"),
             Act("Call him", "Called this week ✓", ours && r.CalledWeek == CollegeWorld.MondayOf(today), CollegeWorld.CallHours,
                 $"{Gain(Capped(5 / (1 + calls * 0.25) * scale * pitch))} · less each call", " · once a week",

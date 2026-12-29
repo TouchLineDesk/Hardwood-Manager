@@ -67,6 +67,8 @@ public static class TacticProjection
         if (mine.Count < 5 || theirs.Count < 5) return null;
         var a = Copy(us, plan, mine); var b = Copy(opp, opp.Tactic, theirs);
         // Review: the depth charts are copied too, so the games never read a dictionary the Rotation page or the day can write.
+        a.PlayingHurt = Hurt(us, mine); b.PlayingHurt = Hurt(opp, theirs);   // H940 (run 572)
+        HashSet<int>? Hurt(Team t, List<Player> dressed) => on == null ? null : dressed.Where(p => Lineups.MakesUpNumbers(t, p, on)).Select(p => p.Id).ToHashSet();
         a.DepthChart = CloneChart(us.DepthChart); b.DepthChart = CloneChart(opp.DepthChart);
         // Run 350: your assistant's dice are pinned to the game's day, so the games (played with no date) play his plan for it.
         a.Eye = us.Eye is { } e ? e with { Day = on } : null;
@@ -180,6 +182,7 @@ public static class TacticProjection
             Chemistry = t.Chemistry, WeeksTogether = t.WeeksTogether, CoachName = t.CoachName, Training = t.Training,
         };
         c.Eye = t.Eye;   // run 350
+        c.PlayingHurt = t.PlayingHurt;   // H940 (run 572)
         c.Lean = t.Lean;   // career ties step 6 (review): a projected opponent from your tree plans as the real one does
         c.FitLeague = t.FitLeague;   // H517 (run 410): a projected club measures its fits against its own league, as the real one does
         c.Roster.AddRange(roster);

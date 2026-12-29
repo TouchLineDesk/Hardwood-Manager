@@ -43,7 +43,7 @@ public sealed partial class GameSession
 
     /// <summary>The eve story's line for them ("You start without Stephon Castle (sprained ankle, out until May 15)."), or nothing.</summary>
     private string StarsOutEve(DateOnly? first) => first is { } day && StarsHurt(day) is { Count: > 0 } hurt
-        ? $"\n\nYou start without {string.Join(" and ", hurt.Select(p => $"{p.Name} ({p.Injury!.Name.ToLowerInvariant()}, {OutWords(p)})"))}." : "";
+        ? $"\n\nYou start without {string.Join(" and ", hurt.Select(p => $"{p.Name} ({p.Injury!.InWords}, {OutWords(p)})"))}." : "";
 
     // ---- H845 (run 552): every other league's playoffs
 

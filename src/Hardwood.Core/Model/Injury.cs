@@ -12,6 +12,10 @@ public sealed class Injury
     /// <summary>Permanent attribute damage already applied (for severe injuries), for display.</summary>
     public int AttributeLoss { get; init; }
 
+    /// <summary>H944 (run 572): its name in the middle of a sentence: "sprained ankle", but "ACL tear" and "Achilles rupture".</summary>
+    public string InWords => Name.Length == 0 || Name.StartsWith("ACL", StringComparison.Ordinal) || Name.StartsWith("Achilles", StringComparison.Ordinal)
+        ? Name : char.ToLowerInvariant(Name[0]) + Name[1..];
+
     public int DaysOut(DateOnly today) => Math.Max(0, ReturnDate.DayNumber - today.DayNumber);
     public bool IsOut(DateOnly today) => today < ReturnDate;
 

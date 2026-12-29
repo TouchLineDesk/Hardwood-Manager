@@ -68,6 +68,18 @@ public sealed partial class GameSession
             $"\n\nYour assistant: \"Selling funds two signings at about {Budgets.Money(StarBids.EachOfTwo(bid.Fee, saved))} each, or keep him{(place == null ? " for next season" : $": {place}")}.\"");
     }
 
+    /// <summary>H942, H943 (run 572): a man nobody bids for just now. In the season: one out for a month or more (he'd miss the run-in he is
+    /// bought for). Any time: one who joined you for a fee in the last <see cref="JustBoughtDays"/> days.</summary>
+    private bool NoBidNow(Player p) => Phase != SessionPhase.Offseason && p.Injury is { } i && i.DaysOut(Today) >= 30
+        || TransferLog.Any(r => r.PlayerId == p.Id && r.ToTeamId == HumanTeam.Id && r.Date > Today.AddDays(-JustBoughtDays) && r.Date <= Today);
+
+    /// <summary>H943 (run 572): how long a man you bought is left alone, about one window.</summary>
+    public const int JustBoughtDays = 45;
+
+    /// <summary>H942 (run 572): a summer bid for a man who will miss the start of the season is lower, and says so.</summary>
+    private (long Fee, string Says) HurtBid(Player p, long fee) => Phase == SessionPhase.Offseason && p.Injury is { } i && i.ReturnDate > new DateOnly(Today.Year, 11, 1)
+        ? ((long)(fee * 0.7) / 10_000 * 10_000, $" He's out until about {i.ReturnDate.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)} ({i.InWords}), and they've bid less for it.") : (fee, "");
+
     private void BidForStars(int count, int salt, bool summer)
     {
         double myScale = MySalaryScale;
@@ -84,11 +96,12 @@ public sealed partial class GameSession
         foreach (var p in promised.Concat(show.Except(promised)).ToList())
         {
             if (made >= count) break;
-            if (IncomingBids.Any(b => b.PlayerId == p.Id) || StarBidThisWindow(p, summer)) continue;
+            if (IncomingBids.Any(b => b.PlayerId == p.Id) || StarBidThisWindow(p, summer) || NoBidNow(p)) continue;
             long value = ValueOf(p, myScale);
             if (value <= 0) continue;
             long fee = StarBids.Fee(value, VeteranBids.Unit(Seed, League.Season, p.Id, salt));
             if (PaidFor(p) is { } paid) fee = Math.Min(fee, (long)TransferMarket.Anchored(fee, paid, Today) / 10_000 * 10_000);
+            (fee, string hurtLine) = HurtBid(p, fee);
             if (fee <= 0) continue;
             var bidders = clubs
                 .Where(t => !SoldLately(p, t)) // H319 (run 498)
@@ -118,7 +131,7 @@ public sealed partial class GameSession
                 $"{buyer.FullName} ({ContextOf(buyer).Name}) have bid {Budgets.Money(fee)} for {p.Name}, {who} (CA {p.CurrentAbility}, {p.Age(Today)}). "
                 + $"It's {StarBidMark}: they'd pay him about {Budgets.Money(demand.Wage)} a year (he's on {Budgets.Money(wage)} with you). "
                 + (wants ? WantsToGoLine(p) : "He'd listen, but he's settled here.")
-                + $" Selling saves {Budgets.Money(saved)} of wages{(summer ? " next season" : " this season")}; your front office values him at about {Budgets.Money(value)}.{SaleBillsLine(fee)}\n\n"
+                + $" Selling saves {Budgets.Money(saved)} of wages{(summer ? " next season" : " this season")}; your front office values him at about {Budgets.Money(value)}.{hurtLine}{SaleBillsLine(fee)}\n\n"
                 + StarBids.Framing(fee, saved, raceLine, inRace, summer, race?.UpAlive == true) + $" Accept or reject on the Transactions page by {expires:MMM d}.", "Transactions");
             made++;
         }

@@ -193,7 +193,10 @@ public sealed partial class CollegeWorld
                 int opp = s.Bracket[pair];
                 var date = s.RoundDates[Madness][1].AddDays(slot < 32 ? 0 : 1);
                 opener = opp > 0 ? $"Round of 64, {date:ddd MMM d}: vs No. {s.Seeds[opp]} {Named(opp)}."
-                                 : $"Round of 64, {date:ddd MMM d}: vs the winner of a First Four game (No. 16).";
+                                 : $"Round of 64, {date:ddd MMM d}: vs the winner of a First Four game{Pair(pair)}.";   // H941 (run 572): it said No. 16 to a 6 seed
+                // The two who meet for that place, with their seed.
+                string Pair(int at) => s.Games.FirstOrDefault(g => g.Event == Madness && g.Round == 0 && g.Slot == at) is { } f
+                    ? $" (No. {17 - seed}: {Named(f.HomeId)} or {Named(f.AwayId)})" : $" (No. {17 - seed})";
             }
             string tag = seed <= 4 ? "a protected seed" : seed >= 12 ? "a long shot, if a dangerous one" : p.LastFourIn.Contains(me) ? "one of the last four in" : "";
             // Run 166 (calendar moments): Selection Sunday as your own moment, the team's watch party.

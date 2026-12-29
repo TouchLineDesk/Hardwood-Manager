@@ -17,7 +17,16 @@ public sealed class InjuryEngine
     /// <summary>The per-game rate at 30 minutes for this kind of game.</summary>
     public double BaseRate => _college ? _cfg.CollegeInjuryBaseRate : _cfg.InjuryBaseRate;
 
-    public Injury? Roll(Player p, PlayerLine line, DateOnly gameDate, Rng rng, Team? team = null)
+    /// <summary>
+    /// H940 (run 572): each man's injury chance on a short night, against a full bench's: 1 with eight fit men or more, a quarter less for
+    /// each one missing, never under a tenth. Hurt men used to play about half of a short side's minutes and can't be hurt again; now
+    /// the fit men play them, and at the full rate a short club kept losing more until one or two were left. This keeps the injuries
+    /// a short club picks up about where they were.
+    /// </summary>
+    public static double ShortBenchRisk(Team team, DateOnly on) => Math.Clamp((team.Roster.Count(p => p.PlaysFor(team, on)) - 4) / 4.0, 0.1, 1);
+
+    /// <param name="shortRisk">H940 (run 572): his side's <see cref="ShortBenchRisk"/> tonight.</param>
+    public Injury? Roll(Player p, PlayerLine line, DateOnly gameDate, Rng rng, Team? team = null, double shortRisk = 1)
     {
         if (line.Seconds <= 0 || p.Injury?.IsOut(gameDate) == true) return null;
         double staffRisk = team != null ? StaffEffects.InjuryRiskFactor(team) : 1.0;
@@ -29,7 +38,7 @@ public sealed class InjuryEngine
         double ageFactor = age <= 25 ? 0.9 : age <= 30 ? 1.0 : 1.0 + (age - 30) * 0.08;
         double durability = 1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5; // 1.2 .. 0.75
         double prob = BaseRate * minutesFactor * proneness * ageFactor * durability * staffRisk
-                      * Tiredness.InjuryFactor(p, gameDate, _cfg);   // S3 (run 504): a tired man gets hurt a little more
+                      * Tiredness.InjuryFactor(p, gameDate, _cfg) * shortRisk;   // S3 (run 504): a tired man gets hurt a little more
         if (!rng.Chance(prob)) return null;
 
         var kinds = InjuryCatalogue.Kinds;
