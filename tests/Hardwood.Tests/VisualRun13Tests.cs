@@ -37,33 +37,47 @@ public class VisualRun13Tests
     private static string TempDir() { var d = Path.Combine(Path.GetTempPath(), $"hw-v13-{Guid.NewGuid():N}"); Directory.CreateDirectory(d); return d; }
     private static void Clean(string dir) { SqliteConnection.ClearAllPools(); try { Directory.Delete(dir, true); } catch (IOException) { } }
 
-    /// <summary>A season and its summer: the day of the order, the season's own numbers and the day the building opened are kept once each, come back from a save, and make the stops of the timeline. A twin whose log is thrown away every day plays the same season to its final.</summary>
+    /// <summary>A season and its summer: the day of the order, the season's own numbers and the day the building opened are kept once each, come back from a save, and make the stops of the timeline. A twin that keeps no log plays the same season to its final.</summary>
     [Fact]
     public void A_season_is_written_down_as_it_happened_and_moves_no_result()
     {
         var dir = TempDir();
         try
         {
-            var s = College("Drake", path: Path.Combine(dir, "a.hwsave")); var twin = College("Drake", path: Path.Combine(dir, "b.hwsave")); var c = s.World.College!; var b = s.HumanTeam.Money.Program;
+            var s = College("Drake", path: Path.Combine(dir, "a.hwsave")); var twin = College("Drake", path: Path.Combine(dir, "b.hwsave")); twin.KeepsNoCampusLog = true; twin.HumanTeam.Money.Program.Campus = null; var c = s.World.College!;
             var log = CampusLog.Of(s, s.HumanTeam)!; Assert.True(log.FromHire); Assert.Equal(s.Job.HiredOn, log.Since); Assert.Empty(log.Opened); int arena = CampusRead.Of(s, s.HumanTeam).Arena;
             var before = CampusTimeline.Of(s); Assert.Equal(2, before.Frames.Count); Assert.Equal("", before.Note); Assert.True(before.Frames[^1].Now);
             var ordered = new DateOnly(2026, 12, 5); (int W, int L) record = default; string books = "";
             for (int i = 0; i < 500 && s.Today < new DateOnly(2027, 11, 20); i++)
             {
+                // Beside the arena's works, a building that opens at once: its stop has the crane.
+                if (s.Today == new DateOnly(2027, 1, 10)) foreach (var x in new[] { s, twin }) x.BuildAcademicCenter();
                 if (s.Today == ordered) { foreach (var x in new[] { s, twin }) { x.MyProgramBooks.Fund = 9_000_000; Assert.Contains("being built", x.BuildProgramFacility(FacilityKind.Arena)); } Assert.Equal(ordered, CampusLog.Of(s, s.HumanTeam)!.OrderedOn); Assert.Equal(.15, CampusRead.Of(s, s.HumanTeam).Progress, 3); }
-                Step(s); if (books == "") { twin.HumanTeam.Money.Program.Campus = null; Step(twin); }
-                if (c.Season.Year == 2026) { record = c.Record(s.HumanTeam.Id); if (books == "" && c.Season.ChampionId != null) books = Scores(s) == Scores(twin) && s.Today == twin.Today ? "same" : "different"; }
+                Step(s); if (books == "") Step(twin);
+                if (c.Season.Year == 2026) { record = c.Record(s.HumanTeam.Id); if (books == "" && c.Season.ChampionId != null) { books = Scores(s) == Scores(twin) && s.Today == twin.Today ? "same" : "different"; LateLog(s); } }
             }
-            Assert.Equal("same", books);
+            Assert.Equal("same", books); Assert.Null(twin.HumanTeam.Money.Program.Campus); Assert.NotEqual("", Scores(twin));
             log = CampusLog.Of(s, s.HumanTeam)!; var x26 = Assert.Single(log.Seasons); Assert.Equal((2026, record.W, record.L), (x26.Year, x26.Wins, x26.Losses)); Assert.InRange(x26.Fill, .1, 1); Assert.InRange(x26.Crowd, 1, s.HumanTeam.ArenaCapacity); Assert.Equal(FacilityKind.Arena, x26.Pending); Assert.InRange(x26.Progress, .5, .9);
-            var o = Assert.Single(log.Opened); Assert.Equal((CampusPart.Arena, arena + 1), (o.Part, o.Level)); Assert.True(o.Day > x26.Day); Assert.Null(log.Pending); Assert.Null(log.OrderedOn);
+            var o = log.Opened[^1]; Assert.Equal(2, log.Opened.Count); Assert.Equal((CampusPart.Center, 1, FacilityKind.Arena), (log.Opened[0].Part, log.Opened[0].Level, log.Opened[0].Pending!.Value)); Assert.Equal((CampusPart.Arena, arena + 1), (o.Part, o.Level)); Assert.True(o.Day > x26.Day); Assert.Null(log.Pending); Assert.Null(log.OrderedOn);
             var line = CampusTimeline.Of(s); foreach (var f in line.Frames) _out.WriteLine($"{f.Day:yyyy-MM-dd} | {f.Title} | {f.Line} | arena {f.Read.Arena} gym {f.Read.Gym} pending {f.Read.Pending} {f.Read.Progress:0.00} fill {f.Read.Fill:0.00} {f.Read.Time}");
-            Assert.Equal(new[] { "The day you were hired", "2026-27", $"Arena level {arena + 1}", "Today" }, line.Frames.Select(f => f.Title)); Assert.Equal(new[] { arena, arena, arena + 1, arena + 1 }, line.Frames.Select(f => f.Read.Arena));
-            Assert.Equal(line.Frames.OrderBy(f => f.Day).Select(f => f.Title), line.Frames.Select(f => f.Title)); Assert.Equal(FacilityKind.Arena, line.Frames[1].Read.Pending); Assert.Null(line.Frames[2].Read.Pending);
+            Assert.Equal(new[] { "The day you were hired", "Academic center level 1", "2026-27", $"Arena level {arena + 1}", "Today" }, line.Frames.Select(f => f.Title)); Assert.Equal(new[] { arena, arena, arena, arena + 1, arena + 1 }, line.Frames.Select(f => f.Read.Arena));
+            Assert.Equal(line.Frames.OrderBy(f => f.Day).Select(f => f.Title), line.Frames.Select(f => f.Title)); Assert.Equal(FacilityKind.Arena, line.Frames[1].Read.Pending); Assert.InRange(line.Frames[1].Read.Progress, .2, .5); Assert.Equal(FacilityKind.Arena, line.Frames[2].Read.Pending); Assert.Null(line.Frames[3].Read.Pending);
             s.SaveNow(); var again = GameSession.Load(Path.Combine(dir, "a.hwsave")); var kept = CampusLog.Of(again, again.HumanTeam)!;
             Assert.Equal(log.Since, kept.Since); Assert.True(kept.FromHire); Assert.Equal(log.Seasons, kept.Seasons); Assert.Equal(log.Opened, kept.Opened); Assert.Equal(line.Frames.Select(f => (f.Title, f.Line)), CampusTimeline.Of(again).Frames.Select(f => (f.Title, f.Line)));
         }
         finally { Clean(dir); }
+    }
+
+    /// <summary>The review's case, on the days after a real final: a save with no log, loaded then. With nothing built its season is drawn on the day of the final; once something has opened since, it isn't drawn at all. The career is put back as it was.</summary>
+    private static void LateLog(GameSession s)
+    {
+        var b = s.MyProgramBooks; var (kept, arena, @base, hired) = (b.Campus!, s.HumanTeam.Money.Facilities.Arena.Level, b.ArenaBase, s.Job.HiredOn); int center = b.AcademicCenter; var pending = b.Pending; var final = kept.Seasons[^1].Day; Assert.True(final < s.Today);
+        b.AcademicCenter = 0; b.Campus = null; CampusLog.Note(s); var late = b.Campus!; Assert.False(late.FromHire); Assert.Equal(final, Assert.Single(late.Seasons).Day); var line = CampusTimeline.Of(s);
+        Assert.Equal(new[] { "The day you were hired", "2026-27", "Today" }, line.Frames.Select(f => f.Title)); Assert.Equal(final, line.Frames[1].Day); Assert.NotEqual("", line.Note);
+        b.Pending = null; s.HumanTeam.Money.Facilities.Arena.Level = arena + 1; b.Campus = null; CampusLog.Note(s); line = CampusTimeline.Of(s); Assert.DoesNotContain(line.Frames, f => f.Title == "2026-27"); Assert.Contains("isn't shown", line.Note);
+        // Hired in January: the season is the program's, and the line says when he came.
+        s.HumanTeam.Money.Facilities.Arena.Level = arena; s.Job.HiredOn = new DateOnly(2027, 1, 15); b.Campus = new CampusLog { Since = s.Job.HiredOn, FromHire = true, Arena = arena, Gym = kept.Gym, Seats = s.HumanTeam.ArenaCapacity, Settled = true }; CampusLog.Note(s); Assert.True(b.Campus.Seasons[0].Joined); Assert.Contains("you came on January 15, 2027", CampusTimeline.Of(s).Frames[1].Line);
+        s.Job.HiredOn = hired; b.Campus = kept; b.Pending = pending; b.AcademicCenter = center; Assert.Equal(@base, b.ArenaBase);
     }
 
     /// <summary>Two college careers made long before the log: they load, start one that day, show the seasons they really hold and say the rest isn't there. The log is only ever at the program you coach.</summary>
@@ -80,6 +94,9 @@ public class VisualRun13Tests
             Assert.All(s.World.College!.Programs.Where(t => t != s.HumanTeam), t => Assert.Null(t.Money.Program.Campus));
             var line = CampusTimeline.Of(s); foreach (var f in line.Frames) _out.WriteLine($"{f.Day:yyyy-MM-dd} | {f.Title} | {f.Line}"); _out.WriteLine(line.Note);
             Assert.NotEqual("", line.Note); Assert.True(line.Frames[^1].Now); Assert.Equal(s.Job.HiredOn, line.Frames[0].Day); Assert.All(line.Frames.Where(f => !f.Now), f => Assert.Equal(0, f.Read.Fill));
+            // The seasons it does hold (none in these first-season saves: two are put in) are drawn when nothing had been built.
+            var c0 = s.World.College!; var (on, year) = (s.Job.HiredOn, s.Job.HiredSeason); s.Job.HiredOn = on.AddYears(-2); s.Job.HiredSeason -= 2; foreach (int y in new[] { 2024, 2025 }) c0.Awards.Add(new CollegeAwards { Year = y, Records = new() { [s.HumanTeam.Id] = new[] { y - 2004, 9, 3 } } });
+            var older = CampusTimeline.Of(s); Assert.Equal(new[] { "The day you were hired", "2024-25", "2025-26", "Today" }, older.Frames.Select(f => f.Title)); Assert.Equal("21-9, Sweet 16", older.Frames[2].Line); c0.Awards.Clear(); (s.Job.HiredOn, s.Job.HiredSeason) = (on, year);
             // Something had been built by then: the time between isn't drawn, and the note says why.
             var b = s.MyProgramBooks; b.Campus = null; b.ArenaBase = Math.Max(1, s.HumanTeam.Money.Facilities.Arena.Level - 1); s.HumanTeam.Money.Facilities.Arena.Level = b.ArenaBase + 1; line = CampusTimeline.Of(s);
             Assert.Contains("didn't keep the days buildings opened", line.Note); Assert.Equal(2, line.Frames.Count); Assert.Equal(b.ArenaBase, line.Frames[0].Read.Arena); Assert.Equal(b.ArenaBase + 1, line.Frames[1].Read.Arena);
@@ -102,16 +119,17 @@ public class VisualRun13Tests
     {
         var s = College("Drake"); var c = s.World.College!; int me = s.HumanTeam.Id; c.History.Add(new CollegeChampion(2029, me, "Drake", Named(s, "Duke").Id, "Duke"));
         Assert.DoesNotContain(CampusRead.BannersOf(c, s.HumanTeam, 2029), b => b.What.StartsWith("NATIONAL")); Assert.Contains(CampusRead.BannersOf(c, s.HumanTeam, 2030), b => b.What.StartsWith("NATIONAL")); Assert.Equal(CampusRead.BannersOf(c, s.HumanTeam), CampusRead.BannersOf(c, s.HumanTeam, 2040));
-        Assert.Equal(2029, CampusTimeline.LastMarch(new(2030, 4, 1))); Assert.Equal(2030, CampusTimeline.LastMarch(new(2030, 4, 12)));
+        Assert.Equal(2029, CampusTimeline.LastMarch(new(2030, 4, 1))); Assert.Equal(2030, CampusTimeline.LastMarch(new(2030, 4, 12))); Assert.Equal(2027, CampusTimeline.LastMarch(new(2028, 4, 3))); Assert.Equal(2028, CampusTimeline.LastMarch(new(2028, 4, 4)));
     }
 
-    /// <summary>A few invented seasons in the log, so the page has a timeline to show without playing them.</summary>
-    internal static void Fill(GameSession s)
+    /// <summary>A few invented seasons in the log, so the page has a timeline to show without playing them. Returns what puts the career back as it was.</summary>
+    internal static Action Fill(GameSession s)
     {
-        _ = s.MyProgramBooks; s.SaveNow(); var log = CampusLog.Of(s, s.HumanTeam)!; log.Settled = true; var hired = s.Job.HiredOn; s.Job.HiredOn = log.Since = hired.AddYears(-5); s.Job.HiredSeason -= 5; log.Arena = 1; log.Gym = 1;
+        var books = s.MyProgramBooks; var (on, season, kept) = (s.Job.HiredOn, s.Job.HiredSeason, books.Campus); var log = books.Campus = new CampusLog { Seats = s.HumanTeam.ArenaCapacity, FromHire = true, Pending = books.Pending }; log.Settled = true; var hired = s.Job.HiredOn; s.Job.HiredOn = log.Since = hired.AddYears(-5); s.Job.HiredSeason -= 5; log.Arena = 1; log.Gym = 1;
         int top = s.HumanTeam.Money.Facilities.Arena.Level, gym = s.HumanTeam.Money.Facilities.Practice.Level;
         for (int i = 0; i < 5; i++) { int y = hired.Year - 5 + i; log.Seasons.Add(new(y, new(y + 1, 4, 8), 9 + 5 * i, 22 - 4 * i, i < 3 ? null : 28 - 5 * i, 120 - 20 * i, .35 + .13 * i, (int)(s.HumanTeam.ArenaCapacity * (.35 + .13 * i)), i < 2 ? -1 : i, s.HumanTeam.ArenaCapacity, i == 1 ? FacilityKind.Arena : null, i == 1 ? .7 : 0)); }
         for (int l = 2; l <= top; l++) log.Opened.Add(new(new(hired.Year - 5 + l, 7, 1), CampusPart.Arena, l)); for (int l = 2; l <= gym; l++) log.Opened.Add(new(new(hired.Year - 4 + l, 7, 1), CampusPart.Gym, l));
+        return () => { (s.Job.HiredOn, s.Job.HiredSeason) = (on, season); books.Campus = kept; };
     }
 
     private static void Ui(GameSession s, Action<MainViewModel, MainWindow, Action> run)
@@ -140,7 +158,8 @@ public class VisualRun13Tests
             page.PlayCommand.Execute(null); settle(); Assert.True(page.Playing); Assert.True(Says("Pause")); Assert.Equal(0, slider.Value); var seen = new List<string> { page.FrameTitle };
             for (int i = 0; i < 60 && page.Playing; i++) { page.Tick(); settle(); seen.Add(page.FrameTitle); } Assert.Equal(frames.Select(f => f.Title), seen); Assert.False(page.Playing); Assert.False(page.Past);
             foreach (var (width, scale) in new[] { (1480.0, 1.0), (1280, 1), (1280, 1.3) }) { w.ApplyScale(scale); w.Width = width; page.FrameAt = 7; settle(); Shoot(w, $"v13-page-{width:0}-{scale * 100:0}"); }
-            page.PlayCommand.Execute(null); Assert.True(page.Playing); vm.Navigate("Home"); settle(); Assert.False(page.Playing); page.Tick(); Assert.False(page.Playing);
+            page.ToTodayCommand.Execute(null); page.Night = true; slider.Value = 2; settle(); Assert.False(page.Night); page.ToTodayCommand.Execute(null); Assert.True(page.Night);
+            page.PlayCommand.Execute(null); Assert.True(page.Playing); Assert.False(page.Night); vm.Navigate("Home"); settle(); Assert.False(page.Playing); page.Tick(); Assert.False(page.Playing);
         });
     }
 

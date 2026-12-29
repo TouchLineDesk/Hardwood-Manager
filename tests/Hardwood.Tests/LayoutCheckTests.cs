@@ -537,7 +537,7 @@ public class LayoutCheckTests
                 ("Home", v => v.Navigate("Home")), ("Roster", v => v.Navigate("Roster")), ("Board", v => v.Navigate("Board")),
                 ("Program", v => v.Navigate("Program")), ("Campus", v => { v.Navigate("Campus"); ((CampusViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.CampusSpot.Arena; }),   // visual run V12
                 // Visual run V13: a past season on the campus timeline, and the campus of the program with the longest name.
-                ("Campus past", v => { if (v.Session!.MyProgramBooks.Campus is not { Seasons.Count: > 0 }) VisualRun13Tests.Fill(v.Session!); v.Navigate("Campus"); ((CampusViewModel)v.CurrentPage!).FrameAt = 7; }),
+                ("Campus past", v => { var undo = VisualRun13Tests.Fill(v.Session!); v.Navigate("Campus"); undo(); ((CampusViewModel)v.CurrentPage!).FrameAt = 7; }),
                 ("Campus visit", v => { v.ShowCampus(v.Session!.World.College!.Programs.MaxBy(t => t.FullName.Length)!); ((CampusViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.CampusSpot.Arena; }),
                 ("Standings", v => v.Navigate("Standings")), ("Schedule & Results", v => { v.Navigate("Schedule & Results"); ((ScheduleViewModel)v.CurrentPage!).GameView = "Cards"; }),
                 ("Squad", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Cards"; }),

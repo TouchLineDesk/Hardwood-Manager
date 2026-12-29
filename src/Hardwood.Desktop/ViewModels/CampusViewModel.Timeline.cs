@@ -44,11 +44,13 @@ public sealed partial class CampusViewModel
         OnPropertyChanged(nameof(HasTimeline)); OnPropertyChanged(nameof(Past));
     }
 
-    private int _shown;
+    private int _shown; private bool _nightNow;
     private void ShowFrame()
     {
         if (!HasTimeline || Index == _shown) return;
-        _shown = Index; var f = _frames[Index]; var t = Session.HumanTeam; OnPropertyChanged(nameof(Past)); (FrameTitle, FrameLine) = (f.Title, f.Line); Reply = "";
+        // A past day is seen by day; today comes back at the hour it was left.
+        bool left = _shown == _frames.Count - 1; _shown = Index; if (left) { _nightNow = Night; Night = false; } else if (!Past) Night = _nightNow;
+        var f = _frames[Index]; var t = Session.HumanTeam; OnPropertyChanged(nameof(Past)); (FrameTitle, FrameLine) = (f.Title, f.Line); Reply = "";
         if (f.Now) { Show(f.Read, t); return; }
         Read = f.Read; Headline = ""; NextLine = $"Arena level {f.Read.Arena}, practice gym level {f.Read.Gym}, {(f.Read.Center == 0 ? "no academic center yet" : $"academic center level {f.Read.Center}")}." + (f.Read.Pending is { } k0 ? $" {ProgramBuilding.Name(k0)} level {LevelOf(f.Read, k0) + 1} was going up." : "");
         var n = new List<CampusNumber>();
@@ -68,7 +70,7 @@ public sealed partial class CampusViewModel
     {
         if (!HasTimeline) return;
         if (Playing) { Playing = false; return; }
-        Picked = null; Night = false; if (!Past) FrameAt = 0; Playing = true;
+        Picked = null; if (Past) Night = false; else FrameAt = 0; Playing = true;
     }
 
     /// <summary>The next stop while it plays (the page's timer calls it); it stops at today.</summary>
