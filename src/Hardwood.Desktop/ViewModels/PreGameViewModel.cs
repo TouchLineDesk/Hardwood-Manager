@@ -429,18 +429,8 @@ public sealed partial class PreGameViewModel : PageViewModel
     private DefensiveScheme _scheme;
     private (Player Us, Player Them, int Grade)? _worst;
     private (Player Us, Player Them, int Gap, string Word)? _best;
-    private Player? _star; private Player? _onStar; private bool _double;
-
-    private static Dictionary<int, double> Ppg(GameSession s, Team us, Team them)
-    {
-        if (s.InNabl) return s.Stats.Where(kv => kv.Value.Games > 0).ToDictionary(kv => kv.Key, kv => kv.Value.Ppg);
-        var ids = us.Roster.Concat(them.Roster).Select(p => p.Id).ToHashSet();
-        var sum = new Dictionary<int, (int G, int Pts)>();
-        foreach (var book in s.InCollege ? new[] { s.World.College!.Season.Stats } : s.World.Playing.Select(c => c.Season.Stats))
-        foreach (var (id, l) in book)
-            if (ids.Contains(id) && l.G > 0) { var o = sum.GetValueOrDefault(id); sum[id] = (o.G + l.G, o.Pts + l.Pts); }
-        return sum.ToDictionary(kv => kv.Key, kv => (double)kv.Value.Pts / kv.Value.G);
-    }
+    private Player? _star; private Player? _onScorer; private bool _double;   // _star: the man the stopper and a double are set on
+    private OpponentRead? _read;
 
     private void BuildFives(GameSession s, MyGame game)
     {
@@ -454,16 +444,17 @@ public sealed partial class PreGameViewModel : PageViewModel
 
         _bothRosters = us.Roster.Concat(them.Roster).ToList();
         var ours = TacticSetups.StartingFive(us, game.Date, _rest); var theirs = TacticSetups.StartingFive(them, game.Date, _rest);
-        _worst = null; _best = null; _star = null; _onStar = null;
+        _worst = null; _best = null; _star = null; _onScorer = null;
+        _read = s.ReadOpponent(us, them, game.Date);   // K111 (run 580): one read for Home, this page and Tactics
         Fives = Array.Empty<FiveRow>(); MismatchLine = ""; MismatchFg = Muted;
-        var ppg = Ppg(s, us, them);
-        string Avg(Player p) => ppg.TryGetValue(p.Id, out var v) ? $" · {v:0.0} ppg" : "";
+        var ppg = s.ScoringOf(us, them);
+        string Avg(Player p) => ppg.TryGetValue(p.Id, out var v) ? $" · {v.Ppg:0.0} ppg" : "";
         if (ours.Count >= 5 && theirs.Count >= 5)
         {
-            var (star, _) = CoachAi.TheirStar(them, game.Date, us, college);
+            var star = _read.GoTo; var scorer = _read.Scorer;
             _star = star != null && theirs.Contains(star) ? star : null;
             var map = TacticsViewModel.Pairing(his ? new Tactic() : t, theirs, ours, _star, stopper);
-            if (_star != null) _onStar = map[_star.Id];
+            if (scorer != null) _onScorer = map.GetValueOrDefault(scorer.Id);
             (string Text, IBrush Fg) Ca(Player p) { var x = Scouting.Ability(p, Scouting.Knowledge(us, p)).ToString(); return (x, new SolidColorBrush(AbilityBadge.CaColor(x))); }
             var attacks = new List<(Player Us, Player Them, int Gap, string Word)>();
             var rows = new List<FiveRow>(); var bad = new List<string>(); var beaten = new HashSet<(Player, Player)>();
@@ -486,9 +477,9 @@ public sealed partial class PreGameViewModel : PageViewModel
             }
             Fives = rows;
             // The same two men both ways ("go at Bennett", "Bennett has the better of Fox") reads as a contradiction: name another pair.
-            var others = attacks.Where(x => !beaten.Any(b => b.Item2 == x.Them)).ToList();   // H469: never a man who is beating one of ours, whoever guards him
+            var others = attacks.Where(x => !beaten.Any(b => b.Item2 == x.Them) && x.Them != scorer && x.Them != star).ToList();   // K108 (run 580): nor the man named as their threat.   // H469: never a man who is beating one of ours, whoever guards him
             if (others.Count > 0) _best = others.MaxBy(x => x.Gap);
-            MismatchLine = bad.Count == 0 ? "No mismatches" : $"{bad.Count} mismatch{(bad.Count == 1 ? "" : "es")}: {string.Join(", ", bad.Take(2))}" + (bad.Count > 2 ? $" +{bad.Count - 2}" : "");
+            MismatchLine = bad.Count == 0 ? "No man of yours is outmatched" : $"{bad.Count} mismatch{(bad.Count == 1 ? "" : "es")}: {string.Join(", ", bad.Take(2))}" + (bad.Count > 2 ? $" +{bad.Count - 2}" : "");
             MismatchFg = bad.Count == 0 ? Green : Red;
         }
         var start = ours.Select(p => p.Id).ToHashSet();
@@ -521,7 +512,7 @@ public sealed partial class PreGameViewModel : PageViewModel
             new PlanRow("Pace", Paces.Word(t.Pace, s.PaceNormalOf(us)), -1, "Your pace setting, against your league's normal"),
             new PlanRow("Late game", t.LateGamePreset is { Length: > 0 } late && t.Presets.Any(p => p.Name == late) ? late : "As is", -1, "The preset that takes over late in a close game"),
         };
-        var (sys, sch) = CoachAi.TheirPlan(them, us, game.Date, college);
+        var (sys, sch) = (_read!.System, _read.Scheme);
         // K88 (run 532): how sure he is, from his Coaching rating (the read allows for what they expect of you, and can be wrong).
         string sure = CoachAi.ReadWord(us); int coaching = CoachAi.AssistantCoaching(us);
         TheirTitle = "THEIR LIKELY PLAN" + (sure.Length > 0 ? $" · {sure.ToUpperInvariant()}" : "");
@@ -540,7 +531,11 @@ public sealed partial class PreGameViewModel : PageViewModel
         if (_worst is { Grade: < -1 } w) { var th = TacticsViewModel.Threat(w.Them); keys.Add(new("−", $"{Nm(w.Them)} ({th.Word.ToLowerInvariant()} {th.Value}) has the better of {Nm(w.Us)}.", "", Red)); }
         else if (read.Attack(_system) <= -MatchupRead.Notable) keys.Add(new("−", $"Their defence ({Systems.Name(sch).ToLowerInvariant()}) is set up for {Systems.Name(_system).ToLowerInvariant()}.", "", Red));
         else if (read.Defence(_scheme) <= -MatchupRead.Notable) keys.Add(new("−", $"Their offence ({Systems.Name(sys).ToLowerInvariant()}) suits playing against {Systems.Name(_scheme).ToLowerInvariant()}.", "", Red));
-        if (_star != null && _onStar != null) keys.Add(new("!", $"{Nm(_star)} is their go-to scorer. {Nm(_onStar)} has him{(_double ? ", with a double-team" : "")}.", "", Amber));
+        // K108 (run 580): the man who has scored for them, with his average, and who has him. The double-team is set on their go-to man, who
+        // can be somebody else.
+        if (_read.Scorer is { } top && Fives.Count > 0)
+            keys.Add(new("!", $"{Nm(top)} is {_read.ScorerIs}. " + (_onScorer == null ? "He comes off the bench." : $"{Nm(_onScorer)} has him{(_double && _star == top ? ", with a double-team" : "")}.")
+                + (_double && _star != null && _star != top ? $" The double-team goes to {Nm(_star)}." : ""), "", Amber));
         // S3 part 2 (run 505): tired legs in your rotation (the engine plays them below full energy and sits them sooner);
         // a rested opponent's tired men are an edge.
         var tiredUs = rot.Where(p => s.ShowsTired(p, game.Date)).OrderByDescending(p => s.TirednessOn(p, game.Date)).ToList();

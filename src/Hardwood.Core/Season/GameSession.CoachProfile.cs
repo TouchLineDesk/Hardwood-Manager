@@ -39,7 +39,11 @@ public sealed partial class GameSession
     }
 
     /// <summary>The seasons you've been a head coach (any club), counting the one under way.</summary>
-    public int SeasonsCoached() => CoachedSeasons().Select(x => x.Season).Distinct().Count();
+    public int SeasonsCoached() => CoachedSeasons().Where(x => !BetweenSeasons || x.Season < League.Season).Select(x => x.Season).Distinct().Count();
+
+    /// <summary>H979 (run 580): the summer's business is done, so the clubs' year has moved on, but the new season hasn't begun: your nation's
+    /// tournament can hold it here for weeks. <see cref="MyRecord"/> is still last season's.</summary>
+    public bool BetweenSeasons => Phase == SessionPhase.Offseason && Offseason is { Phase: OffseasonPhase.Complete };
 
     /// <summary>Your honours, newest first: titles and finals in the NBA, the leagues below and abroad and college, and Coach
     /// of the Year awards, each for a club you coached that season, and the medals of the national teams you coached.</summary>

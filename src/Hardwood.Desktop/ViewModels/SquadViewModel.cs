@@ -158,7 +158,7 @@ public sealed partial class SquadViewModel : PageViewModel
             new("Avg CA", side.Roster.Count == 0 ? "-" : side.Roster.Average(p => p.CurrentAbility).ToString("0"), "the twelve's average", "", "The average current ability (CA) of the players called up"),
             new("Captains", $"{captains}/{Hardwood.Core.College.Captaincy.Count}", captains == 0 ? "none named" : string.Join(", ", NationRows.Where(r => r.Captain).Select(r => r.Player.LastName)), captains > 0 ? "good" : "", $"Captains named, out of {Hardwood.Core.College.Captaincy.Count}. Your national captains aren't your club's"),
             u23 ? new("Next", "U23", Session.U23SummerYear is { } uy ? $"Nations Cup {uy}" : "Nations Cup", "info", "The U23 Nations Cup is played whole at the summer's end, with this side's tactic, rotation and captains")
-                : new("Next game", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info", "Your nation's next qualifier"),
+                : new("Next game", next == null ? "-" : next.Opponent.Abbreviation, next == null ? "no qualifier drawn" : $"{(next.Neutral ? next.Competition : next.Home ? "home" : "away")} · {next.Date:MMM d}", next == null ? "" : "info", next is { Neutral: true } ? "Your nation's next game in the tournament" : "Your nation's next qualifier"),
         };
     }
 

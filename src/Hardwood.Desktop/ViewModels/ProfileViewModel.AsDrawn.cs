@@ -213,7 +213,8 @@ public sealed partial class ProfileViewModel
         string March(CoachSeason x) => x.Seed == 0 ? "No NCAA bid" : x.Reached >= 7 ? "NATIONAL CHAMPIONS" : x.Reached == 6 ? "NATIONAL FINAL" : $"{Reach(x.Reached)} · {x.Seed} seed";
         var seen = new HashSet<(int, int)>();
         bool done = c.SeasonLog.Any(x => x.Season == s.League.Season && x.TeamId == s.HumanTeam.Id) || book.Seasons.Any(x => x.Year == s.League.Season && x.ProgramId == s.HumanTeam.Id);
-        if (s.Employed && !done && !(s.Job.HiredSeason > s.League.Season) && s.OwnSeasonKnown() && (s.Phase != SessionPhase.Offseason || s.MyRecord.Games > 0))
+        // H979 (run 580): while your nation's tournament holds the summer, the clubs' year has moved on and MyRecord is still last season's (in the log).
+        if (s.Employed && !done && !s.BetweenSeasons && !(s.Job.HiredSeason > s.League.Season) && s.OwnSeasonKnown() && (s.Phase != SessionPhase.Offseason || s.MyRecord.Games > 0))
         {
             var rec = s.MyRecord; bool mid = s.Job.HiredSeason == s.League.Season;
             int w = Math.Max(0, rec.Wins - (mid ? s.Job.HiredWins ?? 0 : 0)), l = Math.Max(0, rec.Losses - (mid ? s.Job.HiredLosses ?? 0 : 0));

@@ -178,7 +178,7 @@ public class Run353PreGameTests
         Assert.Equal(HomeViewModel.WinChance(s, game), page.WinShare);
         Assert.Equal(5, page.Fives.Count);
         Assert.Equal(5, page.Fives.Select(f => f.Them).Distinct().Count());
-        Assert.Equal(page.Fives.Count(f => f.Grade == "MISMATCH") == 0, page.MismatchLine == "No mismatches");
+        Assert.Equal(page.Fives.Count(f => f.Grade == "MISMATCH") == 0, page.MismatchLine == "No man of yours is outmatched");
         Assert.Equal(4, page.Plan.Count); Assert.InRange(page.Keys.Count, 1, 3);
         for (int i = 0; i < 300 && page.Tiles[^1].Value == "Projecting…"; i++) { await Task.Delay(50); Avalonia.Threading.Dispatcher.UIThread.RunJobs(); }
         Assert.Matches(@"^([+-]\d+\.\d net|About even)$", page.Tiles[^1].Value);

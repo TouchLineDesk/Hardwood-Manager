@@ -62,7 +62,7 @@ public sealed partial class TacticsViewModel
     {
         OffenceTab => "More stars = your players suit it better.",
         DefenceTab => "More stars = your players suit it better.",
-        MatchupsTab => Pairs.Count > 0 && NextGame is { } g ? $"Who guards each {g.Opponent.Name} starter? Picking a man swaps him in." : NoMatchups + ".",
+        MatchupsTab => Pairs.Count > 0 && NextGame is { } g ? $"Who guards each {NickOf(g.Opponent)} starter? Picking a man swaps him in." : NoMatchups + ".",
         RolesTab => "What each man does. More stars suit him better.",
         _ => "What happens once the game starts.",
     };
@@ -149,11 +149,13 @@ public sealed partial class TacticsViewModel
         bool same = Key() == before;
         Session.SaveNow();
         Refresh();
-        Status = same ? "Already your assistant's plan. Nothing changed." : next != null ? $"Your assistant filled in the plan for {next.Opponent.Name}." : "Your assistant filled in the plan for your roster.";
+        Status = same ? "Already your assistant's plan. Nothing changed." : next != null ? $"Your assistant filled in the plan for {NickOf(next.Opponent)}." : "Your assistant filled in the plan for your roster.";
     }
 
     // How it looks: the engine's projection in plain words, and the plan's main strengths and risks.
-    public string ExpectedTitle => NextGame is { } g ? $"NEXT: {g.Versus(g.Opponent.Name).ToUpperInvariant()} · {g.Date:MMM d}" : "NEXT GAME";
+    /// <summary>H978 (run 580): the side's short name; a nation has only its country's.</summary>
+    private static string NickOf(Team t) => t.Name.Length > 0 ? t.Name : t.FullName;
+    public string ExpectedTitle => NextGame is { } g ? $"NEXT: {g.Versus(NickOf(g.Opponent)).ToUpperInvariant()} · {g.Date:MMM d}" : "NEXT GAME";
     [ObservableProperty] private string _expected = "";
     [ObservableProperty] private string _expectedTip = "";
     [ObservableProperty] private IBrush _expectedBrush = Brushes.White;

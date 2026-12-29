@@ -141,7 +141,7 @@ public class Run378LivePlanTests
                 {
                     bench = home.Roster.First(p => !game.HomeOnCourt.Contains(p));
                     tac.StarStopperId = bench.Id; page.Refresh(); Settle();
-                    var g = page.LiveRows.First(r => !r.Sub.Contains("best scorer")); Press(g.Ask, g.Choices.First(c => !c.On).Label);
+                    var g = page.LiveRows.First(r => !r.Sub.Contains("go-to man")); Press(g.Ask, g.Choices.First(c => !c.On).Label);
                     Assert.Equal(bench.Id, tac.StarStopperId);
                     tac.StarStopperId = stopper0;
                 }

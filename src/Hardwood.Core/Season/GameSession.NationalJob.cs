@@ -429,13 +429,13 @@ public sealed partial class GameSession
 
 public sealed partial class GameSession
 {
-    private (DateOnly Day, string Code, int Played, MyGame? Game)? _natNextCache;
+    private (DateOnly Day, string Code, int Played, bool Held, MyGame? Game)? _natNextCache;
 
     /// <summary>
     /// N1b (run 325): your nation's next qualifier still to be played (this window or the next one), as the Tactics page reads a
     /// club's next game: the opponent is that nation's twelve as they'd stand on the window's first day. Null with no national
     /// job, between cycles, or when your nation isn't ranked. Reads only (the window's group draw is kept only when it is
-    /// played) and is worked out once a day. Summer tournaments come with N3.
+    /// played) and is worked out once a day. During a summer tournament it is that tournament's next game (H980, run 580).
     /// </summary>
     public MyGame? MyNationalNextGame
     {
@@ -443,7 +443,15 @@ public sealed partial class GameSession
         {
             var job = NationalJobState;
             if (job.Code is not { } code) return null;
-            if (_natNextCache is { } c && c.Day == Today && c.Code == code && c.Played == job.Games.Count) return c.Game;
+            if (_natNextCache is { } c && c.Day == Today && c.Code == code && c.Played == job.Games.Count && c.Held == InSummerTournament) return c.Game;
+            // H980 (run 580): this summer's tournament first, while it is being played: the plan on the page is for that game.
+            if (InSummerTournament && MyTournamentNext is { Next: { } t, NextHome: { } th, NextAway: { } ta } tour)
+            {
+                bool home = t.Home == code;
+                var cup = new MyGame(t.Day, home ? ta : th, home, TitleShort(tour.Title), t.Group, null, null, null) { Neutral = true };
+                _natNextCache = (Today, code, job.Games.Count, true, cup);
+                return cup;
+            }
             MyGame? game = null;
             var h = World.International;
             foreach (var w in FibaCalendar.From(Today, 2).Where(e => e.Kind == FibaEventKind.Window && e.End > Today).OrderBy(e => e.Start).Take(2))
@@ -463,7 +471,7 @@ public sealed partial class GameSession
                     $"{Qualifying.TargetOf(w)} qualifiers", f.Group, null, null, null);
                 break;
             }
-            _natNextCache = (Today, code, job.Games.Count, game);
+            _natNextCache = (Today, code, job.Games.Count, InSummerTournament, game);
             return game;
         }
     }

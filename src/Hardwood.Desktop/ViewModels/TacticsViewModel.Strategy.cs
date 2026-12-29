@@ -193,7 +193,7 @@ public sealed partial class TacticsViewModel
             if (next == null) return $"{who} He sets the plan before every game.";
             var his = HisPlanForNext(Me);
             string sys = Hardwood.Core.Model.Systems.Name(his?.System ?? Tac.System), sch = Hardwood.Core.Model.Systems.Name(his?.Scheme ?? Tac.Scheme);
-            var (star, _) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
+            var star = Session.ReadOpponent(Me, next.Opponent, next.Date).GoTo;
             bool dbl = his?.Double ?? false;   // run 350: his double call (a weak assistant can miss it)
             var stopper = his?.Stopper is int id ? Me.Roster.FirstOrDefault(p => p.Id == id) : null;
             string matchup = star == null ? "his matchups"

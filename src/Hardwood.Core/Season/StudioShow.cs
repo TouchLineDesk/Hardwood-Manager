@@ -113,11 +113,27 @@ public sealed class StudioShow
     /// H432 (run 387): with the fourth quarter no longer squeezing every lead, seed 31 (3,000 games) gives 0.46 a point,
     /// a home edge of 1.75 and a best probit of Phi(0.043 × gap + 0.14): the margin is bigger, the chances nearly the same
     /// (0.46 / 10.7 = 0.043).</summary>
-    public const double ProPerPoint = 0.46, ProHomeEdge = 1.75, ProSd = 10.7;
+    public const double ProPerPoint = 0.46, ProHomeEdge = 1.75, ProSd = 10.7, CollegeHomeEdge = 2.5;
 
     /// <summary>K43 (run 220): the expected home margin and its spread from the strength gap (home minus away).</summary>
     public static (double margin, double sd) Line(bool college, double gap) =>
-        college ? (gap * 0.52 + 2.5, 9.0) : (gap * ProPerPoint + ProHomeEdge, ProSd);
+        college ? (gap * 0.52 + CollegeHomeEdge, 9.0) : (gap * ProPerPoint + ProHomeEdge, ProSd);
+
+    /// <summary>K112 (run 580): the line of one game (the expected home margin and its spread), from the men each side dresses
+    /// that day. Home's card, the Pre-game page, the desk and the live game's win chance all start from this one number: the live
+    /// one counted men who were hurt (15% on the page, 72% at the tip).</summary>
+    /// <param name="on">The day; null for an undated game (a national side, whose roster is its twelve).</param>
+    /// <param name="homeScale">How loud the building is against the usual (<see cref="Rules.HomeScale"/>: college arenas differ).</param>
+    public static (double margin, double sd) TipLine(Team home, Team away, DateOnly? on, bool college, bool neutral, double homeScale = 1)
+    {
+        var (margin, sd) = Line(college, StrengthTonight(home, on, college) - StrengthTonight(away, on, college));
+        return (margin + (college ? CollegeHomeEdge : ProHomeEdge) * (neutral ? -1 : homeScale - 1), sd);
+    }
+
+    /// <summary>K112: a side's strength from its fit men who play that day. In a pro game a computer coach's rest nights
+    /// count too (<see cref="Lineups.Sits"/>); a man who only makes up the numbers doesn't.</summary>
+    public static double StrengthTonight(Team t, DateOnly? on, bool college) =>
+        QuickSim.Strength(Lineups.Dressed(t, on, college ? null : EngineConfig.Default).Where(p => !Lineups.MakesUpNumbers(t, p, on)).Select(p => (double)p.CurrentAbility));
 
     /// <summary>K43 (run 220): the home side's chance, as the desk shows it.</summary>
     public static double Chance(double margin, double sd) => Clamp(GameFlow.Phi(margin / sd));
@@ -222,10 +238,9 @@ public sealed partial class GameSession
         // Run 187: in college every program has a record, 0-0 included (a non-conference opponent's read "" on opening night).
         string Rec(Team t) { var r = RecordOn(t); return r.Games > 0 || table.Has(t) || InCollege ? $"{r.Wins}-{r.Losses}" : ""; }
 
-        double hs = QuickSim.Strength(home, date), as_ = QuickSim.Strength(away, date);
         bool college = InCollege;
-        var (margin, sd) = StudioShow.Line(college, hs - as_);
-        if (neutralFloor) margin -= college ? 2.5 : StudioShow.ProHomeEdge;   // H475 (run 371): no home edge on a neutral floor, as the Pre-game page
+        double hs = StudioShow.StrengthTonight(home, date, college), as_ = StudioShow.StrengthTonight(away, date, college);
+        var (margin, sd) = TipLine(home, away, date, neutralFloor);   // H475 (run 371): no home edge on a neutral floor, as the Pre-game page
         double homeChance = StudioShow.Chance(margin, sd);
 
         var panel = new List<StudioAnalyst> { StudioShow.BigMan, StudioShow.Numbers, StudioShow.Guard };
