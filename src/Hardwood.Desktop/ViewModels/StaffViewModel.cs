@@ -253,6 +253,7 @@ public sealed partial class StaffViewModel : PageViewModel
         if (d.Training && d.LastTraining.Length > 0) lines.Add(d.LastTraining);
         if (d.Recruiting) lines.Add(d.LastRecruiting.Length > 0 ? d.LastRecruiting : Session.TrailOpen ? "Your assistant spends the recruiting hours you leave unused each week (College > Recruiting)." : "Your head scout starts courting seniors from November (College > Recruiting).");
         if (Session.AssistantRunsGames) lines.Add("Your assistant runs the games: lineup, plan, halftime, subs and timeouts. You can take over during a game too.");
+        else if (Session.Employed && Session.HumanTeam.Tactic.AssistantPlans) lines.Add("Your assistant sets the plan for each opponent (Tactics). The roles and halftime are yours.");
         if (d.Media) lines.Add(d.LastMedia.Length > 0 ? d.LastMedia : "Your assistant coach fronts the press and handles the locker room, in his own style (a Mentor protects team spirit).");
         if (d.Signings) lines.Add("Your sporting director makes the end-of-summer signings (one message lists each one)." + (d.LastSignings.Length > 0 ? " Last: " + d.LastSignings + "." : ""));
         if (d.StaffHiring) lines.Add("Your general manager fills empty staff posts when the summer ends.");

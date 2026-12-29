@@ -246,6 +246,12 @@ public class Run579AssistantRunsGamesTests
                 Look(college ? "rotation-college" : "rotation");
                 // "Set it myself" there: the rotation you had is back, he goes on planning, and every page says so.
                 var rot = (RotationViewModel)vm.Page("Rotation")!; string chart = RotationViewModel.ChartKey(team.Tactic.Own!.Games!.Depth);
+                Assert.Contains("comes back", rot.ModeTip);
+                // A slip and Reset: the switch is on again, and he still keeps your rotation.
+                rot.NewVisit(); rot.Refresh(); rot.Rows.First(r => r.Minutes > 10).Minutes -= 3; Settle();
+                Assert.False(team.Tactic.AssistantRuns); Assert.NotNull(team.DepthChart);
+                rot.Reset(); Settle();
+                Assert.True(s.AssistantRunsGames); Assert.Equal(chart, RotationViewModel.ChartKey(team.Tactic.Own!.Games!.Depth));
                 rot.SwitchMode(); Settle();
                 Assert.Equal(chart, RotationViewModel.ChartKey(team.DepthChart)); Assert.False(team.Tactic.AssistantRuns); Assert.True(team.Tactic.AssistantPlans);
                 Assert.Contains("still sets the plan", rot.ModeLine); Look(college ? "rotation-yours-college" : "rotation-yours");
@@ -259,6 +265,9 @@ public class Run579AssistantRunsGamesTests
                 // Staff & Training: the same switch.
                 vm.Navigate("Staff & Training"); Settle(); var st = (StaffViewModel)vm.CurrentPage!;
                 Assert.False(st.DelegateTactics);
+                CoachAi.HandOver(team, null, s.Today, college, s.PaceNormalOf(team)); st.Refresh(); Settle();
+                Assert.Contains("sets the plan for each opponent", st.DelegationNote);
+                CoachAi.TakeBack(team, null, s.Today, keepHis: false); st.Refresh(); Settle();
                 w.GetVisualDescendants().OfType<TabControl>().First(x => x.Items.OfType<TabItem>().Any(i => "Responsibilities".Equals(i.Header))).SelectedIndex = 
                     w.GetVisualDescendants().OfType<TabControl>().First(x => x.Items.OfType<TabItem>().Any(i => "Responsibilities".Equals(i.Header))).Items.OfType<TabItem>().ToList().FindIndex(i => "Responsibilities".Equals(i.Header));
                 Settle();

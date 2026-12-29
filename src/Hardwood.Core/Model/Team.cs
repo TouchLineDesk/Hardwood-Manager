@@ -282,6 +282,9 @@ public sealed class OwnSetup
     [global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public OwnGames? Games { get; set; }
 
+    /// <summary>A deep copy, exactly what a reload would give.</summary>
+    public OwnSetup Copy() => Persistence.SaveFile.FromJson<OwnSetup>(Persistence.SaveFile.ToJson(this))!;
+
     public static OwnSetup Of(Tactic t) => new()
     {
         System = t.System, Scheme = t.Scheme, Pace = t.Pace, DefensiveAggression = t.DefensiveAggression,

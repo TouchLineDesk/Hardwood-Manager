@@ -221,6 +221,7 @@ public sealed partial class RotationViewModel : PageViewModel
         _loadedMinutes = new Dictionary<int, double>(chart.MinutesTargets);
         _resetTo ??= team.DepthChart == null ? null : Copy(team.DepthChart);
         _resetAuto ??= _keepAuto;
+        if (!_resetRunsKnown) { _resetRunsKnown = true; _resetOwn = team.AssistantRunsGames && team.Tactic.Own is { } own ? own.Copy() : null; }
         Rows.Clear();
         // Run 344: fitness is read at the next game (a man back by then can start; one out then is "INJURED").
         var on = SuggestDate(Session, team);
@@ -275,7 +276,8 @@ public sealed partial class RotationViewModel : PageViewModel
         : Shell.ActiveTeam.Tactic.AssistantPlans ? "It stays as you set it all season. Your assistant still sets the plan for each game."
         : "It stays as you set it all season, until you change it.";
     public string ModeButton => Automatic ? "Set it myself" : "Back to automatic";
-    public string ModeTip => Automatic ? "Take your assistant's usual five and minutes as your own, hurt men in their places: they stay the same from game to game until you change them"
+    public string ModeTip => Automatic && Shell.ActiveTeam.Tactic is { AssistantRuns: true, Own.Games.Depth: not null } ? "The rotation you had before your assistant took the games comes back, and your roles with it. He goes on setting the plan"
+        : Automatic ? "Take your assistant's usual five and minutes as your own, hurt men in their places: they stay the same from game to game until you change them"
         : "Your assistant picks the five and the minutes before every game again";
 
     private void ModeChanged()
@@ -310,6 +312,9 @@ public sealed partial class RotationViewModel : PageViewModel
     public string StartingTitle => Session.NextClubGame is { } g && !ForNation ? $"STARTING FIVE · {g.Versus(g.Opponent.FullName).ToUpperInvariant()}, {g.Date:ddd MMM d}".ToUpperInvariant() : "STARTING FIVE";
     private DepthChart? _resetTo;
     private bool? _resetAuto;
+    /// <summary>SA1 (run 579 review): your assistant ran the games when you opened the tab, and this is what of yours he was keeping: Reset gives both back.</summary>
+    private OwnSetup? _resetOwn;
+    private bool _resetRunsKnown;
 
     private static DepthChart Copy(DepthChart c) => new() { Starters = c.Starters.ToList(), MinutesTargets = new Dictionary<int, double>(c.MinutesTargets) };
 
@@ -320,13 +325,20 @@ public sealed partial class RotationViewModel : PageViewModel
         if (!Working) return;
         if (_resetAuto != true && _resetTo != null) TakeRotation();
         Shell.ActiveTeam.DepthChart = _resetAuto == true || _resetTo == null ? null : Copy(_resetTo);
+        var team = Shell.ActiveTeam;
+        if (_resetOwn != null && team.DepthChart == null && team.Tactic.AssistantPlans && !team.Tactic.AssistantRuns)
+        {
+            var next = ForNation ? null : Session.NextClubGame;
+            CoachAi.HandOverGames(team, next?.Opponent, next?.Date ?? Session.Today, Session.InCollege && !ForNation, Session.PaceNormalOf(team));
+            team.Tactic.Own = _resetOwn.Copy();
+        }
         Refresh();
         Session.SaveNow();
         Status = "Back to the rotation you opened the tab with.";
     }
 
     /// <summary>Opening the tab afresh (from the sidebar or a tile) starts a new Reset point.</summary>
-    public void NewVisit() { _resetTo = null; _resetAuto = null; }
+    public void NewVisit() { _resetTo = null; _resetAuto = null; _resetOwn = null; _resetRunsKnown = false; }
 
     /// <summary>
     /// Run 344 (Danny: "i love that i can drag and drop"): a drag from <paramref name="from"/> (a court spot or a bench player)
