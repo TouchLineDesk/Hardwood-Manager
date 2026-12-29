@@ -106,7 +106,7 @@ public sealed partial class CampusViewModel : PageViewModel
             new($"{r.Seats:N0}", "Seats", r.ArenaName),
             new($"{r.Fill * 100:0}%", "Full, usual night", "An ordinary home game now. Winning, a Top 25 place and tradition fill it; a rival or a ranked visitor adds more."),
         };
-        NextLine = r.Next is not { } g ? "No more home games this season." : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {s.World.College!.Program(g.AwayId)?.City ?? "a visitor"}, about {r.NextCrowd:N0} expected ({r.NextFill * 100:0}% full)."
+        NextLine = r.Next is not { } g ? "No more home games this season." + LifeLine(r) : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {s.World.College!.Program(g.AwayId)?.City ?? "a visitor"}, about {r.NextCrowd:N0} expected ({r.NextFill * 100:0}% full)."
             + (r.Camping ? " Students are camping out." : "") + LifeLine(r);
         Hang(r, t);
         Card();

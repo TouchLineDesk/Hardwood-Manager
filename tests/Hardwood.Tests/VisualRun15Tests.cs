@@ -178,4 +178,30 @@ public class VisualRun15Tests
             Assert.Contains(page.RivalMeetings, m => m.Contains("home, The Nest")); var pre = new PreGameViewModel(vm); pre.Refresh(); Assert.Contains("The Nest", pre.Venue);
         });
     }
+
+    /// <summary>Opt-in: <c>HW_EXTRAS=Duke</c> with HW_SCREENSHOT_DIR plays a season with the campus and the arena's name changed, and pictures the rival's week, a home game on the renamed floor (the close-up and the whole court) and the national champion's campus.</summary>
+    [AvaloniaFact]
+    public void A_season_of_extras()
+    {
+        if (Dir == null || Environment.GetEnvironmentVariable("HW_EXTRAS") is not { Length: > 0 } school) return;
+        var s = College(school); var me = s.HumanTeam; s.SetCampusLook(new(CampusStyle.Stone, CampusGreen.Statue, null, "The Nest"));
+        Ui(s, (vm, w, settle) =>
+        {
+            w.Height = 900; AppSettings.Current.PixelMatch = true; void Page(CampusViewModel p, bool night, string name) { p.Night = night; settle(); _out.WriteLine($"{s.Today:yyyy-MM-dd} {name}: {p.NextLine}"); Shoot(w, name); }
+            bool rival = false, floor = false, title = false;
+            for (int i = 0; i < 330 && s.Today < new DateOnly(2027, 4, 20) && !title; i++)
+            {
+                var c = s.World.College!;
+                if (!rival && CampusLife.Of(c, me, s.Today).Rival != null) { rival = true; vm.Navigate("Home"); vm.Navigate(MainViewModel.CampusPage); Page((CampusViewModel)vm.CurrentPage!, false, "extras-season-rival"); }
+                if (CampusLife.Of(c, me, s.Today).Parade is { Length: > 0 } own) { vm.Navigate("Home"); vm.Navigate(MainViewModel.CampusPage); Page((CampusViewModel)vm.CurrentPage!, false, $"extras-season-own-parade-{s.Today:MM-dd}"); }
+                if (c.Season.ChampionId is { } id) { title = true; vm.ShowCampus(c.Program(id)!); Page((CampusViewModel)vm.CurrentPage!, false, "extras-season-champion"); Assert.Contains("There is a parade", ((CampusViewModel)vm.CurrentPage!).NextLine); break; }
+                if (!floor && s.NextClubGame is { } n && n.Date == s.Today && n.Home && !n.Neutral && s.Today.Month == 1)
+                {
+                    floor = true; var (live, played) = s.BeginLiveDay(); var page = new LiveGameViewModel(vm, live!, played) { PauseAtBreaks = false }; vm.InLiveGame = true; vm.CurrentPage = page; if (page.MomentUp) page.SkipMomentCommand.Execute(null);
+                    for (int k = 0; k < 700; k++) page.Play(0.05); settle(); Shoot(w, "extras-season-close-up"); page.PixelWhole = true; settle(); Shoot(w, "extras-season-whole-court"); page.SimToEnd(); vm.InLiveGame = false; s.FinishLiveDay(live!, played); vm.Navigate("Home"); continue;
+                }
+                s.AdvanceDay();
+            }
+        });
+    }
 }
