@@ -1703,7 +1703,7 @@ public static class Board
         string result = DescribeResult(achieved, ctx, relegated, wonDivision, madnessRound, up);
         if (ctx.IsCollege && madnessRound == 1 && marchWins >= 1) result = "won a First Four game in March Madness, out in the Round of 64";   // K91
         if (continental) result += $"; won the {continentalTitle}";
-        if (e.Survive && !relegated) result = "stayed up, " + result;
+        if (e.Survive && !relegated && !result.Contains("and go up", StringComparison.Ordinal)) result = "stayed up, " + result;
         // CS2 (run 126): in college the target is the regular season's, and the line says so; the overall record (with the
         // conference tournament and March) sits beside it. The seed says what the March run was worth.
         if (ctx.IsCollege && seed > 0) result += $" as {SeedPhrase(seed)}";

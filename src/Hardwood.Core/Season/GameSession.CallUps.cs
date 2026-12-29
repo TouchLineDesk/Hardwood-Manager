@@ -236,7 +236,7 @@ public sealed partial class GameSession
         (string Name, string Why) Describe(int id)
         {
             if (!people.TryGetValue(id, out var p)) return ("A player", "no longer eligible");
-            string why = p.IsHurt(Today) && p.Injury is { } inj ? $"{inj.Name.ToLowerInvariant()}, out until {inj.ReturnDate:MMM d}"
+            string why = p.IsHurt(Today) && p.Injury is { } inj ? $"{inj.InWords}, out until {inj.ReturnDate:MMM d}"
                 : p.IsIneligible(Today) ? "academically ineligible" : "no longer available";
             return (p.Name, why);
         }

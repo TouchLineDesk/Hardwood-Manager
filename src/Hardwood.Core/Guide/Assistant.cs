@@ -374,6 +374,16 @@ public static class Assistant
             if (team.Roster.Count < min)
                 yield return new($"short-{today}", 4, $"We're short: {team.Roster.Count} players",
                     $"A club needs at least {min}. Sign a free agent on the Transactions page.", "Transactions");
+            // H940 (run 572): too few fit men for the next game: who plays hurt, or that nobody can.
+            if (!s.MyGamesDone && s.NextClubGame is { } soon && soon.Date <= today.AddDays(1) && team.Roster.Count(p => p.PlaysFor(team, soon.Date)) is var fitMen and < Engine.Lineups.FullBench)
+            {
+                var limp = Engine.Lineups.PlayHurt(team, soon.Date);
+                yield return new($"plays-hurt-{soon.Date:yyyyMMdd}", HurtStarterPriority - 1,
+                    $"{fitMen} fit {(fitMen == 1 ? "man" : "men")} for {(soon.Date == today ? "tonight" : "tomorrow")}" + (limp.Count == 0 ? "" : $": {Names(limp)} {(limp.Count == 1 ? "plays" : "play")} hurt"),
+                    limp.Count == 0 ? "Nobody who is hurt is close enough to fit to help, so the fit men share every minute."
+                    : fitMen < 5 ? "We can't field five fit men, so somebody who is hurt starts."
+                    : $"{(limp.Count == 1 ? "He makes" : "They make")} up the numbers off the bench. The fit men start and play the most, and anyone further from fit sits out.", "Rotation");
+            }
             var chart = team.DepthChart;
             // H690 (run 556): a star out past the week of a playoff game was an INFO row like an ankle sprain's, and no row at all while the
             // rotation is the assistant's.

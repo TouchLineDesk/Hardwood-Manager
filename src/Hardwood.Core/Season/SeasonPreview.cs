@@ -316,8 +316,10 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
             var byAge = _clubs.OrderBy(c => _age[c]).ThenBy(c => c.Id).ToList();
             if (byAge[0] == t) facts.Add(("age", 5, $"The youngest rotation in the league, {N(_age[t])} on average"));
             else if (byAge[^1] == t) facts.Add(("age", 5, $"The oldest rotation in the league, {N(_age[t])} on average"));
-            string how = strong == 1 ? "strongest" : strong == n ? "weakest" : strong <= n / 2 ? $"{Ord(strong)}-strongest" : $"{Ord(n + 1 - strong)}-weakest";
-            string lead = rot.Count > 0 && !facts.Any(f => f.Text.Contains(rot[0].Name, StringComparison.Ordinal)) ? $"{rot[0].Name} leads the" : "The";
+            // H944 (run 572): the middle third is "a middling rotation" ("the 16th-weakest" of 32 was the middle).
+            bool middling = n >= 9 && strong > n / 3 && strong <= n - n / 3;
+            string how = middling ? "middling" : strong == 1 ? "strongest" : strong == n ? "weakest" : strong <= n / 2 ? $"{Ord(strong)}-strongest" : $"{Ord(n + 1 - strong)}-weakest";
+            string lead = rot.Count > 0 && !facts.Any(f => f.Text.Contains(rot[0].Name, StringComparison.Ordinal)) ? $"{rot[0].Name} leads {(middling ? "a" : "the")}" : middling ? "A" : "The";
             facts.Add(("strength", strong == 1 || strong == n ? 6.5 : strong <= 3 || strong >= n - 2 ? 5.5 : 3, $"{lead} {how} rotation in the league on paper"));
             var pick = facts.OrderByDescending(f => f.Weight).Take(2).ToList();
             if (pick[0].Text == "The champions") return $"The champions. {pick[1].Text}.";

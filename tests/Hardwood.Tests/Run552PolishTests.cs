@@ -145,8 +145,13 @@ public class Run552PolishTests
     [AvaloniaFact]
     public void The_first_playoff_morning_outside_the_nba_says_you_are_in()
     {
-        var s = Lower(31, UsaPyramid.Tier4, 0);
-        for (int i = 0; i < 260 && s.MyLeagueSeries == null; i++) s.AdvanceDay();
+        // The strongest clubs in turn, until one wins its division (run 572: it was the strongest only, one season's luck).
+        GameSession s = null!;
+        for (int rank = 0; rank < 6 && (s == null || !s.GoingUp()); rank++)
+        {
+            s = Lower(31, UsaPyramid.Tier4, rank);
+            for (int i = 0; i < 260 && s.MyLeagueSeries == null; i++) s.AdvanceDay();
+        }
         var x = Assert.IsType<SeriesState>(s.MyLeagueSeries);
         var opp = s.World.FixtureTeam(x.HighId == s.HumanTeam.Id ? x.LowId : x.HighId)!;
         var eve = Assert.Single(s.Inbox, m => m.Title.StartsWith("The playoffs begin: "));
@@ -166,7 +171,7 @@ public class Run552PolishTests
         bool Rival(Fixture f) => s.World.FixtureTeam(f.HomeId == us ? f.AwayId : f.HomeId)?.Division == s.HumanTeam.Division;
         foreach (var f in comp.Season.Fixtures.Where(f => f.Played && f.WinnerId == us && f.Stage == CompetitionSeason.RegularSeason).OrderBy(Rival).ToList())
         {
-            if (s.MyRecord.Wins < s.MyRecord.Losses) break;
+            if (s.MyRecord.Wins < s.MyRecord.Losses && !s.GoingUp()) break;   // run 572: a weak division can be won at 24-26
             (f.HomePts, f.AwayPts) = (f.AwayPts, f.HomePts);
         }
         int wins = s.MyRecord.Wins;

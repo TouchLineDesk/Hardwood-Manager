@@ -139,8 +139,8 @@ public sealed partial class GameSession
         var us = HumanTeam;
         if (local)
         {
-            var notes = us.Roster.Where(p => !p.PlaysFor(us, date)).OrderByDescending(p => p.CurrentAbility).Take(3)
-                .Select(p => p.IsAvailable(date) ? $"{p.Name} away with {p.AwayWith}" : $"{p.Name}{(p.Injury != null ? $" ({p.Injury.Name.ToLower()})" : "")} out").ToList(); // run 471
+            var notes = Engine.Lineups.OutOn(us, date).Take(3)
+                .Select(p => p.IsAvailable(date) ? $"{p.Name} away with {p.AwayWith}" : $"{p.Name}{(p.Injury != null ? $" ({p.Injury.InWords})" : "")} out").ToList(); // run 471
             if (notes.Count == 0) notes.Add("Everyone available");
             // Review: after the final, tonight counts (it is recorded on Continue).
             int w = MyRecord.Wins + (won == true && LiveGameCountsInRecord ? 1 : 0), l = MyRecord.Losses + (won == false && LiveGameCountsInRecord ? 1 : 0);
@@ -279,11 +279,11 @@ public sealed partial class GameSession
             : run >= 3 ? $"{run} straight wins. You can see it in how they walk in." : run <= -3 ? $"{-run} straight losses. I've been in that locker room. One win changes everything."
             : run > 0 ? "They won the last one. Now go and back it up." : "They lost the last one, so I want to see a response early.")));
         // The injury report: each man under his own side.
-        var outs = new[] { us, them }.SelectMany(t => t.Roster.Where(p => !p.PlaysFor(t, s.Date)).OrderByDescending(p => p.CurrentAbility).Take(4).Select(p => (Team: t, Player: p))).ToList();
+        var outs = new[] { us, them }.SelectMany(t => Engine.Lineups.OutOn(t, s.Date).Take(4).Select(p => (Team: t, Player: p))).ToList();
         var report = outs.Select(x => new DeskRow(x.Player.IsAvailable(s.Date) ? $"With {x.Player.AwayWith}" : x.Player.Injury is { } i ? $"{i.Name}: {Days(i.DaysOut(s.Date))}" : "Out", x.Team == s.Away ? x.Player.Name : "", x.Team == s.Home ? x.Player.Name : "")).ToList();
         if (report.Count == 0) report.Add(new("", "Everyone available on both sides", ""));
-        var ours = us.Roster.Where(p => !p.PlaysFor(us, s.Date)).OrderByDescending(p => p.CurrentAbility).ToList();
-        int away = them.Roster.Count(p => !p.PlaysFor(them, s.Date));
+        var ours = Engine.Lineups.OutOn(us, s.Date);
+        int away = Engine.Lineups.OutOn(them, s.Date).Count;
         beats.Add(new("INJURY REPORT", "Who's in, who's out", report, new(host, (ours.Count == 0 ? "A clean bill of health: everyone's available for us." : ours.Count == 1 ? $"{ours[0].Name} is out. Everyone else is good to go." : $"{ours[0].Name} is out, and {ours.Count - 1} more with him.")
             + (away == 0 ? $" {Cap(they)} are at full strength." : $" {Cap(they)} are missing {away}."))));
         // Three keys, from the two rosters, the season's numbers and their plan.

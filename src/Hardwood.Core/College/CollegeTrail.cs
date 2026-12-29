@@ -192,7 +192,7 @@ public sealed partial class CollegeWorld
         if (limit == 0)
             return $"You have no scholarships left in the Class of {r.ClassOf}: every place is taken by returning players and commitments.";
         if (outNow >= limit)
-            return $"You have {outNow} offers out to the Class of {r.ClassOf} and {OpenScholarships(t, r.ClassOf)} scholarships open: you can have at most {limit} out.";
+            return $"You have {outNow} offers out to the Class of {r.ClassOf} and {OpenScholarships(t, r.ClassOf)} scholarships open: you can have at most {limit} out. Take a man off your board to pull his offer.";
         if (Spend(OfferHours, today) is { } no) return no;
         r.Offered = true; r.OnBoard = true;
         r.FlipOffer = r.CommittedTo is { } elsewhere && elsewhere != t.Id;

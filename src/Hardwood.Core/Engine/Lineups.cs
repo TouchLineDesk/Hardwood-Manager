@@ -10,8 +10,18 @@ namespace Hardwood.Core.Engine;
 /// </summary>
 public static class Lineups
 {
-    /// <summary>The players a side dresses on <paramref name="date"/>, best first: the healthy ones, or the whole roster when
-    /// fewer than eight are fit (the sim must still run).</summary>
+    /// <summary>H940 (run 572): how many men a side dresses at least when it can, and how close to fit a man must be to make up that number.</summary>
+    public const int FullBench = 8, PlaysHurtDays = 14;
+    /// <summary>H940 (run 572): the least minutes a man who plays hurt is given, and the most a fit man is asked for on a short night (of a
+    /// 48-minute game): what the fit can't cover is shared by the men who play hurt.</summary>
+    public const double PlaysHurtLeast = 8, FitMost = 44;
+    /// <summary>The target of each of <paramref name="hurt"/> men who play hurt beside <paramref name="fit"/> fit ones. A target: tired
+    /// legs and fouls bring them on for longer.</summary>
+    public static double PlaysHurtMinutes(int fit, int hurt) => hurt == 0 ? 0 : Math.Max(PlaysHurtLeast, (240 - FitMost * fit) / hurt);
+
+    /// <summary>The players a side dresses on <paramref name="date"/>, best first: the healthy ones. H940 (run 572): with fewer than
+    /// eight fit, men with a knock (<see cref="CanPlayHurt"/>) make up the eight at the end of the list, the nearest to fit first. A man
+    /// with a serious injury, or further from fit, plays only when there aren't five others (the sim must still run).</summary>
     public static List<Player> Dressed(Team team, DateOnly? date) => Dressed(team, date, null);
 
     /// <summary>As <see cref="Dressed(Team, DateOnly?)"/>; with <paramref name="cfg"/> (a pro game the engine plays) a computer
@@ -19,12 +29,19 @@ public static class Lineups
     public static List<Player> Dressed(Team team, DateOnly? date, EngineConfig? cfg)
     {
         var healthy = (date is { } d ? team.Roster.Where(p => p.PlaysFor(team, d)) : team.Roster).OrderByDescending(p => p.Overall).ToList();
-        if (healthy.Count < 8)
+        // H940 (run 572): on a projection's copy (no date) the men who play hurt stay last, in the order they were dressed.
+        if (date == null && team.PlayingHurt is { Count: > 0 })
+            return healthy.Where(p => !MakesUpNumbers(team, p, null)).Concat(team.Roster.Where(p => MakesUpNumbers(team, p, null))).ToList();
+        if (healthy.Count < FullBench)
         {
-            // Run 471: a man away with his national team is never dressed, even on a short night (he isn't in the building); the
-            // hurt and ineligible still make up the numbers, as before.
-            var here = date is { } day ? team.Roster.Where(p => !p.IsAwayFrom(team, day)).ToList() : team.Roster;
-            return (here.Count >= 5 ? here : team.Roster).OrderByDescending(p => p.Overall).ToList();
+            if (date is not { } day) return healthy;   // no date: the whole roster already
+            // Run 471: a man away with his national team is never dressed, even on a short night (he isn't in the building).
+            int DaysOut(Player p) => p.IsHurt(day) ? p.Injury!.DaysOut(day) : 0;
+            var rest = team.Roster.Where(p => !p.PlaysFor(team, day)).OrderBy(p => p.IsAwayFrom(team, day)).ThenBy(p => p.IsIneligible(day))
+                .ThenBy(DaysOut).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).ToList();
+            healthy.AddRange(rest.Where(p => CanPlayHurt(team, p, day)).Take(FullBench - healthy.Count));
+            if (healthy.Count < 5) healthy.AddRange(rest.Except(healthy).Take(5 - healthy.Count).ToList());
+            return healthy;
         }
         if (cfg != null && date is { } on)
         {
@@ -32,6 +49,33 @@ public static class Lineups
             if (sits.Count > 0) healthy = healthy.Where(p => !sits.Contains(p)).ToList();
         }
         return healthy;
+    }
+
+    /// <summary>H940 (run 572): a man out with a knock he could play through tonight if his side were short: no serious injury, and
+    /// <see cref="PlaysHurtDays"/> days or fewer from fit.</summary>
+    public static bool CanPlayHurt(Team team, Player p, DateOnly on) => p.IsHurt(on) && !p.IsIneligible(on) && !p.IsAwayFrom(team, on)
+        && p.Injury!.Severity < InjurySeverity.Severe && p.Injury.DaysOut(on) <= PlaysHurtDays;
+
+    /// <summary>H940 (run 572): whether a dressed man only makes up the numbers: he comes off the end of the bench and
+    /// starts only when there aren't five fit men. With no date (a projection's copy) the side's own list says so.</summary>
+    public static bool MakesUpNumbers(Team team, Player p, DateOnly? date) => date is { } d ? !p.PlaysFor(team, d) : team.PlayingHurt?.Contains(p.Id) == true;
+
+    /// <summary>H940 (run 572): the men who play hurt for a side on a short night, nearest to fit first; empty on any other night.</summary>
+    public static List<Player> PlayHurt(Team team, DateOnly on) => Dressed(team, on).Where(p => MakesUpNumbers(team, p, on)).ToList();
+
+    /// <summary>H940 (run 572): the men who won't play for a side that day, best first: hurt, ineligible or away, and not making up the numbers.</summary>
+    public static List<Player> OutOn(Team team, DateOnly on)
+    {
+        var limp = PlayHurt(team, on);
+        return team.Roster.Where(p => !p.PlaysFor(team, on) && !limp.Contains(p)).OrderByDescending(p => p.CurrentAbility).ToList();
+    }
+
+    /// <summary>H940 (run 572): the dressed men who can start: the fit ones; with fewer than five, all of them and
+    /// the nearest to fit of the others.</summary>
+    public static IReadOnlyList<Player> CanStart(Team team, IReadOnlyList<Player> dressed, DateOnly? date)
+    {
+        var fit = dressed.Where(p => !MakesUpNumbers(team, p, date)).ToList();
+        return fit.Count >= 5 ? fit : fit.Concat(dressed.Where(p => !fit.Contains(p))).Take(5).ToList();
     }
 
     /// <summary>
@@ -129,7 +173,7 @@ public static class Lineups
     public static List<Player> StartingFive(Team team, DateOnly? date, EngineConfig? rest = null)
     {
         var chart = team.DepthChart;
-        var five = Starters(chart, Dressed(team, date, rest));
+        var five = Starters(chart, CanStart(team, Dressed(team, date, rest), date));
         if (chart == null || chart.Starters.Count != 5 || five.Count != 5) return BySlot(five);
         var slots = chart.Starters.Select(id => five.FirstOrDefault(p => p.Id == id)).ToArray();
         var fills = five.Where(p => !slots.Contains(p)).ToList();

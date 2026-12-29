@@ -71,7 +71,13 @@ public sealed class SquadHeaderModel
         var standIn = standIns.FirstOrDefault();
         // H697 (run 516, review): a chart that holds names every hurt man in it too.
         var held = problem != null ? SquadRules.HurtAllInChart(s) : new List<Player>();
-        string headline = problem != null && held.Count > 1
+        // H940 (run 572): fewer than eight fit: who plays hurt ("Squad ready for tonight" stood over seven hurt men).
+        int fitMen = next == null ? 0 : team.Roster.Count(p => p.PlaysFor(team, next.Date));
+        bool shortNight = problem == null && next != null && fitMen < Hardwood.Core.Engine.Lineups.FullBench;
+        var limp = shortNight ? Hardwood.Core.Engine.Lineups.PlayHurt(team, next!.Date) : new List<Player>();
+        string headline = shortNight
+            ? $"Ready for {day}, short-handed: {fitMen} fit" + (limp.Count == 0 ? "." : $", {SquadRules.AndList(limp.Take(2).Select(p => p.LastName).Concat(limp.Count > 2 ? new[] { $"{limp.Count - 2} more" } : Array.Empty<string>()))} {(limp.Count == 1 ? "plays" : "play")} hurt.")
+            : problem != null && held.Count > 1
             ? $"One thing before {(day.Length > 0 ? day : "the next game")}: {SquadRules.AndList(held.Select(p => p.LastName))} are hurt and still in your rotation."
             : problem != null
             ? $"One thing before {(day.Length > 0 ? day : "the next game")}: {problem.LastName} is hurt and still in your rotation."
@@ -83,7 +89,7 @@ public sealed class SquadHeaderModel
         {
             Tabs = tabs,
             Headline = headline,
-            HeadlineBrush = problem != null ? SoftRed : standIn != null ? SoftAmber : SoftGreen,
+            HeadlineBrush = problem != null ? SoftRed : standIn != null || shortNight ? SoftAmber : SoftGreen,
             Tiles = BuildTiles(shell, s, team, problem),
         };
     }
@@ -203,8 +209,8 @@ public static class SquadRules
         if (team.DepthChart is not { } chart) return null;
         var next = s.NextClubGame;
         if (next == null) return null;
-        // Review (run 344): with fewer than eight fit players the engine dresses everyone (Lineups.Dressed), so no rotation
-        // could leave the hurt out: nothing to fix, nothing holds.
+        // Review (run 344): with fewer than eight fit players no rotation could be put right: the engine picks who makes up the
+        // numbers (Lineups.Dressed; H940, run 572), so nothing holds.
         if (team.Roster.Count(p => p.PlaysFor(team, next.Date)) < 8) return null; // run 471: away men aren't here either
         // Review (run 344): the chart the Rotation page writes for you on a first look (the assistant's undated pick) isn't a
         // rotation you set: the engine replaces a hurt starter on the day, as before. Only a chart you changed holds.

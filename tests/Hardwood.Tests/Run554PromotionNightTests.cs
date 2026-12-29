@@ -275,8 +275,14 @@ public class Run554PromotionNightTests
     public void A_promotion_won_before_you_came_isnt_your_honour()
     {
         var p = GameSession.NewGame(31, 1, null);
-        var s = GameSession.NewGame(31, p.World[UsaPyramid.Tier4].Clubs.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).First().Id, null);
-        for (int i = 0; i < 260 && s.PromotedTo() == null; i++) s.AdvanceDay();
+        // The strongest clubs in turn, until one goes up (run 572: it was the strongest only, one season's luck).
+        GameSession s = null!;
+        foreach (int id in p.World[UsaPyramid.Tier4].Clubs.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).Take(6).Select(t => t.Id).ToList())
+        {
+            s = GameSession.NewGame(31, id, null);
+            for (int i = 0; i < 260 && s.PromotedTo() == null; i++) s.AdvanceDay();
+            if (s.PromotedTo() != null) break;
+        }
         Assert.NotNull(s.PromotedTo());
         Assert.Contains(s.CoachHonours(), h => h.Text.Contains("Promoted to"));   // the night the division is won
         Assert.Contains(s.ProudMoments(), m => s.TitleWon(m) == $"we're going up to {s.PromotedTo()}");
