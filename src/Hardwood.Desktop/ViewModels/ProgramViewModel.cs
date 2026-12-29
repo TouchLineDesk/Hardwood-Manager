@@ -222,7 +222,7 @@ public sealed partial class ProgramViewModel : PageViewModel
         if (c.LastingLiftLine(t.Id) is { Length: > 0 } lasting) PrestigeLine += " " + lasting; // K91 B (run 571)
 
         // Facilities.
-        FundText = $"{ProgramBuilding.Money(books.Fund)} in the fund";
+        FundText = NewArena.Pledged(books) is > 0 and var pledged ? pledged == books.Fund ? $"{ProgramBuilding.Money(books.Fund)}, all pledged" : $"{ProgramBuilding.Money(books.Fund)} · {ProgramBuilding.Money(pledged)} pledged" : $"{ProgramBuilding.Money(books.Fund)} in the fund";
         bool now = s.ProgramBuildsNow;
         var list = new List<ProgramFacility>();
         foreach (var k in new[] { FacilityKind.Arena, FacilityKind.Practice })
@@ -239,6 +239,7 @@ public sealed partial class ProgramViewModel : PageViewModel
             $"Every player's grades +{Academics.CenterLift:0.00} a level. Opens at once.", books.AcademicCenter, Academics.MaxCenter, books.AcademicCenter >= Academics.MaxCenter,
             Academics.CenterCost(books.AcademicCenter), true, Academics.CenterBlocked(books), () => s.BuildAcademicCenter()));
         Facilities = list;
+        RefreshArena(c, t);   // run 575
 
         // Academics: the term's projections against the 2.0 mark.
         var term = s.AcademicTerm;
@@ -273,7 +274,7 @@ public sealed partial class ProgramViewModel : PageViewModel
     private ProgramFacility Facility(string name, string does, int level, int max, bool maxed, long cost, bool opensNow, string? blocked, Func<string> build)
     {
         bool ok = blocked == null;
-        string reason = maxed ? "Top level ✓" : blocked == null ? "" : blocked.Contains("under way") ? "A project is under way" : "Can't afford yet";
+        string reason = maxed ? "Top level ✓" : blocked == null ? "" : blocked.Contains("under way") ? "A project is under way" : blocked.Contains("new arena") ? "Pledged to the arena" : "Can't afford yet";
         var pips = Enumerable.Range(0, max).Select(i => i < level ? SquadHeaderModel.Green : Track).ToList();
         return new ProgramFacility(name, does, pips, maxed ? "Top level ✓" : ok ? $"Build level {level + 1}" : reason,
             maxed ? "Nothing more to build" : $"{ProgramBuilding.Money(cost)} · {(opensNow ? "opens now" : "opens next summer")}", ok, blocked ?? "",

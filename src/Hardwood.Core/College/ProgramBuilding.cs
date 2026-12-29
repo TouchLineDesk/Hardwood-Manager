@@ -57,6 +57,10 @@ public sealed class ProgramBooks
     /// <summary>Visual run V15: how the campus looks and what the arena is called, when a coach has changed them (<see cref="CampusLook"/>). For show only; missing in older saves and where nobody has.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public CampusLook? Look { get; set; }
+
+    /// <summary>Run 575: the brand-new arena its coach saves for, builds or has opened (<see cref="College.NewArena"/>); missing in older saves and where nobody has.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public CollegeArena? NewArena { get; set; }
 }
 
 /// <summary>CS7 part 1: the rules (no RNG, constants here for Danny's veto check).</summary>
@@ -117,7 +121,7 @@ public static class ProgramBuilding
     {
         var b = t.Money.Program;
         if (b.Ready && b.Pending != null) return null;
-        long fund = FundOf(t, prestige);
+        long fund = FundOf(t, prestige) - NewArena.Pledged(b);   // run 575: what a new arena has no claim on
         foreach (var k in new[] { FacilityKind.Arena, FacilityKind.Practice })
         {
             int level = b.Ready ? t.Money.Facilities.Get(k).Level : SeedLevel(prestige);
@@ -130,9 +134,9 @@ public static class ProgramBuilding
     public static int Built(Team t, FacilityKind k) =>
         t.Money.Facilities.Get(k).Level - (k == FacilityKind.Arena ? t.Money.Program.ArenaBase : t.Money.Program.GymBase);
 
-    /// <summary>The recruiting appeal the program's building adds (zero until something is built).</summary>
-    public static double Appeal(Team t) =>
-        !t.Money.Program.Ready ? 0 : ArenaAppeal * Built(t, FacilityKind.Arena) + GymAppeal * Built(t, FacilityKind.Practice);
+    /// <summary>The recruiting appeal the program's building adds in a season (zero until something is built). Run 575: a new arena's part is bigger in the season it opens.</summary>
+    public static double Appeal(Team t, int season = 0) =>
+        !t.Money.Program.Ready ? 0 : ArenaAppeal * Built(t, FacilityKind.Arena) + GymAppeal * Built(t, FacilityKind.Practice) + NewArena.AppealOf(t, season);
 
     /// <summary>Set the practice gym's training edge from what's been built (read by <c>StaffEffects.TrainingQuality</c>).</summary>
     public static void ApplyEdges(Team t)
@@ -150,7 +154,7 @@ public static class ProgramBuilding
         if (f.Level >= 5) return $"The {Name(k).ToLowerInvariant()} is already the best in the country.";
         long cost = Cost(k, f.Level);
         if (b.Fund < cost) return $"The booster fund has {Money(b.Fund)}; the next {Name(k).ToLowerInvariant()} level costs {Money(cost)}.";
-        return null;
+        return NewArena.Holds(b, cost);
     }
 
     /// <summary>Pay for the next level from the booster fund. It opens at once when no game of the season is being played
@@ -202,6 +206,7 @@ public static class ProgramBuilding
         b.LastGift = Gift(prestige, b.Boosters);
         b.Fund += b.LastGift; b.TotalRaised += b.LastGift;
         lines.Add($"The boosters gave {Money(b.LastGift)}; the fund holds {Money(b.Fund)}.");
+        lines.AddRange(NewArena.Summer(t, s.Year, coached: true));   // run 575
         b.LastLines = lines;
     }
 

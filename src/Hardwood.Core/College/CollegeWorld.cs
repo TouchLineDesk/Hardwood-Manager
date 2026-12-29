@@ -780,7 +780,7 @@ public sealed partial class CollegeWorld
         }
         MoveTraditions(lifts);
         // CS7 (run 170): the coached program's boosters give, and a project paid for during the season opens. No RNG.
-        foreach (var t in Programs) if (t.Id != ManagedProgramId) ProgramBuilding.OpenPending(t); // a program you left
+        foreach (var t in Programs) if (t.Id != ManagedProgramId) { ProgramBuilding.OpenPending(t); College.NewArena.Summer(t, Season.Year, coached: false); } // a program you left
         if (ManagedProgramId is { } me && Program(me) is { } mine) ProgramBuilding.Summer(mine, this);
         if (Recruiting)
         {
