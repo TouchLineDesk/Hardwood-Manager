@@ -52,8 +52,8 @@ public static class PixelCase
         var (a, b) = kind switch { CaseKind.Cup or CaseKind.Conference => (Silver, SilverD), CaseKind.FinalFour => (Bronze, BronzeD), _ => (Gold, GoldD) }; int w = big ? 5 : 3, h = big ? 15 : 9; var c = new PixelCanvas(2 * w + 9, h + 2); int m = c.W / 2, bowl = big ? 7 : 4;
         switch (kind)
         {
-            // A ball on a tall stem.
-            case CaseKind.League or CaseKind.National: { double r = big ? 4.2 : 2.6; c.Oval(m, 1 + r, r, r, a); c.Rect(m + (big ? 2 : 1), 2, 1, (int)(r * 2) - 1, b); c.Rect(m, 1, 1, (int)(r * 2), b); for (int y = (int)(r * 2) + 1; y < h - 2; y++) c.Rect(m - 1, y, 3, 1, y % 2 == 0 ? a : b); break; }
+            // A wide bowl on a tall stem, no handles.
+            case CaseKind.Continental: for (int y = 0; y < bowl - 1; y++) { int half = w - (y < 2 ? 0 : y - 1); c.Rect(m - Math.Max(1, half), 2 + y, 2 * Math.Max(1, half) + 1, 1, a); c.Set(m + Math.Max(1, half), 2 + y, b); } c.Rect(m, 1 + bowl, 1, h - bowl - 3, a); c.Rect(m - 1, h - 4, 3, 1, b); break;
             // A plate on its stand.
             case CaseKind.FinalFour or CaseKind.Conference: c.Rect(m - w, 1, 2 * w + 1, h - 3, a); c.Rect(m - w, h - 3, 2 * w + 1, 1, b); c.Rect(m - w + 1, 2, 2 * w - 1, h - 6, b); c.Oval(m, h / 2.0 - 0.5, big ? 2.6 : 1.4, big ? 2.6 : 1.4, a); break;
             // Two handles and a bowl.
