@@ -16,8 +16,8 @@ public sealed partial class CampusPainter
         Flat(36.5, .1, 13, 6.4, "#6A727D"); for (int i = 0; i < 2; i++) for (int j = 0; j <= 9; j++) Flat(37.2 + j * 1.3, .5 + i * 3.3, .08, 2.1, "#C9CED5");
     }
 
-    /// <summary>A tree that would stand in the site, in the cars' new place or among the tents is gone.</summary>
-    private static bool OnSite(double x, double y, bool tents) => x > 35 && (y > 34.5 || y < 7) || tents && x is > 26.6 and < 31.4 && y > 37;
+    /// <summary>A tree that would stand in the site, or in the cars' new place is gone.</summary>
+    private static bool OnSite(double x, double y) => x > 35 && (y > 34.5 || y < 7);
 
     private void NewArena(Block b)
     {

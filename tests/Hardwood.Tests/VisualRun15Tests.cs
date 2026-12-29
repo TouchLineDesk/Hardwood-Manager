@@ -156,7 +156,7 @@ public class VisualRun15Tests
             T Find<T>(string name) where T : Control => view.GetVisualDescendants().OfType<T>().First(b => b.Name == name); bool Says(string text) => view.GetVisualDescendants().OfType<TextBlock>().Any(b => b.IsEffectivelyVisible && b.Text?.Contains(text, StringComparison.Ordinal) == true);
             var custom = Find<Border>("CampusCustom"); Assert.False(custom.IsVisible); Find<Button>("CampusCustomize").Command!.Execute(null); settle(); Assert.True(custom.IsVisible); Assert.True(Says("Building style")); Assert.Equal(new[] { "Brick", "Fountain", "By the date" }, page.Choices.Select(x => x.Items.Single(i => i.Active).Label));
             int painted = map.Painted; page.Choices[0].Items[2].Go.Execute(null); settle(); Assert.True(map.Painted > painted); page.Choices[1].Items[1].Go.Execute(null); page.Choices[2].Items[3].Go.Execute(null); settle(); Assert.Equal(new CampusLook(CampusStyle.Modern, CampusGreen.Statue, CampusTime.Winter), page.Read!.Look); Assert.Equal(new[] { "Modern", "Mascot statue", "Winter" }, page.Choices.Select(x => x.Items.Single(i => i.Active).Label)); Assert.True(page.ShowCustomize);
-            var box = Find<TextBox>("CampusArenaName"); Assert.Equal("Knapp Center", box.Text); Assert.False(Find<Button>("CampusOwnName").IsVisible); box.Text = "The Nest"; page.NameArenaCommand.Execute(null); settle(); Assert.Equal("The Nest", page.Read!.ArenaName); Assert.True(Says("It is The Nest now")); Assert.True(Find<Button>("CampusOwnName").IsVisible); Assert.Equal(CampusStyle.Modern, page.Read.Look.Style);
+            page.Naming = true; settle(); var box = Find<TextBox>("CampusArenaName"); Assert.Equal("Knapp Center", box.Text); Assert.False(Find<Button>("CampusOwnName").IsVisible); box.Text = "The Nest"; page.NameArenaCommand.Execute(null); settle(); Assert.Equal("The Nest", page.Read!.ArenaName); Assert.True(Says("It is The Nest now")); Assert.True(Find<Button>("CampusOwnName").IsVisible); Assert.Equal(CampusStyle.Modern, page.Read.Look.Style);
             foreach (var (width, scale) in new[] { (1480.0, 1.0), (1280, 1), (1280, 1.3) }) { w.ApplyScale(scale); w.Width = width; settle(); Assert.Equal(map.FindAncestorOfType<Grid>()!.Bounds.Width < CampusView.CardOverMin, Grid.GetRow(custom) == 1); Shoot(w, $"v15-custom-{width:0}-{scale * 100:0}"); } w.ApplyScale(1); w.Width = 1480; settle();
             box.Text = "  "; page.NameArenaCommand.Execute(null); Assert.Equal("The Nest", page.Read.ArenaName); Assert.Contains("Type a name", page.ArenaNote); page.Choices[1].Items[2].Go.Execute(null); Assert.Equal("", page.ArenaNote); page.OwnArenaNameCommand.Execute(null); settle(); Assert.Equal("Knapp Center", page.Read!.ArenaName); Assert.Equal("Knapp Center", box.Text);
             // A click on a shop picks Main Street, and the choices make room for its card.
@@ -176,6 +176,32 @@ public class VisualRun15Tests
         {
             vm.Navigate("Schedule & Results"); settle(); var page = (ScheduleViewModel)vm.CurrentPage!; Assert.All(page.Games.Where(g => g.Game.Home && !g.Game.Neutral), g => Assert.Equal("The Nest", g.Arena)); Assert.All(page.Games.Where(g => g.Game.Neutral), g => Assert.Equal("", g.Arena)); Assert.DoesNotContain(page.Games.Where(g => !g.Game.Home), g => g.Arena == "The Nest"); Assert.StartsWith("The Nest\n", page.Games.First(g => g.Game.Home && !g.Game.Neutral).TileTip);
             Assert.Contains(page.RivalMeetings, m => m.Contains("home, The Nest")); var pre = new PreGameViewModel(vm); pre.Refresh(); Assert.Contains("The Nest", pre.Venue);
+        });
+    }
+
+    /// <summary>Opt-in: <c>HW_EXTRAS=Duke</c> with HW_SCREENSHOT_DIR plays a season with the campus and the arena's name changed, and pictures the rival's week, a home game on the renamed floor (the close-up and the whole court) and the national champion's campus.</summary>
+    [AvaloniaFact]
+    public void A_season_of_extras()
+    {
+        if (Dir == null || Environment.GetEnvironmentVariable("HW_EXTRAS") is not { Length: > 0 } school) return;
+        var s = College(school); var me = s.HumanTeam; s.SetCampusLook(new(CampusStyle.Stone, CampusGreen.Statue, null, "The Nest"));
+        Ui(s, (vm, w, settle) =>
+        {
+            w.Height = 900; AppSettings.Current.PixelMatch = true; void Page(CampusViewModel p, bool night, string name) { p.Night = night; settle(); _out.WriteLine($"{s.Today:yyyy-MM-dd} {name}: {p.NextLine}"); Shoot(w, name); }
+            bool rival = false, floor = false, title = false;
+            for (int i = 0; i < 330 && s.Today < new DateOnly(2027, 4, 20) && !title; i++)
+            {
+                var c = s.World.College!;
+                if (!rival && CampusLife.Of(c, me, s.Today).Rival != null) { rival = true; vm.Navigate("Home"); vm.Navigate(MainViewModel.CampusPage); Page((CampusViewModel)vm.CurrentPage!, false, "extras-season-rival"); }
+                if (CampusLife.Of(c, me, s.Today).Parade is { Length: > 0 } own) { vm.Navigate("Home"); vm.Navigate(MainViewModel.CampusPage); Page((CampusViewModel)vm.CurrentPage!, false, $"extras-season-own-parade-{s.Today:MM-dd}"); }
+                if (c.Season.ChampionId is { } id) { title = true; vm.ShowCampus(c.Program(id)!); Page((CampusViewModel)vm.CurrentPage!, false, "extras-season-champion"); Assert.Contains("There is a parade", ((CampusViewModel)vm.CurrentPage!).NextLine); break; }
+                if (!floor && s.NextClubGame is { } n && n.Date == s.Today && n.Home && !n.Neutral && s.Today.Month == 1)
+                {
+                    floor = true; var (live, played) = s.BeginLiveDay(); var page = new LiveGameViewModel(vm, live!, played) { PauseAtBreaks = false }; vm.InLiveGame = true; vm.CurrentPage = page; if (page.MomentUp) page.SkipMomentCommand.Execute(null);
+                    for (int k = 0; k < 700; k++) page.Play(0.05); settle(); Shoot(w, "extras-season-close-up"); page.PixelWhole = true; settle(); Shoot(w, "extras-season-whole-court"); page.SimToEnd(); vm.InLiveGame = false; s.FinishLiveDay(live!, played); vm.Navigate("Home"); continue;
+                }
+                s.AdvanceDay();
+            }
         });
     }
 }

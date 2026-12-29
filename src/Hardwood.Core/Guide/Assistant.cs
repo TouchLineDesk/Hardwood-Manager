@@ -842,7 +842,7 @@ public static class Assistant
         ["Board"] = ("Your athletic director: the season goal (judged by March Madness), how confident the AD is in you, and the program's prestige and national rank. ADs fire coaches.",
                      "Track the target wins and the tournament goal; the rank is the poll's. The NET on the College page says where the selection committee sees you."),
         ["Campus"] = ("Your program from above, as it stands today. Click a building for its level and what the next one costs. Play shows it growing since you came.",
-                      "The cars and tents follow the crowd, so a good winter shows here before the summer's gift does."),
+                      "The cars and tents follow the crowd, so a good winter shows here before the summer's gift does. Customize names the arena, the court and the student section."),
         ["Standings"] = ("Your conference's table from conference games, and the national Top 25. Each conference's tournament takes its real field (most take everyone, the top seeds with byes); the champion gets an automatic bid.",
                          "Win the conference tournament and you're in March Madness whatever your rating."),
         ["Schedule & Results"] = ("Every game this season: non-conference in November and December, conference play from January, then the conference tournament and March Madness.",

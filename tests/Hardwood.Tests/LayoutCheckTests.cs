@@ -543,7 +543,11 @@ public class LayoutCheckTests
                 ("Campus past", v => { var undo = VisualRun13Tests.Fill(v.Session!); v.Navigate("Campus"); undo(); ((CampusViewModel)v.CurrentPage!).FrameAt = 7; }),
                 ("Campus visit", v => { v.ShowCampus(v.Session!.World.College!.Programs.MaxBy(t => t.FullName.Length)!); ((CampusViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.CampusSpot.Arena; }),
                 // Visual run V15: the choices, with the longest name an arena can be given; and Main Street's card.
-                ("Campus custom", v => { v.Navigate("Campus"); var page = (CampusViewModel)v.CurrentPage!; page.Customizing = true; page.ArenaDraft = "WWWWWWWW MMMMMMMM WWWWWWW WWWW"; page.NameArenaCommand.Execute(null); }),
+                ("Campus custom", v => { v.Navigate("Campus"); var page = (CampusViewModel)v.CurrentPage!; page.Customizing = page.Naming = true; page.ArenaDraft = "WWWWWWWW MMMMMMMM WWWWWWW WWWW"; page.NameArenaCommand.Execute(null); }),
+                // Visual run V16: the look's own choices; the names, with the longest there can be; the two cards with members.
+                ("Campus look", v => { v.Navigate("Campus"); var page = (CampusViewModel)v.CurrentPage!; page.Customizing = true; page.Naming = false; }),
+                ("Campus names", v => { VisualRun16Tests.Remember(v.Session!); v.Navigate("Campus"); var page = (CampusViewModel)v.CurrentPage!; page.Refresh(); page.Customizing = page.Naming = true; page.CourtFor = page.GymFor = "Marcus Whitfield-Oyelaran"; page.SectionDraft = "WWWWWWWW MMMMMMMM WWWWWWW"; page.NameSectionCommand.Execute(null); page.Traditions[3].Go.Execute(null); }),
+                ("Campus hall", v => { v.Navigate("Campus"); ((CampusViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.CampusSpot.Hall; }), ("Campus walk", v => { v.Navigate("Campus"); ((CampusViewModel)v.CurrentPage!).Picked = Hardwood.Desktop.Controls.CampusSpot.Walk; }),
                 ("Campus street", v => { v.Navigate("Campus"); var page = (CampusViewModel)v.CurrentPage!; page.OwnArenaNameCommand.Execute(null); page.Picked = Hardwood.Desktop.Controls.CampusSpot.Street; }),
                 ("Standings", v => v.Navigate("Standings")), ("Schedule & Results", v => { v.Navigate("Schedule & Results"); ((ScheduleViewModel)v.CurrentPage!).GameView = "Cards"; }),
                 ("Squad", v => { v.Navigate("Squad"); ((SquadViewModel)v.CurrentPage!).View = "Cards"; }),

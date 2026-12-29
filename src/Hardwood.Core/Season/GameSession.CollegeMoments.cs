@@ -62,9 +62,10 @@ public sealed partial class GameSession
         var arena = CollegeWorld.ArenaInWords(t);
         double pts = c.HomeCourtPoints(t.Id);
         string house = arena ?? "the home arena";
-        string crowd = pts >= 4.2 ? $"{house} is full at midnight, students packed in behind the baskets"
-            : pts >= 3.6 ? $"A big crowd fills {house}, the student section loudest of all"
-            : $"A few thousand fans turn out at {house}";
+        var section = StudentSection.Of(t);   // visual run V16
+        string crowd = pts >= 4.2 ? $"{house} is full at midnight, {section?.Said ?? "students"} packed in behind the baskets"
+            : pts >= 3.6 ? $"A big crowd fills {house}, {section?.Said ?? "the student section"} loudest of all"
+            : $"A few thousand fans turn out at {house}{(section == null ? "" : $", {section.Said} at the front,")}";
         var roster = t.Roster;
         var freshmen = roster.Where(p => c.ClassYearOf(p, Today) is { Year: 1 }).OrderByDescending(p => p.CurrentAbility).ToList();
         var best = roster.OrderByDescending(p => p.CurrentAbility).FirstOrDefault();
@@ -74,6 +75,7 @@ public sealed partial class GameSession
             lines.Add($"The new freshmen are introduced one by one: {string.Join(", ", freshmen.Select(p => $"{p.Name} ({p.PrimaryPosition})"))}.");
         if (best != null) lines.Add($"The biggest cheer is for {best.Name}{(ClassYearOf(best) is { } cy ? $", the {cy.Long.ToLowerInvariant()}" : "")}.");
         if (dunker != null) lines.Add($"{dunker.Name} wins the dunk contest.");
+        if (section?.Midnight is { } own) lines.Add(own);
         if (c.FirstGameDay is { } first) lines.Add($"The season tips off on {first:ddd, MMM d}; the preseason polls come out a week before.");
         Post("Midnight Madness: the season starts tonight", string.Join(" ", lines), "Roster");
     }
@@ -221,7 +223,7 @@ public sealed partial class GameSession
             string place = CollegeWorld.ArenaInWords(home) ?? $"{home.City}";
             if (g.HomeId == HumanTeam.Id)
                 Post($"They stormed the court: we beat No. {r} {away.FullName}",
-                    $"{score}. At the final horn the students poured out of the stands at {place} and onto the floor, and the players were lost in the crowd. "
+                    $"{score}. At the final horn {StudentSection.Of(home)?.Said ?? "the students"} poured out of the stands at {place} and onto the floor, and the players were lost in the crowd. "
                     + "Upsets like this one are what a season is remembered for.", "League");
             else if (g.AwayId == HumanTeam.Id)
                 Post($"Court stormed: {home.FullName} fans rush the floor after beating us",

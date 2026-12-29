@@ -207,7 +207,7 @@ public class Run575NewArenaTests
                 CampusMap.ForgetError(); vm.Navigate(MainViewModel.CampusPage); var page = Assert.IsType<CampusViewModel>(vm.CurrentPage); Settle(); Assert.Null(CampusMap.LastRenderError); var r = page.Read!;
                 // The new arena stands in front of the academic center and may cover it: its button still picks it.
                 foreach (var spot in new[] { CampusSpot.Arena, CampusSpot.Practice, r.NewArena > 0 ? CampusSpot.Site : CampusSpot.Center }) Assert.Equal(spot, CampusPainter.At(r, CampusPainter.BlockOf(r, spot).Top));
-                Assert.Equal(r.NewArena > 0 ? 5 : 4, page.Places.Count); if (r.NewArena > 0) { page.Picked = CampusSpot.Site; Settle(); Assert.True(Says(r.NewOpen ? r.OldName : "Being built")); Look("campus-" + name); }
+                Assert.Equal(r.NewArena > 0 ? 7 : 6, page.Places.Count); if (r.NewArena > 0) { page.Picked = CampusSpot.Site; Settle(); Assert.True(Says(r.NewOpen ? r.OldName : "Being built")); Look("campus-" + name); }
                 if (Dir is { } dir) foreach (bool night in new[] { false, true }) { using var bmp = new RenderTargetBitmap(new PixelSize(1480, 690)); using (var g = bmp.CreateDrawingContext()) CampusPainter.Paint(g, r with { Tents = night, Trucks = 2 }, night); bmp.Save(Path.Combine(dir, $"r575-map-{name}-{(night ? "night" : "day")}.png")); }
             }
             var p = Open(); Assert.False(p.ShowArena);
