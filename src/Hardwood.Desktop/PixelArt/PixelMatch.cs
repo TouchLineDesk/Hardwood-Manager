@@ -86,9 +86,9 @@ public sealed partial class PixelMatch
         double t = f.Time;
         bool same = _beats != null && ReferenceEquals(_beats.Script, f.Script);
         double dt = same ? Math.Clamp(t - _last, 0, 0.25) : f.Script == null ? 0 : 1 / 60.0;
-        if (!same) { Carry(f); Breaks(f); _beats = f.Script == null ? null : new PixelBeats(f.Script); NewTrip(f); }
+        if (!same) { Carry(f); Breaks(f); _beats = f.Script == null ? null : new PixelBeats(f.Script); Feud(); NewTrip(f); }
         bool skipped = !same || Math.Abs(t - _last) > 1, first = _beats == null || Clock == 0;
-        _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
+        Celebrate(f); _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
         React(f, real); Announce(f); Crowd.Follow(f, _beats, Final(f), _joy, real, RealClock, skipped && (first || t > 1));
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
@@ -109,7 +109,7 @@ public sealed partial class PixelMatch
         for (int i = 0; i < 10; i++) { men[i] = Of(f.Who[i], i < 5); }
         var (ball, bz, order) = Ball(f, men, poses);
         for (int i = 0; i < 10; i++) if (i != f.Holder) poses[i] = Strike(f, i, men[i], dt, null);
-        Touch(f, men, poses, dt); Condition(f, men, poses);
+        Touch(f, men, poses, dt); Meet(f, poses); Condition(f, men, poses);
         Poses = poses;
         for (int i = 0; i < 10; i++)
         {
@@ -217,7 +217,7 @@ public sealed partial class PixelMatch
         if (first || beat is { Act: Act.Dunk or Act.Layup }) { }
         else if (now == was || Clock - m.Wanted >= (shoots ? 0 : 0.1) && Clock - m.Turned > (m.Half ? 0.07 : 0.16)) { if (now != was) (m.Turned, m.Half) = (Clock, now != SideOf(wx, wy)); (m.Fx, m.Fy) = Shown(now, wx, wy); }
         // His head follows the ball as far as his neck lets it.
-        (double X, double Y) eyes = i == f.Holder || shoots || at.DistanceTo(f.Ball) < 1.5 ? (m.Fx, m.Fy) : toBall;
+        (double X, double Y) eyes = i == f.Holder || shoots || at.DistanceTo(f.Ball) < 1.5 ? (m.Fx, m.Fy) : beat is { Act: Act.Stare or Act.Bump, With: >= 0 } him1 ? Towards(at, f.Players[him1.With]) : toBall;
         if (eyes.X * m.Fx + eyes.Y * m.Fy < -0.25) eyes = (m.Fx, m.Fy);
         int saw = SideOf(m.Ex, m.Ey), sees = Turned(saw, eyes.X, eyes.Y);
         if (first || sees == saw || Clock - m.Glanced > 0.22) { if (sees != saw) m.Glanced = Clock; (m.Ex, m.Ey) = first ? eyes : Shown(sees, eyes.X, eyes.Y); }
@@ -225,7 +225,7 @@ public sealed partial class PixelMatch
 
         Act act = Act.Idle; double when = 0, air = 0; var hands = ball;
         bool defends = i < 5 != f.HomeOffense && f.Script is { } c && t < c.DefenceUntil;
-        if (beat is { } b && !(b.Act is Act.Cheer or Act.Screen && speed > 6) && !(b.Act is Act.Cheer or Act.Three && i == f.Holder) && !(b.Act == Act.Catch && i == f.Holder))
+        if (beat is { } b && !(b.Act is Act.Cheer or Act.Screen && speed > 6) && !(b.Act == Act.Stare && speed > StareUnder) && !(b.Act is Act.Cheer or Act.Three && i == f.Holder) && !(b.Act == Act.Catch && i == f.Holder))
         {
             (act, when, air) = (b.Act, b.Act is Act.Shoot or Act.Dunk or Act.Layup ? PixelMan.Release + t - b.At : t - b.At, PixelBeats.Air(b, t));
             if (act is Act.Catch or Act.Reach or Act.Scoop && ball == null) { double x = (f.Ball.X - at.X) * PixelArena.FootX, y = (f.Ball.Y - at.Y) * PixelArena.FootY; hands = (x, act == Act.Scoop ? y - Lift(f.BallZ, m.Art.WaistAt, m.Art.ReachAt + 2) : y); }

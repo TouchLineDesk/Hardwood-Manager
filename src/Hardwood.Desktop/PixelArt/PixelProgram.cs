@@ -4,7 +4,10 @@ using Hardwood.Core.Presentation;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>Visual run V10: a big moment of the pixel view.</summary>
-public enum MomentKind { Banner, Seniors, Return, Lineups, Trophy }
+public enum MomentKind { Banner, Seniors, Return, Lineups, Trophy, Versus, Handshake, Star }
+
+/// <summary>Visual run V19: the player of the game as the final board names him, with his numbers on it.</summary>
+public sealed record PixelStar(Player Who, bool Home, string Club, IReadOnlyList<(string Number, string Of)> Stats);
 
 /// <summary>
 /// Visual run V10 (`claude/danny-pixel-match-view-dec25.md`, PV8): what happens on the floor before the tip or after the last horn, and when: the acts in order, the men named and the words for each. Danny's rule: big games only,
@@ -18,7 +21,7 @@ public sealed class PixelProgram
     public sealed record Card(double From, double To, Player Who, int Slot, string Small, string Big, string Line, string Under = "");
 
     /// <summary>How long each act lasts, and how long the ten take to come to the centre circle at the end.</summary>
-    public const double BannerFor = 7.6, SeniorsFor = 8.4, ReturnFor = 6, LineupsFor = 12.4, ShortLineupsFor = 4.6, TrophyFor = 15, GatherFor = 1.9;
+    public const double BannerFor = 7.6, SeniorsFor = 8.4, ReturnFor = 6, LineupsFor = 11, ShortLineupsFor = 4.6, TrophyFor = 15, GatherFor = 1.9, VersusFor = 3, HandshakeFor = 6.2, StarFor = 4;
     /// <summary>The longest a show before the tip may be.</summary>
     public const double Longest = 16;
 
@@ -33,12 +36,17 @@ public sealed class PixelProgram
     public string Prize => Pregame ? "" : HomeWon ? Night.HomePrize : Night.AwayPrize;
     /// <summary>The lineups in full, a man at a time; else the home five come out together after another act.</summary>
     public bool OneByOne { get; }
+    /// <summary>Visual run V19: the act the show is about, behind its title card.</summary>
+    public MomentKind First => Parts.First(p => p.Kind != MomentKind.Versus || Parts.Count == 1).Kind;
+    /// <summary>The best man of each five, for the title card.</summary>
+    public (Player Home, Player Away) Faces { get; }
+    public PixelStar? Star { get; private init; }
 
     private PixelProgram(ArenaNight night, IEnumerable<(MomentKind Kind, double For)> acts, bool pregame, bool homeWon, IReadOnlyList<Player> who, Func<Player, int> number)
     {
         (Night, Pregame, HomeWon) = (night, pregame, homeWon); double at = 0; var parts = new List<Part>();
         foreach (var (kind, lasts) in acts) { parts.Add(new(kind, at, at + lasts)); at += lasts; }
-        Parts = parts; Length = at + (pregame ? GatherFor : 0); OneByOne = parts.Count == 1; Cards = parts.SelectMany(p => CardsOf(p, who, number)).ToList();
+        Parts = parts; Length = at + (pregame ? GatherFor : 0); OneByOne = parts.Count(p => p.Kind != MomentKind.Versus) == 1; Faces = (Best(who.Take(5)), Best(who.Skip(5).Take(5))); Cards = parts.SelectMany(p => CardsOf(p, who, number)).ToList();
     }
 
     /// <summary>What comes before tonight's tip, or null: a regular night starts right away. One ceremony with the fives after it, or two without them.</summary>
@@ -51,12 +59,23 @@ public sealed class PixelProgram
         if (n.Back != null) acts.Add((MomentKind.Return, ReturnFor));
         if (n.Lineups && acts.Count < 2) acts.Add(acts.Count == 0 ? (MomentKind.Lineups, LineupsFor) : (MomentKind.Lineups, ShortLineupsFor));
         while (acts.Count > 1 && acts.Sum(a => a.Item2) + GatherFor > Longest) acts.RemoveAt(acts.Count - 1);
+        // Visual run V19: the title card first, on a night the fives are introduced, where there is room for it.
+        if (acts.Any(a => a.Item1 == MomentKind.Lineups) && acts.Sum(a => a.Item2) + GatherFor + VersusFor <= Longest) acts.Insert(0, (MomentKind.Versus, VersusFor));
         return acts.Count == 0 ? null : new(n, acts, true, false, who, number);
     }
+    private static Player Best(IEnumerable<Player> five) => five.OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).First();
 
     /// <summary>The trophy, when the side that won tonight has won something by it.</summary>
     public static PixelProgram? After(ArenaNight? n, bool homeWon, IReadOnlyList<Player> who, Func<Player, int> number) =>
         n == null || who.Count < 10 || (homeWon ? n.HomePrize : n.AwayPrize).Length == 0 ? null : new(n, new[] { (MomentKind.Trophy, TrophyFor) }, false, homeWon, who, number);
+
+    /// <summary>Visual run V19: the end of any game watched to its horn: the trophy if one was won; else the two sides shake hands and the player of the game has his card. After an upset the students have the floor, so nobody lines up on it.</summary>
+    public static PixelProgram? Closing(ArenaNight? n, bool homeWon, IReadOnlyList<Player> who, Func<Player, int> number, PixelStar? star)
+    {
+        if (After(n, homeWon, who, number) is { } prize) return prize; if (n == null || who.Count < 10) return null;
+        var acts = new List<(MomentKind, double)>(); if (!(homeWon && n is { Upset: true, Students: true, Split: false })) acts.Add((MomentKind.Handshake, HandshakeFor)); if (star != null) acts.Add((MomentKind.Star, StarFor));
+        return acts.Count == 0 ? null : new(n, acts, false, homeWon, who, number) { Star = star };
+    }
 
     public Part? At(double t) { foreach (var p in Parts) if (t >= p.From && t < p.To) return p; return null; }
     public Card? CardAt(double t) { foreach (var c in Cards) if (t >= c.From && t < c.To) return c; return null; }
@@ -67,6 +86,9 @@ public sealed class PixelProgram
         return p.Kind switch
         {
             MomentKind.Banner => $"Before the tip, a banner goes up: {string.Join(", and ", Night.Raise.Select(r => $"{r.Event} {r.Word.ToLowerInvariant()}, {r.Season}"))}.",
+            MomentKind.Versus => $"{Faces.Away.Name} against {Faces.Home.Name}.",
+            MomentKind.Handshake => "The two sides shake hands.",
+            MomentKind.Star when Star is { } best => $"Player of the game: {best.Who.Name}, {string.Join(", ", best.Stats.Take(3).Select(s => $"{s.Number} {s.Of.ToLowerInvariant()}"))}.",
             MomentKind.Seniors => "The seniors are introduced for the last time at home.",
             MomentKind.Lineups => OneByOne ? "The starting fives are introduced." : "And the home side's starting five.",
             _ => "",

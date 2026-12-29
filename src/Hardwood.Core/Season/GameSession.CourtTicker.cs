@@ -22,16 +22,18 @@ public sealed partial class GameSession
         string? key = TickerKey(home);
         var items = new List<string>();
         if (key == null) return ("", items);
-        foreach (var r in played)
-        {
-            if (r.Home.Team == home || r.Away.Team == home || r.Home.Team == away || r.Away.Team == away) continue;
-            if (TickerKey(r.Home.Team) != key || TickerKey(r.Away.Team) != key) continue;
-            items.Add(TickerItem(r, periodsDone, final));
-            if (items.Count >= CourtTickerMax) break;
-        }
+        foreach (var r in OthersTonight(home, away, played).Take(CourtTickerMax)) items.Add(TickerItem(r, periodsDone, final));
         string label = key == "college" ? "AROUND COLLEGE" : InNabl && Phase == SessionPhase.Postseason && key == "nabl" ? "PLAYOFFS" : "AROUND THE LEAGUE";
         return (label, items);
     }
+
+    /// <summary>The day's other games in the home side's league, in the order they were played.</summary>
+    private IEnumerable<GameResult> OthersTonight(Team home, Team away, IReadOnlyList<GameResult> played) => TickerKey(home) is not { } key ? Enumerable.Empty<GameResult>()
+        : played.Where(r => r.Home.Team != home && r.Away.Team != home && r.Home.Team != away && r.Away.Team != away && TickerKey(r.Home.Team) == key && TickerKey(r.Away.Team) == key);
+
+    /// <summary>Visual run V19: the same games for the pixel arena's board, or null when there are none.</summary>
+    public Presentation.NightScores? ScoresTonight(Team home, Team away, IReadOnlyList<GameResult> played) =>
+        OthersTonight(home, away, played).ToList() is { Count: > 0 } others ? new(others) : null;
 
     /// <summary>One game at your game's point: "SAS at NOP", "SAS 31, NOP 28 · END Q1", "HALF: …", "FINAL: …".</summary>
     public static string TickerItem(GameResult r, int periodsDone, bool final)

@@ -79,6 +79,9 @@ public sealed class PixelBeats
         _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all);
     }
 
+    /// <summary>Visual run V19: one more thing a man does, known only with the night or the score in hand; it takes the place of arms in the air for the same basket.</summary>
+    public void Add(Beat b) { _all.RemoveAll(x => x.Act == Act.Cheer && x.Slot == b.Slot && x.At == b.At); _all.Add(b); }
+
     /// <summary>Visual run V11: the trip's throw-in from over a man's head, if it has one.</summary>
     public Beat? ThrowIn { get; private set; }
     private readonly (int Slot, double From, double To)? _caller; private readonly List<(int Slot, double From, double To, int At)> _pointers;
