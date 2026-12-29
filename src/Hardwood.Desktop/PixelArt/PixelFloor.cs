@@ -27,8 +27,16 @@ public sealed record PixelFloor(FloorPattern Pattern, bool Dark, string Arena, s
             default: return false;
         }
     }
+    /// <summary>Visual run V21: what is stained into a host country's floor, and the three ribbons of the Olympic Games.</summary>
+    public Core.Presentation.HostScene Scene { get; init; } public bool Ribbons { get; init; }
     private static readonly uint Stain = Hex("#5C300E");
-    public uint Wood(uint wood, double x, double y) => Pattern != FloorPattern.Plain && Stained(Pattern, x, y) ? Mix(wood, Stain, Dark ? 0.2 : 0.13) : wood;
+    public uint Wood(uint wood, double x, double y)
+    {
+        if (Scene != Core.Presentation.HostScene.None && PixelHost.Stained(Scene, x, y)) wood = Mix(wood, Stain, 0.2);
+        if (Ribbons && PixelHost.Ribbon(x, y) is >= 0 and var r) return Mix(wood, r == 0 ? PixelHost.Gold : r == 1 ? PixelHead.White : PixelHost.Bronze, r == 1 ? 0.5 : 0.42);
+        return Stains(wood, x, y);
+    }
+    private uint Stains(uint wood, double x, double y) => Pattern != FloorPattern.Plain && Stained(Pattern, x, y) ? Mix(wood, Stain, Dark ? 0.2 : 0.13) : wood;
 
     /// <summary>The middles of the two wings beside half court (feet), clear of the arcs; the first is on the far side.</summary>
     public const double WingLeft = 34.5, WingRight = 59.5, FarLine = 8.5, NearLine = 41;

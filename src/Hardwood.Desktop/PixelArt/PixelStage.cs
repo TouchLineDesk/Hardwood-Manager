@@ -25,6 +25,8 @@ public sealed class PixelStage
         /// <summary>While somebody else stands for him (a senior with his frame).</summary>
         public List<(double From, double To)> Gone { get; } = new();
         public Prop Holds { get; init; }
+        /// <summary>Visual run V21: how far over the floor he stands at a time (art pixels), on a step; and the medal round his neck, from when.</summary>
+        public Func<double, double>? Up { get; set; } public (double From, uint Metal, uint Ribbon)? Medal { get; set; }
         /// <summary>Which way he looks when he stands still, from when; towards the camera before the first.</summary>
         public List<(double T, double X, double Y)> Looks { get; } = new();
         public List<(double From, double To, Act Act, double Hop)> Does { get; } = new();
@@ -66,6 +68,8 @@ public sealed class PixelStage
     public List<(double From, Actor Who, bool High)> Prize { get; } = new();
     /// <summary>When each side's people are brought to their feet.</summary>
     public List<(double T, bool Home, double Joy)> Cheers { get; } = new();
+    /// <summary>Visual run V21: things on the floor among the men, by how far down it they stand (feet).</summary>
+    public List<(double Y, Action<PixelCanvas, double> Draw)> Props { get; } = new();
     /// <summary>The words across the board.</summary>
     public List<(double From, double To, string Says)> Board { get; } = new();
     /// <summary>Confetti comes down from here on.</summary>

@@ -67,6 +67,7 @@ public sealed class PixelArena
         c.Rect(ax - 2, ay - 2, aw + 4, ah + 4, Dark); c.Rect(ax, ay, aw, ah, h.Paint);
         for (int y = ay; y < ay + ah; y += 3) for (int x = ax; x < ax + aw; x++) c.Dim(x, y, 0.95);
         c.Frame(ax, ay, aw, ah, Mix(h.Paint, h.Trim, 0.7));
+        PixelHost.Edge(c, h);
         // The maple: boards along the floor, each a slightly different tone, darker at the joints.
         var (r, corner) = Three;
         for (int y = 0; y < CourtH; y++)
@@ -248,7 +249,9 @@ public sealed class PixelArena
             // Visual run V20: a shirt with a number is one of his side's own men's, in its colour unless the whole house wears another; painted faces for a country.
             var backs = night == null ? null : visitor ? night.AwayShirts : night.HomeShirts; int? number = backs == null ? null : PixelFolk.ShirtFor(backs, seed, dressed is Core.Presentation.StudentNight.Beach or Core.Presentation.StudentNight.Neon || band || drum || legend != null);
             if (number != null && (visitor || worn == null || worn.Value.Shirt == home)) shirt = club; (uint, uint)? face = night is { Nation: true } && Of(8, 100) < 26 ? (club, PixelKit.Contrast(club, trim) >= 1.5 ? trim : Luma(club) > 0.5 ? PixelHead.Ink : PixelHead.White) : null;
-            Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, (keen ? Math.Min(0.97, s.Light + 0.12) : s.Light) * lamps, !visitor, band ? home : shirt, trim, Hall.Chair, seed) { Gear = gear, Wears = backs == null ? null : number ?? -1, Colours = face, Regular = own, Old = legend, Hat = Roll(n + 290000, 1000) < hats * 1000, Standing = (loud || band) && students || leftEnd && loud && ultras, Young = (loud || band) && students, Paint = loud && students && want is >= 30 and < 52 ? want % 2 == 0 ? club : trim : 0, Costume = dressed, Spirit = loud && students ? night!.StudentSpirit : 0.35 });
+            // Visual run V21: about one in four at a national game has brought a flag.
+            var flag = night is { Nation: true } && !band && !drum && Of(11, 100) < 24 ? PixelNation.Cloth(PixelFont.Plain(visitor ? night.AwayCode : night.HomeCode), club, trim, PixelFan.FlagW, PixelFan.FlagH) : null; if (flag != null) gear = FanGear.None;
+            Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, (keen ? Math.Min(0.97, s.Light + 0.12) : s.Light) * lamps, !visitor, band ? home : shirt, trim, Hall.Chair, seed) { Gear = gear, Flag = flag, Wears = backs == null ? null : number ?? -1, Colours = face, Regular = own, Old = legend, Hat = Roll(n + 290000, 1000) < hats * 1000, Standing = (loud || band) && students || leftEnd && loud && ultras, Young = (loud || band) && students, Paint = loud && students && want is >= 30 and < 52 ? want % 2 == 0 ? club : trim : 0, Costume = dressed, Spirit = loud && students ? night!.StudentSpirit : 0.35 });
         }
         if (night != null) Hold(night, split, home, homeTrim, away, awayTrim);
     }

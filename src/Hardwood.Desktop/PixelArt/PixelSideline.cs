@@ -163,13 +163,13 @@ public sealed partial class PixelSideline
 
     private void PaintBoard(string shout, int page)
     {
-        var c = _board; int w = c.W, wide = w / Panels, all = page; if (Scores?.After(_periodsDone).Games.Count > 0) page -= page / ScoresEvery; uint paint = _h.Paint, ink = PixelKit.InkOn(paint);
+        var c = _board; int w = c.W, wide = w / Panels, all = page; if (Scores?.After(_periodsDone).Games.Count > 0) page -= page / ScoresEvery; page = Own(page); uint paint = _h.Paint, ink = PixelKit.InkOn(paint);
         if (shout.Length > 0)
         {
             c.Rect(0, 0, w, BoardDeep, paint); int step = PixelFont.Width(shout, true) + 26; for (int i = 0; i < Panels; i++) BoardSays[i] = shout;
             for (int x = w % step / 2 + 8; x + step - 26 < w; x += step) PixelFont.Draw(c, shout, x, 3, ink, true);
         }
-        else if (PaintScores(all)) { }
+        else if (PaintNations(all) || PaintScores(all)) { }
         else for (int p = 0; p < Panels; p++)
         {
             string s = _panels[(page * Panels + p) % _panels.Length]; BoardSays[p] = s; bool club = (p + page) % 2 == 0; int x = p * wide;
