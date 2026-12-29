@@ -55,7 +55,7 @@ AUT H c8102e fff c8102e
 ESP H aa151b*1 f1bf00*2 aa151b*1;R aa151b .38 .38 .22 .26;R f1bf00 .43 .44 .06 .08;R fff .5 .44 .06 .08;R c9a24a .42 .3 .14 .08;R e8e2d0 .32 .4 .04 .24;R e8e2d0 .62 .4 .04 .24
 ITA V 009246 fff ce2b37
 GRE H 0d5eaf fff 0d5eaf fff 0d5eaf fff 0d5eaf fff 0d5eaf;R 0d5eaf 0 0 .56 .556;R fff .225 0 .11 .556;R fff 0 .222 .56 .112|H 0d5eaf fff 0d5eaf fff 0d5eaf;R 0d5eaf 0 0 .62 .6;R fff .22 0 .18 .6;R fff 0 .2 .62 .2
-TUR H e30a17;M fff .55 .5 .26 .07 .2;S fff .9 .5 .13 90
+TUR H e30a17;M fff .55 .5 .26 .07 .2;S fff .92 .5 .13 -90
 ISR H fff;R 0038b8 0 .1 1.5 .14;R 0038b8 0 .76 1.5 .14;P 0038b8 .75,.28 .95,.62 .55,.62;P 0038b8 .75,.72 .95,.38 .55,.38;P fff .75,.4 .84,.55 .66,.55;P fff .75,.6 .84,.45 .66,.45
 FIN H fff;N 003580 .5 .14
 SWE H 006aa7;N fecc00 .52 .1
@@ -112,7 +112,7 @@ PHI H 0038a8 ce1126;T fff .86;S fcd116 .28 .5 .19 0 8;O fcd116 .28 .5 .11;S fcd1
 KOR H fff;O cd2e3a .75 .5 .25;P 0047a0 .5,.5 .62,.6 .75,.5 .88,.4 1,.5 .97,.63 .87,.73 .75,.75 .63,.73 .53,.63;P 111 .2,.32 .38,.1 .47,.17 .29,.39;P 111 1.3,.32 1.12,.1 1.03,.17 1.21,.39;P 111 .2,.68 .38,.9 .47,.83 .29,.61;P 111 1.3,.68 1.12,.9 1.03,.83 1.21,.61;P fff .23,.35 .41,.13 .43,.15 .26,.37;P fff 1.27,.35 1.09,.13 1.07,.15 1.24,.37;P fff .23,.65 .41,.87 .43,.85 .26,.63;P fff 1.27,.65 1.09,.87 1.07,.85 1.24,.63
 LBN H ed1c24*1 fff*2 ed1c24*1;P 00a651 .75,.27 .88,.4 .82,.41 .94,.52 .87,.53 1,.65 .79,.65 .79,.73 .71,.73 .71,.65 .5,.65 .63,.53 .56,.52 .68,.41 .62,.4
 IND H ff9933 fff 138808;A 000080 .75 .5 .14 .03;O 000080 .75 .5 .04
-PAK H 01411c;R fff 0 0 .38 1;M fff .93 .5 .25 .07 .2;S fff 1.07 .38 .1 30
+PAK H 01411c;R fff 0 0 .38 1;M fff .9 .52 .26 .1 .21;S fff 1.1 .36 .1 20
 KAZ H 00afca;R fec50c .06 .06 .05 .88;S fec50c .78 .42 .22 0 12;O fec50c .78 .42 .13;P fec50c .44,.6 .62,.7 .78,.72 .94,.7 1.12,.6 1,.76 .78,.84 .56,.76
 IRI H 239f40 fff da0000;R da0000 .72 .37 .06 .27;A da0000 .75 .5 .11 .035
 JOR H 111 fff 007a3d;T ce1126 .95;S fff .3 .5 .09 0 7
@@ -143,7 +143,11 @@ GUM H c62139;R 00297b .06 .06 1.38 .88;P c62139 .75,.12 .95,.5 .75,.88 .55,.5;P 
     /// <summary>The flag, or the nation's letters on its two colours where it has none.</summary>
     public static PixelCanvas Cloth(string code, uint colour, uint trim, int w, int h)
     {
-        if (Draw(code, w, h) is { } real) return real; var c = new PixelCanvas(w, h); int edge = Math.Max(1, h / 7), k = h >= 26 && PixelFont.Width(code, true, 2) <= w - 6 ? 2 : 1; bool big = k == 2 || PixelFont.Width(code, true) <= w - 4 && h - 2 * edge >= 9;
+        if (Draw(code, w, h) is { } real) return real; var key = ($"{code}|{colour:X}|{trim:X}", w, h); lock (Done) return Done.TryGetValue(key, out var made) ? made : Done[key] = Letters(code, colour, trim, w, h);
+    }
+    private static PixelCanvas Letters(string code, uint colour, uint trim, int w, int h)
+    {
+        var c = new PixelCanvas(w, h); int edge = Math.Max(1, h / 7), k = h >= 26 && PixelFont.Width(code, true, 2) <= w - 6 ? 2 : 1; bool big = k == 2 || PixelFont.Width(code, true) <= w - 4 && h - 2 * edge >= 9;
         c.Rect(0, 0, w, h, colour); c.Rect(0, 0, w, edge, trim); c.Rect(0, h - edge, w, edge, trim); if (PixelFont.Width(code, big, k) <= w) PixelFont.Draw(c, code, (w - PixelFont.Width(code, big, k)) / 2, (h - PixelFont.Height(big, k)) / 2, PixelKit.InkOn(colour), big, k); return c;
     }
 

@@ -180,7 +180,8 @@ public sealed class PixelCourt : Control
         PixelCanvas? mark = null; string centre = d.CentreText; uint ink = paint;
         // Visual run V21: a tournament's middle is the tournament's, not one side's: its logo when he has one, else its name.
         if (night is { Nation: true, Split: true }) { mark = Logo(d.Marks, 128, 96); centre = d.LeftBaseline; }
-        else if (night is { Nation: true } && d.CrestTeam is { } nation) mark = PixelMark.File(Graphics.LogoPackService.FileFor(nation)) ?? PixelHost.Badge(nation.Abbreviation, PixelCanvas.Hex(nation.PrimaryColor), PixelCanvas.Hex(nation.SecondaryColor));
+        else if (night is { Nation: true } && d.CrestTeam is { } nation)   // (never a logo file: "DEN" would find Denver's)
+            mark = PixelHost.Badge(nation.Abbreviation, PixelCanvas.Hex(nation.PrimaryColor), PixelCanvas.Hex(nation.SecondaryColor));
         else if (d.CrestTeam is { } club)
         {
             mark = PixelMark.File(Graphics.LogoPackService.FileFor(club));

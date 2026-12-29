@@ -25,7 +25,7 @@ public sealed partial class PixelMatch
 
     private void Podium(PixelStage s, PixelStage.Actor[] ten, double t, double end)
     {
-        var n = s.Program.Night; bool home = s.Program.HomeWon; double apart = StepWide / (double)PixelArena.FootX; Step Of(int place, bool ours) => new(place, place == 1 ? 47 : 47 - apart, place == 1 ? 28 : 20, place == 1 ? PixelHost.Gold : PixelHost.Silver, PixelFont.Plain(ours ? n.HomeCode : n.AwayCode), PixelFont.Plain(ours ? n.HomeName : n.AwayName), Hex(ours ? n.HomeColour : n.AwayColour), Hex(ours ? n.HomeTrim : n.AwayTrim));
+        var n = s.Program.Night; bool home = s.Program.HomeWon; double apart = StepWide / (double)PixelArena.FootX, gold = n.Third == null ? 47 + apart / 2 : 47; Step Of(int place, bool ours) => new(place, place == 1 ? gold : gold - apart, place == 1 ? 28 : 20, place == 1 ? PixelHost.Gold : PixelHost.Silver, PixelFont.Plain(ours ? n.HomeCode : n.AwayCode), PixelFont.Plain(ours ? n.HomeName : n.AwayName), Hex(ours ? n.HomeColour : n.AwayColour), Hex(ours ? n.HomeTrim : n.AwayTrim));
         var steps = new List<Step> { Of(1, home), Of(2, !home) }; if (n.Third is { } third) steps.Add(new(3, 47 + apart, 14, PixelHost.Bronze, PixelFont.Plain(third.Code), PixelFont.Plain(third.Name), Hex(third.Colour), Hex(third.Trim))); Podiums = steps;
         s.House.AddRange(new[] { (t, 0.0), (t + 0.9, 0.8) }); s.Pools.Add(new(t + 1.2, end + 1, _ => new(47, 19), 190)); s.Board.Add((t, end, "MEDAL CEREMONY"));
         uint rug = _arena.House.Paint; s.Props.Add((0, (c, at) => Carpet(c, steps.Count, rug, at - t)));
@@ -49,7 +49,7 @@ public sealed partial class PixelMatch
     /// <summary>A carpet under the steps, rolled out from the middle: the tournament's name is on the wood there.</summary>
     private static void Carpet(PixelCanvas c, int steps, uint paint, double t)
     {
-        double open = Ease((t - 1.4) / 1.4); if (open <= 0) return; int left = R(PixelArena.Sx(47) - StepWide * 1.5) - 10, right = R(PixelArena.Sx(47) + StepWide * (steps > 2 ? 1.5 : 0.5)) + 10, mid = R(PixelArena.Sx(47)), top = R(PixelArena.Sy(WaitY)) - 14, foot = R(PixelArena.Sy(BlockNear)) + 44; if (steps < 3) right = mid + 112; left = mid - R((mid - left) * open); right = mid + R((right - mid) * open);
+        double open = Ease((t - 1.4) / 1.4); if (open <= 0) return; int mid = R(PixelArena.Sx(47)), half = Math.Max(StepWide * steps / 2 + 10, 118), left = mid - half, right = mid + half, top = R(PixelArena.Sy(WaitY)) - 14, foot = R(PixelArena.Sy(BlockNear)) + 44; left = mid - R((mid - left) * open); right = mid + R((right - mid) * open);
         c.Rect(left - 1, top - 1, right - left + 2, foot - top + 2, PixelHead.Ink); c.Rect(left, top, right - left, foot - top, Shade(paint, 0.8)); for (int y = top; y < foot; y += 3) for (int x = left; x < right; x++) c.Dim(x, y, 0.93); if (right - left > 12) c.Frame(left + 3, top + 3, right - left - 6, foot - top - 6, PixelHost.Gold);
     }
 

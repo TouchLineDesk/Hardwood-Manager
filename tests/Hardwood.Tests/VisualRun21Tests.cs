@@ -124,6 +124,36 @@ public class VisualRun21Tests
         Assert.Contains(home ? "USA" : "Serbia", p.Says(p.Length - 1)); Assert.Equal(bronze, p.Says(PixelProgram.MedalAt[2] + 0.2).Contains("France")); m.Draw(f); Assert.Null(m.Stage);
     }
 
+    /// <summary>A nation's floor has its own mark whatever is in his logo folder: "DEN" there is Denver.</summary>
+    [AvaloniaFact]
+    public void A_clubs_logo_is_never_a_nations()
+    {
+        var a = Floor("DEN", "POR").Match.Arena.House.Mark!; Assert.Equal(PixelHost.Badge("DEN", PixelCanvas.Hex(NationColours.Of("DEN").Primary), PixelCanvas.Hex(NationColours.Of("DEN").Secondary)).Px, a.Px); Assert.NotEqual(a.Px, Floor("POR", "DEN").Match.Arena.House.Mark!.Px);
+    }
+
+    /// <summary>The bronze medal is the winner's of the game for third place, and nobody's when there was none; five of its men are there, two guards among them, a hurt one too.</summary>
+    [Fact]
+    public void Third_place_is_read_from_its_game()
+    {
+        var s = GameSession.NewGame(2026, 5, null); var fra = NationalTeams.For(s, s.Today).First(t => t.Nation.Code == "FRA"); var ids = fra.Squad.Select(x => x.Player.Id).ToList();
+        WorldCupRecord Rec(int home, int away, List<int> men, string round = WorldCup.BronzeRound) => new() { Kind = "Olympics", Year = 2028, Teams = { new("FRA", "France", "Europe", 1, 2, men), new("GER", "Germany", "Europe", 1, 3, new()) }, Games = { new(WorldCup.SemiRound, "FRA", "USA", 70, 90, "Jul 28"), new(round, "GER", "FRA", home, away, "Jul 29") } };
+        var third = ArenaNight.ThirdOf(s, Rec(80, 84, ids))!; Assert.Equal(("FRA", "France", 5), (third.Code, third.Name, third.Men.Count)); Assert.All(third.Men, m => Assert.Contains(m.Who.Id, ids)); Assert.Equal(5, third.Men.Select(m => m.Number).Distinct().Count()); Assert.True(third.Men.Count(m => m.Who.PrimaryPosition is Position.PG or Position.SG) >= 2);
+        var german = ArenaNight.ThirdOf(s, Rec(84, 80, ids))!; Assert.Equal("GER", german.Code); Assert.Empty(german.Men); Assert.Null(ArenaNight.ThirdOf(s, Rec(80, 84, ids, WorldCup.QuarterRound))); Assert.Equal(3, ArenaNight.ThirdOf(s, Rec(80, 84, ids.Take(3).ToList()))!.Men.Count); var gone = Rec(80, 84, ids); gone.Teams.Clear(); Assert.Null(ArenaNight.ThirdOf(s, gone));
+        var hurt = third.Men[0].Who; hurt.Injury = new Injury { Name = "Sprained ankle", Occurred = s.Today, ReturnDate = s.Today.AddDays(40) }; Assert.Contains(ArenaNight.ThirdOf(s, Rec(80, 84, ids))!.Men, m => m.Who == hurt);
+        // A club's night has none of it.
+        var (h, a) = (s.League.Teams[0], s.League.Teams[1]); var club = ArenaNight.For(s, h, a, null, LiveGameViewModel.DressFor(s, h, a, null)); Assert.Null(club.Host); Assert.Null(club.Third); Assert.Equal(0, club.Games); Assert.Empty(club.Nations);
+    }
+
+    /// <summary>A career's World Cup: the opener is in Qatar with all 32 nations; its final wins a cup, not medals.</summary>
+    [Fact]
+    public void A_careers_World_Cup_is_in_Qatar()
+    {
+        var (s, nation) = Run327TournamentLiveTests.HeldAtTheOpener(null); var live = s.BeginTournamentGame()!; var (h, a) = (live.Result.Home.Team, live.Result.Away.Team); var n = ArenaNight.For(s, h, a, null, LiveGameViewModel.DressFor(s, h, a, null));
+        Assert.Equal("QAT", n.Host!.Nation.Code); Assert.Equal(HostScene.Dunes, n.Host.Scene); Assert.Equal(32, n.Nations.Count); Assert.Contains(nation.Code, n.Nations); Assert.Contains("QATAR", n.Board); Assert.Equal(0, n.Games); Assert.Null(n.Third); Assert.Equal("", n.HomePrize);
+        var job = s.NationalJobState; int guard = 0; while (guard++ < 12 && s.MyTournamentNext is { Next: { } f } && f.Group != WorldCup.FinalRound) { bool home = f.Home == job.Code; job.Games.Add(new CoachedGame(f.Key, f.Group, f.Home, f.Away, home ? 90 : 81, home ? 81 : 90, f.Day, false) { Lines = new() }); }
+        live = s.BeginTournamentGame()!; (h, a) = (live.Result.Home.Team, live.Result.Away.Team); n = ArenaNight.For(s, h, a, null, LiveGameViewModel.DressFor(s, h, a, null)); Assert.Equal("WORLD CUP 2027 CHAMPIONS", n.HomePrize); Assert.True(n.Theme.Trophy); Assert.Null(n.Third); Assert.Equal("QAT", n.Host!.Nation.Code);
+    }
+
     /// <summary>For looking at, only when asked: a real national game on the page. HW_NATIONS: QUAL (a home qualifier), WC (the World Cup's opener in Qatar), WCF (its final), OLY (the Olympic final of 2028; two seasons, a long wait).</summary>
     [AvaloniaFact]
     public void A_real_national_game()

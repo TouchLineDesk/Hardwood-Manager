@@ -73,11 +73,12 @@ public sealed partial record ArenaNight
         return this with { Host = host, Nations = rec?.Teams.Select(t => t.Code).ToList() ?? new(), Games = games, Board = board, Theme = games > 0 ? Theme with { Trophy = false } : Theme, Third = games > 0 && final ? ThirdOf(s, rec!) : null };
     }
 
-    private static ThirdPlace? ThirdOf(GameSession s, WorldCupRecord rec)
+    /// <summary>The winner of the game for third place as the record has it, and five of its men: its two best guards and the best three of the rest. (A man hurt since then still comes for his medal.)</summary>
+    internal static ThirdPlace? ThirdOf(GameSession s, WorldCupRecord rec)
     {
         if (rec.Games.LastOrDefault(g => g.Round == WorldCup.BronzeRound) is not { } g || rec.Teams.FirstOrDefault(t => t.Code == g.Winner) is not { } side) return null;
         var (colour, trim) = NationColours.Of(side.Code); var squad = new Team { Id = -920_000, City = side.Name, Name = "", Abbreviation = side.Code, Division = "FIBA", PrimaryColor = colour, SecondaryColor = trim }; var ids = side.Squad.ToHashSet();
-        foreach (var p in WorldCup.Entries(s, s.Today).Select(e => e.P).Where(p => ids.Contains(p.Id)).OrderBy(p => side.Squad.IndexOf(p.Id))) squad.Roster.Add(p);
-        var numbers = ShirtNumbers.For(squad, new HashSet<int>()); return new(side.Code, side.Name, colour, trim, squad.Roster.Take(5).Select(p => (p, numbers[p])).ToList());
+        foreach (var p in WorldCup.Entries(s, s.Today.AddYears(5)).Select(e => e.P).Where(p => ids.Contains(p.Id)).OrderBy(p => side.Squad.IndexOf(p.Id))) squad.Roster.Add(p);
+        var numbers = ShirtNumbers.For(squad, new HashSet<int>()); return new(side.Code, side.Name, colour, trim, squad.Roster.Where(p => p.PrimaryPosition is Position.PG or Position.SG).Take(2).Concat(squad.Roster).Distinct().Take(5).Select(p => (p, numbers[p])).ToList());
     }
 }
