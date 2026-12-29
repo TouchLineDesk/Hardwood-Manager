@@ -227,6 +227,8 @@ public sealed partial class BoardViewModel : PageViewModel
 
     // Item M (#281): facilities.
     [ObservableProperty] private bool _hasFacilities;
+    /// <summary>Visual run V14: the Board's two views for a pro coach, this page and the club's block.</summary>
+    [ObservableProperty] private IReadOnlyList<ViewTab> _viewTabs = Array.Empty<ViewTab>();
     [ObservableProperty] private List<Hardwood.Desktop.Controls.Chip> _facilityChips = new();
     public ObservableCollection<FacilityRow> Facilities { get; } = new();
     public ObservableCollection<ProposalRow> Proposals { get; } = new();
@@ -884,11 +886,32 @@ public sealed partial class BoardViewModel : PageViewModel
             : $"Next season's prices are set. This season stays at tickets {Hardwood.Core.Season.Business.TicketName(s.MyPlan.Tickets).ToLower()}, food {Hardwood.Core.Season.Business.FoodName(s.MyPlan.Food).ToLower()}, parking {Hardwood.Core.Season.Business.ParkingName(s.MyPlan.Parking).ToLower()}, {s.MyPlan.FanDays} fan day{(s.MyPlan.FanDays == 1 ? "" : "s")}.";
     }
 
+    /// <summary>A project the front office proposes, in words: what it is, then the price and when it opens (the Board and the block, visual run V14).</summary>
+    public static (string Title, string Price) ProposalWords(Hardwood.Core.Model.FacilityProject p)
+    {
+        static string M(long v) => v == 0 ? "$0" : Hardwood.Core.Season.Franchise.Money(v);
+        string name = Hardwood.Core.Season.Franchise.Info(p.Kind).Name;
+        string title = p.Kind == Hardwood.Core.Model.FacilityKind.NewArena ? $"A new arena: {p.Capacity:N0} seats" : p.Renewal ? $"Renew the {name.ToLower()} (level {p.ToLevel})" : $"{name} to level {p.ToLevel}";
+        return (title, $"{(p.Instalments > 1 ? $"{M(p.Cost)} in {p.Instalments} payments of {M(p.Instalment)}" : M(p.Cost))} · {(p.SeasonsLeft <= 1 ? "opens next summer" : $"opens in {p.SeasonsLeft} summers")}");
+    }
+
+    /// <summary>Where a facility stands: being built, modern, ageing or about to lose a level, and its colour.</summary>
+    public static (string Text, string Tone) FacilityState(Hardwood.Core.Model.ClubFacilities f, Hardwood.Core.Model.FacilityKind k)
+    {
+        var fac = f.Get(k); var build = f.Building.FirstOrDefault(b => b.Kind == k || (k == Hardwood.Core.Model.FacilityKind.Arena && b.Kind == Hardwood.Core.Model.FacilityKind.NewArena));
+        int left = Hardwood.Core.Season.Franchise.Lifespan(k, fac.Level) - fac.Age;
+        string status = build != null ? (build.Kind == Hardwood.Core.Model.FacilityKind.NewArena ? $"New arena: opens in {build.SeasonsLeft} summer{(build.SeasonsLeft == 1 ? "" : "s")}" : build.Renewal ? "Being renewed: done next summer" : $"Building level {build.ToLevel}: opens next summer")
+            : left <= 1 ? "Dated: drops a level next summer unless it's renewed" : left <= 3 ? $"Ageing: dates in {left} seasons" : $"Modern: good for {left} more seasons";
+        string tone = build != null ? "#58A6FF" : left <= 1 ? "#F85149" : left <= 3 ? "#D29922" : "#3FB950";
+        return (status, tone);
+    }
+
     private void RefreshFacilities()
     {
         var s = Session;
         HasFacilities = s.HasFacilities;
         if (!HasFacilities) return;
+        ViewTabs = BlockViewModel.TabsFor(Shell, false);
         var t = s.HumanTeam; var f = s.MyFacilities; var m = t.Money;
         string M(long v) => v == 0 ? "$0" : Hardwood.Core.Season.Franchise.Money(v);   // H896 (run 560): "$0.0M" on a small club's tiles
         long reserve = Hardwood.Core.Season.Franchise.Reserve(t), budget = s.FacilityBudget;
@@ -905,11 +928,7 @@ public sealed partial class BoardViewModel : PageViewModel
         foreach (var k in Hardwood.Core.Season.Franchise.Kept(yours: true)) // the analytics department is gone with scouting (Dec 11, 2026)
         {
             var fac = f.Get(k); var info = Hardwood.Core.Season.Franchise.Info(k);
-            var build = f.Building.FirstOrDefault(b => b.Kind == k || (k == Hardwood.Core.Model.FacilityKind.Arena && b.Kind == Hardwood.Core.Model.FacilityKind.NewArena));
-            int left = Hardwood.Core.Season.Franchise.Lifespan(k, fac.Level) - fac.Age;
-            string status = build != null ? (build.Kind == Hardwood.Core.Model.FacilityKind.NewArena ? $"New arena: opens in {build.SeasonsLeft} summer{(build.SeasonsLeft == 1 ? "" : "s")}" : build.Renewal ? "Being renewed: done next summer" : $"Building level {build.ToLevel}: opens next summer")
-                : left <= 1 ? "Dated: drops a level next summer unless it's renewed" : left <= 3 ? $"Ageing: dates in {left} seasons" : $"Modern: good for {left} more seasons";
-            string tone = build != null ? "#58A6FF" : left <= 1 ? "#F85149" : left <= 3 ? "#D29922" : "#3FB950";
+            var (status, tone) = FacilityState(f, k);
             Facilities.Add(new FacilityRow
             {
                 Name = info.Name, Pitch = info.Pitch, Level = fac.Level,
@@ -923,13 +942,11 @@ public sealed partial class BoardViewModel : PageViewModel
         for (int i = 0; i < f.Proposals.Count; i++)
         {
             int idx = i; var p = f.Proposals[i]; var info = Hardwood.Core.Season.Franchise.Info(p.Kind);
-            string title = p.Kind == Hardwood.Core.Model.FacilityKind.NewArena ? $"A new arena: {p.Capacity:N0} seats" : p.Renewal ? $"Renew the {info.Name.ToLower()} (level {p.ToLevel})" : $"{info.Name} to level {p.ToLevel}";
-            string cost = p.Instalments > 1 ? $"{M(p.Cost)} in {p.Instalments} payments of {M(p.Instalment)}" : M(p.Cost);
-            string when = p.SeasonsLeft <= 1 ? "opens next summer" : $"opens in {p.SeasonsLeft} summers";
+            var (title, price) = ProposalWords(p);
             Proposals.Add(new ProposalRow
             {
                 Title = title,
-                Detail = $"{cost} · {when} · {info.Effect}",
+                Detail = $"{price} · {info.Effect}",
                 Approve = new RelayCommand(() => { FacilityStatus = Session.ApproveFacility(idx) ?? $"Approved: {title}."; Refresh(); }),
                 Decline = new RelayCommand(() => { Session.DeclineFacility(idx); FacilityStatus = $"Declined: {title}."; Refresh(); }),
             });

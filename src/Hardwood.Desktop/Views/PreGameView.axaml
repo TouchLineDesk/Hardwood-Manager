@@ -105,6 +105,7 @@
                 </StackPanel>
                 <TextBlock Text="{Binding Venue}" IsVisible="{Binding HasVenue}" Foreground="#9AA3B2" FontSize="12" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
                 <Button x:Name="SeeCampus" Classes="gold" Content="See their campus" Command="{Binding SeeCampusCommand}" IsVisible="{Binding AwayCampus}" HorizontalAlignment="Center" ToolTip.Tip="Where you play tonight, from above"/>
+                <Button x:Name="SeeBlock" Classes="gold" Content="See their block" Command="{Binding SeeBlockCommand}" IsVisible="{Binding AwayBlock}" HorizontalAlignment="Center" ToolTip.Tip="Where you play tonight, from above"/>
               </StackPanel>
               <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
                 <StackPanel Margin="0,0,14,0" Spacing="2" VerticalAlignment="Center">

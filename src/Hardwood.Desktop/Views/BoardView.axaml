@@ -9,6 +9,18 @@
     <StackPanel Spacing="14" Margin="0,0,12,0">
       <!-- Run 360 (`danny-board-mockup-approved-dec5`): a pro club's Board as drawn; the panels below keep the jobs, facilities and prices. -->
       <StackPanel x:Name="Drawn" Spacing="14" IsVisible="{Binding AsDrawn}">
+        <Border x:Name="BoardTabs" IsVisible="{Binding HasFacilities}" Background="#171B23" BorderBrush="#262C38" BorderThickness="1" CornerRadius="8" Padding="3" HorizontalAlignment="Left">
+          <ItemsControl ItemsSource="{Binding ViewTabs}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ViewTab">
+                <Button Command="{Binding Go}" Height="26" Padding="12,0" CornerRadius="6" BorderThickness="0" Background="{Binding Bg}">
+                  <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="Bold" FontSize="12" VerticalAlignment="Center"/>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
         <Grid ColumnDefinitions="*,Auto">
           <TextBlock x:Name="BoardLineText" Text="{Binding BoardLine}" Foreground="{Binding BoardLineBrush}" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
           <Button x:Name="BoardHow" Grid.Column="1" Content="? How it works" Command="{Binding ToggleHowCommand}" CornerRadius="14" Margin="12,0,0,0"/>
