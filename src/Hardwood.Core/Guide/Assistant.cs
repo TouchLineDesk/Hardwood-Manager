@@ -493,6 +493,18 @@ public static class Assistant
                     : $"players grow faster, and +{College.ProgramBuilding.GymAppeal:0} recruiting appeal. ")
                 + (s.ProgramBuildsNow ? "Order it now and it's ready for the season." : "Ordered now, it opens next summer."), "Program");
 
+        // Run 575: the new arena. The day the boosters would back one when nothing else is left to build, and the day the fund can break ground.
+        if (s.HasProgramBuilding && !FirstWeek.Owns(s, progress) && team.Money.Program.Ready)
+        {
+            var c = s.World.College!;
+            if (College.NewArena.GroundBlocked(team) == null)
+                yield return new($"arena-ground-{s.Seed}-{team.Id}", FundPriority, "The fund can break ground on the new arena",
+                    $"It holds {College.ProgramBuilding.Money(team.Money.Program.Fund)}. The building takes three summers at {College.ProgramBuilding.Money(College.NewArena.Payment)} each, and once ground is broken there is no way back.", "Program");
+            else if (College.NewArena.Of(team) == null && team.Money.Facilities.Practice.Level >= 5 && College.NewArena.SaveBlocked(c, team) == null)
+                yield return new($"arena-save-{s.Seed}-{team.Id}", FundPriority, "The boosters would back a brand-new arena",
+                    $"{College.NewArena.Advise(c, team).Why} It costs {College.ProgramBuilding.Money(College.NewArena.Price)}; the Program page sets it beside staying where you are.", "Program");
+        }
+
         // ---- staff
         var missing = Enum.GetValues<StaffRole>().Where(r => team.Staff.All(st => st.Role != r)).ToList();
         if (missing.Count > 0)

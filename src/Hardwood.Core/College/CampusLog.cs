@@ -95,13 +95,16 @@ public sealed record CampusTimeline(IReadOnlyList<CampusFrame> Frames, string No
 
     public static CampusTimeline Of(GameSession s)
     {
-        var c = s.World.College!; var t = s.HumanTeam; var b = t.Money.Program; var now = CampusRead.Of(s, t); var hired = s.Job.HiredOn;
+        var c = s.World.College!; var t = s.HumanTeam; var b = t.Money.Program; var now = CampusRead.Of(s, t); var site = b.NewArena; var hired = s.Job.HiredOn;
         var log = CampusLog.Of(s, t) ?? new CampusLog { Since = s.Today, FromHire = s.Today == hired, Arena = now.Arena, Gym = now.Gym, Center = now.Center, Seats = now.Seats, Settled = true };
         string? state = c.IsReal ? RealWorld.RealColleges.StateOf(t.City) : null; var frames = new List<CampusFrame>(); string note = "";
+        // A past day of a project still going up: a part of what stands today (its slipped summers aren't kept by the year).
+        double Site(DateOnly day) => site?.Ground is not { } ground || day < ground ? 0 : site.Opened != null ? NewArena.ProgressOn(site, day) : Math.Max(.08, now.NewArena * (day.DayNumber - ground.DayNumber) / Math.Max(1.0, s.Today.DayNumber - ground.DayNumber));
         // A past day: no game to come, no crowd nobody wrote down, and only the banners that hung then.
         CampusRead Then(DateOnly day, int arena, int gym, int center, int seats, int march, CampusSeason? x = null, FacilityKind? pending = null, double progress = 0) => now with
         {
             Arena = arena, Gym = gym, Center = center, Seats = seats, Pending = x?.Pending ?? pending, Progress = x?.Progress ?? progress, Fill = x?.Fill ?? 0, NextFill = x?.Fill ?? 0, Next = null, NextCrowd = 0, BigNight = false, Tonight = false, Trucks = 0, Tents = false, Camping = false,
+            NewArena = Site(day), ArenaName = site is { Opened: { } o } && day < o && CollegeWorld.GivenArena(t) == null ? now.OldName : now.ArenaName,
             Fading = x?.Fading ?? false, Time = now.Look.Time ?? CampusRead.TimeOf(day, state), Street = log.StreetOn(day), Life = x is { Reached: >= 7 } ? new CampusLife(Parade: CampusLife.NationalTitle) : CampusLife.Quiet, Record = x == null ? (0, 0) : (x.Wins, x.Losses), Rank = x?.Rank, PrestigeRank = x?.PrestigeRank ?? 0, Banners = CampusRead.BannersOf(c, t, march),
         };
         const string HiredTitle = "The day you were hired"; bool drawn = true;   // drawn: what stood before the log began is known
@@ -132,6 +135,10 @@ public sealed record CampusTimeline(IReadOnlyList<CampusFrame> Frames, string No
             if (x != null) frames.Add(new(day, SeasonName(x.Year), Sentence($"{x.Wins}-{x.Losses}", x.Rank is { } n ? $"No. {n} in the last poll" : "", MarchOf(x.Reached), x.Crowd > 0 ? $"{x.Crowd.ToString("N0", CultureInfo.InvariantCulture)} at an average home game" : "", Came(x.Joined)), r, x));
             else frames.Add(new(day, string.Join(", ", opened.Select(o => $"{NameOf(o.Part)} level {o.Level}")), $"Opened {On(day)}", r));
         }
+        // Run 575: the days a brand-new arena was begun and opened, from the project itself.
+        foreach (var (day, title) in new[] { (site?.Ground, "Ground broken on a new arena"), (site?.Opened, "The new arena opened") })
+            if (day is { } d && d >= frames[0].Day && d <= s.Today && frames.FindLastIndex(f => f.Day <= d) is >= 0 and var at && frames[at].Read is var was)
+                frames.Insert(at + 1, new(d, title, On(d), Then(d, was.Arena, was.Gym, was.Center, d == site!.Opened ? site.Seats : was.Seats, LastMarch(d), pending: was.Pending, progress: was.Progress)));
         frames.Add(new(s.Today, "Today", On(s.Today), now, Now: true));
         return new(frames, note);
     }

@@ -80,7 +80,7 @@ public static class Academics
     {
         if (b.AcademicCenter >= MaxCenter) return "The academic-support center is already the best it can be.";
         long cost = CenterCost(b.AcademicCenter);
-        return b.Fund < cost ? $"The booster fund has {ProgramBuilding.Money(b.Fund)}; the next academic-center level costs {ProgramBuilding.Money(cost)}." : null;
+        return b.Fund < cost ? $"The booster fund has {ProgramBuilding.Money(b.Fund)}; the next academic-center level costs {ProgramBuilding.Money(cost)}." : NewArena.Holds(b, cost);
     }
 
     /// <summary>Pay for the next center level: tutors and advisers start at once (it lifts the term already under way).</summary>

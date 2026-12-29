@@ -72,7 +72,7 @@ public sealed class BlockPainter : PlacePainter
         var all = new List<(double Depth, Action Draw)>(); void Add(double depth, Action a) => all.Add((depth, a));
 
         // The other lot: a building site, the old arena's park, or the neighbourhood that was always there.
-        if (_r.NewArena is { } rising) { Flat(site.X - 1.4, site.Y - 1.2, site.W + 2.8, site.D + 2.4, _winter ? "#C9BEB0" : "#A98C68"); Add(site.X + site.Y + 18, () => Rising(site, rising)); }
+        if (_r.NewArena is { } rising) { Flat(site.X - 1.4, site.Y - 1.2, site.W + 2.8, site.D + 2.4, _winter ? "#C9BEB0" : "#A98C68"); Add(site.X + site.Y + 18, () => Rising(site, rising.Progress, rising.Seats)); }
         else if (!front || _r.ArenasBuilt > 0) Park(!front, Add);
         else foreach (var (x, y, w, d, h, i) in Lots) Add(x + y + (w + d) / 2, () => House(x, y, w, d, h, i));
         foreach (var (x, y, w, d, h, i) in Edge) Add(x + y + (w + d) / 2, () => House(x, y, w, d, h, i));
@@ -149,18 +149,6 @@ public sealed class BlockPainter : PlacePainter
         double y0 = front ? 27 : 2.6; string grass = _winter ? "#EDF2F4" : _fall ? "#AAB465" : "#86B670"; Flat(3, y0, 25, 18, grass); Flat(3, y0 + 8, 25, 1.3, "#DCCFAE"); Flat(14.5, y0, 1.3, 18, "#DCCFAE");
         add(30 + y0, () => Hoops(18, y0 + 11)); add(y0 + 14, () => { Box(6, y0 + 3.4, 2.2, 2.2, 0, .5, "#CDC1A8"); Box(6.7, y0 + 4.1, .8, .8, .5, 1.5, "#E4DCC8"); });
         foreach (var (x, y, s) in new[] { (4.6, 1.6, 1.1), (10.6, 2.2, 1.0), (12.8, 5.6, .9), (17.6, 2.0, 1.1), (22, 5.4, 1.0), (26, 2.2, 1.1), (4.4, 11.6, 1.0), (8, 15.6, 1.1), (12, 12.4, 1.0), (27, 16.6, 1.0) }) add(x + y + y0, () => Tree(x, y + y0, s));
-    }
-
-    /// <summary>A new arena on its way: raw concrete as high as it has got, steel round it, two cranes and the club's fence with the seats it will have.</summary>
-    private void Rising(Block b, BlockWork w)
-    {
-        double p = w.Progress, h = 7.6 * p; Crane(b.X + b.W * .8, b.Y - .8, Math.Min(10, 5 + h * .6), 2.4); Shade(b.X, b.Y, b.W, b.D, h);
-        Box(b.X + 1.4, b.Y + 1.4, b.W - 2.8, b.D - 2.8, 0, h, "#B7B2A8", "#9C978D"); for (double z = 1.4; z < h; z += 1.4) { Line(Ip(b.X + 1.4, b.Y + b.D - 1.4, z), Ip(b.X + b.W - 1.4, b.Y + b.D - 1.4, z), C("#8F8A80"), 2); Line(Ip(b.X + b.W - 1.4, b.Y + b.D - 1.4, z), Ip(b.X + b.W - 1.4, b.Y + 1.4, z), C("#7F7A70"), 2); }
-        // The bowl inside shows from above until the roof is on.
-        if (p < .75) { Poly(C("#6E6A62"), Ip(b.X + 4, b.Y + 4, h), Ip(b.X + b.W - 4, b.Y + 4, h), Ip(b.X + b.W - 4, b.Y + b.D - 4, h), Ip(b.X + 4, b.Y + b.D - 4, h)); Poly(C("#8B7355"), Ip(b.X + 6.4, b.Y + 6.4, h), Ip(b.X + b.W - 6.4, b.Y + 6.4, h), Ip(b.X + b.W - 6.4, b.Y + b.D - 6.4, h), Ip(b.X + 6.4, b.Y + b.D - 6.4, h)); }
-        // Late on, the club's colours go up along the top.
-        if (p >= .6) { double x = b.X + 1.4, y = b.Y + b.D - 1.4, x2 = b.X + b.W - 1.4; Poly(C(_a), Ip(x, y, h - 1), Ip(x2, y, h - 1), Ip(x2, y, h), Ip(x, y, h)); Poly(C(_a, -.2), Ip(x2, y, h - 1), Ip(x2, b.Y + 1.4, h - 1), Ip(x2, b.Y + 1.4, h), Ip(x2, y, h)); }
-        Works(b with { H = 7.6, X = b.X + .7, Y = b.Y + .7, W = b.W - 1.4, D = b.D - 1.4 }, p); Words($"New arena  {w.Seats:N0} seats", b.X + b.W / 2, b.Y + b.D, .46, 10, b.W * .8, C(_ink)); Crane(b.X + 2.2, b.Y + b.D + .4, Math.Min(12, 6 + h * .6), -.7);
     }
 
     private void Practice(Block b)

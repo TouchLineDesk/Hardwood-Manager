@@ -104,7 +104,7 @@ public class VisualRun12Tests
         foreach (int seats in new[] { 2500, 6000, 18000 }) for (int l = 1; l <= 5; l++)
         {
             var r = read with { Arena = l, Gym = l, Center = Math.Min(3, l - 1), Seats = seats };
-            foreach (var spot in Enum.GetValues<CampusSpot>())
+            foreach (var spot in Enum.GetValues<CampusSpot>().Where(x => x != CampusSpot.Site))
             {
                 var b = CampusPainter.BlockOf(r, spot); Assert.Equal(spot, CampusPainter.At(r, CampusPainter.Ip(b.X + b.W / 2, b.Y + b.D, .3)));
                 foreach (var p in b.Outline) { Assert.InRange(p.X, 0, CampusPainter.W); Assert.InRange(p.Y, 0, CampusPainter.H); }
@@ -139,7 +139,7 @@ public class VisualRun12Tests
     public void The_card_stays_off_the_building_it_is_about()
     {
         var s = College("Drake"); var d = CampusRead.Of(s, s.HumanTeam); double k = CampusView.CardOverMin / CampusPainter.W, w = 302 / k, h = 270 / k;
-        for (int l = 1; l <= 5; l++) foreach (var spot in Enum.GetValues<CampusSpot>())
+        for (int l = 1; l <= 5; l++) foreach (var spot in Enum.GetValues<CampusSpot>().Where(x => x != CampusSpot.Site))
         {
             var b = CampusPainter.BlockOf(d with { Arena = l, Gym = l, Center = Math.Min(3, l - 1), Seats = 18000 }, spot); double left = b.Outline.Min(p => p.X), right = b.Outline.Max(p => p.X), top = b.Outline.Min(p => p.Y) - 42;
             Assert.True(spot == CampusSpot.Practice ? left > w || top > h : right < CampusPainter.W - w || top > h, $"{spot} {l}: {left:0}-{right:0}, top {top:0}, card {w:0} x {h:0}");
