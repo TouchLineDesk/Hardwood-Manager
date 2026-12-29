@@ -41,8 +41,8 @@ public sealed partial class GameSession
     /// <summary>K1 (run 573): who left a club going down on a free that summer (player, from, to), for the probe and tests; not saved.</summary>
     public List<(Player Player, Team From, Team To)> RelegationLeft { get; } = new();
 
-    /// <summary>K1 (run 573): what each club going down had left right after (its men, its best eight's ability, the league below's), for tests; not saved.</summary>
-    public List<(Team Club, int Men, double BestEight, double Below)> RelegationKept { get; } = new();
+    /// <summary>K1 (run 573): what each club going down had left right after (its men, its best eight's ability, the league below's, the top league's rotation bar at the step), for tests; not saved.</summary>
+    public List<(Team Club, int Men, double BestEight, double Below, double Bar)> RelegationKept { get; } = new();
 
     /// <summary>
     /// Right after the release clauses (<see cref="UseReleaseClauses"/>): every computer club going down sells up to
@@ -150,7 +150,7 @@ public sealed partial class GameSession
             CompleteTransfer(p, from, to, 0, wage, p.Contract.Years);
             RelegationLeft.Add((p, from, to));
         }
-        foreach (var t in down) RelegationKept.Add((t, t.Roster.Count, BestEight(t), level));
+        foreach (var t in down) RelegationKept.Add((t, t.Roster.Count, BestEight(t), level, bar));
     }
 
     /// <summary>Off only for the probe's A/B.</summary>

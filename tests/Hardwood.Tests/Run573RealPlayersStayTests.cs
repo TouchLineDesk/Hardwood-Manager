@@ -72,17 +72,18 @@ public class Run573RealPlayersStayTests
         var s = ToFreeAgency(seed);
         for (int k = 1; ; k++)
         {
-            double bar = UsaPyramid.RotationBar(s.League.Teams);
             Assert.NotEmpty(s.RelegationKept);
             foreach (var x in s.RelegationKept)
             {
                 var left = s.RelegationLeft.Where(l => l.From == x.Club).Select(l => l.Player).ToList();
                 _out.WriteLine($"summer {k} {x.Club.Abbreviation}: {x.Men} men stay, best eight {x.BestEight:F1} (below {x.Below:F1}); left on a free: {string.Join(", ", left.Select(p => p.CurrentAbility))}");
                 // Whoever leaves a thin or weak squad is a starter up there, never its core.
-                // (The bar here is read after free agency, when it is a few points higher than at the step.)
                 if (x.Men < GameSession.RelegationSellerFloor || x.BestEight < x.Below)
-                    Assert.All(left, p => Assert.True(p.CurrentAbility >= bar + 5, $"{p.Name} {p.CurrentAbility}, bar {bar}"));
+                    Assert.All(left, p => Assert.True(p.CurrentAbility >= x.Bar + GameSession.RelegationStarMargin, $"{p.Name} {p.CurrentAbility}, bar {x.Bar}"));
             }
+            // Nobody sure of a place up there signed a new deal with a club going down.
+            double sure = s.RelegationKept[0].Bar + 25;
+            Assert.DoesNotContain(s.RelegationKept.SelectMany(x => x.Club.Roster), p => p.CurrentAbility >= sure && p.Contract?.StartSeason == s.League.Season + 1);
             if (k == summers) break;
             int year = s.League.Season, guard = 0;
             while ((s.League.Season == year || s.Offseason?.Phase != OffseasonPhase.FreeAgency) && guard++ < 1500)
