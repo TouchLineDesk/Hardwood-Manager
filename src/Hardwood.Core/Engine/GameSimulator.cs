@@ -537,10 +537,12 @@ public sealed class GameSimulator
             result.Periods = rules.Periods; result.PeriodSeconds = rules.MinutesPerPeriod * 60; result.OvertimeSeconds = cfg.OvertimeMinutes * 60;
             if (log)
             {
-                // The pregame line, as the quick sim sees it: strength gap plus home court, spread scaled to game length.
+                // The pregame line, spread scaled to game length. K112 (run 580): the chance at the tip is the one the Pre-game
+                // page shows (the men dressed tonight), put on this game's spread. Display only: nothing in the engine reads it.
                 double spread = rules.GameMinutes / 40.0;
-                result.PregameEdge = (World.QuickSim.Strength(home.Team) - World.QuickSim.Strength(away.Team)) * 0.55 * spread + rules.HomePoints;
                 result.MarginSpread = 11 * spread;
+                var (margin, sd) = Season.StudioShow.TipLine(home.Team, away.Team, result.Date, rules.Periods == 2, rules.NeutralSite, rules.HomeScale);
+                result.PregameEdge = margin / sd * result.MarginSpread;
             }
         }
 

@@ -48,7 +48,7 @@ public sealed partial class TacticsViewModel
     [ObservableProperty] private IReadOnlyList<ProCon> _schemeLines = Array.Empty<ProCon>();
     [ObservableProperty] private IReadOnlyList<PressureStep> _pressureSteps = Array.Empty<PressureStep>();
     [ObservableProperty] private IReadOnlyList<ProCon> _pressureLines = Array.Empty<ProCon>();
-    [ObservableProperty] private string _doubleText = "Double-team their best scorer";
+    [ObservableProperty] private string _doubleText = "Double-team their go-to man";
     [ObservableProperty] private string _doubleNote = "";
     [ObservableProperty] private string _doubleTip = "";
     [ObservableProperty] private bool _hasStar;
@@ -80,7 +80,7 @@ public sealed partial class TacticsViewModel
     }
 
 
-    /// <summary>Their probable five and ours for the next game, and the star the page calls their best scorer.</summary>
+    /// <summary>Their probable five and ours for the next game, and the man their plan runs through (the page calls him their go-to man).</summary>
     private (List<Player> Theirs, List<Player> Ours, Player? Star)? Fives()
     {
         var next = NextGame;
@@ -88,7 +88,7 @@ public sealed partial class TacticsViewModel
         var theirs = TacticSetups.StartingFive(next.Opponent, next.Date, Rest);
         var ours = TacticSetups.StartingFive(Me, next.Date, Rest);   // H571 (run 508)
         if (theirs.Count < 5 || ours.Count < 5) return null;
-        var (star, _) = CoachAi.TheirStar(next.Opponent, next.Date, Me, College);
+        var star = Hardwood.Core.Season.OpponentRead.GoToMan(Me, next.Opponent, next.Date, College);
         return (theirs, ours, star != null && theirs.Contains(star) ? star : null);
     }
 
@@ -278,7 +278,7 @@ public sealed partial class TacticsViewModel
                 var t = Threat(th);
                 int g = Grade(d, th);
                 if (g < -1) _mismatches++;
-                string themSub = $"{th.PrimaryPosition}" + (th == v.Star ? " · best scorer" : "");
+                string themSub = $"{th.PrimaryPosition}" + (th == v.Star ? " · go-to man" : "");
                 string youSub = $"{d.PrimaryPosition} · {(t.Interior ? "interior" : "perimeter")} D {DefenceAgainst(d, t.Interior)}";
                 list.Add(new MatchupPair(th, themSub, $"{t.Word} {t.Value}", d, youSub, th == v.Star, th == v.Star && ShownDouble, g, _pickedDefender == d.Id, can, this));
             }
@@ -292,7 +292,7 @@ public sealed partial class TacticsViewModel
         // The double-team
         HasStar = f?.Star != null;
         var star = f?.Star;
-        DoubleText = ShownDouble ? $"✓ Double-teaming {star?.LastName ?? "their star"}" : "Double-team their best scorer";
+        DoubleText = ShownDouble ? $"✓ Double-teaming {star?.LastName ?? "their star"}" : "Double-team their go-to man";
         if (star != null && f is { } ff)
         {
             var open = ff.Theirs.Where(p => p != star).MaxBy(p => p.Attributes[Attr.ThreePoint]);

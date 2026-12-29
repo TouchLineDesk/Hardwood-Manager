@@ -614,7 +614,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         {
             var opp = next.Opponent;
             OpponentHeadline = $"Next: {next.Versus(opp.FullName)}, {next.Date:MMM d}" + (next.Competition != Session.League.Name ? $" ({next.Competition})" : "");
-            ScoutingReport = CoachAi.ScoutingReport(team, opp, next.Date, College);
+            ScoutingReport = CoachAi.ScoutingReport(team, opp, next.Date, College, Session.ReadOpponent(team, opp, next.Date));
         }
         else { OpponentHeadline = ForU23 ? "U23 Nations Cup: its draw is made and played at the summer's end, with this tactic" : ForNation ? "No qualifier to play: the next window's games aren't drawn yet" : "No game scheduled"; ScoutingReport = ""; }
 
@@ -834,7 +834,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         bool same = PlanKey(false) == before;
         Session.SaveNow();
         Refresh();
-        Status = same ? $"Already the assistant's game plan for {opp.Name}. Nothing changed." : $"Game plan set for {opp.Name}.";
+        Status = same ? $"Already the assistant's game plan for {NickOf(opp)}. Nothing changed." : $"Game plan set for {NickOf(opp)}.";
     }
 
     [RelayCommand]

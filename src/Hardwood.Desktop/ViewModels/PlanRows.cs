@@ -82,7 +82,7 @@ public static class PlanRows
             var (word, color) = g >= 2 ? ("Edge", Controls.StatChip.Good) : g >= -1 ? ("Even", Controls.StatChip.Muted) : ("Mismatch", Controls.StatChip.Bad);
             return b(Lineups.Label(d, roster), d.Id == now.Id, () => set(d),
                 $"{d.Name}: {(th.Interior ? "interior" : "perimeter")} defence {TacticsViewModel.DefenceAgainst(d, th.Interior)} against {th.Word.ToLowerInvariant()} {th.Value}, and how good each man is overall.", sub: word, color: color);
-        }).ToList(), Sub: $"{them.PrimaryPosition}{(star ? " · best scorer" : "")}", Player: them);
+        }).ToList(), Sub: $"{them.PrimaryPosition}{(star ? " · go-to man" : "")}", Player: them);
     }
 
     /// <summary>His three likeliest roles (his best first, the one in use always there), or all of them, and the button between the two.</summary>

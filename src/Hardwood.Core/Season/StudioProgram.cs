@@ -292,8 +292,9 @@ public sealed partial class GameSession
         string Ppg(Player p) => stats.GetValueOrDefault(p.Id) is { Games: >= 3 } x ? $" ({x.Ppg:F1} a game)" : "";
         var keys = new List<string>();
         if (Best(us) is { } star) keys.Add($"Feed {star.Name}{Ppg(star)}");
-        if (Best(them) is { } danger) keys.Add($"Slow down {danger.Name}{Ppg(danger)}");
-        double gap = QuickSim.Strength(us, s.Date) - QuickSim.Strength(them, s.Date);
+        var danger = ReadOpponent(us, them, s.Date);   // K111 (run 580): the man the Pre-game page names
+        if (danger.Scorer is { } d) keys.Add($"Slow down {d.Name}{(danger.Ppg is { } v ? $" ({v:F1} a game)" : "")}");
+        double gap = StudioShow.StrengthTonight(us, s.Date, InCollege) - StudioShow.StrengthTonight(them, s.Date, InCollege);
         keys.Add(gap >= 3 ? "Use the depth: our eight are better than theirs" : gap <= -3 ? "Keep it close into the last five minutes" : "Win the start of each half");
         beats.Add(new("THREE KEYS", $"For {we}", keys.Select((k, i) => new DeskRow("", $"{i + 1}. {k}", "", 0, i == 0)).ToList(), new(pal, $"{(keys.Count == 3 ? "Three things" : "Here's what I want")}. {string.Join(". ", keys)}.")));
         // Our prediction: homers, and not on the record.
