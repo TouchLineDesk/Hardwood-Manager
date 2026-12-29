@@ -535,6 +535,9 @@ public sealed partial class GameSession
                 : one != null ? OneGameOutcome(one, us.FullName, r.Winner.Team == us)   // K82 (run 562): through or out, not "a loss"
                 : counts ? (r.Winner.Team == us ? $"{us.FullName} win and move to {rec}." : $"{us.FullName} fall to {rec}.")
                 : r.Winner.Team == us ? $"A win for {us.FullName}." : $"A loss for {us.FullName}.";
+            // K106 (run 578): the win that settles the conference.
+            if (r.Winner.Team == us && InCollege && World.College is { } cc && cc.GamesOf(us.Id).LastOrDefault(g => g.Stage == "Conference" && g.Date == (r.Date ?? Today)) is { } league && cc.SettlesConference(league, us.Id))
+                result += $" That wins them the {MyConference!.Short}{(cc.ConferenceWinners(MyConference.Key, g => g == league ? us.Id : g.WinnerId).Count > 1 ? " title, shared" : "")}.";
             // A neutral-site game is "vs" even when you're the listed home side.
             string Where(MyGame g) => g.Neutral ? "vs" : g.Home ? "home to" : "at";
             line = result

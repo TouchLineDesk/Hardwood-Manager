@@ -88,9 +88,9 @@ public sealed partial class ProfileViewModel
             string r1 = $"Long road: {h.Seasons}/{CoachingLegacy.HallSeasons} seasons · {h.Pct:.000}/{CoachingLegacy.HallPct:.000} · {h.Bids}/{CoachingLegacy.HallBids} bids";
             string r2 = $"Or a title: {h.Seasons}/{CoachingLegacy.TitleSeasons} seasons · {h.Titles}/1 titles";
             string tip = $"{h.Program.FullName}: {CoachingLegacy.CoachLine(h.Seasons, h.Wins, h.Losses, h.Bids, h.Titles)} (finished seasons). "
-                + $"A coach goes in when he leaves after {CoachingLegacy.HallSeasons}+ seasons at {CoachingLegacy.HallPct:.000}+ with {CoachingLegacy.HallBids}+ NCAA bids, "
-                + $"or after {CoachingLegacy.TitleSeasons}+ seasons with a national title ({CoachingLegacy.LetGoWait} years later if he was let go)."
-                + (h.In ? " You're in." : h.GoesIn is { } on ? $" They let you go, so you go in in the spring of {on}." : h.Earned ? " Your finished seasons meet it; the season you leave in counts too, so a bad last season can still cost the long road." : "");
+                + $"A coach goes in after {CoachingLegacy.HallSeasons}+ seasons at {CoachingLegacy.HallPct:.000}+ with {CoachingLegacy.HallBids}+ NCAA bids, "
+                + $"or after {CoachingLegacy.TitleSeasons}+ seasons with a national title ({CoachingLegacy.LetGoWait} years later, unless he retired there)."
+                + (h.In ? " You're in." : h.GoesIn is { } on ? $" You've left, so you go in in the spring of {on}." : h.Earned ? " Your finished seasons meet it; the season you leave in counts too, so a bad last season can still cost the long road." : "");
             return new HallCaseRow(h.Program, h.Program.FullName, status, fg, r1, r2, tip);
         }).ToList();
         HasHallCases = HallCaseRows.Count > 0;

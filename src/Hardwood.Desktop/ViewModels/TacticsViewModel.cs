@@ -297,7 +297,14 @@ public sealed partial class TacticsViewModel : PageViewModel
         if (on) Status = KeepNowOn;
     }
     /// <summary>Review (run 577): his own star matchup, double or pairing stays his while he keeps his system.</summary>
-    private void MatchupsPicked() { if (Tac.KeepSystem) Tac.OwnMatchups = true; }
+    private void MatchupsPicked() { Tac.AssistantsMatchups = false; if (Tac.KeepSystem) Tac.OwnMatchups = true; }
+    /// <summary>Run 578 (577's review): pressing the double call already on makes it his own, where the assistant would call it again for the next opponent.</summary>
+    private void ConfirmDouble()
+    {
+        MatchupsPicked();
+        Changed();
+        Status = Tac.DoubleStar ? "Your call now: their star is doubled every game." : "Your call now: no double-team, whoever you play.";
+    }
     /// <summary>This side learns the plan it runs: not in college, and an under-23 side meets for one cup.</summary>
     private bool LearnsPlan => !IsCollege && !ForU23;
     private bool KeepTurnedOn()
@@ -822,7 +829,7 @@ public sealed partial class TacticsViewModel : PageViewModel
         string before = PlanKey(false);
         // Run 350: his suggestion is his call (the scouting report's), so a weak assistant's misses come with it.
         (Tac.System, Tac.Scheme, Tac.StarStopperId, Tac.DoubleStar) = CoachAi.HisCall(team, opp, next.Date, College);
-        Tac.OwnMatchups = false;   // N1 (run 577)
+        Tac.OwnMatchups = false; Tac.AssistantsMatchups = true;   // N1 (run 577)
         if (College) Tac.FullCourtPress = CoachAi.Presses(rot, true);
         bool same = PlanKey(false) == before;
         Session.SaveNow();

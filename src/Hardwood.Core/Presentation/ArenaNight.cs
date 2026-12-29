@@ -237,7 +237,7 @@ public sealed partial record ArenaNight
         // Visual run V5: a special night's name and the series' score come first.
         if (theme.Title.Length > 0) { Add(new[] { theme.Title, theme.Short }.FirstOrDefault(x => x.Length is > 0 and <= PanelChars) ?? theme.Floor); }
         Add(theme.Score);
-        if (!neutral && !nation && CrowdOf(s, home) is { Crowd: { } } c) Add(new ArenaNight { Attendance = c.Crowd, SoldOut = c.Full }.CrowdLine);   // visual run V18
+        if (!neutral && !nation && CrowdOf(s, home, away) is { Crowd: { } } c) Add(new ArenaNight { Attendance = c.Crowd, SoldOut = c.Full }.CrowdLine);   // visual run V18
         // The night's own names, then the club's calendar and the town's businesses in turn.
         var night = dress.Boards.Where(b => b.Length >= 5).Append($"{home.Abbreviation} V {away.Abbreviation}").ToList();
         if (!nation && !neutral)

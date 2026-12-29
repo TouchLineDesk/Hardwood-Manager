@@ -189,8 +189,16 @@ public sealed partial class OffseasonViewModel : PageViewModel
     [RelayCommand] private void GoToFreeAgents() { if (ShowFreeAgency) Tab = FreeAgentsTab; }
     /// <summary>H267's review: "Start new season" is the shell's primary button even while it's held for a short roster; the
     /// page says why beside the boards, not only in the inbox after the press (empty when nothing holds it).</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSeasonHold))] private string _seasonHoldText = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSeasonHold), nameof(SeasonHoldShort), nameof(SeasonHoldGoText), nameof(CanGoToSeasonHold))] private string _seasonHoldText = "";
     public bool HasSeasonHold => SeasonHoldText.Length > 0;
+    /// <summary>H976 (run 578): the hold in one line, with a button to the tab that ends it; the whole reason is the line's tooltip.</summary>
+    public string SeasonHoldShort => !HasSeasonHold ? "" : Session.OverRosterMax is int over and > 0 ? $"The season is held: release {over} more, {Session.NextSeasonRosterMax} is the most you can carry."
+        : $"The season is held: sign {Session.MyRosterShort} more. A one-year minimum deal always fits the budget.";
+    public string SeasonHoldGoText => Session.OverRosterMax > 0 ? "Your roster" : "Free agents";
+    private int SeasonHoldTab => Session.OverRosterMax > 0 ? RosterTab : FreeAgentsTab;
+    /// <summary>No button to the tab he is on.</summary>
+    public bool CanGoToSeasonHold => HasSeasonHold && Tab != SeasonHoldTab && (SeasonHoldTab == RosterTab || ShowFreeAgency);
+    [RelayCommand] public void GoToSeasonHold() { if (CanGoToSeasonHold) Tab = SeasonHoldTab; }
     /// <summary>H37 (run 79): a college coach's summer has no contracts, free agents or talks.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTalk), nameof(ShowTalkPanel))] private bool _collegeSummer;
     public bool ShowTalk => !CollegeSummer;

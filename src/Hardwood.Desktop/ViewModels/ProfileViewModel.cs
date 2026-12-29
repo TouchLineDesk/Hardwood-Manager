@@ -213,7 +213,7 @@ public sealed partial class ProfileViewModel : PageViewModel
         MyCareerNote = "Your college seasons count the day the athletic director reviews them. Milestones are told once, in your inbox and the news. "
             + $"Once you've had {Hardwood.Core.College.CoachingLegacy.TreeSeasons} seasons at your program, an assistant of yours (coaching {Hardwood.Core.College.CoachingLegacy.TreeCoaching}+) may take a head job in the spring. "
             + $"A coach who leaves a program after {Hardwood.Core.College.CoachingLegacy.HallSeasons}+ winning seasons with {Hardwood.Core.College.CoachingLegacy.HallBids}+ NCAA bids, "
-            + $"or {Hardwood.Core.College.CoachingLegacy.TitleSeasons}+ seasons with a national title, joins its Hall of Fame ({Hardwood.Core.College.CoachingLegacy.LetGoWait} years later if he was let go). You too.";
+            + $"or {Hardwood.Core.College.CoachingLegacy.TitleSeasons}+ seasons with a national title, joins its Hall of Fame ({Hardwood.Core.College.CoachingLegacy.LetGoWait} years later, unless he retired there). You too.";
     }
 
     private static string UpperFirst(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];

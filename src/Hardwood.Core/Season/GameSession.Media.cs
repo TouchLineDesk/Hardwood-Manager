@@ -244,7 +244,9 @@ public sealed partial class GameSession
                     O($"Credit {TopScorer(stats)?.LastName ?? "the players"}", "Your top scorer gets a lasting lift; the rest a little"),
                 });
         var last = MyGames().Where(g => g.Played && g.Date > Today.AddDays(-7)).OrderByDescending(g => Math.Abs((g.Us ?? 0) - (g.Them ?? 0))).FirstOrDefault();
-        if (last != null && (last.Them ?? 0) - (last.Us ?? 0) >= 22)
+        // H975 (run 578): old news once two more games are played, or you have beaten them since.
+        bool stale = last != null && MyGames().Where(g => g.Played && g.Date > last.Date).ToList() is var since && (since.Count >= 2 || since.Any(g => g.Opponent == last.Opponent && g.Won));
+        if (last != null && !stale && (last.Them ?? 0) - (last.Us ?? 0) >= 22)
             return Press("blowout", $"Beaten by {(last.Them ?? 0) - (last.Us ?? 0)} by {last.Opponent.Abbreviation}",
                 $"\"{(Hardwood.Core.Presentation.GameCalls.Article(last.Them ?? 0) == "an" ? "An" : "A")} {last.Them}-{last.Us} loss to {last.Opponent.TheFullName}. What happened out there?\"", 0, new()   // H577 (run 432): said as a loss; H838 (run 550): "to Fenerbahçe"
                 {

@@ -319,7 +319,7 @@ public sealed partial class GameNightViewModel : ObservableObject
     private static string StatWords(PlayerLine l) => $"{l.Points} pts · {l.Rebounds} reb · {l.Assists} ast";
 
     private static string StreakWords(string streak) =>
-        streak.Length > 1 && int.TryParse(streak[1..], out var n) ? streak[0] switch { 'W' => $"won {n} straight", 'L' => $"lost {n} straight", _ => "" } : "";
+        streak.Length > 1 && int.TryParse(streak[1..], out var n) && n > 1 ? streak[0] switch { 'W' => $"won {n} straight", 'L' => $"lost {n} straight", _ => "" } : "";
 
     private static string Upper(Team t, Team other) => ClubNames.Call(t, other).ToUpperInvariant();   // K97 (run 546)
 

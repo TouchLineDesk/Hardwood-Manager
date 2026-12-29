@@ -79,6 +79,16 @@ public static class FanCulture
     /// <summary>The crowd at a fill, to the nearest ten.</summary>
     public static int Crowd(int capacity, double fill) => (int)Math.Round(capacity * Math.Clamp(fill, 0, 1) / 10.0) * 10;
 
+    /// <summary>H977 (run 578): the house on a night: the same mood isn't the same number twice. Up to 2% of the seats either way, fixed by the club, the day and the
+    /// visitors (no random draw), still short of a sell-out when it isn't one.</summary>
+    public static int Crowd(int capacity, double fill, int club, DateOnly on, int visitors)
+    {
+        if (SoldOut(fill)) return Crowd(capacity, fill);
+        uint h = 2166136261; foreach (int v in new[] { club, on.DayNumber, visitors }) for (int b = 0; b < 32; b += 8) h = unchecked((h ^ (uint)(v >> b & 255)) * 16777619);
+        h ^= h >> 15; h = unchecked(h * 2246822519); h ^= h >> 13;
+        return Crowd(capacity, Math.Min(SoldOutFill - 0.005, fill + (h % 401 / 10_000.0 - 0.02)));
+    }
+
     public static bool SoldOut(double fill) => fill >= SoldOutFill;
 
     /// <summary>The mood in a word (Board, Home, Team).</summary>

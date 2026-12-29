@@ -47,6 +47,7 @@ public sealed partial class GameSession
             };
             foreach (var (stat, total, perGame) in totals)
             {
+                if (stat == "games" && career != null && !RealWorld.RealCareers.GamesKnown(p.Name, career)) continue;   // H971
                 if (CareerWatch.Next(stat, total) is not { } at) continue;
                 if (League.Records.Milestones.Any(m => m.PlayerId == p.Id && m.Stat == stat && m.Threshold == at)) continue;
                 if (CareerWatch.InReach(stat, at - total, perGame)) list.Add(new CareerMark(p.Id, p.Name, stat, at, total));

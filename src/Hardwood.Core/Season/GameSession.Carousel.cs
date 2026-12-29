@@ -222,9 +222,9 @@ public sealed partial class GameSession
             var (t, why, to) = queue[i];
             string old = t.CoachName;
             var (w, l) = record[t.Id];
-            // Slice 10 (run 201): a coach who leaves a program after a long, winning spell joins its Hall of Fame (H919: years later, if he was let go).
+            // Slice 10 (run 201): a coach who leaves a program after a long, winning spell joins its Hall of Fame (H919, H974: years later, unless he retired there).
             if (cw.BenchOf(t.Id) is { Seasons: > 0 } gone && gone.Name == old
-                && cw.InductCoach(t.Id, old, League.Season - gone.Seasons + 1, League.Season, gone.Seasons, gone.Wins, gone.Losses, gone.BidsHere, gone.TitlesHere, year, letGo: why == "fired") is { } ind)
+                && cw.InductCoach(t.Id, old, League.Season - gone.Seasons + 1, League.Season, gone.Seasons, gone.Wins, gone.Losses, gone.BidsHere, gone.TitlesHere, year, letGo: why != "retired") is { } ind)
                 hall.Add((t, ind));
             // A new name: not the coach he replaces, and not one already on another bench (the name lists are short).
             // H203 (run 200): the name lists are long now, and a name already on any bench (college or pro) isn't used.

@@ -77,6 +77,13 @@ public sealed partial class GameSession
                 if (a.CoachProgramId is { } p && Me(a.CoachName, p, a.Year))
                     list.Add((a.Year, 2, $"College Coach of the Year with {Name(p)}"));
         }
+        if (World.College is { } college)   // K106 (run 578): a conference title is an honour, the regular season's and the tournament's
+            foreach (var (club, year) in mine.Where(x => college.Program(x.TeamId) != null).OrderBy(x => x.Season).ThenBy(x => x.TeamId))
+            {
+                var won = college.ConferenceHonourOf(club, year);
+                if (won.Regular) list.Add((year, 1, $"{won.Conference} {(won.Shared ? "co-champions" : "champions")} with {Name(club)}"));
+                if (won.Tournament) list.Add((year, 1, $"{won.Conference} tournament champions with {Name(club)}"));
+            }
         foreach (var c in CoachCups()) list.Add((c.Season, 0, $"{c.Cup} winners with {c.Team}"));   // K95 (run 546)
         // K98 (run 554): a promotion is an honour, from the night it is won. An older save's log says "go up" without the league's name.
         foreach (var l in Coach.SeasonLog)
@@ -136,6 +143,7 @@ public sealed partial class GameSession
         var rec = MyRecord;
         bool mid = Job.HiredSeason == League.Season;
         string result = Jobs.Board.DescribeResult(achieved, ctx, GoingDown(), wonDivision, InCollege ? World.College!.MadnessReached(HumanTeam.Id) : -1, GoingUp());
+        if (InCollege && World.College!.ConferenceHonourOf(HumanTeam.Id, League.Season) is { Any: true } conf) result += $"; {conf.Line}";   // K106
         return new(League.Season, HumanTeam.Id, HumanTeam.FullName, InCollege, InCollege ? "" : HumanLeagueName,
             Math.Max(0, rec.Wins - (mid ? Job.HiredWins ?? 0 : 0)), Math.Max(0, rec.Losses - (mid ? Job.HiredLosses ?? 0 : 0)),
             MyRank, InCollege ? MyConference!.Short : MyTableName, achieved, result, 0, InCollege || ctx.IsNabl || ctx.PlayoffTeams > 1,

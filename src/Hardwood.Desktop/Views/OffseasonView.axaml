@@ -41,7 +41,11 @@
     <Panel>
     <ScrollViewer x:Name="SummerScroll" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False" IsVisible="{Binding IsPage}">
       <StackPanel Spacing="12" Margin="0,0,8,12">
-        <TextBlock x:Name="SeasonHoldLine" Text="{Binding SeasonHoldText}" Classes="bad" TextWrapping="Wrap" IsVisible="{Binding HasSeasonHold}"/>
+        <!-- H976 (run 578): one line and the way there; the rest of the reason is its tooltip. -->
+        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasSeasonHold}" ToolTip.Tip="{Binding SeasonHoldText}" Background="Transparent">
+          <Button x:Name="SeasonHoldGo" Content="{Binding SeasonHoldGoText}" Command="{Binding GoToSeasonHoldCommand}" IsVisible="{Binding CanGoToSeasonHold}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+          <TextBlock x:Name="SeasonHoldLine" Grid.Column="1" Text="{Binding SeasonHoldShort}" Classes="bad" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        </Grid>
         <Border Classes="recruitCard" Padding="14" IsVisible="{Binding !InOffseason}" HorizontalAlignment="Left" MaxWidth="720">
           <StackPanel Spacing="6"><TextBlock Text="{Binding Headline}" FontWeight="Bold"/><TextBlock x:Name="ClosedText" Text="{Binding Instructions}" TextWrapping="Wrap"/></StackPanel>
         </Border>

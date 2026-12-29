@@ -267,7 +267,7 @@ public static class Almanac
                     0 => "out in the First Four",
                     _ => "no tournament bid",
                 };
-                string line = $"{yt.FullName} went {r[0]}-{r[1]}: {end}.";
+                string line = $"{yt.FullName} went {r[0]}-{r[1]}: {end}." + (cw.ConferenceHonourOf(y, h.Year) is { Any: true } conf ? $" They {conf.Line}." : "");   // K106
                 sections.Add(new(Yours, new[] { line }));
             }
         }

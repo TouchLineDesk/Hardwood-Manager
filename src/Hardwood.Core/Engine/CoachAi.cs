@@ -295,7 +295,11 @@ public static class CoachAi
             // K52 (run 463): "keep my system, adjust per opponent": his system and scheme stay; the assistant sets the
             // star matchup and the double for tonight's opponent (his misses and all, as for every call he makes). Review:
             // only the two calls are taken from HisCall, so the assistant's suggestion elsewhere stays his own counter.
-            if (t.AssistantMatches && Rotation(team, on).Count > 0) (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);
+            if (t.AssistantMatches && Rotation(team, on).Count > 0) 
+            {
+                (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);
+                if (t.StarStopperId is { } stopper && TheirStar(opp, on, team, college, cfg).star is { } star) OneManEach(t, star.Id, stopper);
+            }
             return;
         }
         var rot = Rotation(team, on);
@@ -306,6 +310,17 @@ public static class CoachAi
         if (t.Auto) t.Roles.Clear();
         t.Matchups = null;   // run 349 review: his matchups are by position, with his stopper on their star (the page shows them so)
         (_, _, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college, cfg);   // run 350: the same call the page shows
+    }
+
+    /// <summary>Run 578 (577's review): the stopper takes their star, so whoever the matchups had on the star takes the stopper's man there: no
+    /// defender is left on two men.</summary>
+    internal static void OneManEach(Tactic t, int star, int stopper)
+    {
+        if (t.Matchups is not { Count: > 0 } m || m.TryGetValue(star, out int was) && was == stopper) return;
+        bool had = m.TryGetValue(star, out int instead);
+        foreach (int man in m.Where(x => x.Key != star && x.Value == stopper).Select(x => x.Key).ToList())
+            if (had) m[man] = instead; else m.Remove(man);
+        if (had) m[star] = stopper;
     }
 
     /// <summary>Put what both teams ran at tip-off on film. Call after both <see cref="Prepare"/> calls.</summary>
@@ -372,7 +387,7 @@ public static class CoachAi
         var t = team.Tactic;
         if (t.AssistantPlans && keepHis) WriteHisPlan(team, opp, on, college);
         t.AssistantPlans = false;
-        if (!keepHis) t.Own?.ApplyTo(t);
+        if (!keepHis && t.Own != null) { t.Own.ApplyTo(t); t.AssistantsMatchups = false; }
         t.Own = null;
     }
 
@@ -381,6 +396,7 @@ public static class CoachAi
         var t = team.Tactic;
         var rot = Rotation(team, on);
         if (rot.Count == 0) return;
+        t.AssistantsMatchups = true;
         if (opp != null)
             (t.System, t.Scheme, t.StarStopperId, t.DoubleStar) = HisCall(team, opp, on, college);
         else

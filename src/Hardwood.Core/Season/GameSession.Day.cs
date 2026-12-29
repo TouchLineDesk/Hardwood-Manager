@@ -197,10 +197,9 @@ public sealed partial class GameSession
                     Standings.Has(box.Team) ? Standings[box.Team].Games : 0, new Dictionary<string, int> { ["pts"] = s.Points, ["3pm"] = s.ThreePM }))
                     Chase(n);
             }
-            var passed = League.Records.CheckMilestones(l.Player, box.Team, Today, League.Season, new Dictionary<string, (int, int)>
-            {
-                ["points"] = (pts, pts + l.Points), ["rebounds"] = (reb, reb + l.Rebounds), ["assists"] = (ast, ast + l.Assists), ["games"] = (gp, gp + 1),
-            });
+            var totals = new Dictionary<string, (int, int)> { ["points"] = (pts, pts + l.Points), ["rebounds"] = (reb, reb + l.Rebounds), ["assists"] = (ast, ast + l.Assists) };
+            if (career == null || RealWorld.RealCareers.GamesKnown(l.Player.Name, career)) totals["games"] = (gp, gp + 1);   // H971 (run 578): no "500 games" on a guess
+            var passed = League.Records.CheckMilestones(l.Player, box.Team, Today, League.Season, totals);
             // Yours arrive on their own; other clubs' big ones wait for the fortnightly digest (dial-in item 5: inbox volume).
             // Since real careers carry in (R2 part 2b), veterans pass round numbers often: your players' smaller steps go
             // to the digest with everyone else's, and the big ones still arrive on their own (inbox volume, #226).
