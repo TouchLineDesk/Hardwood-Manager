@@ -108,6 +108,9 @@ public sealed class PixelGuests
         c.Outline(ink); return c;
     }
 
+    /// <summary>Where a card begins along the picture.</summary>
+    public static int CardLeft(Card k, PixelCanvas art) => Math.Clamp(k.Who.X - art.W / 2 + (k.Who.From == PixelArt.Seat.Side ? -k.Who.Dir * 14 : 0), 0, PixelArena.W - art.W);
+
     /// <summary>Everybody behind the floor's near edge: over the crowd of the far side and the ends, under the signs.</summary>
     public void Draw(PixelCanvas to, double[] joy, double clock)
     {
@@ -125,8 +128,8 @@ public sealed class PixelGuests
         }
         foreach (var k in Cards)
         {
-            // In front of him, or over his head when his side has scored.
-            bool up = joy[0] > 0.3; var art = up ? k.High : k.Low; int hop = up && Math.Sin(clock * 11 + k.Who.Lot) > 0 ? 2 : 0, x = Math.Clamp(k.Who.X - art.W / 2 + (k.Who.From == PixelArt.Seat.Side ? k.Who.Dir * 4 : 0), 0, PixelArena.W - art.W), y = up ? k.Who.Y - 34 - art.H - hop : k.Who.Y - 10; uint hand = k.Who.Skin;
+            // In front of him, or over his head when his side has scored; at an end, back from the photographers, who would hide a letter of it.
+            bool up = joy[0] > 0.3; var art = up ? k.High : k.Low; int hop = up && Math.Sin(clock * 11 + k.Who.Lot) > 0 ? 2 : 0, x = CardLeft(k, art), y = up ? k.Who.Y - 34 - art.H - hop : k.Who.Y - 10; uint hand = k.Who.Skin;
             if (up) { to.Rect(x + 4, y + art.H, 2, 5, hand); to.Rect(x + art.W - 6, y + art.H, 2, 5, hand); }
             to.Blit(art, x, y); if (!up) foreach (int at in new[] { k.Who.X - 9, k.Who.X + 6 }) { to.Rect(at - 1, y - 2, 5, 4, PixelHead.Ink); to.Rect(at, y - 1, 3, 2, hand); }
         }
