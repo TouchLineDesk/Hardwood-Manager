@@ -28,6 +28,7 @@ public sealed partial class PixelMatch
         _side.TrainerOut[0] = _side.TrainerOut[1] = false; var s = new PixelStage(p, f.Who.ToArray()); var ten = new PixelStage.Actor[10]; var waits = new double[10]; bool split = p.Night.Shared; var rank = Enumerable.Range(0, 10).Select(i => Enumerable.Range(i / 5 * 5, 5).Count(j => f.Players[j].X < f.Players[i].X || f.Players[j].X == f.Players[i].X && j < i)).ToArray();
         for (int i = 0; i < 10; i++) { bool home = i < 5; s.Cast.Add(ten[i] = new(p.Pregame ? RowOf(home, rank[i]) : f.Players[i]) { Art = Of(f.Who[i], home).Art, Who = f.Who[i], Slot = i, Home = home }); }
         PixelStage.Actor Extra(Player who, bool home, double comes, double goes, PixelStage.Prop holds = PixelStage.Prop.None) { var a = new PixelStage.Actor(SeatOf(who, home)) { Art = Of(who, home).Art, Who = who, Home = home, Comes = comes, Goes = goes, Holds = holds }; s.Cast.Add(a); _benches.Out.Add(who); return a; }
+        bool tunnel = p.Pregame && Tunnel.Open && !split && p.First is MomentKind.Banner or MomentKind.Lineups && (p.First == MomentKind.Banner || p.OneByOne); if (tunnel) for (int i = 0; i < 5; i++) ten[i] = FromTheTunnel(s, i);
         foreach (var part in p.Parts)
         {
             double t = part.From, end = part.To;
@@ -35,7 +36,7 @@ public sealed partial class PixelMatch
             {
                 case MomentKind.Banner:
                     // The home five stand in a line under it with their backs to us and watch it go up; the visitors look on from their bench.
-                    for (int i = 0; i < 5; i++) { double there = ten[i].Go(t + 0.05 * i, new(37 + rank[i] * 5, 25), 15); ten[i].Looks.Add((there, 0, -1)); ten[i].Does.Add((t + 4.2 + i * 0.07, t + 6.2, Act.Cheer, 0)); }
+                    for (int i = 0; i < 5; i++) { double there = tunnel ? Out(s, ten[i], t + 0.1 + (4 - rank[i]) * 0.32, new(37 + rank[i] * 5, 25)) : ten[i].Go(t + 0.05 * i, new(37 + rank[i] * 5, 25), 15); ten[i].Looks.Add((there, 0, -1)); ten[i].Does.Add((t + 4.2 + i * 0.07, t + 6.2, Act.Cheer, 0)); }
                     s.House.AddRange(new[] { (t, 0.0), (t + 0.9, 0.85), (end - 1, 0.85), (end, 0.0) }); s.Pools.Add(new(t + 0.5, end - 0.6, _ => new(47, 11), 150));
                     foreach (var r in p.Night.Raise.Take(1)) s.Board.Add((t, end, r.Word)); s.Cheers.Add((t + 1.4, true, 0.75)); s.Cheers.Add((t + 3, true, 1.35)); s.Confetti = t + 3; break;
                 case MomentKind.Seniors:
@@ -59,12 +60,12 @@ public sealed partial class PixelMatch
                 }
                 case MomentKind.Lineups when p.OneByOne:
                 {
-                    double dark = t + (split ? 0.1 : 2.4); s.House.AddRange(new[] { (dark, 0.0), (dark + 0.5, 0.9), (end - 0.5, 0.9), (end, 0.0) }); s.Board.Add((t, end, PixelFont.Plain(split ? p.Prize.Length > 0 ? p.Prize : "STARTING FIVES" : p.Night.HomeName)));
+                    double dark = t + (split ? 0.1 : tunnel ? 1.7 : 2.4); s.House.AddRange(new[] { (dark, 0.0), (dark + 0.5, 0.9), (end - 0.5, 0.9), (end, 0.0) }); s.Board.Add((t, end, PixelFont.Plain(split ? p.Prize.Length > 0 ? p.Prize : "STARTING FIVES" : p.Night.HomeName)));
                     // The visitors first, together and with the lights up.
                     if (!split) { for (int i = 5; i < 10; i++) { double there = ten[i].Go(t + 0.1 + (i - 5) * 0.16, new(22 + rank[i] * 4.6, 21), 14); ten[i].Does.Add((there, there + 0.7, Act.Signal, 0)); } s.Cheers.Add((t + 0.3, false, 1.1)); }
                     foreach (var c in p.Cards.Where(c => c.From >= t && c.From < end))
                     {
-                        var a = ten[c.Slot]; bool home = c.Slot < 5; int k = c.Slot % 5; var spot = new Spot((home ? 53.6 : 22) + rank[c.Slot] * 4.6, 21); double there = a.Go(c.From - 0.35, spot, 21);
+                        var a = ten[c.Slot]; bool home = c.Slot < 5; int k = c.Slot % 5; var spot = new Spot((home ? 53.6 : 22) + rank[c.Slot] * 4.6, 21); double there = tunnel && home ? Out(s, a, c.From - 1.1, spot) : a.Go(c.From - 0.35, spot, 21);
                         a.Does.Add((there, Math.Max(there + 0.4, c.To + 0.1), k % 2 == 0 ? Act.Cheer : Act.Signal, k % 2 == 0 ? 5 : 0)); s.Pools.Add(new(c.From - 0.3, c.To - 0.25, a.Place, 26)); s.Cheers.Add((c.From + 0.1, home, 1.25));
                     }
                     if (split) s.Pools.Insert(0, new(dark, p.Cards[0].From - 0.3, _ => new(31, 21), 60)); for (int i = 0; i < 5; i++) { ten[i].Does.Add((end - 0.4, end + 0.2, Act.Cheer, 4)); }
@@ -83,6 +84,12 @@ public sealed partial class PixelMatch
         if (p.Pregame) for (int i = 0; i < 10; i++) ten[i].GoBy(Math.Max(waits[i], p.Parts[^1].To - (p.OneByOne && p.First == MomentKind.Lineups ? 0 : i < 5 && p.Parts[^1].Kind == MomentKind.Lineups ? 0.2 : 1.2)), p.Length - 0.05, f.Players[i]);
         return s;
     }
+
+    // ---- visual run V22: out of the tunnel
+    /// <summary>One of the home five in the dark of the tunnel, until it is his turn.</summary>
+    private PixelStage.Actor FromTheTunnel(PixelStage s, int i) { var old = s.Cast[i]; return s.Cast[i] = new(PixelTunnel.Inside) { Art = old.Art, Who = old.Who, Slot = i, Home = true, Comes = double.MaxValue }; }
+    /// <summary>He comes through the smoke with his hands out to the people over the way, round the corner of the stand and on to the floor.</summary>
+    private static double Out(PixelStage s, PixelStage.Actor a, double at, Spot spot) { a.Comes = at; s.Jets.Add(at); s.Jets.Sort(); a.Does.Add((at, at + 0.42, Act.Five, 0)); return a.Run(at, 26, PixelTunnel.Corner, spot); }
 
     /// <summary>The winners run together at half court; a man from the league brings the cup from the table; the captain, or the best of them, lifts it, then the coach, then the man beside them. The losers walk off.</summary>
     private void Trophy(PixelStage s, PixelStage.Actor[] ten, ChoreoFrame f, double t, double end)
@@ -124,7 +131,7 @@ public sealed partial class PixelMatch
         foreach (var sign in a.Signs) if (sign.Up(joy[sign.Home ? 0 : 1], clock, a.Signs.Count / 2)) sign.Draw(to, joy[sign.Home ? 0 : 1], clock);
         _side.Far(to, f, joy, _none, says, clock); _benches.Draw(to, f, People, _been, _lastOn, joy, !p.Pregame, clock); Table(to); _side.Coaches(to, f, joy, _none, clock);
         Hoop(to, false, f); Hoop(to, true, f); Net(to, false, f); Net(to, true, f); _side.Near(to, f, joy, p.First != MomentKind.Return, clock); Crowd.Draw(to, true, joy, _none, clock);
-        double down = s.Down(at); Lights(to, s, at, down); if (down > 0.3) Phones(to, clock, down);
+        double down = s.Down(at); Tunnel.Draw(to, joy[0], s.Jets.Count > 0 && at < s.Jets[^1] + 2 ? 1 : 0, 0, clock); Lights(to, s, at, down); if (s.Jets.Count > 0) Tunnel.Show(to, s.Jets, at, down); if (down > 0.3) Phones(to, clock, down);
 
         bool OnFloor(int x, int y) => x >= PixelArena.X0 && x < PixelArena.X0 + PixelArena.CourtW && y > PixelArena.Y0 && y < PixelArena.Y0 + PixelArena.CourtH;
         if (at > s.Confetti) Paper(to, s, at, true);
@@ -133,18 +140,18 @@ public sealed partial class PixelMatch
         {
             var (man, spot) = m; double x = PixelArena.Sx(spot.X), y = PixelArena.Sy(spot.Y), step = man.Up?.Invoke(at) ?? 0; while (prop < props.Count && props[prop].Y < spot.Y) props[prop++].Draw(to, at); while (next < storm.Count && storm[next].Y < y) Crowd.Runner(to, storm[next++].What, clock); var (vx, vy) = man.Speed(at); double v = Math.Sqrt(vx * vx + vy * vy); (double X, double Y) face = (0, 1); foreach (var l in man.Looks) if (at >= l.T) face = (l.X, l.Y);
             if (v > 1.5) face = Math.Abs(vx * PixelArena.FootX) > Math.Abs(vy * PixelArena.FootY) * 0.8 ? (Math.Sign(vx), 0.2) : (vx * 0.05, Math.Sign(vy)); var act = Act.Idle; double hop = 0;
-            foreach (var d in man.Does) if (v < 7 || d.Act == Act.Slap) if (at >= d.From && at < d.To) { act = d.Act; hop = d.Hop > 0 ? Math.Abs(Math.Sin((at - d.From) * 7.5)) * d.Hop : 0; }
+            foreach (var d in man.Does) if (v < 7 || d.Act is Act.Slap or Act.Five) if (at >= d.From && at < d.To) { act = d.Act; hop = d.Hop > 0 ? Math.Abs(Math.Sin((at - d.From) * 7.5)) * d.Hop : 0; }
             (double, double)? hands = null; int prize = Holding(s, at); bool his = prize >= 0 && s.Prize[prize].Who == man;
             if (his) { var h = Lift(s, prize, at); (act, hop, hands) = (Act.Hold, 0, (s.Prize[prize].High ? 0 : 8, -h)); } else if (man.Holds == PixelStage.Prop.Frame) (act, hop, hands) = (Act.Hold, 0, (0, -man.Art.WaistAt - 1));
             bool lit = down < 0.05 || s.Pools.Any(q => at >= q.From - 0.1 && at < q.To && Inside(q, at, spot)); y -= step; Shadow(to, x, y, 7 - Math.Min(3, hop / 5)); man.Gait.Step(x, y + step, vx, vy, 0, 0, face.X, face.Y, PixelMan.StandWide(act), false, hop > 1, dt);
-            man.Art.Glow = 0; man.Art.Draw(to, x, y, new Pose(act, 0, hop, 0, Math.Clamp(v / 11, 0, 1), face.X, face.Y, hands, man.Gait) { Points = act == Act.Slap ? (0, man.Home ? 1 : -1) : null }, Clock, lit ? 1 : 1 - 0.55 * down); if (lit && step < 1) man.Art.Reflect(to, x, y, hop, OnFloor); if (man.Medal is { } medal && at >= medal.From && v < 1.5) Hang(to, R(x), R(y - hop), man.Art, medal.Metal, medal.Ribbon);
+            man.Art.Glow = 0; man.Art.Draw(to, x, y, new Pose(act, 0, hop, 0, Math.Clamp(v / 11, 0, 1), face.X, face.Y, hands, man.Gait) { Points = act == Act.Slap ? (0, man.Home ? 1 : -1) : act == Act.Five ? (at * 5 % 2 < 1 ? 1 : -1, -0.6) : null }, Clock, lit ? 1 : 1 - 0.55 * down); if (lit && step < 1) man.Art.Reflect(to, x, y, hop, OnFloor); if (man.Medal is { } medal && at >= medal.From && v < 1.5) Hang(to, R(x), R(y - hop), man.Art, medal.Metal, medal.Ribbon);
             if (man.Holds == PixelStage.Prop.Frame) Framed(to, R(x), R(y) - man.Art.WaistAt + 5, man);
             if (his) Cup(to, s, prize, at);
         }
         while (next < storm.Count) Crowd.Runner(to, storm[next++].What, clock); while (prop < props.Count) props[prop++].Draw(to, at);
         foreach (var part in p.Parts) if (part.Kind == MomentKind.Banner && at >= part.From && at < part.To) Cloths(to, p.Night, at - part.From);
         if (at > s.Confetti) Paper(to, s, at, false);
-        if (p.CardAt(at) is { } card && s.Cast.LastOrDefault(m => m.Who == card.Who && m.On(at) && !m.Gone.Any(g => at >= g.From && at < g.To)) is { } named) Plate(to, card, named.Place(at));
+        if (p.CardAt(at) is { } card && s.Cast.LastOrDefault(m => m.Who == card.Who && m.On(at) && !m.Gone.Any(g => at >= g.From && at < g.To)) is { } named) Plate(to, card, named.Place(s.Jets.Count > 0 && card.Slot is >= 0 and < 5 ? card.To + 3 : at));
         if (p.First == MomentKind.Podium) Captions(to, at); else if (p.Prize.Length > 0) Title(to, PixelFont.Plain(p.Prize), p.HomeWon ? p.Night.HomeName : p.Night.AwayName, at);
         if (p.At(at) is { Kind: MomentKind.Versus or MomentKind.Star } full) { if (full.Kind == MomentKind.Versus) FaceToFace(to, p, at - full.From, full.To - full.From); else BestMan(to, p, at - full.From, f); }
         // (It comes up out of the dark: the men were somewhere else a moment ago.)
