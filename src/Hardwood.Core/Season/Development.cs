@@ -236,6 +236,12 @@ public sealed class DevelopmentEngine
     /// <summary>From this ability a player in his late thirties is far less likely to retire (K1, run 119).</summary>
     public const int StarPlaysOn = 140;
 
+    /// <summary>K1 (run 573): a real veteran's chance to retire, against a made-up one's, from <see cref="RealVeteranLine"/> up.
+    /// (Half took the audit's retirements a season from 8-10 to 6, under its range.)</summary>
+    public const double RealVeteranStays = 0.7;
+    /// <summary>K1 (run 573): the ability from which a real veteran plays on longer (a man at the end of an NBA bench).</summary>
+    public const int RealVeteranLine = 85;
+
     /// <summary>Rule-based retirement decision, evaluated once per offseason.</summary>
     public bool ShouldRetire(Player p, DateOnly offseasonDate, double mpg, bool seasonsLeft = false)
     {
@@ -255,6 +261,9 @@ public sealed class DevelopmentEngine
         if (age < 40 && ca >= StarPlaysOn) prob *= age >= 38 ? 0.5 : 0.25;
         // seasonsLeft comes from the caller: Contract.Years counts down each summer, so it can't be read from StartSeason here.
         if (age < 40 && ca >= 110 && seasonsLeft) prob *= 0.5;
+        // K1 (run 573, Danny, Dec 21): real veterans play a little longer, so the familiar names last. Real players only: they
+        // are finite, so the league doesn't grow older over the decades.
+        if (age is >= 31 and < 40 && ca >= RealVeteranLine && RealWorld.RealNames.IsRealPlayer(p.Name)) prob *= RealVeteranStays;
         if (mpg < 8 && age >= 30) prob += 0.15;      // nobody is playing him
         prob *= 1.1 - p.Hidden.Ambition / 20.0 * 0.4; // ambitious players hang on
         return _rng.Chance(Math.Clamp(prob, 0, 0.98));
