@@ -46,10 +46,13 @@ public sealed class BlockPainter : PlacePainter
         return null;
     }
 
+    /// <summary>A club's short name for a wall: "Lakers", or its city where the name is only "Basketball Club".</summary>
+    internal static string Short(Team t) => t.Name.Length == 0 || t.Name.Contains("Basketball", StringComparison.OrdinalIgnoreCase) || t.Name is "BC" or "BBC" ? t.City : t.Name;
+
     private readonly BlockRead _r; private readonly bool _paved;
     private BlockPainter(DrawingContext g, BlockRead r, bool night) : base(g, r.Club, r.Time, night)
     {
-        _r = r; _paved = r.Town >= BlockTown.Downtown; (_arenaLevel, _school, _arenaName) = (r.Arena, r.Club.Name.Length > 0 ? r.Club.Name : r.Club.City, r.ArenaName);
+        _r = r; _paved = r.Town >= BlockTown.Downtown; (_arenaLevel, _school, _arenaName) = (r.Arena, Short(r.Club), r.ArenaName);
     }
     public static void Paint(DrawingContext g, BlockRead r, bool night) => new BlockPainter(g, r, night).All();
 
@@ -193,7 +196,7 @@ public sealed class BlockPainter : PlacePainter
     /// <summary>The sign at the front of the block: tonight's game, the league the club has just come up to, or whose home this is.</summary>
     private void Sign()
     {
-        string home = _r.Club.Name.Length > 0 ? $"Home of the {_r.Club.Name}" : _r.Club.City, text = _r.Tonight && _r.Next is { } g ? $"Tonight  {g.Opponent.City}" : _r.Moved > 0 ? $"Up to {(_r.League.StartsWith("The ", StringComparison.Ordinal) ? "the " + _r.League[4..] : "the " + _r.League)}" : home;
+        string home = Short(_r.Club) == _r.Club.City ? $"Home of {_r.Club.City}" : $"Home of the {_r.Club.Name}", text = _r.Tonight && _r.Next is { } g ? $"Tonight  v {Short(g.Opponent)}" : _r.Moved > 0 ? $"Up to {(_r.League.StartsWith("The ", StringComparison.Ordinal) ? "the " + _r.League[4..] : "the " + _r.League)}" : home;
         const double x = 3, y = 49.4, w = 13; foreach (double q in new[] { x + 1, x + w - 1 }) Line(Ip(q, y), Ip(q, y, .6), C("#5A616C"), 4);
         string cloth = _r.Moved > 0 && !_r.Tonight ? "#F2B632" : _a; Box(x, y, w, .3, .5, 1.7, cloth, "#E9E9EA"); Words(text, x + w / 2, y + .3, 1.35, 14, w * .92, C(cloth == _a ? _ink : "#15181E"));
     }

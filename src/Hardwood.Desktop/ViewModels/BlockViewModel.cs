@@ -99,8 +99,8 @@ public sealed partial class BlockViewModel : PageViewModel
             new($"{r.Fill * 100:0}%", "Full, usual night", _visit == null ? "An ordinary home game now. The fan base and your results fill it." : "An ordinary home game, from the club's fan base."),
         };
         NextLine = r.Next is not { } g ? _visit == null ? s.MySeasonDone ? "No more home games this season." : "The next home game isn't set yet." : ""
-            : _visit != null ? $"{(r.Tonight ? "You play here tonight" : $"You play here on {g.Date:MMM d}")}: about {FanCulture.Crowd(r.Seats, r.NextFill):N0} expected."
-            : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {g.Opponent.FullName}, about {FanCulture.Crowd(r.Seats, r.NextFill):N0} expected ({r.NextFill * 100:0}% full).";
+            : _visit != null ? $"{(r.Tonight ? "You play here tonight" : $"You play here on {g.Date:MMM d}")}: about {Math.Min(r.Seats, FanCulture.Crowd(r.Seats, r.NextFill)):N0} expected."
+            : $"{(r.Tonight ? "Tonight" : $"Next at home, {g.Date:MMM d}")}: {g.Opponent.FullName}, about {Math.Min(r.Seats, FanCulture.Crowd(r.Seats, r.NextFill)):N0} expected ({r.NextFill * 100:0}% full).";
         var cloth = B(t.PrimaryColor); var ink = B(Hardwood.Core.Graphics.ClubIdentity.Luma(t.PrimaryColor) > .55 ? "#15181E" : "#FFFFFF");
         Banners = r.Banners.Select(b => new CampusCloth(b.Count, b.What, b.Years, b.Best ? SquadHeaderModel.Gold : cloth, b.Best ? RecruitingViewModel.GoldInk : ink)).ToList();
         Card();
