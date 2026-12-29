@@ -48,10 +48,8 @@ public class Run573RealPlayersStayTests
             Assert.True(o.IsGoingDown(from));
             Assert.False(o.IsGoingDown(to));
             Assert.NotEqual(s.HumanTeam, to);
-            Assert.Contains(p, to.Roster);
             Assert.DoesNotContain(p, from.Roster);
-            Assert.Equal(to.Id, p.TeamId);
-            Assert.True(p.Contract is { Years: >= 1 } c && c.Salary >= s.League.Finance.MinSalary);
+            Assert.DoesNotContain(s.League.Teams.Where(o.IsGoingDown), t => t.Roster.Contains(p));   // (his new club may already have sold him on)
         }
         Assert.All(s.League.Teams, t => Assert.True(t.Roster.Count <= s.League.Finance.RosterMax));
         // Nobody is in two places.
@@ -59,22 +57,59 @@ public class Run573RealPlayersStayTests
         Assert.Equal(everyone.Count, everyone.Distinct().Count());
         // Nobody of a starter's level is left behind (Randle, CA 154, and Irving, 135, were).
         double bar = UsaPyramid.RotationBar(s.League.Teams);
-        var left = down.SelectMany(t => t.Roster).Where(p => p.CurrentAbility >= bar + 40).ToList();
+        var left = down.SelectMany(t => t.Roster).Where(p => p.CurrentAbility >= bar + 25).ToList();
         _out.WriteLine($"bar {bar}; still there: {string.Join(", ", left.Select(p => $"{p.Name} {p.CurrentAbility}"))}");
         Assert.Empty(left);
     }
 
-    [Fact]
-    public void A_club_going_down_keeps_a_core()
+    /// <summary>Review of #684: a club of seven or eight men passed the first version's check however many left (one man stayed
+    /// at one club, seed 77's third summer). Read right after the step, before free agency refills the squad.</summary>
+    [Theory]
+    [InlineData(77ul, 3)]
+    [InlineData(2026ul, 3)]
+    public void A_club_going_down_keeps_a_core(ulong seed, int summers)
     {
-        var s = ToFreeAgency(31);
-        double below = s.World[UsaPyramid.Tier2].Clubs.Average(Eight);
-        foreach (var t in s.League.Teams.Where(s.Offseason!.IsGoingDown))
+        var s = ToFreeAgency(seed);
+        for (int k = 1; ; k++)
         {
-            _out.WriteLine($"{t.Abbreviation}: {t.Roster.Count} men, best eight {Eight(t):F1}; the league below {below:F1}");
-            Assert.True(Eight(t) >= below - 15, $"{t.FullName} was emptied");
+            double bar = UsaPyramid.RotationBar(s.League.Teams);
+            Assert.NotEmpty(s.RelegationKept);
+            foreach (var x in s.RelegationKept)
+            {
+                var left = s.RelegationLeft.Where(l => l.From == x.Club).Select(l => l.Player).ToList();
+                _out.WriteLine($"summer {k} {x.Club.Abbreviation}: {x.Men} men stay, best eight {x.BestEight:F1} (below {x.Below:F1}); left on a free: {string.Join(", ", left.Select(p => p.CurrentAbility))}");
+                // Whoever leaves a thin or weak squad is a starter up there, never its core.
+                // (The bar here is read after free agency, when it is a few points higher than at the step.)
+                if (x.Men < GameSession.RelegationSellerFloor || x.BestEight < x.Below)
+                    Assert.All(left, p => Assert.True(p.CurrentAbility >= bar + 5, $"{p.Name} {p.CurrentAbility}, bar {bar}"));
+            }
+            if (k == summers) break;
+            int year = s.League.Season, guard = 0;
+            while ((s.League.Season == year || s.Offseason?.Phase != OffseasonPhase.FreeAgency) && guard++ < 1500)
+                if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();
         }
-        static double Eight(Team t) => t.Roster.Select(p => (double)p.CurrentAbility).OrderByDescending(x => x).Take(8).DefaultIfEmpty(0).Average();
+    }
+
+    [Fact]
+    public void Your_own_club_going_down_loses_nobody_here()
+    {
+        foreach (ulong seed in new[] { 31ul, 77ul, 2026ul, 9ul })
+        {
+            var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed);
+            var s = GameSession.NewGame(seed, probe.Teams.OrderBy(t => QuickSim.Strength(t)).First().Id, null);
+            var mine = s.HumanTeam;
+            int guard = 0;
+            while ((s.Offseason == null || s.Offseason.Phase != OffseasonPhase.FreeAgency) && guard++ < 800)
+                if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();
+            bool down = s.Employed && s.Offseason!.IsGoingDown(mine);
+            _out.WriteLine($"seed {seed}: {mine.FullName}, still yours {s.Employed}, going down {down}");
+            if (!down) continue;
+            Assert.DoesNotContain(s.RelegationLeft, x => x.From == mine);
+            Assert.DoesNotContain(s.RelegationSold, x => x.From == mine);
+            Assert.DoesNotContain(s.RelegationKept, x => x.Club == mine);
+            return;
+        }
+        Assert.Fail("no seed took your club down: pick a weaker one");
     }
 
     [Fact]
@@ -97,7 +132,7 @@ public class Run573RealPlayersStayTests
         {
             double r = Rate(real, ca, age), m = Rate(madeUp, ca, age);
             _out.WriteLine($"CA {ca} at {age}: real {r:P0}, made-up {m:P0}");
-            Assert.InRange(r / m, 0.42, 0.58);
+            Assert.InRange(r / m, 0.62, 0.78);
         }
         Assert.InRange(Rate(real, 110, 40) / Rate(madeUp, 110, 40), 0.97, 1.03);   // 40 is still the end
         Assert.InRange(Rate(real, 78, 32) / Rate(madeUp, 78, 32), 0.9, 1.1);       // not a man who has fallen out of the league

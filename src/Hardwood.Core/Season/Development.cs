@@ -236,8 +236,9 @@ public sealed class DevelopmentEngine
     /// <summary>From this ability a player in his late thirties is far less likely to retire (K1, run 119).</summary>
     public const int StarPlaysOn = 140;
 
-    /// <summary>K1 (run 573): a real veteran's chance to retire, against a made-up one's, from <see cref="RealVeteranLine"/> up.</summary>
-    public const double RealVeteranStays = 0.5;
+    /// <summary>K1 (run 573): a real veteran's chance to retire, against a made-up one's, from <see cref="RealVeteranLine"/> up.
+    /// (Half took the audit's retirements a season from 8-10 to 6, under its range.)</summary>
+    public const double RealVeteranStays = 0.7;
     /// <summary>K1 (run 573): the ability from which a real veteran plays on longer (a man at the end of an NBA bench).</summary>
     public const int RealVeteranLine = 85;
 

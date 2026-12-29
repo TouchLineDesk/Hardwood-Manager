@@ -706,6 +706,7 @@ public sealed class Offseason
         var fin = _league.Finance;
         if (!fin.OpenMarket) return;
         SettlePrime(humanTeamId);
+        double line = TooGoodToGoDown();   // K1 (run 573): nor does he settle at a club going down
         // Real players only: they are the ones K1 counts, and they are finite, so the league can't pile up talent over a long
         // career (letting every made-up free agent settle too lifted the audit's NBA top-13 from 114.4 to 118.3 over ten
         // seasons; the world's leagues are where the rest go). Every unsigned one of NBA calibre, not only this summer's:
@@ -722,7 +723,7 @@ public sealed class Offseason
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
             long floor = Math.Max(fin.MinSalary, (long)Math.Round(ask * SettleShare / 10_000) * 10_000);
             var offers = _league.Teams
-                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax)
+                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && !RefusesToGoDown(t, p, line))
                 .Select(t => (t, wage: Math.Min(ask, Math.Min(Room(t), AiPayrollLimit(t, star: false) - ContractMarket.Payroll(t)))))
                 .Where(x => x.wage >= floor)
                 .ToList();
@@ -732,7 +733,7 @@ public sealed class Offseason
             if (offers.Count == 0 && p.CurrentAbility <= SettleMinimumCap)
             {
                 offers = _league.Teams
-                    .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax
+                    .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && !RefusesToGoDown(t, p, line)
                                 && ContractMarket.Payroll(t) + fin.MinSalary <= AiPayrollLimit(t, star: false) * 1.03)
                     .Select(t => (t, wage: fin.MinSalary)).ToList();
                 minimum = true;
