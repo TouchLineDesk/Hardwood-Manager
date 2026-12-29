@@ -6,8 +6,8 @@ namespace Hardwood.Desktop.PixelArt;
 /// <summary>Visual run V17 (`claude/danny-pixel-100-ideas-dec28.md`, group 1): the gestures between plays, a ball whose height its shadow tells, and the hoop's own clock and lights.</summary>
 public sealed partial class PixelMatch
 {
-    /// <summary>The shot clock's digits are red from here down (s), and how long the board's edge stays lit after the horn (s).</summary>
-    public const double Hurry = 5, HornGlow = 2.5;
+    /// <summary>The shot clock's digits are red from here down (s), and how long the board's edge stays lit after the horn (s): less than the 2.4 s the trip that ends a period runs on for, so it isn't left lit at the break.</summary>
+    public const double Hurry = 5, HornGlow = 2;
     private static readonly uint Red = Hex("#FF3B30"), Calm = Hex("#FFD35C");
 
     // ---- gestures that outlast their trip
@@ -28,10 +28,10 @@ public sealed partial class PixelMatch
         return null;
     }
 
-    /// <summary>Which way a man turns to say it: palms to the nearer official, a hand to the man it is for; null: as he was.</summary>
+    /// <summary>Which way a man turns to say it: palms to the official on the near side (where he is going, from the frame alone, so a paused picture drawn again is the same), a hand to the man it is for; null: as he was.</summary>
     private (double X, double Y)? Speaks(ChoreoFrame f, PixelBeats.Beat b) => b.Act switch
     {
-        Act.Plead => Unit((PixelArena.Sx(_refAt) - PixelArena.Sx(f.Players[b.Slot].X)) * 0.6, PixelArena.Y0 + PixelArena.CourtH + 6 - PixelArena.Sy(f.Players[b.Slot].Y)),
+        Act.Plead => Unit((PixelArena.Sx(Math.Clamp(f.Ball.X + (f.HomeOffense ? -9 : 9), 8, 86)) - PixelArena.Sx(f.Players[b.Slot].X)) * 0.6, PixelArena.Y0 + PixelArena.CourtH + 6 - PixelArena.Sy(f.Players[b.Slot].Y)),
         Act.Five when b.With >= 0 => Towards(f.Players[b.Slot], f.Players[b.With]),
         _ => null,
     };

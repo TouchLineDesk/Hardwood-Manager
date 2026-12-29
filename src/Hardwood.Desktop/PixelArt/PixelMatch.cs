@@ -223,7 +223,7 @@ public sealed partial class PixelMatch
 
         Act act = Act.Idle; double when = 0, air = 0; var hands = ball;
         bool defends = i < 5 != f.HomeOffense && f.Script is { } c && t < c.DefenceUntil;
-        if (beat is { } b && !(b.Act is Act.Cheer or Act.Screen && speed > 6) && !(b.Act == Act.Cheer && i == f.Holder) && !(b.Act == Act.Catch && i == f.Holder))
+        if (beat is { } b && !(b.Act is Act.Cheer or Act.Screen && speed > 6) && !(b.Act is Act.Cheer or Act.Three && i == f.Holder) && !(b.Act == Act.Catch && i == f.Holder))
         {
             (act, when, air) = (b.Act, b.Act is Act.Shoot or Act.Dunk or Act.Layup ? PixelMan.Release + t - b.At : t - b.At, PixelBeats.Air(b, t));
             if (act is Act.Catch or Act.Reach or Act.Scoop && ball == null) { double x = (f.Ball.X - at.X) * PixelArena.FootX, y = (f.Ball.Y - at.Y) * PixelArena.FootY; hands = (x, act == Act.Scoop ? y - Lift(f.BallZ, m.Art.WaistAt, m.Art.ReachAt + 2) : y); }

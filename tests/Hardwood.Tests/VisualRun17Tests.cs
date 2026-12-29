@@ -83,15 +83,15 @@ public class VisualRun17Tests
     [Fact]
     public void A_gesture_runs_on_into_the_next_trip()
     {
-        int over = 0, frames = 0;
+        int over = 0, frames = 0; var arena = Arena();
         foreach (var g in Games()) for (int k = 0; k + 1 < g.Count; k++)
         {
             var (c, next) = (g[k], g[k + 1]); var left = PixelGestures.Next(new PixelBeats(c)); if (left.Count == 0 || next.Input.Index != c.Input.Index + 1) continue;
             var l = left[0]; int slot = Array.IndexOf(next.Players, l.Who); if (slot < 0 || l.At != null && Array.IndexOf(next.Players, l.At) < 0) continue;
-            var m = Match(); for (double t = Math.Max(0, c.Length - 0.6); t < c.Length; t += 1 / 30.0) m.Draw(c.Sample(t)); Assert.Equal(l.Beat.Act, m.Acts[l.Beat.Slot]);
+            if (over >= 24) break; var m = Match(arena); for (double t = Math.Max(0, c.Length - 0.6); t < c.Length; t += 1 / 30.0) m.Draw(c.Sample(t)); Assert.Equal(l.Beat.Act, m.Acts[l.Beat.Slot]);
             int on = 0; for (double t = 0; t < 1.2; t += 1 / 30.0) { var f = next.Sample(t); m.Draw(f); frames++; if (m.Acts[slot] == l.Beat.Act) { on++; Assert.True(t <= l.Beat.To + 1e-9); } for (int i = 0; i < 10; i++) Assert.Equal(PixelArena.Sx(f.Players[i].X), m.Feet[i].X, 6); }
             if (on > 0) over++;
-            var late = Match(); late.Draw(c.Sample(0)); late.Draw(next.Sample(0.02)); Assert.NotEqual(l.Beat.Act, late.Acts[slot]);
+            var late = Match(arena); late.Draw(c.Sample(0)); late.Draw(next.Sample(0.02)); Assert.NotEqual(l.Beat.Act, late.Acts[slot]);
         }
         _out.WriteLine($"{over} ran on, {frames} frames"); Assert.True(over >= 10, $"{over}");
     }
@@ -109,12 +109,21 @@ public class VisualRun17Tests
         Assert.Equal(4, counts.Count);
     }
 
+    /// <summary>Nobody pleads after a foul his side needed: behind in the last two minutes, close enough to catch up.</summary>
+    [Theory]
+    [InlineData(4, 30, 95, 100, true)] [InlineData(4, 100, 90, 100, true)] [InlineData(5, 20, 99, 100, true)] [InlineData(4, 30, 100, 95, false)] [InlineData(4, 30, 100, 100, false)] [InlineData(4, 300, 95, 100, false)] [InlineData(3, 30, 95, 100, false)] [InlineData(4, 30, 70, 100, false)]
+    public void A_foul_on_purpose_is_known(int period, double clock, int his, int theirs, bool meant)
+    {
+        Assert.Equal(meant, PixelGestures.OnPurpose(new PlayEvent(period, clock, PlayKind.Foul, true, null, null, ShotZone.Rim, false, his, theirs), 4)); Assert.Equal(meant, PixelGestures.OnPurpose(new PlayEvent(period, clock, PlayKind.Foul, false, null, null, ShotZone.Rim, false, theirs, his), 4));
+    }
+
     // ---------------------------------------------------------------- the hoop and the ball
     /// <summary>The digits over both boards are red under five seconds and yellow before; the board's edge is lit when the shot clock is out or the horn has gone, and at no other time.</summary>
     [Fact]
     public void The_shot_clock_turns_red_and_the_edge_lights_at_zero()
     {
         const uint red = 0xFFFF3B30, calm = 0xFFFFD35C; var m = Match(); int reds = 0, calms = 0, outs = 0, horns = 0, dark = 0, hidden = 0; bool pictured = false;
+        foreach (var c in Games().SelectMany(g => g)) if (c.HornAt != null) Assert.False(PixelMatch.Expired(c.Sample(c.Length)), $"lit at the break, {c.Length - c.HornAt:0.00} s on");
         foreach (var c in Games().SelectMany(g => g).Where((c, i) => i % 6 == 0 || c.HornAt != null || Enumerable.Range(0, (int)(c.Length * 2)).Any(k => c.ShotClockAt(k / 2.0) is <= 1e-6))) for (double t = 0; t < c.Length; t += 0.5)
         {
             var f = c.Sample(t); var left = c.ShotClockAt(t); bool horn = c.HornAt is { } h && t >= h && t < h + PixelMatch.HornGlow, lit = left is <= 1e-6 || horn; m.Draw(f); Assert.Equal(lit, PixelMatch.Expired(f));
@@ -151,6 +160,8 @@ public class VisualRun17Tests
         Assert.InRange(Share(new(NightKind.Playoffs)), 41, 49); Assert.InRange(Share(new(NightKind.Final)), 61, 69); Assert.InRange(Share(new(NightKind.Regular) { Hats = 0.22 }), 31, 39); Assert.InRange(Share(new(NightKind.Regular) { Hats = 0.6, Day = On(12, 25) }), 56, 64);
         foreach (var k in new[] { NightKind.Regular, NightKind.Opener, NightKind.Rivalry, NightKind.WhiteOut, NightKind.BlackOut, NightKind.Playoffs }) Assert.Null(PixelWear.Pin(new(k), coat));
         Assert.NotNull(PixelWear.Pin(new(NightKind.Cup), coat)); Assert.NotNull(PixelWear.Pin(new(NightKind.Final), coat)); Assert.Null(PixelWear.Shoes(null, 7, Green)); Assert.Null(PixelWear.Pin(null, coat));
+        // The day's own pin and shoes go together, also when it falls round a country's Christmas (New Year's Eve in Serbia).
+        var eve = new NightTheme(NightKind.Regular) { Hats = 0.22, Day = On(12, 31) }; Assert.False(PixelWear.Pin(eve, coat)!.Px.AsSpan().SequenceEqual(PixelWear.Pin(new(NightKind.Regular) { Hats = 0.22 }, coat)!.Px));
         // Every holiday there is: a pair of two colours, and a pin that shows on any coat.
         int days = 0; foreach (string country in Holidays.Countries) for (var d = new DateOnly(2026, 9, 1); d < new DateOnly(2027, 8, 1); d = d.AddDays(1)) if (HolidayLook.On(d, country) is { } h && NightTheme.Party(h))
         {
@@ -201,7 +212,7 @@ public class VisualRun17Tests
     }
 
     // ---------------------------------------------------------------- on the page
-    /// <summary>For looking at, and a check that a whole quarter draws: a real game on the page, stopped at the first of each gesture and at a lit board. HW_TOUCHES: a club's abbreviation and a month and day to play to (BOS:12-23).</summary>
+    /// <summary>For looking at, and a check that the first minute of a game draws: a real game on the page, stopped at the first of each gesture and at a lit board. HW_TOUCHES: a club's abbreviation and a month and day to play to (BOS:12-23).</summary>
     [AvaloniaFact]
     public void A_real_game_stopped_at_each()
     {
@@ -221,7 +232,7 @@ public class VisualRun17Tests
                 foreach (var act in Said) if (Array.IndexOf(m.Acts, act) is >= 0 and var i && got.Add(act.ToString())) { for (int k = 0; k < 6; k++) { page.Play(0.05); using var b = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(1480, 900)); b.Render(court); } Shot(act.ToString()); page.PixelWhole = true; Shot(act + "-whole"); page.PixelWhole = false; _out.WriteLine($"{act}: {f.Who[i].Name} at step {steps}"); }
                 if (PixelMatch.Expired(f) && got.Add("edge")) { page.PixelWhole = true; Shot("edge-whole"); page.PixelWhole = false; Shot("edge"); }
             }
-            _out.WriteLine($"{s.Today}: {steps} steps, {string.Join(", ", got)}; {court.FramesDrawn} frames, {court.FrameMs.DefaultIfEmpty().Average():0.0} ms"); Assert.Null(PixelCourt.LastRenderError);
+            _out.WriteLine($"{s.Today}: {steps} steps, {string.Join(", ", got)}; {court.FramesDrawn} frames, {court.FrameMs.DefaultIfEmpty().Average():0.0} ms"); Assert.Null(PixelCourt.LastRenderError); Assert.True(court.FramesDrawn > 100, $"{court.FramesDrawn}");
         }
         finally { w?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }

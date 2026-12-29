@@ -35,7 +35,7 @@ public static class PixelWear
     {
         if (t == null) return null;
         if (t.Kind is NightKind.Cup or NightKind.Final) return Make(coat, Gold, Hex("#B07A16"), "aaa", ".a.", "aba");
-        if (t.Hats > 0 || t.Day is { Motif: "snow" }) return Make(coat, Hex("#3FBF6F"), Hex("#FF4A55"), ".a.", "a.a", ".b.");   // a wreath and its bow
+        if (t.Day is { Motif: "snow" } || t.Day == null && t.Hats > 0) return Make(coat, Hex("#3FBF6F"), Hex("#FF4A55"), ".a.", "a.a", ".b.");   // a wreath and its bow
         return t.Day is not { } day ? null : day.Motif switch
         {
             "heart" => Make(coat, Hex("#FF6F9F"), Red, "a.a", "aaa", ".a."), "clover" => Make(coat, Hex("#4FCB74"), Green, ".a.", "aaa", ".b."), "pumpkin" => Make(coat, Hex("#F58A2E"), Green, ".b.", "aaa", "aaa"),

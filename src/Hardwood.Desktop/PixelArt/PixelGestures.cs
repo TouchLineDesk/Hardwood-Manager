@@ -6,7 +6,7 @@ namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>
 /// Visual run V17 (`claude/danny-pixel-100-ideas-dec28.md`, 45, 46, 48, 50): what a man says with his hands once a play is over: three fingers for a long three, a finger at the man who passed it to him, palms up to the
-/// referee after a foul on him, a hand out to the shooter between two free throws. All read from what happened, a few of each a game, and poses only: nobody is moved for them.
+/// referee after a foul he is given, a hand out to the shooter between two free throws. All read from what happened, a few of each a game, and poses only: nobody is moved for them.
 /// </summary>
 public static class PixelGestures
 {
@@ -19,6 +19,9 @@ public static class PixelGestures
 
     /// <summary>A steady choice for a moment of a game: the same every time it is drawn, and nothing to do with the simulation's numbers.</summary>
     private static bool OneIn(int n, Choreography c, int salt) { unchecked { uint h = 2166136261; foreach (uint v in new[] { (uint)c.Input.Seed, (uint)(c.Input.Seed >> 32), (uint)c.Input.Index, (uint)salt }) for (int i = 0; i < 4; i++) { h ^= v >> 8 * i & 255; h *= 16777619; } h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h % (uint)n == 0; } }
+
+    /// <summary>A foul he may well have meant: his side is behind in the last two minutes, by no more than it can still make up (<see cref="LateGame"/> fouls down 12 at most). Nobody pleads after one.</summary>
+    public static bool OnPurpose(PlayEvent e, int periods) => e.Period >= periods && e.Clock <= 120 && (e.Home ? e.AwayScore - e.HomeScore : e.HomeScore - e.AwayScore) is > 0 and <= 12;
 
     /// <summary>Adds a trip's gestures; one that takes the place of arms in the air takes them down.</summary>
     public static void Add(Choreography c, List<PixelBeats.Beat> all)
@@ -35,9 +38,8 @@ public static class PixelGestures
         }
         foreach (var (t, e) in c.Moments)
         {
-            // (Not when he meant it: a side behind in the last minutes fouls to stop the clock.)
             if (e.Kind != PlayKind.Foul || e.Actor is not { } who || Array.IndexOf(c.Players, who) is not (>= 0 and var by) || !OneIn(PleadsOneIn, c, 2 + (int)(e.Clock * 10))) continue;
-            if (c.Input.LateAndClose && (e.Home ? e.HomeScore < e.AwayScore : e.AwayScore < e.HomeScore)) continue;
+            if (OnPurpose(e, c.Input.Periods)) continue;
             all.Add(new(by, Act.Plead, t + 0.12, t + 0.12 + Palms, t, t, 0));
         }
         // Between two free throws of one man: the nearest of his side holds a hand out to him, and he to them until he has the ball on the bounce or goes into his shot.
