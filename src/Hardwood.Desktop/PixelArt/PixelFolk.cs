@@ -121,7 +121,7 @@ public sealed class PixelBigFlag
     public int X { get; } public int Y { get; } public bool Home { get; }
     public PixelBigFlag(int x, int y, uint colour, uint trim, bool home, string code)
     {
-        (X, Y, Home) = (x, y, home); int k = PixelFont.Width(code, true, 2) <= W - 6 ? 2 : 1; _face.Rect(0, 0, W, H, colour); _face.Rect(0, 0, W, 5, trim); _face.Rect(0, H - 5, W, 5, trim); PixelFont.Draw(_face, code, (W - PixelFont.Width(code, true, k)) / 2, (H - PixelFont.Height(true, k)) / 2, PixelKit.InkOn(colour), true, k);
+        (X, Y, Home) = (x, y, home); _face.Blit(PixelNation.Cloth(code, colour, trim, W, H), 0, 0);   // (its real flag, visual run V21)
     }
     public void Draw(PixelCanvas to, double joy, double clock)
     {
