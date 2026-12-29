@@ -169,7 +169,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>Five seconds or less.</summary>
     public bool ShotClockLow => int.TryParse(ShotClock, out int s) && s <= 5;
     public string ShotClockTip => $"Shot clock: {_live.Rules.ShotClockSeconds} seconds, back to {ShotClockRules.For(_live.Rules).Reset} after an offensive rebound. Off when the period has less left.";
-    public static string ShotClockWords(double? left) => left is { } x ? Math.Ceiling(x - 1e-6).ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "";
+    public static string ShotClockWords(double? left) => left is { } x ? Math.Max(0, Math.Ceiling(x - 1e-6)).ToString("0", System.Globalization.CultureInfo.InvariantCulture) : "";
     private void ShowShotClock()
     {
         if (_script != null) ShotClock = ShotClockWords(_script.ShotClockAt(_scriptT));

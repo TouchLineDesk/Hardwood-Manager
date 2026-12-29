@@ -67,6 +67,7 @@ public sealed class PixelSideline
             bool pullover = id % 5 < 2 && Luma(club) < 0.6; uint coat = pullover ? club : suits[id / 5 % suits.Length];
             _coach[side] = new PixelMan(Person(id, 41 + id % 24, 183 + id % 9, 86 + id % 14), new PixelKit(coat, pullover ? PixelHead.White : trim == PixelHead.White ? club : trim, black, Suit: true, Shorts: black), -1);
             if ((side == 0 ? n?.HomeCoachLook : n?.AwayCoachLook) is { } mine) { var (look, kit) = Chosen(mine, club, trim); _coach[side] = new PixelMan(look, kit, -1); }
+            _coach[side].Pin = PixelWear.Pin(n?.Theme, _coach[side].Kit.Shirt);
             // Two assistants by the table, the athletic trainer at the far end with a towel over his shoulders.
             for (int i = 0; i < 3; i++)
             {
