@@ -100,7 +100,7 @@ public sealed partial class PixelSideline
     /// <summary>The board, the desks and the staff on their seats: drawn before the players.</summary>
     public void Far(PixelCanvas c, ChoreoFrame f, double[] joy, double[] gloom, string shout, double clock)
     {
-        Seller(c, clock); if (f.Script is { Input.Events: { Count: > 0 } on }) _periodsDone = on[0].Period - 1; Board(c, shout, clock);
+        Seller(c, clock); if (f.Script is { Input.Events: { Count: > 0 } on }) _periodsDone = on[0].Period - (f.Script.HornAt is { } horn && f.Time >= horn ? 0 : 1); Board(c, shout, clock);
         for (int i = 0; i < _staff.Count; i++) { int side = i < 3 ? 0 : 1; if (i % 3 == 2 && TrainerOut[side]) { PixelFan.Chair(c, _staff[i].X, _staff[i].Y, Navy); continue; } _staff[i].Draw(c, 0, 0, joy[side] * 0.8, gloom[side] * 0.6, clock); }
         // Water at the end of each bench.
         foreach (int x in new[] { PixelArena.X0 + 6, PixelArena.X0 + PixelArena.CourtW - 6 }) { int y = BenchY; c.Rect(x - 5, y - 14, 11, 15, PixelHead.Ink); c.Rect(x - 4, y - 12, 9, 12, CoolerO); c.Rect(x - 4, y - 13, 9, 2, PixelHead.White); c.Rect(x + 2, y - 10, 2, 10, CoolerD); c.Rect(x - 1, y - 4, 2, 2, PixelHead.White); }
@@ -163,7 +163,7 @@ public sealed partial class PixelSideline
 
     private void PaintBoard(string shout, int page)
     {
-        var c = _board; int w = c.W, wide = w / Panels, all = page; if (Scores != null) page -= page / ScoresEvery; uint paint = _h.Paint, ink = PixelKit.InkOn(paint);
+        var c = _board; int w = c.W, wide = w / Panels, all = page; if (Scores?.After(_periodsDone).Games.Count > 0) page -= page / ScoresEvery; uint paint = _h.Paint, ink = PixelKit.InkOn(paint);
         if (shout.Length > 0)
         {
             c.Rect(0, 0, w, BoardDeep, paint); int step = PixelFont.Width(shout, true) + 26; for (int i = 0; i < Panels; i++) BoardSays[i] = shout;

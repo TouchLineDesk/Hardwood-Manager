@@ -40,7 +40,7 @@ public sealed partial class PixelMatch
             foreach (var a in ten.Where(a => a.Home == home)) if (People.Hurt.ContainsKey(a.Who!)) a.Goes = a.Go(t + 0.1, SeatOf(a.Who!, home), 6); else line.Add(a);
             // (Nearest the middle first, so nobody crosses another on the way there.)
             line = line.OrderBy(a => a.Place(t).X * dir).ThenBy(a => a.Slot).ToList();
-            var bench = f.Script?.Input is { Dressed: { } all, HomeDressed: { } ours } ? all.Where(q => ours.Contains(q) == home && Array.IndexOf(s.Five, q) < 0 && !People.Hurt.ContainsKey(q)).OrderByDescending(q => q.CurrentAbility).ThenBy(q => q.Id).Take(5 - line.Count).ToList() : new();
+            var bench = f.Script?.Input is { Dressed: { } all, HomeDressed: { } ours } ? all.Where(q => ours.Contains(q) == home && Array.IndexOf(s.Five, q) < 0 && !People.Hurt.ContainsKey(q) && !People.Carrying.ContainsKey(q)).OrderByDescending(q => q.CurrentAbility).ThenBy(q => q.Id).Take(5 - line.Count).ToList() : new();
             foreach (var q in bench) { var a = new PixelStage.Actor(SeatOf(q, home)) { Art = Of(q, home).Art, Who = q, Home = home }; s.Cast.Add(a); _benches.Out.Add(q); line.Add(a); }
             var coach = new PixelStage.Actor(new((home ? PixelSideline.TableLeft + PixelSideline.TableWide + 14 : PixelSideline.TableLeft - 14) / 6.0 - PixelArena.X0 / 6.0, -1.7)) { Art = _side.CoachOf(side), Home = home }; s.Cast.Add(coach); _side.CoachOut[side] = true; line.Add(coach);
             double row = home ? 22 : 26.5, far = 2 * 2.5 + 2 * 5 * LineGap + 3;   // (the far row is the home side's; the last of one goes by the last of the other)

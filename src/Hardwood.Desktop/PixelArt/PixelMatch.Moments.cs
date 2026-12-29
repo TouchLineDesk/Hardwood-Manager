@@ -127,9 +127,10 @@ public sealed partial class PixelMatch
 
         bool OnFloor(int x, int y) => x >= PixelArena.X0 && x < PixelArena.X0 + PixelArena.CourtW && y > PixelArena.Y0 && y < PixelArena.Y0 + PixelArena.CourtH;
         if (at > s.Confetti) Paper(to, s, at, true);
+        var storm = p.Pregame ? new() : Crowd.Runners().OrderBy(r => r.Y).ThenBy(r => r.What).ToList(); int next = 0;   // (visual run V19: the students who ran on, among the men)
         foreach (var m in s.Cast.Where(m => m.On(at) && !m.Gone.Any(g => at >= g.From && at < g.To)).Select(m => (M: m, At: m.Place(at))).OrderBy(x => x.At.Y).ThenBy(x => x.M.Slot))
         {
-            var (man, spot) = m; double x = PixelArena.Sx(spot.X), y = PixelArena.Sy(spot.Y); var (vx, vy) = man.Speed(at); double v = Math.Sqrt(vx * vx + vy * vy); (double X, double Y) face = (0, 1); foreach (var l in man.Looks) if (at >= l.T) face = (l.X, l.Y);
+            var (man, spot) = m; double x = PixelArena.Sx(spot.X), y = PixelArena.Sy(spot.Y); while (next < storm.Count && storm[next].Y < y) Crowd.Runner(to, storm[next++].What, clock); var (vx, vy) = man.Speed(at); double v = Math.Sqrt(vx * vx + vy * vy); (double X, double Y) face = (0, 1); foreach (var l in man.Looks) if (at >= l.T) face = (l.X, l.Y);
             if (v > 1.5) face = Math.Abs(vx * PixelArena.FootX) > Math.Abs(vy * PixelArena.FootY) * 0.8 ? (Math.Sign(vx), 0.2) : (vx * 0.05, Math.Sign(vy)); var act = Act.Idle; double hop = 0;
             foreach (var d in man.Does) if (v < 7 || d.Act == Act.Slap) if (at >= d.From && at < d.To) { act = d.Act; hop = d.Hop > 0 ? Math.Abs(Math.Sin((at - d.From) * 7.5)) * d.Hop : 0; }
             (double, double)? hands = null; int prize = Holding(s, at); bool his = prize >= 0 && s.Prize[prize].Who == man;
@@ -139,7 +140,7 @@ public sealed partial class PixelMatch
             if (man.Holds == PixelStage.Prop.Frame) Framed(to, R(x), R(y) - man.Art.WaistAt + 5, man);
             if (his) Cup(to, s, prize, at);
         }
-        if (!p.Pregame) foreach (var (_, i) in Crowd.Runners().OrderBy(r => r.Y).ToList()) Crowd.Runner(to, i, clock);
+        while (next < storm.Count) Crowd.Runner(to, storm[next++].What, clock);
         foreach (var part in p.Parts) if (part.Kind == MomentKind.Banner && at >= part.From && at < part.To) Cloths(to, p.Night, at - part.From);
         if (at > s.Confetti) Paper(to, s, at, false);
         if (p.CardAt(at) is { } card && s.Cast.LastOrDefault(m => m.Who == card.Who && m.On(at) && !m.Gone.Any(g => at >= g.From && at < g.To)) is { } named) Plate(to, card, named.Place(at));
