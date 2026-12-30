@@ -120,7 +120,7 @@ public sealed class PixelBeats
                 for (int r = 0; r < _all.Count; r++) if (_all[r] is { Act: Act.Rebound } own && own.Slot == s.Holder && own.At > s.T0 && own.From < _all[at].To) _all[r] = own with { From = Math.Min(own.At, _all[at].To), Leap = 0 };
             }
             if (!e.Blocked) continue;
-            int k = _all.FindIndex(b => b.Act == Act.Block && b.At > s.T0 && b.At <= s.T1 + 0.01); if (k < 0) continue;
+            int k = _all.FindIndex(b => b.Act == Act.Block && b.At > s.T0 && b.At <= s.T1 + 0.01); if (k < 0 || _all[k].Slot < 0) continue;
             PixelBeats.Beat? up = null; foreach (var b in _all) if (b.Act == Act.Contest && b.Slot == _all[k].Slot && b.With == s.Holder && b.End == s.T0) up = b;
             _all[k] = PixelRim.Of(Script, _all[k], s, e, up, lob); _blocks.Add(_all[k]);
         }

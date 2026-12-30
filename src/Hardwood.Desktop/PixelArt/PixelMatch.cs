@@ -75,6 +75,8 @@ public sealed partial class PixelMatch
         return best;
     }
 
+    /// <summary>Visual run V26: where a man was drawn last, his feet and any lean (tests read it).</summary>
+    public (double X, double Y) DrawnAt(int slot) => (_drawn[slot].X, _drawn[slot].Y);
     private readonly (double X, double Y, double Air, int Tall)[] _drawn = new (double, double, double, int)[10];
 
     private Man Of(Player p, bool home) => _men.TryGetValue(p, out var m) ? m : _men[p] = new Man { Art = new PixelMan(_look(p), home ? _home : _away, _number(p)) { Captain = People.Captains.Contains(p.Id), NightShoes = PixelWear.Shoes(_arena.House.Night?.Theme, p.Id, home ? _home : _away), Sore = People.Carrying.TryGetValue(p, out var sore) ? sore : null }, Form = LineRoutine.FormOf(p) };
@@ -300,7 +302,7 @@ public sealed partial class PixelMatch
     private double Lean(ChoreoFrame f, int i, Act act, double air)
     {
         if (act is not (Act.Dunk or Act.Block) || air <= 0) return 0;
-        if (act == Act.Block) return _beats?.Of(i, f.Time) is { Block: BlockKind.Pin } ? Math.Clamp(PixelArena.Sx(i >= 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft) - (i >= 5 ? 8 : -8) - PixelArena.Sx(f.Players[i].X), -8, 8) * Math.Min(1, air / 9) : 0;   // (visual run V26: to the glass)
+        if (act == Act.Block) return _beats?.Of(i, f.Time) is { Block: BlockKind.Pin } pin ? Math.Clamp(PixelArena.Sx(i >= 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft) - (i >= 5 ? 8 : -8) - PixelArena.Sx(f.Players[i].X), -8, 8) * PixelRim.Over(pin, f.Time, air) : 0;   // (visual run V26: to the glass)
         // An arm's length short of the rim, on the floor's side of it.
         double gap = PixelArena.Sx(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft) - (i < 5 ? 12 : -12) - PixelArena.Sx(f.Players[i].X);
         return Math.Clamp(gap, -8, 8) * Math.Min(1, air / 9);
@@ -330,8 +332,8 @@ public sealed partial class PixelMatch
             else if (_beats?.Of(f.Holder, t) is { Act: Act.Pass } sent) { var (dx, dy, over) = PixelPasses.Carry(sent, t); x += dx; y += dy; h += (m.Art.ReachAt + 1 - h) * over; behind = sent.Pass == PassKind.Behind && t > sent.At - 0.12; }
             // Visual run V25: a euro step: with his body, and from hip to hip.
             if (_beats?.Euro(f.Holder, t) is { } round) { var (sx, sy) = PixelSteps.Sway(round, t); var (ox, oy) = PixelSteps.Sweep(round, t); x += sx + ox; y += sy + oy; fx += sx; fy += sy; }
-            poses[f.Holder] = Strike(f, f.Holder, m, _dt, (x - fx, y - fy - h + air));
             if (_beats?.Lob(f.Holder, t) is { } lob) h = m.Art.ReachAt + 2 + PixelBeats.Air(lob, t) + PixelDunk.Swing(lob.Style, (t - lob.Lobbed) / (lob.At - lob.Lobbed)).Y;   // (visual run V26: he never brings it down)
+            poses[f.Holder] = Strike(f, f.Holder, m, _dt, (x - fx, y - fy - h + air));
             if (behind) return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 ? 1 : -1);
             return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 && y < fy + 1.5 ? -1 : 1);   // (his back to us: the ball is in front of him, so behind him in the picture)
         }

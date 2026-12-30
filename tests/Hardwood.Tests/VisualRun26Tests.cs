@@ -99,23 +99,27 @@ public class VisualRun26Tests
     [Fact]
     public void Nobody_is_moved_and_the_ball_does_not_jump()
     {
-        var m = Match(); m.Marks.Show = 0; var worst = new Dictionary<string, (double D, string At)>(); var jerk = new Dictionary<string, (double D, string At)>(); var hop = new Dictionary<string, (double D, string At)>(); var glass = new List<double>(); var low = new List<double>();
+        var m = Match(); m.Marks.Show = 0; var worst = new Dictionary<string, (double D, string At)>(); var jerk = new Dictionary<string, (double D, string At)>(); var hop = new Dictionary<string, (double D, string At)>(); var glass = new List<double>(); var low = new List<double>(); double lean = 0; int held = 0;
         foreach (var c in Trips()) { var beats = new PixelBeats(c); foreach (var (kind, b, s) in Of(beats))
         {
-            bool lob = kind.StartsWith("lob"); double from = lob ? beats.All.First(x => x is { Act: Act.Pass, Pass: PassKind.Lob } && x.End == b.Lobbed).At - 0.1 : s.T0 - 0.3, to = lob ? s.T1 : b.At + PixelRim.Drops; (double X, double Y)? was = null, went = null; double up = 0; int i = 0;
+            bool lob = kind.StartsWith("lob"); double from = lob ? beats.All.First(x => x is { Act: Act.Pass, Pass: PassKind.Lob } && x.End == b.Lobbed).At - 0.1 : s.T0 - 0.3, to = lob ? s.T1 : b.At + PixelRim.Drops; (double X, double Y)? was = null, went = null; double up = 0, hands = 0; (double X, double Y) drawn = default; int i = 0;
             for (double t = Math.Max(0, from); t < Math.Min(c.Length, to); t += 1 / 60.0)
             {
                 var f = c.Sample(t); m.Draw(f); for (int k = 0; k < 10; k++) { Assert.Equal(PixelArena.Sx(f.Players[k].X), m.Feet[k].X, 6); Assert.Equal(PixelArena.Sy(f.Players[k].Y), m.Feet[k].Y, 6); }
                 double air = m.Poses[b.Slot].Air; string at = $"{t - b.At:0.00} slot {b.Slot} trip {c.Input.Index}"; if (i > 0 && Math.Abs(air - up) > hop.GetValueOrDefault(kind).D) hop[kind] = (Math.Abs(air - up), at); up = air;
+                // (Where he is drawn, his lean with it, doesn't jump either; and with a lob in his hands they are where the ball is.)
+                var shown = m.DrawnAt(b.Slot); if (i > 0) lean = Math.Max(lean, Math.Abs(shown.X - drawn.X - (m.Feet[b.Slot].X - hands))); (drawn, hands) = (shown, m.Feet[b.Slot].X);
+                if (lob && f.Holder == b.Slot && t < s.T0) { held++; Assert.True(m.Poses[b.Slot].Ball is { } q && Math.Abs(m.Feet[b.Slot].Y + q.Y - m.Poses[b.Slot].Air - m.BallAt.Y) < 1, at); if (t > b.Lobbed + 0.05) Assert.True(m.Poses[b.Slot].Ball!.Value.Y < -30, at); }
                 if (was is { } w && Math.Sqrt(Math.Pow(m.BallAt.X - w.X, 2) + Math.Pow(m.BallAt.Y - w.Y, 2)) is var d && d > worst.GetValueOrDefault(kind).D) worst[kind] = (d, at);
                 (double X, double Y)? go = was is { } o ? (m.BallAt.X - o.X, m.BallAt.Y - o.Y) : null; if (lob && t > from + 0.15 && t < s.T0 - 0.02 && Math.Abs(t - b.Lobbed) > 0.05 && go is { } g && went is { } h && Math.Sqrt(Math.Pow(g.X - h.X, 2) + Math.Pow(g.Y - h.Y, 2)) is var j && j > jerk.GetValueOrDefault(kind).D) jerk[kind] = (j, at); went = go; was = m.BallAt;
                 if (b.Block is BlockKind.Swat or BlockKind.Tip && b.Lands > 0 && Math.Abs(t - b.Lands) < 0.009) { low.Add(PixelArena.Sy(f.Ball.Y) - m.BallAt.Y); }
                 if (b.Block == BlockKind.Pin && t > b.At + 0.02 && t < b.At + PixelRim.Holds - 0.02) glass.Add(Math.Abs(m.BallAt.X - PixelArena.Sx(Rim(s.Holder).X)));
-                if (i++ % 9 == 0 && lob && t < s.T0) { var px = m.Frame.Px.ToArray(); m.Draw(c.Sample(t)); Assert.True(px.AsSpan().SequenceEqual(m.Frame.Px), $"{kind} {at}"); }
+                if (i++ % 9 == 0 && t < (lob ? s.T0 : b.At + PixelRim.Drops - 0.1)) { var px = m.Frame.Px.ToArray(); m.Draw(c.Sample(t)); Assert.True(px.AsSpan().SequenceEqual(m.Frame.Px), $"{kind} {at}"); }
             }
         } }
         foreach (var (k, w) in worst) _out.WriteLine($"{k}: the ball moves at most {w.D:0.0} px in a sixtieth of a second, {w.At}; he rises or falls at most {hop[k].D:0.0}, {hop[k].At}{(jerk.TryGetValue(k, out var j) ? $"; its speed changes at most {j.D:0.0}, {j.At}" : "")}");
         _out.WriteLine($"{low.Count} first bounces, at most {low.Max():0.0} px off the floor"); Assert.True(low.Count > 12 && glass.Count > 20); Assert.All(low, x => Assert.InRange(x, 2, 7));
+        _out.WriteLine($"a lean moves him at most {lean:0.0} px a frame; {held} frames with a lob in his hands"); Assert.True(held > 50 && lean < 2.5, $"{lean}");
         Assert.All(glass, x => Assert.InRange(x, 2, 8)); foreach (var (k, w) in worst) Assert.True(w.D < 9, $"{k} {w}"); foreach (var (k, w) in jerk) Assert.True(w.D < 3, $"{k} {w}"); foreach (var (k, w) in hop) Assert.True(w.D < 3, $"{k} {w}");
     }
 

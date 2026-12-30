@@ -34,7 +34,7 @@ public static class PixelRim
     /// <summary>How high the ball is on a lob: out of the passer's hands, up over everybody, and down into two hands in the air.</summary>
     /// <param name="plain">How high a plain pass would be then.</param>
     /// <param name="hands">How high his hands are as he catches it.</param>
-    public static double Over(PixelBeats.Beat pass, double t, double plain, double hands) { double u = Math.Clamp((t - pass.At) / Math.Max(0.05, pass.End - pass.At), 0, 1); return plain + (hands - plain) * Smooth(u) + High * 4 * u * (1 - u); }
+    public static double Over(PixelBeats.Beat pass, double t, double plain, double hands) { double u = Math.Clamp((t - pass.At) / Math.Max(0.05, pass.End - pass.At), 0, 1); return plain + (hands - plain) * Smooth(u) + High * 16 * u * u * (1 - u) * (1 - u); }
 
     // ---- blocks
     /// <summary>He ran it down if, <see cref="Before"/> s before the release, he was this much further from the rim than the shooter (ft), then ran this fast (ft/s), and got to within this of the ball's way (ft).</summary>
@@ -79,7 +79,7 @@ public static class PixelRim
         // Swatted: hard and out, away from the rim. Tipped: up off his fingers.
         double out1 = b.Block == BlockKind.Pin ? 0 : Math.Sin(Math.PI * Math.Pow((t - b.At) / Drops, 0.62)) * (b.Block == BlockKind.Swat ? 26 : 5);
         // (It comes down to the floor when the choreography bounces it.)
-        if (b.Lands <= b.At) return (x + away * out1, y, high);
+        if (b.Lands <= b.At) return (x + away * out1, y, high + (rim - PixelArena.Rim - 3) * (1 - Smooth((t - b.At - held) / (Drops - held))));
         double v = Math.Clamp((t - b.At - held) / (b.Lands - b.At - held), 0, 1), h = t < b.Lands ? rim + (Floor - rim) * v * v + (b.Block switch { BlockKind.Tip => 15, BlockKind.Swat => 5, _ => 0 }) * 4 * v * (1 - v) : Floor + z * 25;
         return (x + away * out1, y, h);
     }
@@ -93,6 +93,8 @@ public static class PixelRim
         if (b.Rose > 0) { double his = PixelBeats.Air(new(b.Slot, Act.Contest, 0, 0, b.Rose, b.Rose, Went), Math.Min(t, b.Rose)); return his + (b.Leap - Went) * Smooth((t - b.Rose) / Math.Max(0.05, b.At - b.Rose)); }
         double up = b.At - 0.26; return t <= up ? 0 : b.Leap * Math.Sin(Math.PI / 2 * (t - up) / 0.26);
     }
+    /// <summary>How far a man pinning it has got over to the glass (0 to 1): there as he meets the ball, however high he was already, and back as he comes down.</summary>
+    public static double Over(PixelBeats.Beat b, double t, double air) => t < b.At ? Smooth((t - b.Gathers) / Math.Max(0.05, b.At - b.Gathers)) : Math.Min(1, air / 9);
     /// <summary>How high a man goes up with a shooter (art pixels).</summary>
     public const double Went = 8;
 
