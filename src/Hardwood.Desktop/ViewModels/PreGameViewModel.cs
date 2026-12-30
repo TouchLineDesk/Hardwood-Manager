@@ -543,7 +543,7 @@ public sealed partial class PreGameViewModel : PageViewModel
            .Where(p => s.ShowsTired(p, game.Date)).ToList();
         if (tiredUs.Count > 0)
             keys.Add(new("−", $"Tired legs: {string.Join(", ", tiredUs.Take(3).Select(p => $"{Nm(p)} ({Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()})"))}"
-                + (tiredUs.Count > 3 ? $" +{tiredUs.Count - 3}" : "") + ". Fewer minutes or a night off is your call (Rotation).", "", Amber));
+                + (tiredUs.Count > 3 ? $" +{tiredUs.Count - 3}" : "") + (s.AssistantRunsGames ? ". Your assistant sets the minutes." : ". Fewer minutes or a night off is your call (Rotation)."), "", Amber));
         else if (tiredThem.Count >= 2)
             keys.Add(new("+", $"Their legs are tired: {string.Join(", ", tiredThem.Take(3).Select(Nm))}.", "", Green));
         if (keys.Count == 0) keys.Add(new("·", "Nothing stands out: an even matchup.", "", Grey));

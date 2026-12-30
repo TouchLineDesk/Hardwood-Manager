@@ -81,6 +81,11 @@ public sealed partial class CoachAttrRow : ObservableObject
 public sealed partial class StartViewModel : ViewModelBase
 {
     private readonly MainViewModel _shell;
+    /// <summary>Run 582 (Danny, Dec 29: "yes on please tactics bore me"): a new career starts with "My assistant runs the games" on.</summary>
+    public const bool AssistantRunsNewCareers = true;
+    /// <summary>What a start screen opens with. The tests turn it off for the many careers that need the coach's own bench (TestLogSetup).</summary>
+    public static bool AssistantRunsAtFirst { get; set; } = AssistantRunsNewCareers;
+    public bool AssistantRuns { get; set; } = AssistantRunsAtFirst;
     [ObservableProperty] private string _seedText = "2026";
     [ObservableProperty] private string _savePath = DefaultSavePath();
     [ObservableProperty] private string _status = "";
@@ -296,7 +301,7 @@ public sealed partial class StartViewModel : ViewModelBase
             Hardwood.Core.Persistence.SaveBackups.DeleteFor(SavePath); // P1b: an old career's backups go with it
             Status = "";
             var session = GameSession.NewGame(seed, SelectedTeam.Team.Id, SavePath, fullSim: FullDetail(), coach: BuildCoach(),
-                names: Hardwood.Desktop.Graphics.NamePackService.Current(out _), outOfWork: OutOfWork, leftOut: LeftOutKeys());
+                names: Hardwood.Desktop.Graphics.NamePackService.Current(out _), outOfWork: OutOfWork, leftOut: LeftOutKeys(), assistantRuns: AssistantRuns);
             Hardwood.Desktop.Graphics.LogoPackService.Reload();
             _shell.AttachSession(session);
         }

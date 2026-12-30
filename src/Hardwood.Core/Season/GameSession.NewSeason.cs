@@ -91,7 +91,7 @@ public sealed partial class GameSession
     /// there is no rotation to review.</summary>
     public string SeasonWelcomeBody(SeasonSummary last) => !Employed
         ? $"{ChampionsLine(last)}Opening night is {OpeningNight:MMM d}. You start the season without a club: open jobs are on the Board page."
-        : ChampionsLine(last) + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + " Review your rotation before the first game.";
+        : ChampionsLine(last) + (NextMyGame is { } g ? $"Your first game is on {g.Date:MMM d}." : $"Opening night is {OpeningNight:MMM d}.") + (AssistantRunsGames ? " Your assistant runs the games." : " Review your rotation before the first game.");
 
     /// <summary>H296 (run 381): the season Welcome's champions are your own league's: the NBA's in the NBA and its pyramid,
     /// your league's abroad (none named before it has finished a season). H669 (run 480): the pyramid's tiers 2-5 name their own
