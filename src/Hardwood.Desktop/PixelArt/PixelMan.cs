@@ -4,7 +4,7 @@ using static Hardwood.Desktop.PixelArt.PixelCanvas;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>What a man is doing, as a pose. The simulation decides it; the picture only strikes it.</summary>
-public enum Act { Idle, Dribble, Hold, Shoot, Dunk, Layup, Pass, Guard, Contest, Block, Rebound, Cheer, Screen, Signal, Catch, Reach, Ready, Rest, Seal, Hips, Nurse, Inbound, Post, Call, Chin, Scoop, Three, Thank, Plead, Five, Stare, Bump, Slap, TryThree, Good, Fist, Count, One, Halt, Way, Whirl, Twirl, Breathe }
+public enum Act { Idle, Dribble, Hold, Shoot, Dunk, Layup, Pass, Guard, Contest, Block, Rebound, Cheer, Screen, Signal, Catch, Reach, Ready, Rest, Seal, Hips, Nurse, Inbound, Post, Call, Chin, Scoop, Three, Thank, Plead, Five, Stare, Bump, Slap, Euro, Hop, TryThree, Good, Fist, Count, One, Halt, Way, Whirl, Twirl, Breathe }
 
 /// <summary>One man at one moment.</summary>
 /// <param name="T">Seconds into the act (a shot leaves the hand at <see cref="PixelMan.Release"/>).</param>
@@ -37,6 +37,8 @@ public readonly record struct Pose(Act Act, double T, double Air, double Stride,
     public ShotKind Shot { get; init; }
     public PassKind Pass { get; init; }
     public (double X, double Y) Throws { get; init; }
+    /// <summary>Visual run V25: how far his body is over to one side of his feet (art pixels): the feet that are down stay, and one he lifts goes with him.</summary>
+    public (double X, double Y) Sway { get; init; }
 }
 
 /// <summary>A side's clothes.</summary>
@@ -188,7 +190,7 @@ public sealed partial class PixelMan
     }
 
     /// <summary>How far apart his feet are set for what he is doing (art pixels from the middle).</summary>
-    public static double StandWide(Act a) => a switch { Act.Guard or Act.Screen or Act.Seal or Act.Post or Act.Call => 3.2, Act.Ready or Act.Chin or Act.Scoop or Act.Catch or Act.Reach or Act.Contest => 2.4, Act.Shoot or Act.Hold or Act.Dribble => 2, _ => 1.4 };
+    public static double StandWide(Act a) => a switch { Act.Guard or Act.Screen or Act.Seal or Act.Post or Act.Call or Act.Euro => 3.2, Act.Ready or Act.Chin or Act.Scoop or Act.Catch or Act.Reach or Act.Contest => 2.4, Act.Shoot or Act.Hold or Act.Dribble => 2, _ => 1.4 };
 
     private void Compose(in Pose p, double clock)
     {
@@ -198,7 +200,7 @@ public sealed partial class PixelMan
         var a = p.Act; double t = p.T; bool warm = p.Jacket > 0.35;
         bool stance = a is Act.Guard;
         var g = p.Gait;
-        double crouch = g != null ? air ? 0 : Math.Max(g.Bend, a is Act.Shoot && t < Release - 0.2 ? 2.4 * Math.Clamp((t - 0.02) / 0.12, 0, 1) : a is Act.Screen or Act.Catch or Act.Dribble ? 1 : a is Act.Scoop ? 3.6 : a is Act.Ready or Act.Seal or Act.Reach or Act.Post or Act.Call ? 2 : a is Act.Chin ? 1 : p.Pass == PassKind.Bounce ? 1.6 : 0) : stance ? 2 : a is Act.Shoot && t < Release - 0.2 ? 2 * Math.Clamp((t - 0.05) / 0.12, 0, 1) : a == Act.Screen ? 1 : 0;
+        double crouch = g != null ? air ? 0 : Math.Max(g.Bend, a is Act.Shoot && t < Release - 0.2 ? 2.4 * Math.Clamp((t - 0.02) / 0.12, 0, 1) : a is Act.Screen or Act.Catch or Act.Dribble ? 1 : a is Act.Scoop ? 3.6 : a is Act.Ready or Act.Seal or Act.Reach or Act.Post or Act.Call ? 2 : a is Act.Chin ? 1 : a is Act.Euro ? 1.8 : p.Pass == PassKind.Bounce ? 1.6 : 0) : stance ? 2 : a is Act.Shoot && t < Release - 0.2 ? 2 * Math.Clamp((t - 0.05) / 0.12, 0, 1) : a == Act.Screen ? 1 : 0;
         if (p.Limps && g != null && !air) crouch += g.At(0).Down && !g.At(1).Down ? 1.8 : 0.6;
         double bob = air ? 0 : g != null ? -g.Bob : run > 0.25 ? -Math.Abs(Math.Sin(ph)) * 1.4 : 0;
         double breathe = a == Act.Breathe ? -Lungs(t) : run < 0.1 && !air && Math.Sin(clock * 2.6 + id) > 0.35 ? 1 : 0;
@@ -232,8 +234,9 @@ public sealed partial class PixelMan
             else if (g != null)
             {
                 // A planted foot is where he put it; his knee bends to reach it.
-                var ft = g.At(i); fx = ft.X + _sub.X - _limb / 2.0 + 0.5; fy = Math.Min(3, ft.Y + _sub.Y) - ft.Lift;
+                var ft = g.At(i); fx = ft.X + _sub.X - _limb / 2.0 + 0.5; fy = Math.Min(3, ft.Y + _sub.Y) - ft.Lift; double stays = ft.Down ? 1 : 1 - Math.Clamp(ft.Lift / 2.5, 0, 1); fy -= p.Sway.Y * stays;
                 if (!side) { double hug = i == 1 ? 1 : -_limb; hx = hug; fx = ft.X + _sub.X + (i == 1 ? 1 : -_limb) - (i == 1 ? 1 : -1) * Math.Min(1, StandWide(a)); }
+                fx -= p.Sway.X * stays;
                 double gone = Math.Sqrt((fx - hx) * (fx - hx) + (hip - fy) * (hip - fy)), knee = Math.Sqrt(Math.Max(0, _leg * _leg - gone * gone)) / 2;
                 kx = (hx + fx) / 2 + (side ? dir * Math.Min(3.2, 0.3 + knee) : (i == 1 ? 1 : -1) * Math.Min(1.2, knee * 0.5));
             }
@@ -306,7 +309,7 @@ public sealed partial class PixelMan
             case Act.Scoop when ball is { } b: { double q = Math.Max(1, Math.Sqrt(b.X * b.X)), near = Math.Min(q, 8) * Math.Sign(b.X); Rt = (near + 2, Math.Clamp(b.Y, top + 4, -4)); L = (near - 3, Math.Clamp(b.Y, top + 4, -4)); break; }
             case Act.Inbound: up = t > -0.24; if (ball is { } ib) { Rt = (ib.X + 2.5, ib.Y + 1); L = (ib.X - 3.5, ib.Y + 1); } else if (side) { Rt = (lean + dir * 8, top - 5 + t * 14); L = (lean + dir * 7, top - 4 + t * 14); } else { Rt = (half + 2, top - (back ? 9 : 5) + t * 14); L = (-half - 3, top - (back ? 9 : 5) + t * 14); } break;
             case Act.Twirl when ball is { } b: Rt = (b.X + 2.5, 1 - WaistAt); L = (b.X - 3.5, 1 - WaistAt); break;
-            case Act.Hold or Act.Breathe when ball is { } b:
+            case Act.Hold or Act.Breathe or Act.Euro or Act.Hop when ball is { } b:
                 Rt = (b.X + 2.5, b.Y); L = (b.X - 3.5, b.Y); break;
             case Act.Shoot:
             {
@@ -406,7 +409,7 @@ public sealed partial class PixelMan
             if (!Kit.Suit && !Kit.Stripes) { Box(x0, sy - 1, 2, 2, far ? Shade(Kit.Shirt) : Kit.Shirt); if (Look.Wristband) Box(h.X, h.Y + (h.Y < sy ? 2 : -1), 2, 1, Kit.Trim); }
             Box(h.X, h.Y, 2, 2, Mix(skin, PixelHead.White, 0.06)); if (!_covered) Strap(h, sy, far, left, a, said, side); if (a >= Act.TryThree) Shows(h, a, far, left, said, clock);
         }
-        if (back && ball != null && a is Act.Hold or Act.Chin or Act.Post or Act.Scoop or Act.Twirl or Act.Breathe) { Arm(lx0, L, false, true); Arm(rx0, Rt, false, false); }   // in front of him, so behind his body
+        if (back && ball != null && a is Act.Euro or Act.Hop or Act.Hold or Act.Chin or Act.Post or Act.Scoop or Act.Twirl or Act.Breathe) { Arm(lx0, L, false, true); Arm(rx0, Rt, false, false); }   // in front of him, so behind his body
         else { Arm(lx0, L, side, true); if ((up || back) && a != Act.Slap) Arm(rx0, Rt, false, false); }
 
         // ---- the shirt
