@@ -485,7 +485,7 @@ public sealed partial class GameSession
         if (InSummerTournament) return null;
         foreach (var d in UpcomingDraws())
         {
-            if (d.Groups.All(x => !x.Contains(code)) || FibaCalendar.InYear(d.Year).FirstOrDefault(e => e.Name == d.Key) is not { } ev || ev.Start <= Today) continue;
+            if (FibaCalendar.InYear(d.Year).FirstOrDefault(e => e.Name == d.Key) is not { } ev || ev.Start <= Today) continue;
             // Review: as the tournament will read the draw: a nation gone from the field since is replaced in its slot.
             var field = ev.Kind == FibaEventKind.WorldCup ? WorldCup.Setup(this, d.Year)?.Field : Continentals.FieldFor(this, ev).Field;
             if (field == null || TournamentDraw.Keep(d.Groups, field.Select(t => t.Nation.Code).ToList()) is not { } groups) continue;

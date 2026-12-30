@@ -367,7 +367,7 @@ public sealed partial class CollegeWorld
         var full = all.Where(x => board.AtPosition.GetValueOrDefault((t.Id, x)) >= FullPosition).ToList();
         string Men(Position x) => board.AtPosition.GetValueOrDefault((t.Id, x)) is var n && n == 0 ? $"{x} (nobody next season)" : $"{x} ({n} next season)";
         var first = all.Where(x => thin.Contains(x) && picked.Any(y => y.p.PrimaryPosition == x)).ToList();
-        if (first.Count > 0) why += $" He looks first for {Joined(first.Select(x => Men(x) is var m && keepPlaces && m.EndsWith("(nobody next season)", StringComparison.Ordinal) ? $"{x} (nobody next season, so a place is kept)" : m).ToList())}.";
+        if (first.Count > 0) why += $" He looks first for {Joined(first.Select(x => Men(x) is var m && keepPlaces && empty <= board.Open[t.Id] && m.EndsWith("(nobody next season)", StringComparison.Ordinal) ? $"{x} (nobody next season, so a place is kept)" : m).ToList())}.";
         if (full.Count > 0) why += $" He makes no new offers at {Joined(full.Select(Men).ToList())}.";
         return picked;
 
