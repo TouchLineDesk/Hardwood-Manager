@@ -16,7 +16,7 @@ public static class PixelPasses
     /// <summary>From here it goes over his head, and from here with one hand (ft).</summary>
     public const double Long = 24, Outlet = 36;
     /// <summary>One of the best passers there are: the average of his Passing and Court Vision (1 to 20). How often he doesn't look when the pass is there for it, and how often he goes behind his back.</summary>
-    public const double Best = 17, Shows = 0.3, Wraps = 0.1;
+    public const double Best = 17, Shows = 0.16, Wraps = 0.07;
     /// <summary>The turn from the way he faces to his man that makes it worth not looking, or going behind his back (degrees).</summary>
     public const double Aside = 45, Round = 70, Past = 160;
 
