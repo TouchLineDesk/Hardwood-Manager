@@ -87,7 +87,7 @@ public sealed partial class ProfileViewModel : PageViewModel
         if (s.Employed)
         {
             // Review of PR #349: your own games (H225: not the club's before you came), and a summer hire's season is next year's (H80).
-            if (s.Job.HiredSeason > s.League.Season)
+            if (s.HiredForNextSeason)
                 Jobs.Add($"{s.HumanTeam.FullName}, from {JobRecords.Season(s.Job.HiredSeason)}: current job (starts with the new season)");
             else
             {

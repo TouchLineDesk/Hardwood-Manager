@@ -143,7 +143,7 @@ public sealed partial class ProfileViewModel
         {
             int from = s.Job.HiredSeason > 0 ? s.Job.HiredSeason : s.League.Season;
             var mine = CareerRows.Where(x => x.Team == s.HumanTeam && int.Parse(x.Season[..4]) >= from).Select(x => Split(x.Record)).ToList();
-            bool waiting = from > s.League.Season;
+            bool waiting = s.HiredForNextSeason;
             // H316: every season of the job you hold, not only this one.
             jobs.Add(new JobRow(s.HumanTeam, $"{s.HumanTeam.FullName} · {(waiting ? "from " + JobRecords.Season(from) : JobRecords.Season(from) + " to now")}",
                 (waiting ? "starts with the new season" : mine.Count == 0 ? "current job" : $"{mine.Sum(x => x.W)}-{mine.Sum(x => x.L)}{(mine.Count < s.League.Season - (s.BetweenSeasons ? 1 : 0) - from + 1 ? $" in {Drawn.Plural(mine.Count, "listed season")}" : "")} · current job") + (coach.History.Count == 0 ? " · your first head job" : "")));

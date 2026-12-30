@@ -470,6 +470,15 @@ public static class Assistant
                     $"Signing day is {College.CollegeWorld.SigningDay(cls):MMM d}. Seniors only commit to schools that offered. Best fits on the College page's Recruiting tab. Or turn on \"Assistant uses my leftover hours\" there: each Monday he offers the seniors he can land and spends the week's spare hours on visits and calls.", "College");
         }
 
+        // H990 (run 584): a promise to a freshman that is going wrong is named while there is time to keep it.
+        foreach (var p in s.PromisesSlipping())
+        {
+            var so = s.PromiseSoFar(p);
+            yield return new($"promise-{p.Id}", HurtStarterPriority, $"You promised {p.Name} a starting role",
+                $"He was fit for {so.Fit} games, played in {so.Played} and started {so.Starts}{(so.Played == 0 ? "" : $", {so.Mpg:0} minutes a game over all of them")}. {(today < new DateOnly(today.Month == 12 ? today.Year + 1 : today.Year, 1, 15) ? "In mid-January he judges it" : "He judges it any week now")}: half those games started, or {College.CollegeWorld.PromiseMpg:0} minutes a game. "
+                + (team.AssistantRunsGames ? "I pick the five, and I go by who is best: start him yourself on the Rotation page." : "Start him on the Rotation page."), "Rotation");
+        }
+
         // ---- the board
         // H654 (run 486): a club certain to go down isn't "all clear" while it waits for the review: the review judges the
         // relegation, and a coach who has gone down can lose the job (a second relegation, a final warning).

@@ -38,7 +38,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>The cups you won with today's club this season.</summary>
-    public List<CoachCup> CupsThisSeason() => !Employed || Job.HiredSeason > League.Season ? new()
+    public List<CoachCup> CupsThisSeason() => !Employed || HiredForNextSeason ? new()
         : CoachCups().Where(c => c.Season == League.Season && c.TeamId == HumanTeam.Id).ToList();
 
     /// <summary>The season review's line on them ("The National Cup is in the cabinet: …"), or "".</summary>

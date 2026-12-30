@@ -294,15 +294,16 @@ public sealed partial class GameSession
     }
 
     /// <summary>H834 (run 550): hired for the coming season, the club's last one over. Not the same as <see cref="HiredAfterSeason"/>:
-    /// a man hired between the regular season and a playoff still has games to coach and this season's goal.</summary>
-    public bool HiredForNextSeason => Employed && Job.HiredSeason > League.Season;
+    /// a man hired between the regular season and a playoff still has games to coach and this season's goal.
+    /// H987 (run 584): while a tournament holds the summer the clubs' year has moved on, and the season he was hired for is still to begin.</summary>
+    public bool HiredForNextSeason => Employed && (Job.HiredSeason > League.Season || BetweenSeasons && Job.HiredSeason == League.Season);
 
     /// <summary>Hired this season after your club's regular season ended: its record isn't yours to be judged on.</summary>
     public bool HiredAfterSeason()
     {
         var s = this; var job = Job; var t = HumanTeam;
         if (job.HiredOn == default) return false;
-        if (job.HiredSeason > s.League.Season) return true;   // H80 (run 105): a summer hire is hired for next season
+        if (job.HiredSeason > s.League.Season || HiredForNextSeason) return true;   // H80 (run 105): a summer hire is hired for next season
         if (job.HiredSeason != s.League.Season) return false;
         // H180 (run 172): a college program's games are on the college season, not the pro schedule (the fallback below kept a
         // summer hire's own season "before you came" for a whole year).

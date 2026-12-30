@@ -217,7 +217,15 @@ public sealed partial class GameSession
         // H80 (run 105): a coach hired after the club's last game is hired for the coming season, not the one just finished
         // ("Expectations for 2027-28" on May 4 2028). His first season, for the board's patience, is that one too.
         // H784 (run 540): a club abroad, in the pyramid or in college whose last game is played while the NBA's season goes on, too.
-        int forSeason = ClubSeasonOver(team) || (!InNabl && MySeasonDone) ? League.Season + 1 : League.Season;
+        // H987 (run 584): while your nation's tournament holds the summer the clubs' year has moved on already: the season about to start is it.
+        int forSeason = !BetweenSeasons && (ClubSeasonOver(team) || (!InNabl && MySeasonDone)) ? League.Season + 1 : League.Season;
+        if (BetweenSeasons)
+        {
+            // The new season compares your club's league with these: the old club's sent a letter about a move this one never made.
+            _summerLeagueBefore = (MyLevel, HumanLeagueName); _summerMoneyBefore = null;
+            NationalJobState.SummerLevelBefore = null; NationalJobState.SummerLeagueBefore = null;
+            NationalJobState.SummerRevenueBefore = null; NationalJobState.SummerBudgetBefore = null;
+        }
         Job.HiredOn = Today;
         Job.HiredSeason = forSeason;
         // H225 (run 228): the club's record the day you arrived, so your own share of a season you joined mid-way can be told

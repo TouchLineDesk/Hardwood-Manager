@@ -391,12 +391,19 @@ public sealed class Postseason
             else if (last == null) se.NextOn = _restoreFirstOn;
             // Review (run 469): a round already under way (a save on Game 1's day, the other series played) opens on the
             // day its round opened, not a day off after today's games.
-            else if (Series.Where(x => x.Round == se.Round && x.Games.Count > 0).Select(x => x.Games[0].Date!.Value).DefaultIfEmpty().Min() is var open && open != default)
+            // Run 584 (H997's review): by the stage, not the round's name. The East, West and third-place finals open together, each with a
+            // name of its own, so a career left during Game 1 of one found it two days later.
+            else if (Series.Where(x => StageOf(x.Round) == StageOf(se.Round) && x.Games.Count > 0).Select(x => x.Games[0].Date!.Value).DefaultIfEmpty().Min() is var open && open != default)
                 se.NextOn = open;
         }
         _lastDay = last;
         if (last != null) DateNewSeries(last);
     }
+
+    /// <summary>The rounds drawn on one day, and so opened on one: the third-place tournament goes alongside the title bracket's.</summary>
+    private static int StageOf(string round) => round.Contains("8th seed", StringComparison.Ordinal) ? 1 : round.Contains("Play-In", StringComparison.Ordinal) ? 0
+        : round == ThirdQuarters || round.EndsWith("First Round", StringComparison.Ordinal) ? 2 : round == ThirdSemis || round.EndsWith("Semifinals", StringComparison.Ordinal) ? 3
+        : round == "Finals" ? 5 : 4;
 
     /// <summary>Convert to the SeasonOutcome shape the offseason expects.</summary>
     public void FillOutcome(SeasonOutcome outcome)
