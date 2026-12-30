@@ -5,7 +5,7 @@ using Hardwood.Core.Presentation;
 namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>How a pass is thrown.</summary>
-public enum PassKind { Chest, Bounce, Overhead, OneHand, NoLook, Behind }
+public enum PassKind { Chest, Bounce, Overhead, OneHand, NoLook, Behind, Lob }
 
 /// <summary>
 /// Visual run V24 (`claude/danny-pixel-100-ideas-dec28.md`, 21 and 22): a pass by how far it goes: from the chest, over his head, a long one thrown like a baseball; off the floor when the ball's own path bounces; and, now and then, the best
@@ -60,7 +60,7 @@ public static class PixelPasses
     /// <summary>How the ball is off its plain way at <paramref name="t"/>: across and down the picture (art pixels), and how much of the way from there to over his head (0 to 1). Nothing at first, most at the release, and nothing again as it is caught.</summary>
     public static (double X, double Y, double Over) Carry(PixelBeats.Beat b, double t)
     {
-        if (b.Pass is PassKind.Chest or PassKind.Bounce or PassKind.NoLook) return (0, 0, 0);
+        if (b.Pass is PassKind.Chest or PassKind.Bounce or PassKind.NoLook or PassKind.Lob) return (0, 0, 0);
         double takes = Takes(b.Pass), k = t <= b.At ? Smooth((t - (b.At - takes)) / takes) : 1 - Smooth((t - b.At) / Math.Max(0.05, (b.End - b.At) * 0.85)), over = b.Pass == PassKind.Behind ? 0 : b.Pass == PassKind.OneHand ? 0.9 : 1;
         // (With one hand he takes it back past his ear first, and then through.)
         double back = b.Pass == PassKind.OneHand && t < b.At ? Math.Sin(Math.PI * Math.Clamp((t - (b.At - takes)) / takes, 0, 1)) * -13 * Math.Sign(b.Off.X) : 0;

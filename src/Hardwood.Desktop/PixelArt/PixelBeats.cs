@@ -21,6 +21,13 @@ public sealed class PixelBeats
         public PassKind Pass { get; init; }
         public (double X, double Y) Faces { get; init; }
         public (double X, double Y) Off { get; init; }
+        // Visual run V26: when he caught the lob he is dunking (0: it wasn't one); how he blocks a shot, whether he ran it down from behind, and the top of the jump he was in already (0: none).
+        public double Lobbed { get; init; }
+        public BlockKind Block { get; init; }
+        public bool Chases { get; init; }
+        public double Rose { get; init; }
+        /// <summary>When a blocked ball first comes down to the floor (0: it doesn't, or the choreography has no bounce for it).</summary>
+        public double Lands { get; init; }
     }
 
     private readonly List<Beat> _all = new();
@@ -83,7 +90,7 @@ public sealed class PixelBeats
         foreach (var s in c.Ball) if (s.FreeThrow) _line.Add((s.T0, s.Holder));
         foreach (var a in c.Actions) if (a.Tag == "screen" && a.Slot >= 0) _all.Add(new(a.Slot, Act.Screen, a.T - 0.1, a.T + 0.7, a.T, a.T, 0));
         // Visual run V11: the rest of a man's trade.
-        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all); Sorts(); Steps();
+        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all); Sorts(); AtTheRim(); Steps();
     }
 
     /// <summary>Visual run V24: which sort of shot and pass each is. (Last, when it is known who posted up and which pass is a throw-in.)</summary>
@@ -97,6 +104,33 @@ public sealed class PixelBeats
                 _all[i] = b with { Shot = PixelShots.Of(Script, s, e, _all.Any(x => x.Act == Act.Post && x.Slot == b.Slot && x.To > b.At - 1.2 && x.From < b.At)) };
         }
     }
+    /// <summary>Visual run V26: the lobs, and how each block is made (<see cref="PixelRim"/>).</summary>
+    private void AtTheRim()
+    {
+        foreach (var s in Script.Ball)
+        {
+            if (s.Mode != BallMode.Shot || s.Holder < 0 || s.FreeThrow || ShotOf(Script, s) is not { } e) continue; bool lob = false;
+            int at = _all.FindIndex(b => b.Slot == s.Holder && b.Act is Act.Layup or Act.Dunk && b.At == s.T0);
+            if (at >= 0 && PixelRim.Lob(Script, _all[at], e, _all, ThrowIn) is { } pass)
+            {
+                // (Made, missed or blocked, he goes up for it with both hands.)
+                lob = true; _all[at] = _all[at] with { Act = Act.Dunk, Style = DunkStyle.TwoHand, Hangs = 0, Lobbed = pass.End, From = pass.End - PixelRim.Leaves, To = s.T0 + PixelRim.Lands + 0.05, Leap = PixelRim.Leap, Shot = ShotKind.Plain };
+                int by = _all.FindIndex(b => b.Act == Act.Pass && b.Slot == pass.Slot && b.At == pass.At); _all[by] = _all[by] with { Pass = PassKind.Lob, Off = default, Faces = default, With = s.Holder };
+                // (One that comes back to him off the rim he gets as he comes down.)
+                for (int r = 0; r < _all.Count; r++) if (_all[r] is { Act: Act.Rebound } own && own.Slot == s.Holder && own.At > s.T0 && own.From < _all[at].To) _all[r] = own with { From = Math.Min(own.At, _all[at].To), Leap = 0 };
+            }
+            if (!e.Blocked) continue;
+            int k = _all.FindIndex(b => b.Act == Act.Block && b.At > s.T0 && b.At <= s.T1 + 0.01); if (k < 0) continue;
+            PixelBeats.Beat? up = null; foreach (var b in _all) if (b.Act == Act.Contest && b.Slot == _all[k].Slot && b.With == s.Holder && b.End == s.T0) up = b;
+            _all[k] = PixelRim.Of(Script, _all[k], s, e, up, lob); _blocks.Add(_all[k]);
+        }
+    }
+    private readonly List<Beat> _blocks = new();
+    /// <summary>Visual run V26: the block whose ball is on its way at <paramref name="t"/>, from the shot to where it drops.</summary>
+    public Beat? Blocked(double t) { foreach (var b in _blocks) if (t > b.Gathers && t < b.At + PixelRim.Drops) return b; return null; }
+    /// <summary>Visual run V26: he has caught a lob in the air and it isn't down yet.</summary>
+    public Beat? Lob(int slot, double t) => Of(slot, t) is { Act: Act.Dunk, Lobbed: > 0 } b ? b : null;
+
     /// <summary>Visual run V25: the steps before each shot. What he shoots with begins where the step ends.</summary>
     private void Steps()
     {
@@ -163,8 +197,10 @@ public sealed class PixelBeats
     public static double Air(Beat b, double t)
     {
         if (b.Leap <= 0) return 0;
+        if (b.Act == Act.Block && b.Block != BlockKind.None) return PixelRim.Air(b, t);
         var (up, down) = b.Act switch
         {
+            Act.Dunk when b.Lobbed > 0 => (b.From, b.At + PixelRim.Lands),
             Act.Dunk => (b.At - PixelDunk.Jump(b.Style), b.End + 0.3),
             Act.Layup => (b.At - 0.2, b.At + 0.4),
             Act.Shoot => (b.At - 0.24, b.At + 0.3),
