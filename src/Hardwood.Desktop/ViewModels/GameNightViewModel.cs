@@ -81,6 +81,19 @@ public sealed partial class GameNightViewModel : ObservableObject
     public string LastMet { get; init; } = "";
     public bool HasLastMet => LastMet.Length > 0;
 
+    /// <summary>N2 part 2 (run 587): the event's strap across the top of a national game's boards ("WORLD CUP 2027 · SEMI-FINAL · WINNER PLAYS FOR
+    /// GOLD") with the channel at its end, in the broadcast's own colours; "" for clubs. The middle slab of the half and the final wears them too.</summary>
+    public string Strap { get; private init; } = "";
+    public string StrapCode { get; private init; } = "";
+    public bool HasStrap => Strap.Length > 0;
+    public IBrush StrapFill { get; private init; } = Dark;
+    public IBrush StrapInk { get; private init; } = Plain;
+    public IBrush Slab { get; private init; } = Gold;
+    public IBrush SlabInk { get; private init; } = new SolidColorBrush(Color.Parse("#141007"));
+
+    /// <summary>The live national game's strap and colours, and its round over both sides (a qualifier keeps HOME and AWAY).</summary>
+    public sealed record EventLook(string Strap, BroadcastLook Look, string Round);
+
     // The final.
     public bool IsFinal { get; private init; }
     public int HomeScore { get; init; }
@@ -139,7 +152,7 @@ public sealed partial class GameNightViewModel : ObservableObject
     /// <summary>The pregame boards for tonight's game (<paramref name="homeFive"/> and <paramref name="awayFive"/> as the engine
     /// will start them).</summary>
     public static GameNightViewModel Pregame(GameSession s, GameResult r, Team? us, IReadOnlyList<Player> homeFive, IReadOnlyList<Player> awayFive,
-        IReadOnlyDictionary<Player, int> numbers)
+        IReadOnlyDictionary<Player, int> numbers, EventLook? ev = null)
     {
         Team home = r.Home.Team, away = r.Away.Team;
         // N2 (run 585): two nations: their own tape, and each man's club beside his name.
@@ -175,6 +188,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             ShowName = show?.ShowName.ToUpperInvariant() ?? "HSN",
             TapeTitle = s.LiveNational is { } nat && Hardwood.Core.International.NationRivals.Are(nat.Home, nat.Away) ? "TALE OF THE TAPE · RIVALS" : "TALE OF THE TAPE",
             LastMet = met == null ? "" : s.LastMetLine(met),
+            Strap = ev?.Strap ?? "", StrapCode = ev?.Look.Code ?? "", StrapFill = ev?.Look.Top ?? Dark, StrapInk = ev?.Look.TopInk ?? Plain,
             Beat = Tape,
         };
     }
@@ -184,7 +198,8 @@ public sealed partial class GameNightViewModel : ObservableObject
 
     /// <summary>The final: the score, the player of the game, the stretch that decided it, the other side's best and what's
     /// next for you.</summary>
-    public static GameNightViewModel FinalBoard(GameSession s, GameResult r, Team? us, IReadOnlyDictionary<Player, int> numbers, Hardwood.Core.Presentation.BroadcastNight? night = null)
+    public static GameNightViewModel FinalBoard(GameSession s, GameResult r, Team? us, IReadOnlyDictionary<Player, int> numbers, Hardwood.Core.Presentation.BroadcastNight? night = null,
+        EventLook? ev = null)
     {
         Team home = r.Home.Team, away = r.Away.Team;
         bool homeWon = r.Home.Points > r.Away.Points;
@@ -192,18 +207,20 @@ public sealed partial class GameNightViewModel : ObservableObject
         {
             var (fill, ink, accent, card) = Colours(t, h ? null : home);
             bool won = h == homeWon;
-            return new NightSide(t, Upper(t, h ? away : home), $"{Place(r, h)}{(won ? " · WIN" : "")}", "", fill, ink, accent, card);
+            return new NightSide(t, Upper(t, h ? away : home), $"{(ev is { Round.Length: > 0 } ? ev.Round : Place(r, h))}{(won ? " · WIN" : "")}", "", fill, ink, accent, card);
         }
         var notes = new List<NightNote>();
         if (Difference(r) is { } diff) notes.Add(diff);
         var potg = PostgameDesk.PlayerOfTheGame(r);
         var other = potg is var (pb, _) ? (pb == r.Home ? r.Away : r.Home) : r.Loser;
         // K82 (run 562): after a one-game knockout, what it did stands where the other side's best man would.
-        if (s.OneGameTonight(home, away) is { } one)
+        // N2 part 2 (run 587): what a national game did, in the horn's own words, and how the two nations stand now.
+        if (ev != null && NationMeans(s, r) is { } means) notes.Add(means);
+        if (ev != null) { if (s.NationNext(r.Home.Points, r.Away.Points) is { } then) notes.Add(new("NEXT", then.Head, then.Sub)); else if (Best(other) is { } man) notes.Add(man); }
+        else if (s.OneGameTonight(home, away) is { } one)
             notes.Add(new("WHAT IT MEANS", ClubNames.Call(us ?? r.Winner.Team, (us ?? r.Winner.Team) == home ? away : home) + ": " + GameSession.OneGameWord(one, us == null || r.Winner.Team == us).ToLowerInvariant(), $"{one.Event} {one.Round}"));
-        else if (other.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.RawRating).ThenByDescending(l => l.Points).FirstOrDefault() is { } best)
-            notes.Add(new($"BEST FOR {other.Team.Abbreviation}", best.Player.Name, StatWords(best)));
-        if (us != null && s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
+        else if (Best(other) is { } best) notes.Add(best);
+        if (us != null && ev == null && s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
             notes.Add(new("NEXT", $"{next.Versus(ClubNames.Call(next.Opponent, us))}", $"{next.Date:ddd, MMM d}"));
         Player? pp = null; Team? pt = null; string pn = "", psub = "", pnum = ""; IBrush pfill = Dark, pink = Plain, paccent = Gold;
         var pstats = new List<NightStat>();
@@ -224,20 +241,36 @@ public sealed partial class GameNightViewModel : ObservableObject
             FinalWord = r.Overtimes switch { 0 => "FINAL", 1 => "FINAL/OT", var k => $"FINAL/{k}OT" },
             HomeScoreOpacity = homeWon ? 1 : 0.55, AwayScoreOpacity = homeWon ? 0.55 : 1,
             Notes = notes,
+            Strap = ev?.Strap ?? "", StrapCode = ev?.Look.Code ?? "", StrapFill = ev?.Look.Top ?? Dark, StrapInk = ev?.Look.TopInk ?? Plain, Slab = ev?.Look.TopInk ?? Gold, SlabInk = ev?.Look.Top ?? new SolidColorBrush(Color.Parse("#141007")),
             Potg = pp, PotgTeam = pt, PotgName = pn, PotgKicker = $"{(night ?? s.BroadcastTonight(home, away)).Code} PLAYER OF THE GAME".TrimStart(), PotgSub = psub, PotgNumber = pnum, PotgFill = pfill, PotgInk = pink, PotgAccent = paccent, PotgStats = pstats,
         };
     }
 
+    private static NightNote? Best(TeamBox side) =>
+        side.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.RawRating).ThenByDescending(l => l.Points).FirstOrDefault() is { } best
+            ? new($"BEST FOR {side.Team.Abbreviation}", best.Player.Name, StatWords(best)) : null;
+
+    /// <summary>"USA will play for gold; Spain play for bronze" · "USA lead Spain 3-1 since 2027"; a final says who won gold first.</summary>
+    private static NightNote? NationMeans(GameSession s, GameResult r)
+    {
+        bool homeWon = r.Home.Points > r.Away.Points;
+        string home = ClubNames.Call(r.Home.Team, r.Away.Team), away = ClubNames.Call(r.Away.Team, r.Home.Team);
+        var (line, crown) = s.LiveNationalResult(homeWon, home, away, r.Home.Points, r.Away.Points);
+        string? after = s.NationAfter(homeWon);
+        if (crown != null) return new("WHAT IT MEANS", $"{(homeWon ? home : away)} {crown}", string.Join(" · ", new[] { line, after }.Where(x => !string.IsNullOrEmpty(x))));
+        return line != null ? new("WHAT IT MEANS", line, after ?? "") : after != null ? new("HEAD TO HEAD", after, "") : null;
+    }
+
     /// <summary>Run 514: the halftime comparison: the score, the two sides' numbers side by side with bars (the better one in
     /// gold), both shot charts by zone and each side's leader so far. Read from the box score the engine kept.</summary>
-    public static GameNightViewModel HalftimeBoard(GameResult r)
+    public static GameNightViewModel HalftimeBoard(GameResult r, EventLook? ev = null)
     {
         Team home = r.Home.Team, away = r.Away.Team;
         NightSide Side(TeamBox b, bool h)
         {
             var (fill, ink, accent, card) = Colours(b.Team, h ? null : home);
             var lead = b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(GameHighlights.GameScore).FirstOrDefault();
-            return new NightSide(b.Team, Upper(b.Team, h ? away : home), Place(r, h), "", fill, ink, accent, card)
+            return new NightSide(b.Team, Upper(b.Team, h ? away : home), ev is { Round.Length: > 0 } ? ev.Round : Place(r, h), "", fill, ink, accent, card)
             {
                 Key = lead == null ? "" : $"{lead.Player.Name}: {StatWords(lead)}",
                 KeyLabel = $"LEADING {b.Team.Abbreviation} AT THE HALF",
@@ -249,6 +282,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         return new GameNightViewModel
         {
             IsHalftime = true, Beat = Half,
+            Strap = ev?.Strap ?? "", StrapCode = ev?.Look.Code ?? "", StrapFill = ev?.Look.Top ?? Dark, StrapInk = ev?.Look.TopInk ?? Plain, Slab = ev?.Look.TopInk ?? Gold, SlabInk = ev?.Look.Top ?? new SolidColorBrush(Color.Parse("#141007")),
             Home = Side(r.Home, true), Away = Side(r.Away, false),
             HomeScore = hp, AwayScore = ap,
             HomeScoreOpacity = hp >= ap ? 1 : 0.55, AwayScoreOpacity = ap >= hp ? 1 : 0.55,
@@ -414,7 +448,7 @@ public sealed partial class GameNightViewModel : ObservableObject
 
     /// <summary>His season so far (in the summer, the one just played) in the competition he played most, whatever club he is at now and whichever career you have: a
     /// nation's men come from the NBA, the leagues abroad and college.</summary>
-    private static (int G, double Pts, double Reb, double Ast)? ClubSeason(GameSession s, Player p)
+    internal static (int G, double Pts, double Reb, double Ast)? ClubSeason(GameSession s, Player p)
     {
         (int G, double Pts, double Reb, double Ast)? best = null;
         void Try(int g, double pts, double reb, double ast) { if (g > 0 && (best == null || g > best.Value.G)) best = (g, pts / g, reb / g, ast / g); }

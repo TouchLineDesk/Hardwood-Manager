@@ -111,25 +111,12 @@ public sealed partial class GameSession
 
     /// <summary>
     /// N6b (run 433): with tonight's score kept, the round your nation plays next in this tournament (null: it goes home). The
-    /// tournament is replayed from its own stream with this result in, as the next Continue will play it, and put back as it was.
+    /// tournament is replayed from its own stream with this result in (<see cref="NextAfter"/>).
     /// </summary>
     private string? GoesThrough(NationalFixture f, int homePts, int awayPts)
     {
         if (Watching) return NextOf(f, f.Home).Round;   // W1 (run 583): the replay knows
-        var job = NationalJobState;
-        var cached = _tourCache;
-        var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, homePts, awayPts, f.Day, Live: true);
-        job.Games.Add(g);
-        try
-        {
-            _tourCache = null;
-            return MyTournamentNext?.Next?.Group is { } round && round != f.Group ? round : null;
-        }
-        finally
-        {
-            job.Games.Remove(g);
-            _tourCache = cached;
-        }
+        return NextAfter(f, homePts, awayPts)?.Group is { } round && round != f.Group ? round : null;   // run 587
     }
 
     /// <summary>N6b: a round as the horn says it ("second round", "quarter-finals").</summary>

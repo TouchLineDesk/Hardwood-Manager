@@ -183,6 +183,7 @@ public sealed partial class GameSession
             return _sim.StartLive(ht, at, WindowRules, seed, tiredOn: Today);   // S3 part 3 (run 506): club legs carry in and out
         }
         var r = _sim.Simulate(ht, at, WindowRules, seed, keepLog: true, tiredOn: Today);   // S3 part 3 (run 506)
+        LastNationalResult = (r, Presentation.CompetitionBrand.National("FIBA Qualifiers"));   // run 587
         RecordNational(f, r, live: false, PlanNote(f.Home == NationalJobState.Code ? ht : at, f.Day));
         return null;
     }

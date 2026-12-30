@@ -115,8 +115,8 @@ public sealed partial class InternationalViewModel
 
     [RelayCommand] private void AssistantTwelve() { if (Session.MyCallUp != null) Session.AssistantCallUp(); else Session.ResetNationalPicks(); AfterPick(); }
     [RelayCommand] private void LastTwelve() { Session.RepeatCallUp(); AfterPick(); }
-    [RelayCommand] private void ConfirmTwelve() { Session.ConfirmCallUp(); AfterPick(); Shell.RefreshHeader(); }
-    [RelayCommand] private void ChangeTwelve() { Session.ReopenCallUp(); AfterPick(); Shell.RefreshHeader(); }
+    [RelayCommand] private void ConfirmTwelve() { Session.ConfirmCallUp(); AfterPick(); Shell.RefreshHeader(); Shell.Guide?.Refresh(); }
+    [RelayCommand] private void ChangeTwelve() { Session.ReopenCallUp(); AfterPick(); Shell.RefreshHeader(); Shell.Guide?.Refresh(); }
 
     private void Pick(int id)
     {

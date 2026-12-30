@@ -84,12 +84,13 @@
                 </ItemsControl>
               </StackPanel>
             </WrapPanel>
+            <TextBlock x:Name="PastText" Text="{Binding PastLine}" IsVisible="{Binding HasPast}" Foreground="#C8CDD6" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
             <Grid ColumnDefinitions="*,1.1*,*">
               <Grid ColumnDefinitions="Auto,*">
                 <c:TeamLogo Team="{Binding UsTeam}" Width="64" Height="64"/>
                 <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="2" VerticalAlignment="Center">
                   <TextBlock x:Name="UsNameText" Text="{Binding UsName}" FontSize="19" FontWeight="ExtraBold" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding UsRecord}" Foreground="#9AA3B2"/>
+                  <TextBlock Text="{Binding UsRecord}" Foreground="#9AA3B2" TextWrapping="Wrap"/>
                 </StackPanel>
               </Grid>
               <StackPanel Grid.Column="1" Spacing="5" Margin="16,0" VerticalAlignment="Center">
@@ -110,7 +111,7 @@
               <Grid Grid.Column="2" ColumnDefinitions="*,Auto">
                 <StackPanel Margin="0,0,14,0" Spacing="2" VerticalAlignment="Center">
                   <TextBlock x:Name="ThemNameText" Text="{Binding ThemName}" FontSize="19" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Right"/>
-                  <TextBlock Text="{Binding ThemRecord}" Foreground="#9AA3B2" TextAlignment="Right"/>
+                  <TextBlock Text="{Binding ThemRecord}" Foreground="#9AA3B2" TextAlignment="Right" TextWrapping="Wrap"/>
                 </StackPanel>
                 <c:TeamLogo Grid.Column="1" Team="{Binding ThemTeam}" Width="64" Height="64"/>
               </Grid>
