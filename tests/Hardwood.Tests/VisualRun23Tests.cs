@@ -143,22 +143,23 @@ public class VisualRun23Tests
     [Fact]
     public void A_routine_at_the_line_is_his_own()
     {
-        int trips = 0, own = 0, spins = 0, breaths = 0;
+        int trips = 0, own = 0, spins = 0, breaths = 0, split = 0, andOnes = 0, missed = 0;
         foreach (var c in Trips())
         {
             var beats = new PixelBeats(c); int last = -1;
             foreach (var s in c.Ball)
             {
                 if (!s.FreeThrow || s.Holder == last) continue; last = s.Holder; var his = LineRoutine.Of(c.Players[s.Holder].Id); double t = s.T0 - 0.02; while (t > 0 && c.Drawn!.At(t).Holder == s.Holder) t -= 0.02; double whistle = c.Moments.Where(m => m.E.Kind == PlayKind.Foul && m.T < s.T0).Select(m => m.T).DefaultIfEmpty(0).Max();
-                int n = c.Drawn!.Bounces.Count(b => b.Holder == s.Holder && b.T > Math.Max(Math.Max(t, whistle + 0.1), c.Drawn.Approaches.Where(a => a.Slot == s.Holder && a.T < s.T0).Select(a => a.T).DefaultIfEmpty(0).Max()) && b.T < s.T0); trips++; if (n == his.Dribbles) own++; else Assert.True(n < his.Dribbles, $"{n} for {his.Dribbles}");
+                int n = c.Drawn!.Bounces.Count(b => b.Holder == s.Holder && b.T > Math.Max(Math.Max(t, whistle + 0.1), c.Drawn.Approaches.Where(a => a.Slot == s.Holder && a.T < s.T0).Select(a => a.T).DefaultIfEmpty(0).Max()) && b.T < s.T0); trips++; bool walked = c.Drawn.Approaches.Any(x => x.Slot == s.Holder && x.T < s.T0); Assert.True(walked ? n == his.Dribbles : n <= his.Dribbles, $"{n} for {his.Dribbles}, {(walked ? "with" : "without")} time"); if (n == his.Dribbles) own++; if (c.Moments.Select((x, i) => i).Any(i => c.Moments[i].E is { Kind: PlayKind.Shot, Made: true } && CrowdCalls.IsAndOne(c.Moments, i))) { andOnes++; if (c.Moments.Any(x => x.E is { Kind: PlayKind.FreeThrow, Made: false })) missed++; }
             }
+            foreach (var a in c.Drawn!.Approaches) { split++; var (was, now) = (c.Drawn.At(a.T - 0.01), c.Drawn.At(a.T + 0.01)); Assert.Equal((a.Slot, a.Slot), (was.Holder, now.Holder)); Assert.True(was.Ball.DistanceTo(now.Ball) < 0.6 && Math.Abs(was.Z - now.Z) < 0.12, $"{was} {now} {a} length {c.Length:0.0}, free throws {string.Join(' ', c.Ball.Where(x => x.FreeThrow).Select(x => x.T0))}"); }
             foreach (var b in beats.All.Where(b => b.Act is Act.Twirl or Act.Breathe))
             {
                 var his = LineRoutine.Of(c.Players[b.Slot].Id); Assert.True(b.Act == Act.Twirl ? his.Spin : his.Breath); if (b.Act == Act.Twirl) spins++; else breaths++;
                 for (double t = b.From + 0.02; t < b.To; t += 0.05) { Assert.Equal(b.Slot, c.Drawn!.At(t).Holder); Assert.False(beats.Dribbles(b.Slot, t) && t < b.To - 0.2); } Assert.Contains(c.Ball, s => s.FreeThrow && s.Holder == b.Slot && s.T0 > b.To);
             }
         }
-        _out.WriteLine($"{trips} trips to the line, his own number {own}; {spins} flips, {breaths} breaths"); Assert.True(trips > 40 && own > trips * 0.85 && spins >= 6 && breaths >= 6);
+        _out.WriteLine($"{trips} trips to the line, his own number {own}; {spins} flips, {breaths} breaths; {split} walked up dribbling first; {andOnes} and-ones, {missed} of them missed"); Assert.True(split > 20 && missed > 0); Assert.True(trips > 40 && own > trips * 0.85 && spins >= 6 && breaths >= 6);
     }
 
     /// <summary>The ball never jumps in the picture: from the gather through the release, whatever his form (and through a flip).</summary>
