@@ -9,7 +9,7 @@ public sealed partial class GameSession
     /// <summary>The welcome at a new club says the switch came along.</summary>
     private const string RunsHereToo = "Your assistant runs the games here; you can take them back on the Tactics page.";
     /// <summary>Run 582 (Danny: "yes on please tactics bore me"): the first message of a career that starts with the switch on.</summary>
-    private const string RunsFromTheStart = "Your assistant runs the games: lineup, tactics, subs and timeouts. You can take them over on the Tactics page.";
+    private const string RunsFromTheStart = "Your assistant runs the games; you can take them over on the Tactics page.";
     public bool AssistantRunsGames => Employed && HumanTeam.AssistantRunsGames;
 
     /// <summary>The lineup, the plan, halftime, subs and timeouts go to your assistant; what you had set is kept.</summary>

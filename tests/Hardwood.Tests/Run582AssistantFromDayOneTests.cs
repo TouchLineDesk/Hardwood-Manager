@@ -1,5 +1,6 @@
 using Avalonia.Headless.XUnit;
 using Hardwood.Core.Guide;
+using Hardwood.Core.Model;
 using Hardwood.Core.RealWorld;
 using Hardwood.Core.Season;
 using Hardwood.Desktop;
@@ -43,6 +44,32 @@ public class Run582AssistantFromDayOneTests
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             if (File.Exists(path)) File.Delete(path);
         }
+    }
+
+    /// <summary>The review: the longest pro Welcome (the G League's) stays inside K45's 120 words with the line about him.</summary>
+    [Fact]
+    public void The_pro_words_hold_below_the_NBA_and_in_later_seasons()
+    {
+        var (_, world) = RealWorldData.NewWorld(2026, 2026, GameSession.DefaultFullSim);
+        foreach (var c in world.Competitions.Where(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2 || c.Key == "esp"))
+        {
+            var s = GameSession.NewGame(2026, c.Clubs[0].Id, null, assistantRuns: true);
+            Assert.True(s.AssistantRunsGames);
+            Assert.InRange(Welcome(s).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length, 1, 119);
+            var last = new SeasonSummary { Season = 2026, ChampionTeamId = 1, RunnerUpTeamId = 5 };
+            Assert.Contains("Your assistant runs the games.", s.SeasonWelcomeBody(last)); Assert.DoesNotContain("Review your rotation", s.SeasonWelcomeBody(last));
+            s.TakeBackGames(); Assert.Contains("Review your rotation", s.SeasonWelcomeBody(last));
+        }
+    }
+
+    /// <summary>The review: changing one man's minutes takes the lineup only, so the Tactics card doesn't go back to "To do".</summary>
+    [Fact]
+    public void Your_own_rotation_leaves_the_plan_with_him()
+    {
+        var s = GameSession.NewGame(2026, 5, null, assistantRuns: true);
+        Hardwood.Core.Engine.CoachAi.TakeBackGames(s.HumanTeam, s.Today, planToo: false);
+        s.HumanTeam.DepthChart = RotationViewModel.Suggest(s.HumanTeam);
+        Assert.Equal(new[] { "Assistant's", "Set", "To do" }, FirstWeek.Items(s, new()).Select(i => i.State));
     }
 
     [Fact]

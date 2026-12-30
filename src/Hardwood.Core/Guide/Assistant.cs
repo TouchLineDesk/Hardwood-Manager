@@ -640,8 +640,9 @@ public static class Assistant
             $"{Names(playing)} {(playing.Count == 1 ? "is" : "are")} {words} for {when}'s game" + (b2b ? ", the second night running" : ""),
             "Tired legs shoot and defend a little worse, come off sooner and get hurt a little more. "
             + (resting.Count > 0 ? $"I'm resting {Names(resting)}. " : "")
-            + $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page; "
-            + "two days off clears most of it.", "Rotation");
+            + (team.AssistantRunsGames ? $"I set the minutes; change {(playing.Count == 1 ? "his" : "theirs")} on the Rotation page if you want to. "   // run 582
+                : $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page. ")
+            + "Two days off clears most of it.", "Rotation");
     }
 
     /// <summary>K101 (run 554): how much better than a starter a returning man must be, how few minutes he must have, and for how many days
