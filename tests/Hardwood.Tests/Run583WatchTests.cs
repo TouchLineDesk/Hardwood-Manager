@@ -192,4 +192,29 @@ public class Run583WatchTests
         Assert.Contains(rec.Games, x => x.Home == nation.Code || x.Away == nation.Code);
         Assert.Empty(job.Games);
     }
+
+    [Fact]
+    public void Out_of_work_your_old_clubs_game_is_one_to_watch()
+    {
+        var s = GameSession.NewGame(583, 5, null);
+        while (s.Today < s.OpeningNight.AddDays(3)) s.AdvanceDay();
+        s.Resign();
+        Assert.False(s.Employed);
+        while (s.GamesToWatch.All(g => g.Home != s.HumanTeam && g.Away != s.HumanTeam)) s.AdvanceDay();
+        s.AskToWatch(s.GamesToWatch.First(g => g.Home == s.HumanTeam || g.Away == s.HumanTeam));
+        var played = s.BeginWatchDay();
+        Assert.NotNull(s.WatchedGame);
+        s.EnterWatch(); s.FinishLiveDay(null, played);
+        Assert.Null(s.WatchedGame);
+    }
+
+    [Fact]
+    public void A_job_offer_waiting_is_answered_before_the_season_not_at_the_stop()
+    {
+        var (s, _) = Twins(x => LastStep(x, 2027));
+        s.StopToWatch = true;
+        s.Job.Vacancies.Add(new Hardwood.Core.Jobs.Vacancy { TeamId = s.League.Teams.First(t => t != s.HumanTeam).Id, Status = "offered" });
+        s.AdvanceOffseason();
+        Assert.False(s.StoppedToWatch);
+    }
 }

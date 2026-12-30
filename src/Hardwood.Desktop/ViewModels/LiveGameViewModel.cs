@@ -281,9 +281,9 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public bool DoubleStar { get => Us.Tactic.DoubleStar; set { Us.Tactic.DoubleStar = value; OnPropertyChanged(); NotifyRail(); } }
 
 
-    public LiveGameViewModel(MainViewModel shell, GameSimulator.LiveGame live, List<GameResult> played, bool watch = false, GameSimulator.LiveGame? own = null) : base(shell)
+    public LiveGameViewModel(MainViewModel shell, GameSimulator.LiveGame live, List<GameResult> played, bool watch = false, GameSimulator.LiveGame? own = null, CompetitionBrand? ownBrand = null) : base(shell)
     {
-        _live = live; _played = played; Watching = watch; _own = own;
+        _live = live; _played = played; Watching = watch; _own = own; _ownBrand = ownBrand;
         if (watch) _panelTab = SubsTab;
         SpeedIndex = Math.Clamp(AppSettings.Current.LiveSpeed, 0, Speeds.Length - 1);   // run 353: as picked on the Pre-game page
         PauseAtBreaks = AppSettings.Current.LiveStops;
@@ -829,7 +829,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         RestoreRead();
         ClearShouts();   // M3: shouts are for this game only
         ReleaseAudio();  // M6: the crowd goes home
-        if (Shell.OpenWatch(_live, _played)) return;   // W1 (run 583): the other game you asked for, then the day closes
+        if (Shell.OpenWatch(_live, _played, Brand)) return;   // W1 (run 583): the other game you asked for, then the day closes
         Session.FinishLiveDay(_live, _played);
         Shell.AfterTick();
         Shell.ShowBoxScore(_live.Result, Brand);

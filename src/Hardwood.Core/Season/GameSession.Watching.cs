@@ -241,6 +241,8 @@ public sealed partial class GameSession
     {
         StoppedToWatch = false;
         if (!StopToWatch || _stoppedIn == League.Season || TournamentOf((NationalJobState.SummerHeldOn ?? Today).Year) == null) return false;
+        // A club's offer is answered before the season: taken while the summer stands here, the club would seem to have changed league.
+        if (LiveVacancies.Any(v => v.Status == "offered")) return false;
         _stoppedIn = League.Season;
         return StoppedToWatch = SummerToWatch != null;
     }

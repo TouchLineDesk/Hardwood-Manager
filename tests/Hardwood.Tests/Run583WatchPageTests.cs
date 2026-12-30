@@ -232,4 +232,30 @@ public class Run583WatchPageTests
             Assert.Single(s.Postseason!.Series.Single(x => x.Round == "Finals").Games);
         });
     }
+
+    [AvaloniaFact]
+    public void Leaving_the_career_in_the_middle_keeps_the_whole_day()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"hw-run583-{Guid.NewGuid():N}.hwsave");
+        var s = GameSession.NewGame(583, 5, path);
+        while (!(s.Today >= s.OpeningNight.AddDays(5) && s.GamesToWatch.Count > 2 && s.HumanPlaysToday)) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
+        var day = s.Today; int scheduled = s.GamesOn(day).Count();
+        With(s, (w, vm, settle, look) =>
+        {
+            var t = vm.WatchTonight(s.GamesToWatch[0]); Assert.True(t.IsCompleted);
+            foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
+            t = vm.StartMatch(false); for (int i = 0; i < 600 && !t.IsCompleted; i++) { Thread.Sleep(10); settle(); }
+            var mine = Assert.IsType<LiveGameViewModel>(vm.CurrentPage);
+            mine.SimToEnd(); var (us, them) = (mine.HomeScore, mine.AwayScore); mine.Continue(); settle();
+            var other = Assert.IsType<LiveGameViewModel>(vm.CurrentPage); Assert.True(other.Watching);
+            other.StepOne();
+            Assert.True(vm.SaveOnLeave());
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            var back = GameSession.Load(path);
+            Assert.Equal(day.AddDays(1), back.Today);
+            Assert.Equal(scheduled, back.GamesOn(day).Count(g => back.Results.ContainsKey(g.Index)));
+            Assert.Contains(back.MyGames(), g => g.Date == day && g.Played && new[] { us, them }.Order().SequenceEqual(new[] { g.Us!.Value, g.Them!.Value }.Order()));
+            Assert.Equal(s.Standings.All().Select(r => (r.Team.Id, r.Wins, r.Losses)), back.Standings.All().Select(r => (r.Team.Id, r.Wins, r.Losses)));
+        }, shows: false);
+    }
 }

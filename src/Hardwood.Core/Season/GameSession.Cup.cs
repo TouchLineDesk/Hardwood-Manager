@@ -141,7 +141,7 @@ public sealed partial class GameSession
                 continue;
             }
             ulong seed = _rng.NextULong();
-            if (!human && Asked(want, home, away))   // W1 (run 583)
+            if (Asked(want, home, away))   // W1 (run 583): yours is never offered, unless you are out of work
             {
                 _held = new HeldGame { Live = _sim.StartLive(home, away, rules, seed, Today), At = played.Count, Record = x => RecordCupTie(tie, x), Cup = tie };
                 continue;

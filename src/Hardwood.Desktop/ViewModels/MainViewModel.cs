@@ -555,9 +555,9 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (Session is not { } s || IsBusy || InLiveGame) return;
         if (s.WatchAsked is { } on && on.Home == game.Home && on.Away == game.Away) { s.AskToWatch(null); AfterTick(); return; }
-        s.AskToWatch(game);
-        if (s.HumanPlaysToday) { AfterTick(); return; }
+        if (s.HumanPlaysToday) { s.AskToWatch(game); AfterTick(); return; }
         if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
+        s.AskToWatch(game);
         IsBusy = true;
         try { if (!await BeginWatchDay()) AfterTick(); }
         finally { IsBusy = false; RequestPortraits(); }
@@ -574,11 +574,11 @@ public sealed partial class MainViewModel : ViewModelBase
     }
 
     /// <summary>The game you asked for goes on screen, after your own (<paramref name="own"/>) if you had one. False when there is none waiting.</summary>
-    public bool OpenWatch(Core.Engine.GameSimulator.LiveGame? own, List<Core.Engine.GameResult> played)
+    public bool OpenWatch(Core.Engine.GameSimulator.LiveGame? own, List<Core.Engine.GameResult> played, Core.Presentation.CompetitionBrand? ownBrand = null)
     {
         if (Session is not { WatchedGame: { } game } s) return false;
         s.EnterWatch();
-        OpenWatched(game, played, own);
+        OpenWatched(game, played, own, ownBrand);
         return true;
     }
 
@@ -589,20 +589,20 @@ public sealed partial class MainViewModel : ViewModelBase
         if (s.WatchSummerGame(game) is { } live) OpenWatched(live, new(), null);
     }
 
-    private void OpenWatched(Core.Engine.GameSimulator.LiveGame game, List<Core.Engine.GameResult> played, Core.Engine.GameSimulator.LiveGame? own)
+    private void OpenWatched(Core.Engine.GameSimulator.LiveGame game, List<Core.Engine.GameResult> played, Core.Engine.GameSimulator.LiveGame? own, Core.Presentation.CompetitionBrand? ownBrand = null)
     {
         InLiveGame = true;
-        CurrentPage = new LiveGameViewModel(this, game, played, watch: true, own);
+        CurrentPage = new LiveGameViewModel(this, game, played, watch: true, own, ownBrand);
         foreach (var n in Nav) n.IsActive = false;
     }
 
     /// <summary>A watched game has been left: the box score of your own game that day if you had one, else of the one you watched.</summary>
-    public void AfterWatch(Core.Engine.GameResult watched, Core.Engine.GameResult? own, Core.Presentation.CompetitionBrand brand)
+    public void AfterWatch(Core.Engine.GameResult watched, Core.Engine.GameResult? own, Core.Presentation.CompetitionBrand? brand)
     {
         AfterTick();
         InLiveGame = false;
         Navigate(watched.Home.Team.Division == "FIBA" ? "International" : "Schedule & Results");   // Back from the box score is where the next game is
-        ShowBoxScore(own ?? watched, own == null ? brand : null);
+        ShowBoxScore(own ?? watched, brand);
     }
 
     /// <summary>Run 353: the Pre-game page's Watch live (and Watch the pre-game show).</summary>
@@ -624,7 +624,7 @@ public sealed partial class MainViewModel : ViewModelBase
         try
         {
             var s = Session; var us = s.HumanTeam; var day = s.Today;
-            if (s.WatchAsked != null && await BeginWatchDay()) return;   // W1 (run 583): yours simulated, then the other one to watch
+            if (s.WatchAsked != null) { if (!await BeginWatchDay()) AfterTick(); return; }   // W1 (run 583): yours simulated, then the other one to watch
             var played = await Task.Run(() => s.AdvanceDay());
             var mine = played.FirstOrDefault(r => r.Home.Team == us || r.Away.Team == us) ?? s.MyGames().LastOrDefault(g => g.Played && g.Date == day)?.Result;
             AfterTick();
@@ -1051,6 +1051,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public bool SaveOnLeave()
     {
         if (Session == null || IsBusy) return false;
+        if (CurrentPage is LiveGameViewModel { Watching: true } other) other.LeaveWatch();   // W1 (run 583): the day is closed, your own game in it
         // D75 A (run 69): leaving mid-game, a halftime read you applied was for the second half only: save your own plan.
         if (CurrentPage is LiveGameViewModel live) { live.RestoreRead(); live.ClearShouts(); }   // M3 review (run 150): shouts are for one game
         try { Session.SaveNow(); return true; }

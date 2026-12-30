@@ -92,7 +92,7 @@ public sealed partial class GameSession
                     continue;
                 }
                 ulong seed = _rng.NextULong();
-                if (!human && Asked(want, g.Home, g.Away))
+                if (Asked(want, g.Home, g.Away))
                 {
                     _held = new HeldGame { Live = _sim.StartLive(g.Home, g.Away, League.Rules, seed, Today), At = played.Count, Record = x => RecordRegularSeasonGame(g, x) };
                     continue;

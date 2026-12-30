@@ -15,6 +15,7 @@ public sealed partial class LiveGameViewModel
     public bool Coaching => !Watching;
     /// <summary>Your own live game of the same day, over but not yet written down (null: you had none, or it was simulated).</summary>
     private readonly GameSimulator.LiveGame? _own;
+    private readonly CompetitionBrand? _ownBrand;
 
     public string YoursTab => Watching ? Us.Abbreviation : "Yours";
     public string YoursTip => Watching ? $"{Us.TheFullNameCap}: the five on the floor, how tired they are, and the bench (S)" : "Your five, how tired they are, and the bench (S)";
@@ -39,13 +40,26 @@ public sealed partial class LiveGameViewModel
     /// <summary>The top bar's line: both clubs and the score, away first as the headline has them.</summary>
     private string WatchLine(string period) => $"{(_live.Complete ? "Final" : "Watching")}: {AwayName} {AwayScore}, {HomeName} {HomeScore}{(_live.Complete ? "" : $" · {period}")}";
 
-    private void ContinueWatching()
+    private bool _left;
+    /// <summary>The game is played out and the day closed with it, once: at Continue, or when the career is left in the middle of it (else a
+    /// save would keep half a day, without your own game).</summary>
+    public void LeaveWatch()
     {
+        if (!Watching || _left) return;
+        _left = true;
+        _timer.Stop();
         if (!_live.Complete) _live.Finish();
         ReleaseAudio();
         if (IsNationalGame) Session.EndSummerGame(); else Session.FinishLiveDay(_own, _played);
+    }
+
+    private void ContinueWatching()
+    {
+        var day = Session.Today;
+        LeaveWatch();
         // Yours, if you had one that day: played on screen before this one, or simulated.
-        var mine = IsNationalGame ? null : _own?.Result ?? (Session.Employed ? _played.FirstOrDefault(r => r.Home.Team == Session.HumanTeam || r.Away.Team == Session.HumanTeam) : null);
-        Shell.AfterWatch(_live.Result, mine, Brand);
+        var mine = IsNationalGame ? null : _own?.Result ?? (Session.Employed ? _played.FirstOrDefault(r => r.Home.Team == Session.HumanTeam || r.Away.Team == Session.HumanTeam)
+            ?? Session.MyGames().LastOrDefault(g => g.Played && g.Date == day)?.Result : null);
+        Shell.AfterWatch(_live.Result, mine, mine == null ? Brand : _ownBrand);
     }
 }
