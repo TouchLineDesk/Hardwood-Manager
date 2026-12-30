@@ -205,7 +205,7 @@ public sealed class BallPath
         while (true)
         {
             double to = t + Rhythm(p, SpeedOf(s, t));
-            if (to > l.Gather + 1e-9 || !line && !Live(t)) break;
+            if (to > l.Gather + 1e-9 || line && at.Count > LineRoutine.Of(p.Id).Dribbles || !line && !Live(t)) break;
             int now = side[^1]; double lean = Lean(s, t, now);
             since++;
             if (lean * now < -0.25 && since > least) { now = -now; since = 0; Changes[s]++; }

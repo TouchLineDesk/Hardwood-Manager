@@ -32,8 +32,11 @@ public sealed class PixelBench
     /// <summary>One of theirs dunked.</summary>
     public void Leap(bool home, double clock) => _leapt[home ? 0 : 1] = clock;
     /// <summary>Visual run V23: his side has scored again in a run of eight or more without an answer: towels go round for this long (the watcher's seconds).</summary>
-    public const double WaveFor = 2.4; private readonly double[] _waved = { -9, -9 }; private readonly List<(PixelMan Up, PixelFan Seat)> _up = new();
-    public void Wave(bool home, double clock) => _waved[home ? 0 : 1] = clock;
+    public const double WaveFor = 2.4; private readonly double[] _waved = { -9, -9 }, _until = { -9, -9 }; private readonly List<(PixelMan Up, PixelFan Seat)> _up = new();
+    /// <summary>(Already up, they stay up: only the end moves.)</summary>
+    public void Wave(bool home, double clock) { int s = home ? 0 : 1; if (clock >= _until[s]) _waved[s] = clock; _until[s] = clock + WaveFor; }
+    /// <summary>The other side has scored: down they sit.</summary>
+    public void Calm(bool home) => _until[home ? 0 : 1] = -9;
     /// <summary>How many of each side's were up with a towel in the last frame (tests read it).</summary>
     public (int Home, int Away) Towelling { get; private set; } public int Waving => Towelling.Home + Towelling.Away;
     /// <summary>Which seat he sits in, along the picture; the middle of his bench when he has none.</summary>
@@ -70,7 +73,7 @@ public sealed class PixelBench
             int side = home ? 0 : 1, behind = home ? f.AwayScore - f.HomeScore : f.HomeScore - f.AwayScore; double since = clock - _leapt[side] - who.Id % 7 * 0.05;
             if (seat.Jacket != 0) WarmTops++; if (seat.Gear == FanGear.Ice) Iced++; if (seat.Gear == FanGear.Towel) Towels++;
             // Visual run V23: up in front of his chair with a towel going round over his head (drawn after the others, so it is over theirs too).
-            if (clock - _waved[side] - who.Id % 5 * 0.07 is >= 0 and < WaveFor && seat.Gear != FanGear.Ice && who.Id % 4 != 1)
+            if (clock >= _waved[side] + who.Id % 5 * 0.07 && clock < _until[side] && seat.Gear != FanGear.Ice && who.Id % 4 != 1)
             {
                 Towelling = home ? (Towelling.Home + 1, Towelling.Away) : (Towelling.Home, Towelling.Away + 1); PixelFan.Chair(c, seat.X, seat.Y, Shade(home ? _arena.House.Paint : _away.Trim)); _up.Add((up, seat)); continue;
             }

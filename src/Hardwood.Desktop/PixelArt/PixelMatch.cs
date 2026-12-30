@@ -91,8 +91,8 @@ public sealed partial class PixelMatch
         double dt = same ? Math.Clamp(t - _last, 0, 0.25) : f.Script == null ? 0 : 1 / 60.0;
         if (!same) { Carry(f); Breaks(f); _beats = f.Script == null ? null : new PixelBeats(f.Script); Feud(); NewTrip(f); }
         bool skipped = !same || Math.Abs(t - _last) > 1, first = _beats == null || Clock == 0;
-        Celebrate(f); _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
-        React(f, real); Announce(f); Surge(f); Crowd.Follow(f, _beats, Final(f), _joy, real, RealClock, skipped && (first || t > 1));
+        double before = same ? _last : t - 0.4; Celebrate(f); _last = t; Clock += dt; _dt = dt; double real = dt / Math.Max(1, Pace); RealClock += real;
+        React(f, real); Announce(f); Surge(f, before); Crowd.Follow(f, _beats, Final(f), _joy, real, RealClock, skipped && (first || t > 1));
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
         Crowd.Draw(to, false, _joy, _gloom, RealClock); Guests.Draw(to, _joy, RealClock); Folk.Draw(to, f.HomeScore - f.AwayScore, Final(f) != null, _joy, Crowd.Song, RealClock);

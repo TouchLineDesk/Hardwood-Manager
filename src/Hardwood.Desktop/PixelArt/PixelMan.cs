@@ -370,7 +370,7 @@ public sealed partial class PixelMan
         if (p.Jacket is > 0 and < 1) { double off = 1 - p.Jacket; up = true; L = (-3, top + _torso - off * (_torso + 14)); Rt = (2, top + _torso - off * (_torso + 14)); }
         if (p.Limps && ball == null && a is Act.Idle or Act.Rest or Act.Hips) { if (side) Rt = (lean + dir * 2, hip + 2.5); else L = (-half, hip + 2.5); }
         if (p.Raise && a is Act.Dribble or Act.Hold && !(p.Jacket is > 0 and < 1)) { up = true; if (a == Act.Hold || _ballSide > 0) L = (side ? lean - dir * 8 : -half - 5, reach + 2); else Rt = (side ? lean - dir * 8 : half + 4, reach + 2); }
-        if (p.Points is { } show && ball == null && a is not (Act.Five or Act.Thank or Act.Slap)) { (double X, double Y) far = (lean + show.X * 11, top + 2 + show.Y * 5); if (show.X < 0) L = far; else Rt = far; }
+        if (p.Points is { } show && ball == null && a is not (Act.Five or Act.Thank or Act.Slap or Act.Way)) { (double X, double Y) far = (lean + show.X * 11, top + 2 + show.Y * 5); if (show.X < 0) L = far; else Rt = far; }
         if (_arms != 0 && ball == null && pump == 0 && p.Jacket == 0 && a is Act.Idle or Act.Guard or Act.Contest or Act.Block or Act.Cheer or Act.Stare or Act.Three or Act.Call) (L, Rt) = (Longer(L, side ? lean : -half - 1, sy), Longer(Rt, side ? lean : half, sy));
         if (p.Over != 0) { if (p.Over > 0) Rt = (half + 6, top + 1); else L = (-half - 7, top + 1); }
 

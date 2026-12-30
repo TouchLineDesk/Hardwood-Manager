@@ -6,7 +6,6 @@ namespace Hardwood.Desktop.PixelArt;
 /// <summary>Visual run V23 (`claude/danny-pixel-100-ideas-dec28.md`, 66): a bench waves its towels when its side scores again in a run: eight points or more without an answer, the commentary's own first call of one.</summary>
 public sealed partial class PixelMatch
 {
-    private string _surged = "";
     /// <summary>The points one side has scored without an answer, up to this moment of the picture: + the home side's, − the visitors'.</summary>
     public int RunAt(ChoreoFrame f)
     {
@@ -18,9 +17,14 @@ public sealed partial class PixelMatch
         }
         return run;
     }
-    private void Surge(ChoreoFrame f)
+    /// <summary>Every basket since the last frame, so none is missed at the fastest speeds; a jump over play looks back a second and a half at most.</summary>
+    private void Surge(ChoreoFrame f, double before)
     {
-        if (f.Script is not { } s) return; int run = RunAt(f); if (Math.Abs(run) < GameCalls.FirstRun) return;
-        foreach (var (t, e) in s.Moments) if (e.Made && e.Home == run > 0 && f.Time >= t && f.Time - t < 0.4 && $"{s.Input.Index}|{t:0.000}" is var key && key != _surged) { _surged = key; _benches.Wave(e.Home, RealClock); }
+        if (f.Script is not { } s) return; int run = RunAt(f);
+        foreach (var (t, e) in s.Moments)
+        {
+            if (!e.Made || t > f.Time || t <= Math.Max(before, f.Time - 1.6)) continue; _benches.Calm(!e.Home);
+            if (Math.Abs(run) >= GameCalls.FirstRun && e.Home == run > 0) _benches.Wave(e.Home, RealClock);
+        }
     }
 }

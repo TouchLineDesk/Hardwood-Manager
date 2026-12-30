@@ -111,6 +111,23 @@ public class VisualRun23Tests
         _out.WriteLine($"{scores} scores in a run, {waves} trips with towels, {quiet} other scoring trips without"); Assert.True(waves > 4 && quiet == 12);
     }
 
+    /// <summary>Two baskets close together: nobody who is up sits down between them. The other side's basket ends it.</summary>
+    [Fact]
+    public void The_towels_stay_up_through_a_second_basket()
+    {
+        var g = Games()[0]; var home = g.SelectMany(x => x.Players[..5]).Distinct().ToList(); var away = g.SelectMany(x => x.Players[5..]).Distinct().ToList(); var c = g[3];
+        typeof(Choreography).GetProperty(nameof(Choreography.Input))!.SetValue(c, c.Input with { Dressed = home.Concat(away).ToList(), HomeDressed = home.ToHashSet() });
+        var b = new PixelBench(Match().Arena, Green, White, p => PlayerLook.Of(p, Day), p => p.Id % 55); var to = new PixelCanvas(PixelArena.W, PixelArena.H); var f = c.Sample(1); int Up(double at) { b.Draw(to, f, CourtPeople.None, new HashSet<Player>(), new Dictionary<Player, int>(), new double[2], false, at); Assert.Equal(0, b.Towelling.Away); return b.Towelling.Home; }
+        b.Wave(true, 10); int all = Up(10.5); Assert.True(all >= 2); b.Wave(true, 11.9); for (double at = 11.9; at < 14.2; at += 0.05) Assert.Equal(all, Up(at)); Assert.Equal(0, Up(14.4)); b.Wave(true, 20); Assert.Equal(all, Up(20.5)); b.Calm(true); Assert.Equal(0, Up(20.6));
+    }
+
+    /// <summary>The officials after a skip and at 8x: nobody is left on the floor, and a signal is still made.</summary>
+    [Fact]
+    public void The_crew_keeps_up_at_any_speed()
+    {
+        var m = Match(); int calls = 0; foreach (var c in Games()[1].Take(60)) { var beats = new PixelBeats(c); for (double t = 0.1; t < c.Length; t += 0.27) { m.Officials.Follow(c.Sample(t), beats, c.Input.Index % 7 == 0 && t < 0.2, 0.25); if (m.Officials.Signal != null) calls++; Assert.All(m.Officials.Spots, p => Assert.False(p.X > PixelArena.Sx(0) - 2 && p.X < PixelArena.Sx(94) + 2 && p.Y > PixelArena.Sy(0) && p.Y < PixelArena.Sy(50))); } } Assert.True(calls > 20, $"{calls}");
+    }
+
     // ---------------------------------------------------------------- 28 and 29
     [Fact]
     public void Every_man_has_his_own_shot_and_routine()
@@ -175,7 +192,7 @@ public class VisualRun23Tests
         for (int i = 0; i < few.Length; i++) foreach (var (a, y) in new[] { (Act.Idle, 58), (Act.Guard, 122) }) new PixelMan(few[i], Green, 10 + i).Draw(sheet, 22 + i * 44, y, new Pose(a, 0, 0, 0, 0, 0, 1), 0); Save(sheet, "builds", 4);
     }
 
-    /// <summary>A paused picture drawn again is the same picture: in a signal, a routine and a shot of each form.</summary>
+    /// <summary>A paused picture drawn again is the same picture, in trips with a whistle.</summary>
     [Fact]
     public void A_picture_drawn_twice_is_the_same()
     {
