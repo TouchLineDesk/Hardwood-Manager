@@ -27,7 +27,7 @@ public sealed class BallPath
         public double T0, T1; public BallMode Mode; public int Holder = -1, To = -1;
         public Spot A, B; public double ZA, ZB = Waist, Arc; public bool Bounces, Caught;
         // A hold: the touches of the dribble and the side of the body (−1 to 1) the ball is on at each, and when he gathers it.
-        public double[] Touch = Array.Empty<double>(); public int[] Side = Array.Empty<int>(); public double High, Gather; public bool Shoots;
+        public double[] Touch = Array.Empty<double>(); public int[] Side = Array.Empty<int>(); public double High, Gather, Walks; public bool Shoots;
         // Where the ball was as the hold began, against where he holds it: it closes over a moment.
         public Spot Off; public double OffZ;
     }
@@ -39,6 +39,9 @@ public sealed class BallPath
     public List<(double T, int Slot)> Plants { get; } = new();
     /// <summary>How many times a man changed hands with it, by slot.</summary>
     public int[] Changes { get; } = new int[10];
+
+    /// <summary>Visual run V23: where a man's own routine at the line begins (his walk up to it, dribbling, is over), by slot and time.</summary>
+    public List<(int Slot, double T)> Approaches { get; } = new();
 
     public BallPath(Choreography c)
     {
@@ -91,6 +94,7 @@ public sealed class BallPath
         for (int i = 0; i < raw.Count; i++)
         {
             var l = raw[i]; var next = i + 1 < raw.Count ? raw[i + 1] : null;
+            if (l.Mode == BallMode.Held && next?.Mode == BallMode.Shot && !Live(l.T1 - 0.2) && Approach(l) is { } own) { raw.Insert(i + 1, own); next = own; }
             if (l.Mode == BallMode.Held)
             {
                 var hands = Hands(l.Holder, l.T0);
@@ -177,6 +181,17 @@ public sealed class BallPath
 
     private double SpeedOf(int slot, double t) { var v = _c.VelocityOf(slot, t); return Math.Sqrt(v.X * v.X + v.Y * v.Y); }
 
+    /// <summary>
+    /// Visual run V23: a long way to the free-throw line in two parts. He dribbles as he walks up with it, picks it up, and then does what he always does before he shoots (<see cref="LineRoutine"/>), which is the hold returned. (Without the
+    /// first part a man of one bounce walked up in silence.) Null: there is time only for the routine.
+    /// </summary>
+    private Leg? Approach(Leg l)
+    {
+        var p = _c.Players[l.Holder]; var his = LineRoutine.Of(p.Id); double gather = l.T1 - 0.4, own = gather - his.Lasts(Rhythm(p, 0));
+        double from = Math.Max(l.T0 + 0.8, Math.Min(gather - Math.Max(1.1, 0.45 * (gather - l.T0)), own - 1.6)); if (own - from < 0.9) return null;
+        var rest = new Leg { T0 = own, T1 = l.T1, Mode = BallMode.Held, Holder = l.Holder }; (l.T1, l.Walks) = (own, from); Approaches.Add((l.Holder, own)); return rest;
+    }
+
     /// <summary>How he has it over a hold: he catches it, dribbles if he has somewhere to go and the time, picks it up once, and gathers for what comes next.</summary>
     private void Hold(Leg l, Leg? before, Leg? next)
     {
@@ -190,7 +205,7 @@ public sealed class BallPath
         // At the free-throw line he bounces it a time or two (run 566: more when he waits longer for the others); with the ball dead anywhere else he holds it.
         bool line = l.Shoots && !Live(l.T1 - 0.2);
         // (Visual run V23: as many times as he always does, if there is time for it.)
-        if (line) t = Math.Max(t, l.Gather - Math.Min(Math.Max(1.1, 0.45 * (l.Gather - l.T0)), LineRoutine.Of(p.Id).Dribbles * Rhythm(p, 0) + 0.02)); else while (t < l.Gather && !Live(t)) t += 0.1;
+        if (line) t = Math.Max(t, l.Gather - Math.Min(Math.Max(1.1, 0.45 * (l.Gather - l.T0)), LineRoutine.Of(p.Id).Dribbles * Rhythm(p, 0) + 0.02)); else if (l.Walks > 0) t = Math.Max(t, l.Walks); else while (t < l.Gather && !Live(t)) t += 0.1;
         // (The man taking it out holds it.)
         if (s == _c.Inbounder && l.T1 <= (_c.InboundCaught ?? 0) || _c.Input.How == PossessionStart.AfterMake && _c.Ball[0].Mode == BallMode.Loose && _legs.Count > 0 && _legs.All(x => x.Mode == BallMode.Loose) && next?.Mode == BallMode.Pass) return;
         double room = l.Gather - t;
@@ -205,7 +220,7 @@ public sealed class BallPath
         while (true)
         {
             double to = t + Rhythm(p, SpeedOf(s, t));
-            if (to > l.Gather + 1e-9 || line && at.Count > LineRoutine.Of(p.Id).Dribbles || !line && !Live(t)) break;
+            if (to > l.Gather + 1e-9 || line && at.Count > LineRoutine.Of(p.Id).Dribbles || !line && l.Walks <= 0 && !Live(t)) break;
             int now = side[^1]; double lean = Lean(s, t, now);
             since++;
             if (lean * now < -0.25 && since > least) { now = -now; since = 0; Changes[s]++; }

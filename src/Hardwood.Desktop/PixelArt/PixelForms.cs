@@ -9,7 +9,7 @@ namespace Hardwood.Desktop.PixelArt;
 public static class PixelForms
 {
     /// <summary>How long a shot takes from his waist to the release (s, as <see cref="BallPath"/> gathers it), and the flip and the breath at the line.</summary>
-    public const double Rises = 0.4, Twirls = 0.9, Breathes = 0.8;
+    public const double Rises = 0.4, Twirls = LineRoutine.Flips, Breathes = LineRoutine.Breathes;
 
     /// <summary>How much higher (or lower) than most men's his hands let it go (art pixels).</summary>
     public static double Lift(ShotForm f) => f switch { ShotForm.High => 4, ShotForm.Low => -7, _ => 0 };
@@ -42,10 +42,12 @@ public static class PixelForms
         foreach (var s in c.Ball)
         {
             if (!s.FreeThrow || s.Holder < 0 || s.Holder == last) continue; last = s.Holder; var his = LineRoutine.Of(c.Players[s.Holder].Id); if (!his.Spin && !his.Breath) continue;
-            double first = -1; foreach (var b in d.Bounces) if (b.Holder == s.Holder && b.T < s.T0 && b.T > s.T0 - 0.6 * (his.Dribbles + 1.5)) { first = b.T; break; }
+            // (From where he stops on his way up, if he dribbled up to the line.)
+            double after = -1; foreach (var a in d.Approaches) if (a.Slot == s.Holder && a.T < s.T0) after = a.T;
+            double first = -1; foreach (var b in d.Bounces) if (b.Holder == s.Holder && b.T < s.T0 && b.T > Math.Max(after, s.T0 - 0.6 * (his.Dribbles + 1.5))) { first = b.T; break; }
             if (first < 0) continue;
             // (The breath is the last thing before the first bounce, at a walk; the flip can be on his way up to the line.)
-            double end = first - 0.38; double Since(double to, double takes, double pace) { double from = to; while (to - from < takes && from > 0.05 && d.At(from - 0.05).Holder == s.Holder && Speed(c, s.Holder, from - 0.05) < pace) from -= 0.05; return to - from; }
+            double end = first - 0.38; double Since(double to, double takes, double pace) { double from = to; while (to - from < takes && from > Math.Max(0.05, after + 0.04) && d.At(from - 0.05).Holder == s.Holder && Speed(c, s.Holder, from - 0.05) < pace) from -= 0.05; return to - from; }
             if (his.Breath && Since(end, Breathes, Strolls) >= Breathes - 0.01) { all.Add(new(s.Holder, Act.Breathe, end - Breathes, end, end - Breathes, end, 0)); end -= Breathes; }
             if (his.Spin && Since(end, Twirls, Walks) >= Twirls - 0.01) all.Add(new(s.Holder, Act.Twirl, end - Twirls, end, end - Twirls, end, 0));
         }

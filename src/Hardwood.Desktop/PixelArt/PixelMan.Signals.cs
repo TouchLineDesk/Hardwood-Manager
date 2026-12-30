@@ -38,8 +38,8 @@ public sealed partial class PixelMan
             case Act.Whirl when !left:
             {
                 // The towel goes round over his fist, its end trailing.
-                uint cloth = Luma(Kit.Shirt) > 0.75 ? Kit.Trim : PixelHead.White; double q = clock * 13 + Look.Extras % 63;
-                for (int i = 1; i <= 10; i++) { double b = q - i * 0.07; Box(x + Math.Cos(b) * i * 1.1, y - 4 + Math.Sin(b) * i * 0.35, 2, 4, i % 4 == 3 ? Shade(cloth, 0.84) : cloth); }
+                uint cloth = PixelHead.White, edge = Luma(Kit.Trim) < 0.75 ? Kit.Trim : Luma(Kit.Shirt) < 0.75 ? Kit.Shirt : Shade(cloth);   // (white, so it shows against a dark bench; its end in the club's colour) double q = clock * 13 + Look.Extras % 63;
+                for (int i = 1; i <= 10; i++) { double b = q - i * 0.07; Box(x + Math.Cos(b) * i * 1.1, y - 4 + Math.Sin(b) * i * 0.35, 2, 4, i > 8 ? edge : i % 4 == 3 ? Shade(cloth, 0.84) : cloth); }
                 break;
             }
         }

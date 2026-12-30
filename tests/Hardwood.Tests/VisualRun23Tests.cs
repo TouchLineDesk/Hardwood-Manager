@@ -150,7 +150,7 @@ public class VisualRun23Tests
             foreach (var s in c.Ball)
             {
                 if (!s.FreeThrow || s.Holder == last) continue; last = s.Holder; var his = LineRoutine.Of(c.Players[s.Holder].Id); double t = s.T0 - 0.02; while (t > 0 && c.Drawn!.At(t).Holder == s.Holder) t -= 0.02; double whistle = c.Moments.Where(m => m.E.Kind == PlayKind.Foul && m.T < s.T0).Select(m => m.T).DefaultIfEmpty(0).Max();
-                int n = c.Drawn!.Bounces.Count(b => b.Holder == s.Holder && b.T > Math.Max(t, whistle + 0.1) && b.T < s.T0); trips++; if (n == his.Dribbles) own++; else Assert.True(n < his.Dribbles, $"{n} for {his.Dribbles}");
+                int n = c.Drawn!.Bounces.Count(b => b.Holder == s.Holder && b.T > Math.Max(Math.Max(t, whistle + 0.1), c.Drawn.Approaches.Where(a => a.Slot == s.Holder && a.T < s.T0).Select(a => a.T).DefaultIfEmpty(0).Max()) && b.T < s.T0); trips++; if (n == his.Dribbles) own++; else Assert.True(n < his.Dribbles, $"{n} for {his.Dribbles}");
             }
             foreach (var b in beats.All.Where(b => b.Act is Act.Twirl or Act.Breathe))
             {

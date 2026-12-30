@@ -16,6 +16,11 @@ public readonly record struct LineRoutine(int Dribbles, bool Spin, bool Breath)
     /// <summary>A man of this height (cm) or more lets it go high more often than not.</summary>
     public const int Tall = 208;
 
+    /// <summary>How long the flip and the breath take (s).</summary>
+    public const double Flips = 0.9, Breathes = 0.8;
+    /// <summary>How long all of it takes (s), at so long a bounce.</summary>
+    public double Lasts(double bounce) => Dribbles * bounce + (Spin ? Flips : 0) + (Breath ? Breathes : 0) + 0.45;
+
     private static int Lot(int id, int salt) { unchecked { uint h = 2166136261; foreach (int v in new[] { id, salt }) for (int i = 0; i < 4; i++) { h ^= (uint)(v >> 8 * i) & 255; h *= 16777619; } h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return (int)(h % 100); } }
 
     public static ShotForm FormOf(int id, int heightCm)
