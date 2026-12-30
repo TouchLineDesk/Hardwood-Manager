@@ -547,7 +547,8 @@ public static class Assistant
         bool firstWeek = FirstWeek.Owns(s, progress);
         if (s.Phase == SessionPhase.Preseason && !firstWeek && !underWay)
             yield return new($"preseason-{today.Year}", 20, "Get ready for opening night",
-                "Set the rotation (who starts, who plays how long) and the tactics. The automatic choices are sensible if you'd rather play first.", "Rotation");
+                team.AssistantRunsGames ? "Your assistant sets the lineup and the tactics. Have a look, or press Continue."   // run 582
+                    : "Set the rotation (who starts, who plays how long) and the tactics. The automatic choices are sensible if you'd rather play first.", "Rotation");
 
         // ---- first steps: every page, once
         if (stage == GuideStage.Beginner)

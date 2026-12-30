@@ -56,15 +56,15 @@ public sealed partial class GameSession
             + "Your assistant spends any hours you leave unused (Staff page, delegation).";
     }
 
-    private string CollegeFirstGameLine(string lead) => FirstGameSentence(lead, NextMyGame);
+    private string CollegeFirstGameLine(string lead) => FirstGameSentence(lead, NextMyGame, AssistantRunsGames);
 
     /// <summary>"Your first game is at the Kentucky Wildcats on Tue, Nov 3: …", or, with no game left this season (a summer
     /// hire, review of run 179), a line that doesn't repeat itself.</summary>
-    public static string FirstGameSentence(string lead, MyGame? g)
+    public static string FirstGameSentence(string lead, MyGame? g, bool assistantRuns = false)
     {
         if (g == null) return $"{lead}Your schedule for next season comes out in the fall; until then, the summer is for recruiting and your roster.";
         string where = g.Neutral ? $"against {g.Opponent.TheFullName} on a neutral court" : g.Home ? $"at home to {g.Opponent.TheFullName}" : $"at {g.Opponent.TheFullName}";
-        return $"{lead}Your first game is {where} on {g.Date:ddd, MMM d}: set your rotation and tactics, then press Continue.";
+        return $"{lead}Your first game is {where} on {g.Date:ddd, MMM d}: {(assistantRuns ? "press Continue when you're ready." : "set your rotation and tactics, then press Continue.")}";
     }
 
     /// <summary>K45 (run 224; critic #25): the pro career's first message, under 120 words: the job, the owner's goal,
@@ -78,7 +78,8 @@ public sealed partial class GameSession
             goal = $" Owner {HumanTeam.Owner.Name} wants you to {g.TrimEnd('.')} ({Jobs.Board.TargetClause(e, "the owner")}).";   // H248 (run 385)
         }
         string text = $"You are the new head coach and general manager of {HumanTeam.TheFullName} ({HumanLeagueName}).{goal}\n\n"
-            + (NextMyGame is { } next ? FirstGameSentence("", next) : "Set your rotation and tactics, then press Continue."); // review: no college summer line
+            + (NextMyGame is { } next ? FirstGameSentence("", next, AssistantRunsGames) : AssistantRunsGames ? "Press Continue when you're ready." : "Set your rotation and tactics, then press Continue.") // review: no college summer line
+            + (AssistantRunsGames ? " " + RunsFromTheStart : "");
         // H366 (run 320): below the NBA the coach's own league leads, and only the NBA's rosters are called real. H296: abroad,
         // the NBA champions aren't his world's news; his league's clubs are real and its players made up.
         if (MyLevel >= 2 && MyLeagueFormatShort() is { } format)
@@ -215,7 +216,7 @@ public sealed partial class GameSession
             $"You're the new head coach of {HumanTeam.TheFullName}{(conf != null ? $" ({conf.Name})" : "")}. {CollegeGoalLine()}".TrimEnd(),
         };
         if (RivalLine() is { } rival) lines.Add(rival);
-        var text = string.Join(" ", lines) + "\n\n" + CollegeFirstGameLine("");
+        var text = string.Join(" ", lines) + "\n\n" + CollegeFirstGameLine("") + (AssistantRunsGames ? " " + RunsFromTheStart : "");
         text += CollegeRecruitingLine();
         if (World.College?.IsReal == true)
             text += $"\n\nThe world is real: every Division I program in its 2026-27 conference, with its real name, colours and tournament history (checked {Hardwood.Core.RealWorld.RealColleges.Checked}). "
