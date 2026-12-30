@@ -282,20 +282,22 @@ public sealed partial class BoxScoreViewModel
         {
             var cr = s.MyStandings.Has(s.HumanTeam) ? s.MyStandings[s.HumanTeam] : null;
             bool confPlay = cr != null && cr.Games > 0;
-            AfterTiles.Add(new("STANDINGS", confPlay ? $"{Hardwood.Core.Presentation.GameCalls.Ordinal(s.MyRank)}, {cconf.Short}" : $"{rec.Wins}-{rec.Losses}", Ink,
-                confPlay ? $"{cr!.Wins}-{cr.Losses} in the {cconf.Short} · {rec.Wins}-{rec.Losses} overall" : "Conference play starts in January",
+            AfterTiles.Add(new("STANDINGS", confPlay ? Hardwood.Core.Presentation.GameCalls.Ordinal(s.MyRank) : $"{rec.Wins}-{rec.Losses}", Ink,
+                confPlay ? $"{cconf.Short} · {cr!.Wins}-{cr.Losses} · {rec.Wins}-{rec.Losses} overall" : "Conference play starts in January",
                 EdgeGrey, "Your place in your conference after this game"));
         }
         else if (Result.Date is { } day && s.ContinentalOn(Result.Home.Team == s.HumanTeam ? Result.Away.Team : Result.Home.Team, day) is { } euro)   // H454 (run 372)
         {
             var er = euro.Table[s.HumanTeam];
-            AfterTiles.Add(new("STANDINGS", $"{Hardwood.Core.Presentation.GameCalls.Ordinal(euro.PlaceOf(s.HumanTeam))}, {euro.Name}", Ink, $"{er.Wins}-{er.Losses}{(euro.Group.Length > 0 ? $" · {euro.Group}" : "")}",
+            AfterTiles.Add(new("STANDINGS", Hardwood.Core.Presentation.GameCalls.Ordinal(euro.PlaceOf(s.HumanTeam)), Ink, $"{euro.Name} · {er.Wins}-{er.Losses}{(euro.Group.Length > 0 ? $" · {euro.Group}" : "")}",
                 EdgeGrey, $"Your place in the {euro.TableName} table after this game"));
         }
         else if (s.MyTable.Count > 0)
         {
-            AfterTiles.Add(new("STANDINGS", $"{Hardwood.Core.Presentation.GameCalls.Ordinal(s.MyRank)}, {s.MyTableName}", Ink, $"{rec.Wins}-{rec.Losses}",
-                EdgeGrey, $"Your place in the {s.MyTableName} after this game"));
+            // H472, H1014 (run B2): "17th, NBA G Leag…" was cut, and Home says 2nd in the division, which is what decides who goes up.
+            var (place, table) = HomeViewModel.PlaceNow(s);
+            AfterTiles.Add(new("STANDINGS", Hardwood.Core.Presentation.GameCalls.Ordinal(place), Ink, $"{table} · {rec.Wins}-{rec.Losses}",
+                EdgeGrey, $"Your place in the {table} after this game"));
         }
 
         // BOARD APPROVAL: the value, its change since the last weekly check, and the pace against the target.

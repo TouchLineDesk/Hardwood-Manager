@@ -77,7 +77,7 @@ public static class ContractTalks
         if (wage >= ask * 0.98 && yearsOk)
         {
             round = 0;
-            return new TalkReply(true, false, counter, $"{p.Name} accepts: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.");
+            return new TalkReply(true, false, counter, $"{p.Name} accepts: {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}.");
         }
         round++;
         if (wage < ask * 0.8 && round >= Patience)
@@ -87,7 +87,7 @@ public static class ContractTalks
         }
         string why = wage < ask * 0.8 ? "That's well short." : wage < ask * 0.98 ? "Close, but not there yet." : "The money's right, but not the length.";
         return new TalkReply(false, false, counter,
-            $"{why} {p.Name} wants ${ask / 1e6:F2}M a year for {demand.Years} year{(demand.Years == 1 ? "" : "s")}.");
+            $"{why} {p.Name} wants {Budgets.Wage(ask)} a year for {demand.Years} year{(demand.Years == 1 ? "" : "s")}.");
     }
 
     /// <summary>

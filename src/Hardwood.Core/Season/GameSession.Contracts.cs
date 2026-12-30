@@ -536,7 +536,7 @@ public sealed partial class GameSession
             // H122 / D81: a player kept over the budget (a young star; in the NBA anyone of yours): the owner raises the budget
             // to cover the deals (no-op when they fit).
             if (InNabl || ContractRules.IsYoungStar(p, ContractDate)) ContractRules.OwnerCovers(team, MyCommittedWages + MyReservedWages, ContractStart);
-            Post($"{p.Name} re-signs", $"{p.Name} agrees a new deal: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
+            Post($"{p.Name} re-signs", $"{p.Name} agrees a new deal: {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
             return;
         }
         TransferTargets.Remove(p.Id);   // run 364: he's yours now, not a target
@@ -551,7 +551,7 @@ public sealed partial class GameSession
         People.PeopleEngine.Joined(p);
         if (tie > 0) p.Morale = Math.Min(100, p.Morale + People.CareerTies.MoraleLift(tie));   // D88 A: glad to be here
         if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
-        if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
+        if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
         if (!quiet) TieStoriesOnSigning(p, team, null); // career ties step 2 (run 397): a reunion, coming home
         if (push) SpendPush(p, pot);   // H665 (run 483)
     }

@@ -22,7 +22,13 @@ public sealed partial class GameSession
         var lines = new List<string>();
         foreach (var p in ours)
         {
-            if (!League.Careers.TryGetValue(p.Id, out var c) || c.GamesByTeam.GetValueOrDefault(HumanTeam.Id) is var here && here < FarewellGames) continue;
+            if (!League.Careers.TryGetValue(p.Id, out var c)) continue;
+            int here = c.GamesByTeam.GetValueOrDefault(HumanTeam.Id);
+            if (here < FarewellGames)
+            {
+                if (AmongTheGreats(p, c)) lines.Add(FarewellLine(p, c, HumanTeam));   // H981: LeBron James had one season with you, and one line
+                continue;
+            }
             // H961 (run 576): the book doesn't know the clubs of every real season before the career (Miles Bridges' 550 games were all in
             // Charlotte): "more than for anyone else" only when no club could have had more of them.
             bool longest = c.GamesByTeam.Values.Max() == here, most = c.SurelyMost(HumanTeam.Id) && (c.RealHonours || !People.SecondCareers.IsReal(p));   // a real man the career book has nothing on had a past too
@@ -82,6 +88,7 @@ public sealed partial class GameSession
 
         AnnounceAwards(Offseason.Summary!);
         PlanHonourNights(); // run 453: the Hall's induction night, jersey nights and statues
+        PostGreatFarewells(); // H981 (run B2)
         PostAlmanac(); // W2 (run 225): the season's almanac, after the summer's retirements and Hall of Fame
         FacilitiesSummerNews();
         // Run 42 (review #12, Top fix 1): in the NBA the summer's notes ride in "Contract decisions"; elsewhere they post as before.
@@ -111,7 +118,7 @@ public sealed partial class GameSession
             _summerRoster = HumanTeam.Roster.Select(p => p.Id).ToList();
             var waiting = MyExpiring;
             Post("Summer: contract decisions", (waiting.Count == 0 ? "No contracts expire this summer." :
-                    $"{waiting.Count} contract{(waiting.Count == 1 ? " is" : "s are")} up: {string.Join(", ", waiting.Select(p => $"{p.Name} (asks ${DemandOf(p).Wage / 1e6:F2}M)"))}. Talk to them on the Offseason page, or let them go.")
+                    $"{waiting.Count} contract{(waiting.Count == 1 ? " is" : "s are")} up: {string.Join(", ", waiting.Select(p => $"{p.Name} (asks {Budgets.Wage(DemandOf(p).Wage)})"))}. Talk to {(waiting.Count == 1 ? "him" : "them")} on the Offseason page, or let {(waiting.Count == 1 ? "him" : "them")} go.")
                 + $"\n\nFree agents can be signed all summer within your budget ({MyBudgetLine}). Anyone you haven't renewed leaves when the summer ends, and the season can't start with fewer than {MyRosterMin}"
                 + (Delegated.Signings ? " (your sporting director makes up the numbers if you leave it short)." : ": sign them yourself, or hand the summer signings to your sporting director (Staff page, Delegate).") , "Roster");
             return;
@@ -330,6 +337,7 @@ public sealed partial class GameSession
                 World.HumanClubId = Employed && !InCollege ? HumanTeam.Id : null;
                 SummerClockTo(SummerCalendar.SummerCloses(SummerYear)); // run 458 (K79): the end-of-summer fill is dated when it happens
                 Offseason.Complete();
+                TellUnsignedGreats();   // H981 (run B2): Jimmy Butler and Draymond Green went unsigned, and one line named them
                 PostSummerSignings();
                 CloseSummerOpenings();
                 _summerLeagueBefore = (levelBefore, leagueBefore);

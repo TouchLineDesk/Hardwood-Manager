@@ -66,7 +66,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         _askNow = d;
         _lead = why;
         _withContext = why == null;
-        if (why == null) _lead = $"His agent asks ${d.Wage / 1e6:F2}M a year for {d.Years} year{(d.Years == 1 ? "" : "s")}."
+        if (why == null) _lead = $"His agent asks {Hardwood.Core.Season.Budgets.Wage(d.Wage)} a year for {d.Years} year{(d.Years == 1 ? "" : "s")}."
             + (s.AskingFloorNote(p) is { } floor ? " " + floor : "")   // H61 (run 110): why a star asks more than your league pays
             + (s.ReleaseClauseNote(p) is { } clause ? " " + clause : "")   // K1 (run 111)
             + (s.TieNote(p) is { } tie ? " " + tie : "");   // career ties step 5 (D88 A)
@@ -159,7 +159,7 @@ public sealed partial class TalkViewModel : ViewModelBase
         if (Wage is not { } w || w <= 0 || Years is not { } y || y < 1)
         {
             var d = Session.PeekDemand(p);
-            Reply = $"Enter a wage and years first. His agent asks ${d.Wage / 1e6:F2}M a year for {d.Years} year{(d.Years == 1 ? "" : "s")}, so the boxes are back at his ask: press Make offer to offer that, or change it.";
+            Reply = $"Enter a wage and years first. His agent asks {Hardwood.Core.Season.Budgets.Wage(d.Wage)} a year for {d.Years} year{(d.Years == 1 ? "" : "s")}, so the boxes are back at his ask: press Make offer to offer that, or change it.";
             if (Wage is not > 0) Wage = BoxWage(d.Wage);
             if (Years is not >= 1) Years = d.Years;
             return;
@@ -177,7 +177,7 @@ public sealed partial class TalkViewModel : ViewModelBase
             // H84 (run 103): the panel says he's signed and on what, instead of still reading "Sign …" with his old ask.
             long pay = (long)Math.Round(w * 1_000_000m / 10_000m) * 10_000; int yrs = (int)y;   // the offer he accepted
             Title = $"{p.Name} has signed";
-            _lead = $"Signed · ${pay / 1e6:F2}M × {yrs} year{(yrs == 1 ? "" : "s")}.";
+            _lead = $"Signed · {Hardwood.Core.Season.Budgets.Wage(pay)} × {yrs} year{(yrs == 1 ? "" : "s")}.";
             _withContext = true;
         }
         else if (!r.Accepted) { Wage = BoxWage(r.Ask.Wage); }

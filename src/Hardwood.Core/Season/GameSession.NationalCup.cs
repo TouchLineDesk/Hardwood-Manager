@@ -446,7 +446,7 @@ public sealed partial class GameSession
             : $" You're in the draw for the {NationalCup.Word(next)}.";
         Post($"{NationalCup.Name} {NationalCup.Word(tie.Round)}: {(won ? "W" : "L")} {us.Points}-{them.Points} v {them.Team.FullName}",
             $"{(won ? "You beat" : "You lost to")} {them.Team.TheFullName} {Math.Max(us.Points, them.Points)}-{Math.Min(us.Points, them.Points)} " +
-            $"{(home ? "at home" : $"in {them.Team.City}")}{(r.Overtimes > 0 ? " after overtime" : "")}.{story}{after}" +
+            $"{(home ? "at home" : them.Team.InTheirCity)}{(r.Overtimes > 0 ? " after overtime" : "")}.{story}{after}" +
             (tie.TopScorer != null ? $" Top scorer for the winners: {tie.TopScorer}." : "") +
             "\n\nCup games don't count in the league table or the season's statistics.", "Game");
         foreach (var (p, inj) in r.Injuries.Where(x => x.player.TeamId == HumanTeam.Id))

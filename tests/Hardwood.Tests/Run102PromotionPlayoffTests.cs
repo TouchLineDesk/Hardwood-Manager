@@ -112,7 +112,7 @@ public class Run102PromotionPlayoffTests
         Assert.Equal(32, nabl.Teams.Count);
         Assert.Equal(32, t2.Clubs.Count);
         Assert.All(nabl.Teams.GroupBy(t => (t.Conference, t.Division)), g => Assert.Equal(4, g.Count()));
-        if (outcome.Any(o => !o.up)) Assert.Contains(news, n => n.Title.StartsWith("Staying up"));
+        Assert.DoesNotContain(news, n => n.Title.StartsWith("Staying up"));   // H985 (run B2): April's playoff was told again on Aug 31
         if (outcome.Any(o => o.up)) Assert.Contains(news, n => n.Body.Contains("promotion playoff"));
     }
 

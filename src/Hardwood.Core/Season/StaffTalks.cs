@@ -104,7 +104,7 @@ public static class StaffTalks
         if (wage >= ask * 0.98 && yearsOk)
         {
             round = 0;
-            return new StaffReply(true, false, ask, years, $"{st.Name} accepts: ${wage / 1e6:F2}M a year{Yrs(years)}.");
+            return new StaffReply(true, false, ask, years, $"{st.Name} accepts: {Budgets.Wage(wage)} a year{Yrs(years)}.");
         }
         round++;
         long next = Ask(opening, wantYears, yearsOk ? years : wantYears, yearsMatter, round);
@@ -114,7 +114,7 @@ public static class StaffTalks
             return new StaffReply(false, true, next, wantYears, $"{st.Name} has ended the talks: your offers were nowhere near his going rate.");
         }
         string why = !yearsOk ? $"He wants {wantYears} year{(wantYears == 1 ? "" : "s")}, give or take one." : wage < next * 0.8 ? "That's well short." : "Close, but not there yet.";
-        return new StaffReply(false, false, next, yearsOk ? years : wantYears, $"{why} {st.Name} wants ${next / 1e6:F2}M a year{Yrs(yearsOk ? years : wantYears)}.");
+        return new StaffReply(false, false, next, yearsOk ? years : wantYears, $"{why} {st.Name} wants {Budgets.Wage(next)} a year{Yrs(yearsOk ? years : wantYears)}.");
     }
 
     /// <summary>The least he'll ever take against this opening ask, at the years he wants (three rounds down, then 98%).</summary>

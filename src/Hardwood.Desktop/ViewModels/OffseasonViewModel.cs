@@ -420,7 +420,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
             {
                 Player = p, Age = p.Age(s.Today), Team = team,   // H38: today's age, as on every other page
                 LastSeason = st != null ? $"{st.Ppg:F1} pts · {st.Rpg:F1} reb · {st.Apg:F1} ast · {st.Mpg:F0} min" : "-",
-                Ask = $"${d.Wage / 1e6:F2}M × {d.Years}",
+                Ask = $"{Hardwood.Core.Season.Budgets.Wage(d.Wage)} × {d.Years}",
                 AskChip = SummerCards.AskChip(d),
                 Fits = fits,
                 FitTip = fits switch
@@ -671,7 +671,7 @@ public sealed partial class OffseasonViewModel : PageViewModel
         var p = SelectedProspect?.Player;
         if (p == null || !OnTheClock || !Session.Offseason!.Prospects.Contains(p)) return;
         var pick = Session.MakePick(p);
-        string drafted = $"You drafted {p.Name} with pick {pick.Pick}: ${p.Contract!.Salary / 1e6:F2}M a year for {p.Contract.Years} years."
+        string drafted = $"You drafted {p.Name} with pick {pick.Pick}: {Hardwood.Core.Season.Budgets.Wage(p.Contract!.Salary)} a year for {p.Contract.Years} years."
             + (Session.League.Finance.OpenMarket ? " A pick is compulsory, so the owner adds his wage to your budget." : "");   // H89 (run 106)
         _boardPick = p;
         Shell.AfterTick();
@@ -827,7 +827,7 @@ public sealed partial class FreeAgentRow : ObservableObject
     public bool Graduate { get; init; }
     public string CA => Scouting.Ability(Player, Knowledge).ToString();
     public string PA => Scouting.Potential(Player, Knowledge).ToString();
-    public string Asks => $"${Ask.Wage / 1e6:F2}M × {Ask.Years}";
+    public string Asks => $"{Hardwood.Core.Season.Budgets.Wage(Ask.Wage)} × {Ask.Years}";
     // Run 365: the row as drawn.
     public FitInfo? Fit { get; set; }
     public string Was { get; set; } = "";

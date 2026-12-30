@@ -369,6 +369,9 @@ public static class Budgets
     public static string Money(long v) => v < 0 ? "-" + Money(-v)   // H390 (run 386): "-$40K", not "$-40K"
         : v != 0 && v < 100_000 ? $"${v / 1e3:0}K" : v >= 100_000_000 ? $"${v / 1e6:F0}M" : v >= 10_000_000 ? $"${v / 1e6:0.#}M" : $"${v / 1e6:F1}M";
 
+    /// <summary>H970 (run B2): one man's wage: "$1.47M", or "$20K" in the lowest tiers, where two decimals read "$0.02M".</summary>
+    public static string Wage(long v) => v is > 0 and < 100_000 ? Money(v) : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"${v / 1e6:F2}M");
+
     /// <summary>The wage line. <paramref name="payroll"/> defaults to every contract on the roster; the summer passes the
     /// committed wages instead (H45, run 81: <see cref="GameSession.MyBudgetLine"/>).</summary>
     public static string Describe(Team t, long? payroll = null, string label = "wages", long? budget = null)
