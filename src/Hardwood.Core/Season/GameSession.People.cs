@@ -75,7 +75,7 @@ public sealed partial class GameSession
     {
         if (InCollege || !MyGamesDone) return false;
         if (e.Kind == People.PeopleEventKind.WantsTalk) return e.Text.Contains("Wants more minutes", StringComparison.Ordinal);
-        return e.Kind == People.PeopleEventKind.Settled && !Inbox.Any(m => m.Category == "Squad" && Today.DayNumber - m.Date.DayNumber < 300
+        return e.Kind == People.PeopleEventKind.Settled && e.Text.Contains("accepted his situation", StringComparison.Ordinal) && !Inbox.Any(m => m.Category == "Squad" && Today.DayNumber - m.Date.DayNumber < 300
             && (m.Title == $"{e.Player.Name} wants a word" || m.Title == $"{e.Player.Name} asks to leave"));
     }
 

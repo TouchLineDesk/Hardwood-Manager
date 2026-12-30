@@ -20,6 +20,8 @@ public sealed partial class GameSession
     private (Team Opp, bool Won, bool Complete, int Ours, int Theirs, int Need, List<SeriesNight> Games)? MySeriesStory()
     {
         if (!Employed || InCollege) return null;
+        // An NBA club's promotion playoff is played in the tier below's calendar, after its own season.
+        if (InNabl && World.Competitions.FirstOrDefault(k => k.Key == UsaPyramid.Tier2) is { } below && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { } fight) return Story(below, fight);
         if (InNabl)
         {
             if (HumanSeries is not { } s) return null;
@@ -27,6 +29,11 @@ public sealed partial class GameSession
             return (high ? s.Lower : s.Higher, s.Winner == HumanTeam, s.Complete, high ? s.HigherWins : s.LowerWins, high ? s.LowerWins : s.HigherWins, s.WinsNeeded, Nights(s));
         }
         if (HumanLeague is not { } c || c.Season.Series.LastOrDefault(x => x.HighId == HumanTeam.Id || x.LowId == HumanTeam.Id) is not { } x) return null;
+        return Story(c, x);
+    }
+
+    private (Team Opp, bool Won, bool Complete, int Ours, int Theirs, int Need, List<SeriesNight> Games)? Story(WorldCompetition c, SeriesState x)
+    {
         bool top = x.HighId == HumanTeam.Id;
         return World.FixtureTeam(top ? x.LowId : x.HighId) is not { } opp ? null
             : (opp, x.WinnerId == HumanTeam.Id, x.Complete, top ? x.HighWins : x.LowWins, top ? x.LowWins : x.HighWins, x.WinsNeeded, Nights(c, x));
@@ -47,8 +54,8 @@ public sealed partial class GameSession
     }).ToList();
 
     /// <summary>The rotation men hurt for any of these nights, and how many of them each missed (most first, then the better man).</summary>
-    private List<(Player Man, int Missed)> MissedNights(List<SeriesNight> games) => HumanTeam.Roster.Where(p => p.Injury != null && InRotation(p))
-        .Select(p => (Man: p, Missed: games.Count(g => p.Injury!.Occurred < g.Date && g.Date < p.Injury.ReturnDate && g.Box?.Lines.Any(l => l.Player.Id == p.Id && l.Seconds > 0) != true)))
+    private List<(Player Man, int Missed)> MissedNights(List<SeriesNight> games) => HumanTeam.Roster.Where(InRotation)
+        .Select(p => (Man: p, Missed: games.Count(g => (p.Injury is { } now ? p.InjuryHistory.Append(now) : p.InjuryHistory).Any(i => i.Occurred < g.Date && g.Date < i.ReturnDate) && g.Box?.Lines.Any(l => l.Player.Id == p.Id && l.Seconds > 0) != true)))
         .Where(x => x.Missed > 0).OrderByDescending(x => x.Missed).ThenByDescending(x => x.Man.CurrentAbility).ThenBy(x => x.Man.Id).ToList();
 
     /// <summary>"Victor Wembanyama and Devin Vassell (all 4 games); Stephon Castle (2 of 4 games)".</summary>
@@ -62,7 +69,8 @@ public sealed partial class GameSession
         if (games.Count > 1)
         {
             double by = games.Average(g => g.Us - g.Them);
-            if (Math.Abs(by) >= 1) words.Add($"{(by > 0 ? "You" : "They")} were {Math.Abs(by).ToString("0.#", CultureInfo.InvariantCulture)} points a game better.");
+            string points = Math.Abs(by).ToString("0.#", CultureInfo.InvariantCulture);
+            if (Math.Abs(by) >= 1) words.Add($"{(by > 0 ? "You" : "They")} were {points} point{(points == "1" ? "" : "s")} a game better.");
             var best = games.Where(g => g.Theirs != null).SelectMany(g => g.Theirs!.Lines).Where(l => l.Seconds > 0).GroupBy(l => l.Player.Id)
                 .OrderByDescending(g => g.Sum(l => l.Points)).ThenBy(g => g.Key).FirstOrDefault();
             if (best != null) words.Add($"{best.First().Player.Name} averaged {best.Average(l => l.Points).ToString("0", CultureInfo.InvariantCulture)} for them.");

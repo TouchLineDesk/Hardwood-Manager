@@ -62,7 +62,7 @@ public sealed partial class YearViewModel : PageViewModel
 
     /// <summary>The timeline's widest and narrowest widths in pixels (the months share it). The page fits it to the panel;
     /// below the narrowest the panel scrolls sideways.</summary>
-    public const double MaxTimelineWidth = 1200, MinTimelineWidth = 720;
+    public const double MaxTimelineWidth = 1200, MinTimelineWidth = 300;   // H764 (bug run B1): was 720, which scrolled at large text and cut names
     /// <summary>The timeline's width now (the view sets it from the panel's width).</summary>
     [ObservableProperty] private double _timelineWidth = 960;
 
@@ -81,13 +81,13 @@ public sealed partial class YearViewModel : PageViewModel
     private string LegendText(DateOnly today) => (_scrolls ? "Scroll sideways for the rest of the year. " : "")
         + $"Gold line: today ({today:MMM d}). Faded: done. Amber outline: you have a choice to make. Click any event.";
 
-    /// <summary>H764: where the scrolled year opens, as near <paramref name="wanted"/> as it can with today in view: the start of a month or of an
-    /// event that cuts no name on the left; failing that, where it was wanted.</summary>
-    public double OpensAt(double wanted, double least)
+    /// <summary>H764: where the scrolled year opens, as near <paramref name="wanted"/> as it can with today in view and no further than it scrolls (<paramref name="most"/>): the start of a
+    /// month or of an event that cuts the fewest names on the left (none, for most of the year).</summary>
+    public double OpensAt(double wanted, double least, double most)
     {
         var chips = LaneRows.SelectMany(l => l.Chips).ToList();
-        return Months.Select(m => m.X).Concat(chips.Select(c => c.X)).Where(x => x <= TodayX - 10 && x >= least && !chips.Any(c => c.X < x - 0.5 && c.X + c.Width > x + 0.5))
-            .DefaultIfEmpty(Math.Max(0, wanted)).MinBy(x => Math.Abs(x - wanted));
+        return Months.Select(m => m.X).Concat(chips.Select(c => c.X)).Where(x => x <= Math.Min(TodayX - 10, most) && x >= Math.Min(least, most))
+            .DefaultIfEmpty(Math.Clamp(wanted, 0, most)).MinBy(x => (chips.Count(c => c.X < x - 0.5 && c.X + c.Width > x + 0.5), Math.Abs(x - wanted)));
     }
 
     /// <summary>The bar of an event of one day.</summary>
@@ -299,7 +299,7 @@ public sealed partial class YearViewModel : PageViewModel
         {
             var a = From.AddMonths(i); var b = From.AddMonths(i + 1);
             bool now = today >= a && today < b;
-            months.Add(new YearMonth(mon[i], Pct(a) * TimelineWidth, (Pct(b) - Pct(a)) * TimelineWidth, now ? SquadHeaderModel.SoftAmber : SquadHeaderModel.Muted));
+            months.Add(new YearMonth(TimelineWidth < 12 * 34 ? mon[i][..1] : mon[i], Pct(a) * TimelineWidth, (Pct(b) - Pct(a)) * TimelineWidth, now ? SquadHeaderModel.SoftAmber : SquadHeaderModel.Muted));
         }
         Months = months;
 
@@ -322,9 +322,9 @@ public sealed partial class YearViewModel : PageViewModel
                 rows[row] = x + w;
                 bool picked = e.Id == SelectedId, past = e.Past(today), wait = Waiting(s, e);
                 string id = e.Id;
-                chips.Add(new YearChip(e.Id, e.Name, x, w, 4 + row * RowStep, picked ? col : inside ? bg : Brushes.Transparent, picked ? B("#0F1218") : fg,
+                chips.Add(new YearChip(e.Id, e.Name, x, w, 4 + row * RowStep, picked && inside ? col : inside ? bg : Brushes.Transparent, picked && inside ? B("#0F1218") : fg,
                     wait ? ChooseLine : picked ? col : inside ? ChipLine : Brushes.Transparent, past ? 0.45 : 1, $"{e.Name} · {When(e)}", new RelayCommand(() => Pick(id)),
-                    inside ? 0 : bar - 2, picked ? B("#0F1218") : col, before ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                    inside ? 0 : bar - 2, col, before ? HorizontalAlignment.Right : HorizontalAlignment.Left,
                     new Thickness(inside || before ? 6 : bar + 4, 0, 0, 0)));
             }
             lanes.Add(new YearLane(label, col, fg, Math.Max(3, rows.Count) * RowStep + 8, chips, TodayX, TodayShown, TimelineWidth));

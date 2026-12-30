@@ -71,6 +71,13 @@ public class BugRun1Tests
         Assert.False(RealCareers.Counted("Luke Kennard", null)); Assert.False(RealCareers.Counted("Luke Kennard", c));
         Assert.Equal("", RealCareers.SeasonsText("Luke Kennard", c)); Assert.Equal("", RealCareers.GamesText("Luke Kennard", c));
         Assert.Equal("3 seasons", RealCareers.SeasonsText("Nobody Atall", c));
+        // Nor is a young man's one season missing: Flagg's third summer here is his fourth, whatever he has played (review of PR #714).
+        foreach (var young in new[] { "Cooper Flagg", "Khaman Maluach" })
+        {
+            Assert.True(RealCareers.Unrecorded(young)); c.Games = 70; Assert.False(RealCareers.Counted(young, c));
+            c.Games = 900; Assert.Equal("", RealCareers.SeasonsText(young, c)); Assert.Equal("", RealCareers.GamesText(young, c)); Assert.True(RealCareers.Counted(young, c));
+        }
+        c.Games = 210;
         // A save made before keeps the short career in his second job.
         var old = new SecondCareer { PlayerId = 1, Name = "Luke Kennard", Career = "3 seasons, 8.8 ppg", Yours = "" };
         Assert.Equal("Luke Kennard", SecondCareers.Who(old)); Assert.Equal("Former player", SecondCareers.CardLine(old));
@@ -127,7 +134,7 @@ public class BugRun1Tests
 
         // H1012: the roster tile counts the deals that are up.
         Assert.NotEmpty(s.MyExpiring);
-        if (s.MyRosterShort > 0)
+        Assert.True(s.MyRosterShort > 0);
             WithWindow(s, (win, vm) =>
             {
                 vm.Navigate("Transactions"); Settle(win); Shot(win, "transactions");
@@ -149,6 +156,28 @@ public class BugRun1Tests
             var lebron = s.League.AllActivePlayers.Concat(s.League.FreeAgents).Concat(s.League.Retired).First(p => p.Name == "LeBron James");
             vm.ShowPlayer(lebron); Settle(win); Assert.Contains("Career: 2", Assert.IsType<PlayerViewModel>(vm.CurrentPage).Honours);
         }, 1480, 900, 1);
+    }
+
+    /// <summary>Review of PR #714: a title abroad is still known by its first line, with what decided it told under it.</summary>
+    [Fact]
+    public void A_title_abroad_keeps_its_card_and_says_what_decided_it()
+    {
+        var world = RealWorldData.NewWorld(9).Item2; string key = "";
+        GameSession s = null!;
+        foreach (var comp in world.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic && c.Profile.Playoffs.Length > 0 && !UsaPyramid.IsPyramid(c.Key)))
+            if (comp.Profile.Playoffs[^1].BestOf >= 5) { key = comp.Key; s = GameSession.NewGame(9, comp.Clubs.OrderByDescending(t => t.Roster.Sum(p => p.CurrentAbility)).First().Id, null); break; }
+        Assert.NotEqual("", key); _out.WriteLine($"{key} {s.HumanTeam.FullName}");
+        var c = s.World.Competitions.First(x => x.Key == key); int us = s.HumanTeam.Id, need = c.Profile.Playoffs[^1].BestOf / 2 + 1;
+        var foe = c.Clubs.First(t => t.Id != us);
+        var x = new SeriesState { Id = 9999, RoundIndex = c.Profile.Playoffs.Length - 1, Round = c.Profile.Playoffs[^1].Name, HighId = us, LowId = foe.Id, BestOf = need * 2 - 1, HighWins = need, LowWins = 0 };
+        c.Season.Series.Add(x);
+        for (int i = 0; i < need; i++)
+            c.Season.Fixtures.Add(new Fixture { Index = 90000 + i, Date = s.Today.AddDays(i), HomeId = us, AwayId = foe.Id, SeriesId = 9999, Stage = x.Round, HomePts = 90, AwayPts = 82 });
+        s.ReportWorldSeries(c, x);
+        var m = s.Inbox[0]; _out.WriteLine(m.Title + "\n" + m.Body);
+        Assert.Equal($"You are the {c.Profile.Name} champions.", m.Body.Split('\n')[0]);
+        Assert.Contains("You were 8 points a game better.", m.Body);
+        Assert.NotNull(s.TitleWon(m));
     }
 
     // ---- H996, H1011
@@ -215,7 +244,7 @@ public class BugRun1Tests
     // ---- H1007, H1012
 
     [AvaloniaFact]
-    public void Two_pages_name_one_leader_and_the_roster_tile_counts_the_deals_up()
+    public void Two_pages_name_one_leader()
     {
         var s = Nba(129, "IND");
         for (int i = 0; i < 60; i++) { Answer(s); s.AdvanceDay(); }
@@ -259,6 +288,9 @@ public class BugRun1Tests
                 Assert.Equal(names.Bounds.Height, lanes.Bounds.Height, 1.0);
                 var sunday = yp.LaneRows.SelectMany(l => l.Chips).Single(c => c.Id == "ssun");
                 Assert.InRange(sunday.BarWidth, 1, YearViewModel.PointWidth);
+                // The whole year fits at every size, so no name is ever cut (review of PR #714: it was, in March).
+                Assert.True(scroll.Extent.Width <= scroll.Viewport.Width + 1, $"{scroll.Extent.Width} in {scroll.Viewport.Width}");
+                Assert.All(yp.LaneRows.SelectMany(l => l.Chips), c => Assert.InRange(c.X, 0, yp.TimelineWidth - c.Width + 0.01));
             }, w, h, scale);
         try { Directory.Delete(dir, true); } catch { }
     }

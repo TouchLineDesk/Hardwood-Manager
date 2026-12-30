@@ -174,6 +174,6 @@ public sealed partial class AwardsViewModel
 
     /// <summary>A career in a line; H782 (run 540): without the averages a real player's record doesn't hold.</summary>
     private static string CareerWords(Player p, CareerTotals c) =>
-        !Hardwood.Core.RealWorld.RealCareers.Counted(p.Name, c) ? $"{c.Points:N0} pts in the seasons played here"   // H1006
+        Hardwood.Core.RealWorld.RealCareers.Unrecorded(p.Name) ? $"{c.Points:N0} pts in the seasons played here"   // H1006
         : Hardwood.Core.RealWorld.RealCareers.SeasonsText(p.Name, c) + (Hardwood.Core.RealWorld.RealCareers.AveragesLine(p.Name, c) is { Length: > 0 } line ? $" · {line}" : "");
 }

@@ -147,7 +147,7 @@ public static class Almanac
             string name = Who(x.PlayerId);
             if (name.Length == 0) return "";
             return s.League.Careers.TryGetValue(x.PlayerId, out var c)
-                ? $"{name}: {(RealWorld.RealCareers.Counted(name, c) ? $"{Plural(c.Seasons, "season")}, {c.Points:N0} points" : $"{c.Points:N0} points in the seasons played here")}"   // H1006
+                ? $"{name}: {(!RealWorld.RealCareers.Unrecorded(name) ? $"{Plural(c.Seasons, "season")}, {c.Points:N0} points" : $"{c.Points:N0} points in the seasons played here")}"   // H1006
                      + (c.Titles > 0 ? $", {Plural(c.Titles, "title")}" : "") + (c.Mvps > 0 ? $", {Plural(c.Mvps, "MVP")}" : "") + "."
                 : $"{name}.";
         }).Where(l => l.Length > 0).ToList();

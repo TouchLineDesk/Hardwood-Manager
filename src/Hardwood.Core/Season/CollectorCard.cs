@@ -118,7 +118,7 @@ public static class CollectorCard
             label = $"{s.League.Season}-{(s.League.Season + 1) % 100:00} · {cur.Games} games";
             ppg = cur.Ppg; rpg = cur.Rpg; apg = cur.Apg;
         }
-        else if (careerTotals is { Games: > 0 } c0 && RealWorld.RealCareers.Counted(p.Name, c0))
+        else if (careerTotals is { Games: > 0 } c0 && !RealWorld.RealCareers.Unrecorded(p.Name))
         {
             label = RealWorld.RealCareers.GamesKnown(p.Name, c0) ? $"Career · {c0.Games} games" : "Career";   // H971
             // H782 (run 540): only what is on record for a real player's years before the game.
@@ -128,7 +128,7 @@ public static class CollectorCard
         }
         else label = careerTotals is { Games: > 0 } ? "" : "No games yet";
 
-        string career = !RealWorld.RealCareers.Counted(p.Name, careerTotals) ? "Earlier seasons aren't on record"   // H1006
+        string career = RealWorld.RealCareers.Unrecorded(p.Name) ? "Earlier seasons aren't on record"   // H1006
             : careerTotals is { Games: > 0 } c
             ? $"{c.Seasons} season{(c.Seasons == 1 ? "" : "s")}{(RealWorld.RealCareers.GamesKnown(p.Name, c) ? $" · {c.Games} games" : "")}{(RealWorld.RealCareers.PpgKnown(p.Name, c) ? $" · {c.Ppg:0.0} ppg" : "")}"
             : p.RookieSeason is { } rs && rs >= s.League.Season ? $"Rookie season {rs}-{(rs + 1) % 100:00}" : "Career totals count from this season";

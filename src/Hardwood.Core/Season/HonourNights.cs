@@ -73,7 +73,7 @@ public static class HonourNights
         if (club != null) lines.Add($"\"{club} gave me a home. Every night I played, I played for that city.\"");   // review: no city, no line
         if (c.Titles > 0) lines.Add(c.Titles == 1 ? "\"We won one. You never forget the one.\"" : $"\"{c.Titles} rings, and I still remember every loss that taught us how to win them.\"");
         if (c.Mvps > 0) lines.Add("\"The trophies are nice. The teammates are what I'll miss.\"");
-        if (c.Seasons >= 15 && RealWorld.RealCareers.Counted(name, c)) lines.Add($"\"{c.Seasons} seasons. My knees would like a word with all of you.\"");
+        if (c.Seasons >= 15 && !RealWorld.RealCareers.Unrecorded(name)) lines.Add($"\"{c.Seasons} seasons. My knees would like a word with all of you.\"");
         uint h = 2166136261;
         foreach (char ch in $"{name}:{year}:speech") { h ^= ch; h *= 16777619; }
         return lines[(int)(h % (uint)lines.Count)];
