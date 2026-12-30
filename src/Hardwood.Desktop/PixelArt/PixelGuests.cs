@@ -44,7 +44,11 @@ public sealed class PixelGuests
         const int half = PixelArena.W / 2;
         if (n.Superfan > 0) Give(Guest.Super, PixelArt.Seat.Facing, 0, 612 + n.Superfan % 9 * 16, PixelArena.FarFirst, s => s.X > half + 60);
         // Visual run V20: the scouts, side by side in the front row as near the middle as there are chairs (four in the smallest gap: beside a big screen, or on a neutral floor).
-        for (int k = 0; k < n.Scouts; k++) Give(Guest.Scout, PixelArt.Seat.Facing, 0, half, PixelArena.FarFirst, s => k == 0 || who.Any(w => w.Value == Guest.Scout && Math.Abs(seats[w.Key].X - s.X) == 16));   // (all on the one side of a scoreboard)
+// (All on the one side of a scoreboard: the first takes a chair with room beside it for the rest, away from it.)
+        bool Open(int x) { for (int i = 0; i < seats.Count; i++) if (seats[i].From == PixelArt.Seat.Facing && seats[i].Row == 0 && seats[i].X == x) return !visitors(i) && own?.Invoke(i) != true && !who.ContainsKey(i); return false; }
+        bool Room(int x) => new[] { -16, 16 }.Any(d => Enumerable.Range(1, n.Scouts - 1).All(q => Open(x + d * q)));
+        bool some = n.Scouts > 0 && seats.Any(q => q.From == PixelArt.Seat.Facing && q.Row == 0 && Open(q.X) && Room(q.X));
+        for (int k = 0; k < n.Scouts; k++) Give(Guest.Scout, PixelArt.Seat.Facing, 0, half, PixelArena.FarFirst, s => !some || (k == 0 ? Room(s.X) : who.Any(w => w.Value == Guest.Scout && Math.Abs(seats[w.Key].X - s.X) == 16)));
         Give(Guest.Kid, PixelArt.Seat.Facing, 0, half + 100 + n.Turn % 160, PixelArena.FarFirst, s => s.X > half && Free(s, 48));
         if (n.Turn / 7 % 2 == 0) Give(Guest.Kid, PixelArt.Seat.Side, 0, PixelArena.W, 290 + n.Turn / 11 % 40, s => s.X > half && s.Y > 280);
         for (int k = 0; k < 2; k++) Give(Guest.Father, PixelArt.Seat.Facing, k, half - 60 + (n.Turn / (13 + 6 * k)) % 330, PixelArena.FarFirst - 20 * k, s => s.X > 380 && Free(s, 48));
