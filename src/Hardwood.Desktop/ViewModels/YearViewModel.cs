@@ -72,7 +72,7 @@ public sealed partial class YearViewModel : PageViewModel
         double w = Math.Clamp(Math.Floor(available), MinTimelineWidth, MaxTimelineWidth);
         bool scrolls = available < MinTimelineWidth;
         if (scrolls != _scrolls) { _scrolls = scrolls; if (IsOpen) Legend = LegendText(Session.Today); }
-        if (Math.Abs(w - TimelineWidth) < 8) return;   // review: no redraw for every pixel of a drag
+        if (w >= TimelineWidth && w - TimelineWidth < 8) return;   // review: no redraw for every pixel of a drag
         TimelineWidth = w;
         if (IsOpen && Events.Count > 0) Draw();
     }
