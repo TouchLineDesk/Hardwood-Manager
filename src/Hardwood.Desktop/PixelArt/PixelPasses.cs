@@ -33,7 +33,7 @@ public static class PixelPasses
         var kind = far >= Outlet ? PassKind.OneHand : far >= Long ? PassKind.Overhead : d.Bounces.Any(x => x.Holder < 0 && x.T > b.At && x.T < b.End) ? PassKind.Bounce : PassKind.Chest;
         var p = c.Players[b.Slot]; var way = Unit((to.X - at.X) * PixelArena.FootX, (to.Y - at.Y) * PixelArena.FootY); (double X, double Y) faces = way;
         double lot = PixelShots.Lot(p.Id, c.Input.Index, (int)Math.Round(b.At * 10), 21);
-        if (far < Long && (p.Attributes[Attr.Passing] + p.Attributes[Attr.CourtVision]) / 2.0 >= Best && lot < Shows && c.ClockAt(b.At - 0.1) - c.ClockAt(b.At + 0.1) > 1e-6)   // (nobody shows off with the clock stopped)
+        if (far < Long && (p.Attributes[Attr.Passing] + p.Attributes[Attr.CourtVision]) / 2.0 >= Best && lot < Shows && Live(c, b.At, at))
         {
             double h = c.Sample(Math.Max(0, b.At - 0.15)).Headings[b.Slot]; var on = Unit(Math.Cos(h) * PixelArena.FootX, Math.Sin(h) * PixelArena.FootY); double turn = Math.Acos(Math.Clamp(on.X * way.X + on.Y * way.Y, -1, 1)) * 180 / Math.PI; var v = c.VelocityOf(b.Slot, b.At - 0.1);
             // (Behind his back only on the move, and never off the floor.)
@@ -50,6 +50,9 @@ public static class PixelPasses
         };
         return b with { From = Math.Min(b.From, b.At - Takes(kind)), Pass = kind, Faces = faces, Off = off };
     }
+
+    /// <summary>Nobody shows off with the clock stopped, or throwing it in as it starts.</summary>
+    private static bool Live(Choreography c, double t, Spot at) => t > 0.4 && c.ClockAt(t - 0.4) - c.ClockAt(t - 0.1) > 1e-6 && at.X is > 1.6 and < 92.4 && at.Y is > 0.8 and < 49.2;
 
     private static (double X, double Y) Unit(double x, double y) { double l = Math.Sqrt(x * x + y * y); return l < 1e-6 ? (0, 1) : (x / l, y / l); }
     private static double Smooth(double u) { u = Math.Clamp(u, 0, 1); return u * u * (3 - 2 * u); }

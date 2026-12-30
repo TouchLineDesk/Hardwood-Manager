@@ -73,7 +73,7 @@ public class VisualRun24Tests
                     case PassKind.OneHand: Assert.True(far >= PixelPasses.Outlet); break;
                     case PassKind.Overhead: Assert.InRange(far, PixelPasses.Long, PixelPasses.Outlet); break;
                     case PassKind.Bounce: Assert.True(bounce); break;
-                    case PassKind.NoLook or PassKind.Behind: Assert.True(c.ClockAt(b.At - 0.1) > c.ClockAt(b.At + 0.1)); Assert.True(great && far < PixelPasses.Long && !(b.Pass == PassKind.Behind && bounce)); shown++; break;
+                    case PassKind.NoLook or PassKind.Behind: Assert.True(c.ClockAt(b.At - 0.4) > c.ClockAt(b.At - 0.1)); { var from = c.PositionOf(b.Slot, b.At); Assert.True(from.X is > 1.6 and < 92.4 && from.Y is > 0.8 and < 49.2, $"{from}"); } Assert.True(great && far < PixelPasses.Long && !(b.Pass == PassKind.Behind && bounce)); shown++; break;
                 }
                 // (He has it as long as he needs for it.)
                 if (b.Pass is PassKind.Overhead or PassKind.OneHand or PassKind.Behind) for (double t = b.At - PixelPasses.Takes(b.Pass) + 0.02; t < b.At - 0.01; t += 0.02) Assert.Equal(b.Slot, c.Drawn.At(t).Holder);
