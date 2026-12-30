@@ -51,7 +51,7 @@ public class VisualRun24Tests
             {
                 case ShotKind.Floater: Assert.Equal(ShotZone.ShortMid, e.Zone); Assert.True(p.HeightCm < PixelShots.TooBig); Assert.Contains(foes, o => c.Players[o].HeightCm >= PixelShots.Big && c.Players[o].HeightCm > p.HeightCm && c.PositionOf(o, b.At).DistanceTo(at) < 9); break;
                 case ShotKind.Fade: Assert.True(e.Zone is ShotZone.ShortMid or ShotZone.LongMid); Assert.Contains(foes, o => c.PositionOf(o, b.At).DistanceTo(at) < PixelShots.Close); break;
-                case ShotKind.FingerRoll or ShotKind.Reverse: Assert.Equal(Act.Layup, b.Act); Assert.True(p.Attributes[Attr.Layup] >= 4); break;
+                case ShotKind.FingerRoll or ShotKind.Reverse: Assert.Equal(Act.Layup, b.Act); Assert.True(p.Attributes[Attr.Dunk] < Choreography.DunkRating); if (b.Shot == ShotKind.Reverse) { var from = c.PositionOf(b.Slot, b.At - 0.6); Assert.True((from.Y - 25) * (at.Y - 25) <= 0 || Math.Abs(at.Y - 25) < 1); } break;
             }
         }
         foreach (var g in n.GroupBy(x => x.Key.Item1).OrderBy(g => g.Key)) _out.WriteLine($"{g.Key}: {string.Join(", ", g.OrderByDescending(x => x.Value).Select(x => $"{x.Key.Item2} {x.Value}"))}");
@@ -86,12 +86,18 @@ public class VisualRun24Tests
     [Fact]
     public void The_sort_of_shot_never_tells_the_result()
     {
-        int n = 0;
+        int n = 0, dunkers = 0;
         foreach (var c in Trips())
         {
-            var beats = new PixelBeats(c); foreach (var s in c.Ball.Where(s => s.Mode == BallMode.Shot && s.Holder >= 0 && !s.FreeThrow)) if (PixelBeats.ShotOf(c, s) is { } x && !Choreography.IsDunk(x)) foreach (bool posted in new[] { false, true }) { var k = PixelShots.Of(c, s, x with { Made = true, Other = null }, posted); Assert.Equal(k, PixelShots.Of(c, s, x with { Made = false, Other = null }, posted)); Assert.Equal(k, PixelShots.Of(c, s, x with { Made = false, Other = c.Players[s.Holder < 5 ? 7 : 2] }, posted)); n++; }
+            // (The whole of what he is drawn doing, not only the sort: a dunk is one for a made shot only, so a man who dunks never gets a sort that would tell it from one.)
+            foreach (var s in c.Ball.Where(s => s.Mode == BallMode.Shot && s.Holder >= 0 && !s.FreeThrow))
+            {
+                if (PixelBeats.ShotOf(c, s) is not { } x) continue; int at = c.Moments.FindIndex(m => ReferenceEquals(m.E, x)); var was = c.Moments[at]; bool dunks = x.Zone == ShotZone.Rim && c.Players[s.Holder].Attributes[Attr.Dunk] >= Choreography.DunkRating; var seen = new List<PixelBeats.Beat>();
+                foreach (var e in new[] { x with { Made = true, Other = null }, x with { Made = false, Other = null }, x with { Made = false, Other = c.Players[s.Holder < 5 ? 7 : 2] } }) { c.Moments[at] = (was.T, e); seen.Add(new PixelBeats(c).All.Single(b => b.Act is Act.Shoot or Act.Layup or Act.Dunk && !b.Floor && b.Slot == s.Holder && b.At == s.T0)); } c.Moments[at] = was;
+                if (dunks) { Assert.All(seen, b => Assert.Equal(ShotKind.Plain, b.Shot)); dunkers++; } else { Assert.Single(seen.Select(b => (b.Act, b.Shot, b.From, b.To)).Distinct()); n++; }
+            }
         }
-        _out.WriteLine($"{n / 2} shots with the result changed"); Assert.True(n > 400, $"{n}");
+        _out.WriteLine($"{n} shots drawn the same made, missed and blocked; {dunkers} at the rim by men who dunk, never a fancy layup"); Assert.True(n > 300 && dunkers > 20, $"{n} {dunkers}");
     }
 
     /// <summary>The ball never jumps, whatever the shot or the pass, from when he starts it until it is caught or at the rim; and a picture drawn twice is the same.</summary>
@@ -109,8 +115,7 @@ public class VisualRun24Tests
             }
         }
         foreach (var (k, w) in worst) _out.WriteLine($"{k} ({seen[k]}): the most in a sixtieth of a second {w.D:0.0} px, {w.At} s from it");
-        // (A long pass flies about that fast on its own.)
-        foreach (var (k, w) in worst) Assert.True(w.D < 13, $"{k} {w}");
+        foreach (var (k, w) in worst) Assert.True(w.D < 8, $"{k} {w}");
     }
 
     [Fact]

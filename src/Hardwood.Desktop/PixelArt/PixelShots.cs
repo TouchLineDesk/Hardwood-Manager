@@ -32,16 +32,18 @@ public static class PixelShots
         double came = 0; for (double t = Math.Max(0, s.T0 - 0.7); t < s.T0 - 0.05; t += 0.05) { var q = c.PositionOf(s.Holder, t); var v = c.VelocityOf(s.Holder, t); double d = Math.Max(0.5, q.DistanceTo(rim)); came = Math.Max(came, (v.X * (rim.X - q.X) + v.Y * (rim.Y - q.Y)) / d); }
         if (e.Zone == ShotZone.Rim)
         {
+            // (A man who dunks is drawn dunking whenever he scores here, so anything fancier would say that this one won't go in.)
+            if (a[Attr.Dunk] >= Choreography.DunkRating) return ShotKind.Plain;
             // Along the baseline and under it to the far side: his back to the rim. Otherwise, with a step on them, off the ends of his fingers.
-            var from = c.PositionOf(s.Holder, Math.Max(0, s.T0 - 0.6)); bool baseline = Math.Abs(from.X - rim.X) < Math.Abs(from.Y - rim.Y) && Math.Abs(from.Y - rim.Y) > 3;
-            if (baseline && (a[Attr.Layup] + a[Attr.Agility]) / 2.0 >= Reverses && lot < 0.6) return ShotKind.Reverse;
+            var from = c.PositionOf(s.Holder, Math.Max(0, s.T0 - 0.6)); bool baseline = Math.Abs(from.X - rim.X) < Math.Abs(from.Y - rim.Y) && Math.Abs(from.Y - rim.Y) > 3 && ((from.Y - rim.Y) * (at.Y - rim.Y) <= 0 || Math.Abs(at.Y - rim.Y) < 1);
+            if (baseline && (a[Attr.Layup] + a[Attr.Agility]) / 2.0 >= Reverses) return ShotKind.Reverse;
             return came >= Goes && a[Attr.Layup] >= Rolls && (e.Contest ?? 0) <= PixelDunk.Crowded && lot < 0.7 ? ShotKind.FingerRoll : ShotKind.Plain;
         }
         if (e.Zone is not (ShotZone.ShortMid or ShotZone.LongMid)) return ShotKind.Plain;
         double near = 99; bool big = false;
         for (int k = 0; k < 5; k++) { int o = s.Holder < 5 ? 5 + k : k; var q = c.PositionOf(o, s.T0); double d = q.DistanceTo(at); near = Math.Min(near, d); big |= d < 9 && c.Players[o].HeightCm >= Math.Max(Big, p.HeightCm + 1) && (d < Close || q.DistanceTo(rim) < at.DistanceTo(rim)); }
         if (e.Zone == ShotZone.ShortMid && came >= Goes && big && p.HeightCm < TooBig) return ShotKind.Floater;
-        return near < Close && (a[Attr.ShotCreation] + Math.Max(a[Attr.MidRange], a[Attr.PostMoves])) / 2.0 >= Fades && lot < (posted ? 0.85 : 0.6) ? ShotKind.Fade : ShotKind.Plain;
+        return near < Close && (a[Attr.ShotCreation] + Math.Max(a[Attr.MidRange], a[Attr.PostMoves])) / 2.0 >= Fades && lot < (posted ? 0.7 : 0.45) ? ShotKind.Fade : ShotKind.Plain;
     }
 
     private static Spot Rim(int slot) => new(slot < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25);
