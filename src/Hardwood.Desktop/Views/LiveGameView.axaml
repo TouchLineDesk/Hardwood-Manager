@@ -162,7 +162,7 @@
         </StackPanel>
           <Border x:Name="BugInfo" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Left" Width="356" MinHeight="48" Margin="12,0,0,0">
           <StackPanel x:Name="BugLines" Spacing="3" VerticalAlignment="Center" IsVisible="{Binding !PopVisible}">
-            <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="Timeouts left: yours, then theirs">
+            <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="{Binding TimeoutsTip}">
               <TextBlock Text="Timeouts" Foreground="#9AA3B2" FontSize="11"/>
               <ItemsControl x:Name="TimeoutPips" ItemsSource="{Binding TimeoutPips}" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -175,9 +175,9 @@
               <TextBlock x:Name="BonusText" Text="{Binding BonusLine}" Foreground="{Binding BonusFg}" FontSize="11" FontWeight="ExtraBold"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <TextBlock x:Name="OurTagText" Text="{Binding OurTag}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="What your side is running"/>
+              <TextBlock x:Name="OurTagText" Text="{Binding OurTag}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="{Binding OurTagTip}"/>
               <TextBlock Text="|" Foreground="#4A5060" FontSize="10"/>
-              <TextBlock x:Name="TheirTagText" Text="{Binding TheirTag}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="What they are running"/>
+              <TextBlock x:Name="TheirTagText" Text="{Binding TheirTag}" Foreground="#C8CDD6" FontSize="10" FontWeight="Bold" ToolTip.Tip="{Binding TheirTagTip}"/>
             </StackPanel>
           </StackPanel>
           </Border>
@@ -205,7 +205,7 @@
               <TextBlock Text="{Binding PlayPauseText}"/>
             </StackPanel>
           </Button>
-          <Button x:Name="ContinueButton" Classes="lv gold primary" Content="Continue" Command="{Binding ContinueCommand}" IsVisible="{Binding Complete}" MinWidth="110" MinHeight="34" ToolTip.Tip="Record the result and move on"/>
+          <Button x:Name="ContinueButton" Classes="lv gold primary" Content="Continue" Command="{Binding ContinueCommand}" IsVisible="{Binding Complete}" MinWidth="110" MinHeight="34" ToolTip.Tip="{Binding ContinueTip}"/>
           <StackPanel x:Name="SpeedBar" Orientation="Horizontal" Spacing="3" IsVisible="{Binding !Complete}">
             <Button Classes="lv sp" Classes.gold="{Binding Speed1}" Content="1×" Command="{Binding SetSpeedCommand}" CommandParameter="1" ToolTip.Tip="Real time: the game clock runs as it does in the arena (1)"/>
             <Button Classes="lv sp" Classes.gold="{Binding Speed2}" Content="2×" Command="{Binding SetSpeedCommand}" CommandParameter="2" ToolTip.Tip="Twice real time (2)"/>
@@ -220,8 +220,8 @@
         <!-- Run 542 (Danny's match screen): the views, and what the court draws. -->
         <StackPanel x:Name="ViewRow" Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
           <Button x:Name="CourtViewButton" Classes="lv view" Classes.gold="{Binding IsFullCourt}" Content="Full court" Command="{Binding SetViewCommand}" CommandParameter="court" ToolTip.Tip="The biggest court, with the controls under it. Filters brings your bench back. V goes to the next view"/>
-          <Button x:Name="CoachViewButton" Classes="lv view" Classes.gold="{Binding IsCoach}" Content="Coach" Command="{Binding SetViewCommand}" CommandParameter="coach" ToolTip.Tip="Everything open: shouts, the players' panel, the controls and your bench, and lines for matchups and passing lanes"/>
-          <Button x:Name="BroadcastViewButton" Classes="lv view" Classes.gold="{Binding IsBroadcast}" Content="Broadcast" Command="{Binding SetViewCommand}" CommandParameter="tv" ToolTip.Tip="Sit back and watch: only the court. Your assistant still makes the subs and calls timeouts"/>
+          <Button x:Name="CoachViewButton" IsVisible="{Binding Coaching}" Classes="lv view" Classes.gold="{Binding IsCoach}" Content="Coach" Command="{Binding SetViewCommand}" CommandParameter="coach" ToolTip.Tip="Everything open: shouts, the players' panel, the controls and your bench, and lines for matchups and passing lanes"/>
+          <Button x:Name="BroadcastViewButton" Classes="lv view" Classes.gold="{Binding IsBroadcast}" Content="Broadcast" Command="{Binding SetViewCommand}" CommandParameter="tv" ToolTip.Tip="{Binding BroadcastTip}"/>
           <Button x:Name="MyViewButton" Classes="lv view" Classes.gold="{Binding IsMine}" Content="My view" Command="{Binding SetViewCommand}" CommandParameter="mine" IsVisible="{Binding HasMine}" ToolTip.Tip="The layout you saved"/>
           <Button x:Name="SaveViewButton" Classes="lv view" Content="Save view" Command="{Binding SaveViewCommand}" IsVisible="{Binding CanSaveView}" ToolTip.Tip="Keep the panels and filters as they are now as My view"/>
           <Button x:Name="FiltersButton" Classes="lv view" Content="Filters" ToolTip.Tip="Choose what the court draws">
@@ -299,7 +299,7 @@
         </LayoutTransformControl>
         <LayoutTransformControl x:Name="PanelTab" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding PanelFolded}">
           <LayoutTransformControl.LayoutTransform><RotateTransform Angle="90"/></LayoutTransformControl.LayoutTransform>
-          <Button x:Name="OpenPanel" Classes="edge" CornerRadius="0,0,6,6" Content="Players" Command="{Binding FoldCommand}" CommandParameter="panel" ToolTip.Tip="Open the panel: your players, matchups, theirs, tactics, stats and plays"/>
+          <Button x:Name="OpenPanel" Classes="edge" CornerRadius="0,0,6,6" Content="Players" Command="{Binding FoldCommand}" CommandParameter="panel" ToolTip.Tip="{Binding PanelTip}"/>
         </LayoutTransformControl>
         <!-- Run 357: the assistant's call, in the stands' corner of the court; the game plays on behind it. -->
         <Border x:Name="CallCard" IsVisible="{Binding HasCall}" HorizontalAlignment="Left" VerticalAlignment="Bottom" MaxWidth="330" Margin="14,0,14,10" Background="#F2171B23" BorderBrush="#C9A24A" BorderThickness="1" CornerRadius="10" Padding="12,10">
@@ -457,13 +457,13 @@
         </Border>
         <!-- The momentum strip: the network, your minute-by-minute swing, the run, and the latest call. -->
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto">
-        <Button x:Name="OpenControls" Grid.Column="1" Classes="lv" Content="Controls" Command="{Binding FoldCommand}" CommandParameter="controls" IsVisible="{Binding ControlsFolded}" MinHeight="40" Margin="0,0,14,10" ToolTip.Tip="Show the controls: timeout, subs, your plan, matchups, box score, step and sound"/>
+        <Button x:Name="OpenControls" Grid.Column="1" Classes="lv" Content="Controls" Command="{Binding FoldCommand}" CommandParameter="controls" IsVisible="{Binding ControlsFolded}" MinHeight="40" Margin="0,0,14,10" ToolTip.Tip="{Binding ControlsTip}"/>
         <Border x:Name="CommentaryBar" Height="{x:Static v:LiveGameView.StripHeight}" Background="{Binding Look.Tick}" BorderBrush="{Binding Look.Edge}" BorderThickness="2" CornerRadius="{Binding Look.Radius}" Margin="14,0,14,10" Padding="12,0">
           <Grid x:Name="StripRow" ColumnDefinitions="Auto,Auto,Auto,*">
             <StackPanel x:Name="MomentumBlock" Orientation="Horizontal" Spacing="12" Margin="0,0,12,0">
               <Border Background="{Binding Look.Top}" CornerRadius="3" Padding="8,3" VerticalAlignment="Center"><TextBlock x:Name="CommentaryTag" Text="{Binding Look.TickLabel}" Foreground="{Binding Look.TopInk}" FontWeight="Black" FontSize="11" LetterSpacing="0.8"/></Border>
               <TextBlock Text="MOMENTUM" Classes="cap" VerticalAlignment="Center"/>
-              <ItemsControl x:Name="MomentumBars" ItemsSource="{Binding MomentumBars}" VerticalAlignment="Center" ToolTip.Tip="Each bar is a minute of play: up and green, you won it; down and red, they did">
+              <ItemsControl x:Name="MomentumBars" ItemsSource="{Binding MomentumBars}" VerticalAlignment="Center" ToolTip.Tip="{Binding MomentumTip}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:MomentumBarRow">
@@ -488,11 +488,11 @@
         <DockPanel>
           <Border DockPanel.Dock="Top" BorderBrush="#222834" BorderThickness="0,0,0,1">
             <Grid ColumnDefinitions="*,Auto">
-            <UniformGrid x:Name="PanelTabs" Columns="3">
-              <Button x:Name="SubsTab" Classes="ptab" Classes.on="{Binding IsSubs}" Content="Yours" Command="{Binding OpenCommand}" CommandParameter="subs" ToolTip.Tip="Your five, how tired they are, and the bench (S)"/>
-              <Button x:Name="MatchupsTab" Classes="ptab" Classes.on="{Binding IsMatchups}" Content="Matchups" Command="{Binding OpenCommand}" CommandParameter="matchups" ToolTip.Tip="Who has whom, and how it is going (D)"/>
-              <Button x:Name="TheirsTab" Classes="ptab" Classes.on="{Binding IsTheirs}" Content="Theirs" Command="{Binding OpenCommand}" CommandParameter="theirs" ToolTip.Tip="Their five on the floor"/>
-              <Button x:Name="CallsTab" Classes="ptab" Classes.on="{Binding IsCalls}" Content="Tactics" Command="{Binding OpenCommand}" CommandParameter="calls" ToolTip.Tip="Timeouts and your plan (T)"/>
+            <UniformGrid x:Name="PanelTabs" Columns="{Binding PanelColumns}">
+              <Button x:Name="SubsTab" Classes="ptab" Classes.on="{Binding IsSubs}" Content="{Binding YoursTab}" Command="{Binding OpenCommand}" CommandParameter="subs" ToolTip.Tip="{Binding YoursTip}"/>
+              <Button x:Name="MatchupsTab" IsVisible="{Binding Coaching}" Classes="ptab" Classes.on="{Binding IsMatchups}" Content="Matchups" Command="{Binding OpenCommand}" CommandParameter="matchups" ToolTip.Tip="Who has whom, and how it is going (D)"/>
+              <Button x:Name="TheirsTab" Classes="ptab" Classes.on="{Binding IsTheirs}" Content="{Binding TheirsTab_}" Command="{Binding OpenCommand}" CommandParameter="theirs" ToolTip.Tip="{Binding TheirsTip}"/>
+              <Button x:Name="CallsTab" IsVisible="{Binding Coaching}" Classes="ptab" Classes.on="{Binding IsCalls}" Content="Tactics" Command="{Binding OpenCommand}" CommandParameter="calls" ToolTip.Tip="Timeouts and your plan (T)"/>
               <Button x:Name="StatsTab" Classes="ptab" Classes.on="{Binding IsStats}" Content="Stats" Command="{Binding OpenCommand}" CommandParameter="stats" ToolTip.Tip="The two sides compared, the box score, shots and game flow (A)"/>
               <Button x:Name="PlaysTab" Classes="ptab" Classes.on="{Binding IsPlays}" Content="Plays" Command="{Binding OpenCommand}" CommandParameter="plays" ToolTip.Tip="Play by play (P)"/>
             </UniformGrid>
@@ -544,7 +544,7 @@
                 <TextBlock Text="ON THE FLOOR" Classes="cap"/>
                 <ItemsControl x:Name="OurFiveRows" ItemsSource="{Binding OurFive}" ItemTemplate="{StaticResource FiveRow}"/>
                 <TextBlock Text="{Binding SubChip}" IsVisible="{Binding HasSubChip}" FontSize="11.5" FontWeight="SemiBold" Foreground="#F0C56A" TextWrapping="Wrap"/>
-                <TextBlock Text="BENCH · SEND IN FOR THE MOST TIRED" Classes="cap" Margin="0,6,0,0"/>
+                <TextBlock Text="{Binding BenchHead}" Classes="cap" Margin="0,6,0,0"/>
                 <ItemsControl x:Name="BenchList" ItemsSource="{Binding BenchRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:LiveBenchRow">
@@ -560,7 +560,7 @@
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Button x:Name="PickersToggle" Classes="link" Content="› Pick your five" Command="{Binding TogglePickersCommand}" HorizontalAlignment="Left" ToolTip.Tip="Choose all five yourself"/>
+                <Button x:Name="PickersToggle" IsVisible="{Binding Coaching}" Classes="link" Content="› Pick your five" Command="{Binding TogglePickersCommand}" HorizontalAlignment="Left" ToolTip.Tip="Choose all five yourself"/>
                 <StackPanel x:Name="Pickers" IsVisible="{Binding PickersOpen}">
                 <!-- H71 (run 106): after the final the lineup editor is read-only. -->
         <Border Classes="panel" IsEnabled="{Binding !Complete}">
@@ -750,7 +750,7 @@
                 <TextBlock Text="{Binding NightStep}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0"/>
                 <Button x:Name="NightBackButton" Classes="lv" Content="Back" Command="{Binding NightBackCommand}" IsEnabled="{Binding NightCanBack}"/>
                 <Button x:Name="NightNextButton" Classes="lv" Content="{Binding NightNextText}" Command="{Binding NightNextCommand}" IsVisible="{Binding NightCanNext}"/>
-                <Button x:Name="SkipBoardsButton" Classes="lv" Content="Lineup &amp; tactics" Command="{Binding SkipBoardsCommand}" ToolTip.Tip="Put the boards away and set your five and plan before the tip"/>
+                <Button x:Name="SkipBoardsButton" IsVisible="{Binding Coaching}" Classes="lv" Content="Lineup &amp; tactics" Command="{Binding SkipBoardsCommand}" ToolTip.Tip="Put the boards away and set your five and plan before the tip"/>
                 <Button x:Name="TipOffButton" Classes="lv gold" Content="Tip off" Command="{Binding TipOffCommand}" MinWidth="96" ToolTip.Tip="Put the boards away and start the game"/>
               </StackPanel>
               <StackPanel x:Name="HalfButtons" Orientation="Horizontal" Spacing="8" IsVisible="{Binding HalfUp}" HorizontalAlignment="Right">
@@ -759,7 +759,7 @@
               </StackPanel>
               <StackPanel x:Name="FinalButtons" Orientation="Horizontal" Spacing="8" IsVisible="{Binding FinalUp}" HorizontalAlignment="Right">
                 <Button x:Name="ToPostgameButton" Classes="lv" Content="{Binding DeskButton}" Command="{Binding ToPostgameCommand}" ToolTip.Tip="The postgame show, or the final's numbers and highlights"/>
-                <Button x:Name="NightContinueButton" Classes="lv gold" Content="Continue" Command="{Binding ContinueCommand}" MinWidth="96" ToolTip.Tip="Record the result and move on"/>
+                <Button x:Name="NightContinueButton" Classes="lv gold" Content="Continue" Command="{Binding ContinueCommand}" MinWidth="96" ToolTip.Tip="{Binding ContinueTip}"/>
               </StackPanel>
             </Panel>
           </Border>
@@ -841,6 +841,8 @@
       </Grid>
       <Grid x:Name="DockGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
         <StackPanel x:Name="DockCalls" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <!-- W1 (run 583): the coach's buttons; none in a game you only watch. -->
+          <StackPanel x:Name="DockCoach" Orientation="Horizontal" Spacing="4" IsVisible="{Binding Coaching}">
           <Button x:Name="DockTimeout" Classes="lv dock" Content="Timeout" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" IsVisible="{Binding TimeoutIdle}" ToolTip.Tip="{Binding TimeoutTip}" ToolTip.ShowOnDisabled="True"/>
           <Button x:Name="DockCancelTimeout" Classes="lv dock wait" Content="Cancel timeout" Command="{Binding CancelTimeoutCommand}" IsVisible="{Binding TimeoutWaiting}" ToolTip.Tip="It comes at the next dead ball. Press to call it off"/>
           <Button x:Name="DockSub" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Sub" Command="{Binding OpenQuickCommand}" CommandParameter="sub" ToolTip.Tip="Who comes out, then who goes in. Or click one of your players on the court"/>
@@ -851,8 +853,9 @@
           <Button x:Name="DockOffence" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Offence" Command="{Binding OpenQuickCommand}" CommandParameter="offence" ToolTip.Tip="How you attack. The Tactics tab has the rest (T)"/>
           <Button x:Name="DockDefence" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Defence" Command="{Binding OpenQuickCommand}" CommandParameter="defence" ToolTip.Tip="How you defend. The Tactics tab has the rest (T)"/>
           <Button x:Name="DockMatchups" Classes="lv dock" IsEnabled="{Binding !Complete}" Content="Matchups" Command="{Binding OpenQuickCommand}" CommandParameter="matchup" ToolTip.Tip="Who guards whom. Or click one of theirs on the court"/>
+          </StackPanel>
           <StackPanel x:Name="DockSheets" Orientation="Horizontal" Spacing="4">
-            <Border Width="1" Background="#2C3340" Margin="4,3"/>
+            <Border IsVisible="{Binding Coaching}" Width="1" Background="#2C3340" Margin="4,3"/>
             <Button x:Name="DockBox" Classes="lv" Content="Box score" Command="{Binding OpenCommand}" CommandParameter="box" ToolTip.Tip="Over the court (B)"/>
             <Button x:Name="DockShots" Classes="lv" Content="Shot charts" Command="{Binding OpenCommand}" CommandParameter="shots" ToolTip.Tip="Over the court (H)"/>
             <Button x:Name="DockFlow" Classes="lv" Content="Game flow" Command="{Binding OpenCommand}" CommandParameter="flow" ToolTip.Tip="Over the court (G)"/>

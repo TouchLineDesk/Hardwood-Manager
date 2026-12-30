@@ -499,7 +499,9 @@ public sealed partial class MainViewModel : ViewModelBase
             }
             else if (Session.Phase == SessionPhase.Offseason)
             {
+                Session.StopToWatch = LiveGames;   // W1 (run 583): once before the jump, when there's a World Cup or Olympics to watch
                 Session.AdvanceOffseason();
+                if (Session.StoppedToWatch) { Navigate("International"); AfterTick(); return; }
                 // N3a (run 326): a summer tournament's step is a game result (or the opener): it's in the Inbox.
                 Navigate(Session.Phase == SessionPhase.Offseason && !Session.InSummerTournament ? "Offseason" : "Inbox");
             }
@@ -512,6 +514,10 @@ public sealed partial class MainViewModel : ViewModelBase
                     return;
                 }
                 if (await BeginMatch(CurrentPage is PreGameViewModel { ShowFirst: true })) return;
+            }
+            else if (Session.WatchAsked != null)
+            {
+                if (await BeginWatchDay()) return;   // W1 (run 583)
             }
             else
             {
@@ -529,7 +535,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         var s = Session!;
         var (live, played) = await Task.Run(() => s.BeginLiveDay());
-        if (live == null) { s.FinishLiveDay(null, played); return false; }
+        if (live == null) { if (OpenWatch(null, played)) return true; s.FinishLiveDay(null, played); return false; }
         InLiveGame = true;
         if (show && s.LiveNational == null) CurrentPage = new StudioShowViewModel(this, live, played);
         else
@@ -540,6 +546,61 @@ public sealed partial class MainViewModel : ViewModelBase
         }
         foreach (var n in Nav) n.IsActive = false;
         return true;
+    }
+
+    // ---------------------------------------------------------------- W1 (run 583): watching somebody else's game
+    /// <summary>Watch one of tonight's NBA games. On a night you don't play it starts now; else it is marked, and comes after yours.
+    /// Asked for again, the mark goes.</summary>
+    public async Task WatchTonight(Core.Season.GameSession.WatchGame game)
+    {
+        if (Session is not { } s || IsBusy || InLiveGame) return;
+        if (s.WatchAsked is { } on && on.Home == game.Home && on.Away == game.Away) { s.AskToWatch(null); AfterTick(); return; }
+        s.AskToWatch(game);
+        if (s.HumanPlaysToday) { AfterTick(); return; }
+        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
+        IsBusy = true;
+        try { if (!await BeginWatchDay()) AfterTick(); }
+        finally { IsBusy = false; RequestPortraits(); }
+    }
+
+    /// <summary>The day begins with only the asked game held back to watch. False when it wasn't there after all: the day is then closed.</summary>
+    private async Task<bool> BeginWatchDay()
+    {
+        var s = Session!;
+        var played = await Task.Run(() => s.BeginWatchDay());
+        if (OpenWatch(null, played)) return true;
+        s.FinishLiveDay(null, played);
+        return false;
+    }
+
+    /// <summary>The game you asked for goes on screen, after your own (<paramref name="own"/>) if you had one. False when there is none waiting.</summary>
+    public bool OpenWatch(Core.Engine.GameSimulator.LiveGame? own, List<Core.Engine.GameResult> played)
+    {
+        if (Session is not { WatchedGame: { } game } s) return false;
+        s.EnterWatch();
+        OpenWatched(game, played, own);
+        return true;
+    }
+
+    /// <summary>Watch a game of the summer's World Cup or Olympics.</summary>
+    public void WatchSummer(Core.Season.GameSession.SummerGame game)
+    {
+        if (Session is not { } s || IsBusy || InLiveGame) return;
+        if (s.WatchSummerGame(game) is { } live) OpenWatched(live, new(), null);
+    }
+
+    private void OpenWatched(Core.Engine.GameSimulator.LiveGame game, List<Core.Engine.GameResult> played, Core.Engine.GameSimulator.LiveGame? own)
+    {
+        InLiveGame = true;
+        CurrentPage = new LiveGameViewModel(this, game, played, watch: true, own);
+        foreach (var n in Nav) n.IsActive = false;
+    }
+
+    /// <summary>A watched game has been left: the box score of your own game that day if you had one, else of the one you watched.</summary>
+    public void AfterWatch(Core.Engine.GameResult watched, Core.Engine.GameResult? own, Core.Presentation.CompetitionBrand brand)
+    {
+        AfterTick();
+        ShowBoxScore(own ?? watched, own == null ? brand : null);
     }
 
     /// <summary>Run 353: the Pre-game page's Watch live (and Watch the pre-game show).</summary>
@@ -561,6 +622,7 @@ public sealed partial class MainViewModel : ViewModelBase
         try
         {
             var s = Session; var us = s.HumanTeam; var day = s.Today;
+            if (s.WatchAsked != null && await BeginWatchDay()) return;   // W1 (run 583): yours simulated, then the other one to watch
             var played = await Task.Run(() => s.AdvanceDay());
             var mine = played.FirstOrDefault(r => r.Home.Team == us || r.Away.Team == us) ?? s.MyGames().LastOrDefault(g => g.Played && g.Date == day)?.Result;
             AfterTick();
@@ -835,6 +897,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 OffseasonPhase.Draft => "Continue to free agency",
                 // N3a (run 326): with a national job in a tournament summer, the next step may be your nation's tournament.
                 OffseasonPhase.FreeAgency when s.NationalJobState.Code != null && TournamentSummer((s.NationalJobState.SummerHeldOn ?? s.Today).Year) => "Close the summer",
+                OffseasonPhase.FreeAgency when LiveGames && s.TournamentThisSummer is { } tour => $"On to the {tour}",   // W1 (run 583)
                 OffseasonPhase.FreeAgency => "Start new season",
                 OffseasonPhase.Complete when s.SummerNextGameDay is { } day => $"Play {day:MMM d}",
                 OffseasonPhase.Complete => "Start new season",

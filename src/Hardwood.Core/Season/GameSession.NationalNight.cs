@@ -20,7 +20,7 @@ public sealed partial class GameSession
     /// </summary>
     public NationalNight? LiveNationalNight(string usName)
     {
-        if (_liveNational is not { } f || NationalJobState.Code is not { } code) return null;
+        if (_liveNational is not { } f || NightCode is not { } code) return null;
         if (_liveTournament is { } p)
         {
             string title = TitleShort(p.Title);
@@ -68,7 +68,7 @@ public sealed partial class GameSession
     /// group game (or second-round game) says whether it goes through or goes home, as the tournament will have it.</remarks>
     public (string? Line, string? Crown) LiveNationalResult(bool homeWon, string homeName, string awayName, int? homePts = null, int? awayPts = null)
     {
-        if (_liveNational is not { } f || NationalJobState.Code is not { } code) return (null, null);
+        if (_liveNational is not { } f || NightCode is not { } code) return (null, null);
         string wc = homeWon ? f.Home : f.Away;
         string w = homeWon ? homeName : awayName, l = homeWon ? awayName : homeName;
         string us = f.Home == code ? homeName : awayName;
@@ -88,6 +88,7 @@ public sealed partial class GameSession
                 var (sw, sl, _) = SecondRoundRecord(sr, code);
                 int played = sr.Games.Count(g => g.Round == WorldCup.SecondRound && (g.Home == code || g.Away == code));
                 if (weWon) sw++; else sl++;
+                if (Watching && played + 1 >= 2 && !NextOf(f, code).Known) return ($"{us} finish {sw}-{sl} in the second round", null);   // W1 (run 583)
                 if (played + 1 >= 2 && homePts is { } hp && awayPts is { } ap) // N6b: the last second-round game
                     return (GoesThrough(f, hp, ap) is { } next ? $"{us} finish {sw}-{sl} and go through to the {RoundWords(next)}" : $"{us} finish {sw}-{sl} and go home", null);
                 return ($"{us} are {sw}-{sl} in the second round", null);
@@ -96,6 +97,7 @@ public sealed partial class GameSession
             {
                 var (gw, gl, _) = WorldCup.Record(rec, code, g => g.Round == f.Group);
                 if (weWon) gw++; else gl++;
+                if (Watching && gw + gl >= group.Count - 1 && !NextOf(f, code).Known) return ($"{us} finish {gw}-{gl} in {f.Group}", null);
                 if (gw + gl >= group.Count - 1 && homePts is { } hp && awayPts is { } ap) // N6b: the last group game
                     return (GoesThrough(f, hp, ap) is { } next ? $"{us} finish {gw}-{gl} in {f.Group} and go through to the {RoundWords(next)}" : $"{us} finish {gw}-{gl} in {f.Group} and go home", null);
                 return ($"{us} are {gw}-{gl} in {f.Group}", null);
@@ -113,6 +115,7 @@ public sealed partial class GameSession
     /// </summary>
     private string? GoesThrough(NationalFixture f, int homePts, int awayPts)
     {
+        if (Watching) return NextOf(f, f.Home).Round;   // W1 (run 583): the replay knows
         var job = NationalJobState;
         var cached = _tourCache;
         var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, homePts, awayPts, f.Day, Live: true);

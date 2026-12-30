@@ -63,7 +63,7 @@ public sealed partial class LiveGameViewModel
     {
         var was = _tip;
         DropTip();
-        if (AssistantRuns || !BenchShown || Complete || _possIndex == 0 || Sides(playing: true) is not { } sides) return;
+        if (Watching || AssistantRuns || !BenchShown || Complete || _possIndex == 0 || Sides(playing: true) is not { } sides) return;
         bool plans = !LateOn && _possIndex - _planAt >= LiveAdvice.Rest, subs = !_live.LineupPending(Us) && _possIndex - _subsAt >= LiveAdvice.Rest;
         var box = UsHome ? _live.Result.Home : _live.Result.Away;
         // The five in the picture, though the engine may have changed them after this trip: going quiet would give that away.

@@ -51,7 +51,7 @@ public sealed partial class LiveGameViewModel
         if (!NightBoards || _live.Period != 0) return;
         try
         {
-            GameNight = GameNightViewModel.Pregame(Session, _live.Result, Us, _live.HomeOnCourt, _live.AwayOnCourt, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>());
+            GameNight = GameNightViewModel.Pregame(Session, _live.Result, Watching ? null : Us, _live.HomeOnCourt, _live.AwayOnCourt, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>());
             PregameUp = true;
         }
         catch (Exception) { GameNight = null; PregameUp = false; }   // a board never stands between the coach and his game
@@ -117,7 +117,7 @@ public sealed partial class LiveGameViewModel
         if (!NightBoards) return;
         try
         {
-            GameNight = GameNightViewModel.FinalBoard(Session, _live.Result, Us, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>(), Night);
+            GameNight = GameNightViewModel.FinalBoard(Session, _live.Result, Watching ? null : Us, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>(), Night);
             FinalUp = true;
             HalftimeReel?.Leave();
         }
@@ -138,7 +138,7 @@ public sealed partial class LiveGameViewModel
     private void SkipBoards()
     {
         ClosePregame();
-        Status = "Set your five and your tactics, then press Play.";
+        Status = Watching ? "Press Play to tip off." : "Set your five and your tactics, then press Play.";
     }
 
     /// <summary>From the final to the postgame desk (or the final's break card), which then speaks.</summary>

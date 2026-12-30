@@ -181,6 +181,32 @@
           </StackPanel>
         </WrapPanel>
       </Border>
+      <!-- W1 (run 583): tonight's NBA games that aren't yours, each to watch. -->
+      <StackPanel x:Name="WatchPanel" Spacing="6" IsVisible="{Binding HasWatch}">
+        <TextBlock Text="{Binding WatchTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
+        <TextBlock Text="{Binding WatchNote}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+        <Border Classes="panel" Padding="10,4">
+          <ScrollViewer x:Name="WatchScroll" MaxHeight="236">
+            <ItemsControl x:Name="WatchList" ItemsSource="{Binding WatchRows}" Margin="0,0,10,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WatchRow">
+                  <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                    <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,8,0" VerticalAlignment="Center">
+                      <c:TeamLogo Team="{Binding Away}" Width="22" Height="22" ShowText="False"/>
+                      <c:TeamLogo Team="{Binding Home}" Width="22" Height="22" ShowText="False"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Text}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Note}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding HasNote}"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="{Binding Button}" Classes.primary="{Binding On}" Command="{Binding Go}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Border>
+      </StackPanel>
       <TextBlock Text="{Binding ScoresTitle}" Classes="h2" Margin="0"/>
       <Border Classes="panel" MaxHeight="300" x:Name="Scores">
         <ScrollViewer>

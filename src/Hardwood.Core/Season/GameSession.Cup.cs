@@ -125,7 +125,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Tonight's knockout games: everyone else's played now, yours held back as the live game when it is live.</summary>
-    private GameSimulator.LiveGame? PlayCupTies(bool clubLive, List<GameResult> played)
+    private GameSimulator.LiveGame? PlayCupTies(bool clubLive, List<GameResult> played, WatchGame? want = null)
     {
         if (Cup is not { } cup) return null;
         GameSimulator.LiveGame? live = null;
@@ -140,8 +140,14 @@ public sealed partial class GameSession
                 live = _sim.StartLive(home, away, rules, _rng.NextULong(), Today);
                 continue;
             }
-            var r = _sim.Simulate(home, away, rules, _rng.NextULong(), keepLog: human, date: Today);
-            RecordCupTie(tie, r);
+            ulong seed = _rng.NextULong();
+            if (!human && Asked(want, home, away))   // W1 (run 583)
+            {
+                _held = new HeldGame { Live = _sim.StartLive(home, away, rules, seed, Today), At = played.Count, Record = x => RecordCupTie(tie, x), Cup = tie };
+                continue;
+            }
+            var r = _sim.Simulate(home, away, rules, seed, keepLog: human, date: Today);
+            if (_held is { } first) first.After.Add(() => RecordCupTie(tie, r)); else RecordCupTie(tie, r);
             played.Add(r);
         }
         return live;
