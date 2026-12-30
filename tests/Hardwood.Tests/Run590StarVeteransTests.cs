@@ -28,6 +28,7 @@ public class Run590StarVeteransTests
         var club = s.League.Teams.Where(t => t.Id != s.HumanTeam.Id && !s.Offseason!.IsGoingDown(t)).OrderByDescending(t => t.Roster.Count).ThenBy(t => t.Id).First();
         var p = club.Roster.OrderBy(x => x.CurrentAbility).ThenBy(x => x.Id).First();
         club.Roster.Remove(p);
+        club.Money.WageBudget = ContractMarket.Payroll(club);   // his wage leaves no room behind
         p.TeamId = null; p.Contract = null; p.DraftRightsTeamId = null;
         p.CurrentAbility = ability; p.PotentialAbility = ability;
         void Set(string property, object value) => typeof(Player).GetProperty(property)!.SetValue(p, value);   // init-only
@@ -71,6 +72,19 @@ public class Run590StarVeteransTests
     }
 
     [Fact]
+    public void With_no_club_able_to_pay_he_never_goes_to_one_in_debt_that_would_let_him_down()
+    {
+        var s = MarketWithNoRoom();
+        var p = Free(s, 172, 31);
+        foreach (var t in s.League.Teams) foreach (var x in t.Roster) if (x.Contract is { } c) c.Salary *= 3;   // far over every club's means
+        foreach (var t in s.League.Teams) { t.Money.WageBudget = ContractMarket.Payroll(t); t.Money.Balance = 1_000_000; }
+        var first = s.League.Teams.Where(t => t.Id != s.HumanTeam.Id && !s.Offseason!.IsGoingDown(t)).OrderBy(t => t.Id).First();
+        first.Money.Balance = -1;
+        s.Offseason!.AiSettle(s.HumanTeam.Id);
+        Assert.True(s.League.Teams.Single(t => t.Roster.Contains(p)).Money.Balance >= 0);
+    }
+
+    [Fact]
     public void Who_counts_as_a_star_veteran()
     {
         var on = new DateOnly(2030, 7, 1);
@@ -78,6 +92,7 @@ public class Run590StarVeteransTests
         Assert.True(ContractMarket.IsPrime(P(172, 30), on));
         Assert.False(ContractMarket.IsStarVeteran(P(172, 30), on));   // one rule or the other, never both
         Assert.True(ContractMarket.IsStarVeteran(P(172, 31), on));
+        Assert.True(ContractMarket.IsStarVeteran(P(ContractMarket.StarVeteranLine, Offseason.SettleOldestAge), on));
         Assert.False(ContractMarket.IsPrime(P(172, 31), on));
         Assert.False(ContractMarket.IsStarVeteran(P(Offseason.SettleMinimumCap, 31), on));   // he takes a small deal (AiSettle)
         Assert.False(ContractMarket.IsStarVeteran(P(172, Offseason.SettleOldestAge + 1), on));

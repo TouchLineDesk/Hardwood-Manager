@@ -148,7 +148,7 @@ public static class ContractMarket
     public static bool IsPrime(Player p, DateOnly on) => p.CurrentAbility >= PrimeLine && p.Age(on) <= PrimeAge;
 
     /// <summary>H1025 (run 590): from this ability a man past <see cref="PrimeAge"/> is still a star, one who would start for
-    /// nearly every top-league club. Just above <see cref="Offseason.SettleMinimumCap"/>, up to which a veteran takes a small deal to stay.</summary>
+    /// nearly every top-league club. Just above <see cref="Offseason.SettleMinimumCap"/>, up to which a real veteran takes a small deal to stay.</summary>
     public const int StarVeteranLine = Offseason.SettleMinimumCap + 1;
     /// <summary>
     /// H1025 (run 590): a star past his prime whom the top league signs before the summer ends as well, for one season, until

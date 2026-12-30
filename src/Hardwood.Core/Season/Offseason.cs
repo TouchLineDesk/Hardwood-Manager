@@ -709,7 +709,7 @@ public sealed class Offseason
         double line = TooGoodToGoDown();   // K1 (run 573): nor does he settle at a club going down
         // Real players only: they are the ones K1 counts, and they are finite, so the league can't pile up talent over a long
         // career (letting every made-up free agent settle too lifted the audit's NBA top-13 from 114.4 to 118.3 over ten
-        // seasons; the world's leagues are where the rest go). Every unsigned one of NBA calibre, not only this summer's:
+        // seasons; the world's leagues are where the rest go, the made-up stars SettlePrime has just signed apart). Every unsigned one of NBA calibre, not only this summer's:
         // the report isn't saved, so a reload mid-summer would otherwise change who stays.
         // U4 (run 483, K1 + H320): a veteran still good enough to start (VeteranFloorLine) settles up to SettleOldestAge, as
         // real NBA clubs keep their old starters on one-year deals; before, every real player over 34 left the league at
@@ -785,7 +785,7 @@ public sealed class Offseason
             var offers = clubs.Select(t => (t, wage: Math.Min(ask, Spare(t)))).Where(x => x.wage >= floor).ToList();
             var (team, wage) = offers.Count > 0
                 ? offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + x.wage / (double)ask * 0.2 + Pull(x.t, p)).First()
-                : (clubs.OrderByDescending(Spare).ThenBy(t => t.Id).First(), floor);
+                : (clubs.OrderByDescending(t => t.Money.Balance >= 0).ThenByDescending(Spare).ThenBy(t => t.Id).First(), floor);   // review of #719: an owner in debt funds nothing (Budgets.OwnerFunds), so the deal would fail
             if (offers.Count == 0) _rng.NextDouble();   // one draw per signing either way
             wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);
             // Review (run 338): the owner raises the budget before the deal (SignFreeAgent's open-market route needs the wage
