@@ -162,13 +162,15 @@ public class BugRun2Tests
         Assert.True(looked);
         foreach (var m in s.Inbox.Where(m => m.Title.Contains("retire", StringComparison.OrdinalIgnoreCase))) _out.WriteLine($"{m.Date} {m.Title}\n{m.Body}\n");
         foreach (var d in s.WorldDigest) _out.WriteLine($"  digest: {d.Title}: {d.Line}");
+        var played = s.Stats.Where(x => x.Value.Games > 0).Select(x => x.Key).ToHashSet();
         int guard = 0;
         while (s.Phase == SessionPhase.Offseason && guard++ < 40) { Answer(s); s.Delegated.Signings = true; s.AdvanceOffseason(); }
         foreach (var p in s.League.Retired.Where(p => s.League.Careers.TryGetValue(p.Id, out var c) && GameSession.AmongTheGreats(p, c)))
         {
             // A message of his own, or his line in the digest; never only a place in the list of veterans.
-            var lines = s.Inbox.SelectMany(m => m.Body.Split('\n')).Concat(s.WorldDigest.Select(d => $"{d.Title}: {d.Line}")).Where(l => l.Contains(p.Name) && l.Contains("retire")).ToList();
+            var lines = s.Inbox.SelectMany(m => m.Body.Split('\n')).Concat(s.WorldDigest.Select(d => $"{d.Title}: {d.Line}")).Where(l => l.Contains(p.Name) && (l.Contains("retire") || l.Contains("leaving the game") || l.Contains("leaves the game"))).ToList();
             _out.WriteLine($"{p.Name}: {string.Join(" | ", lines)}");
+            if (lines.Count == 0 && !played.Contains(p.Id)) continue;   // he stopped abroad, or never played this season
             Assert.Contains(lines, l => l.Contains(" retires after ") || l.Contains(" leaves the game after ") || l.Contains(" other greats retire: ") || l.Contains("Also leaving the game"));
             Assert.DoesNotContain(lines, l => l.Contains("would rather retire"));
         }

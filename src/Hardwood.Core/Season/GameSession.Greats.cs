@@ -56,7 +56,7 @@ public sealed partial class GameSession
     {
         var men = World.FadedGreats.Concat(Offseason?.Report.LeftUnsigned ?? new()).Distinct().ToList();
         World.FadedGreats.Clear();
-        TellFarewells(men, _ => null, $" No {Names.Brand.Top} club offered him a deal this summer.");
+        TellFarewells(men, _ => null, $" He found no {Names.Brand.TopShort} club this summer.");
     }
 
     internal void TellFarewells(IEnumerable<Player> men, Func<Player, Team?> last, string after = "")
