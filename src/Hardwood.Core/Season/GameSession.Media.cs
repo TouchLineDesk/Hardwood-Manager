@@ -269,8 +269,9 @@ public sealed partial class GameSession
             return dp;
         }
         if (NextMyGame is { } next && table.Count > 2 && table.Take(2).Any(r => r.Team == next.Opponent) && next.Date <= Today.AddDays(4) && _rng.Chance(0.5))
-            return Press("big-game", $"Next up: {next.Opponent.FullName}",
-                $"\"{next.Opponent.FullName} are near the top of the table. How do you see it?\"", 0, new()
+            // H1015 (run B4): the answer can fall due after the game itself, so the question is about them, not about what is next.
+            return Press("big-game", $"How good are {next.Opponent.TheFullName}?",
+                $"\"{next.Opponent.TheFullNameCap} are near the top of the table. How good are they?\"", 0, new()
                 {
                     O("Respect them", "Spirit up a little for three weeks"),
                     O("\"We're the better team\"", "Morale up (more with a motivating coach); the board likes it"),

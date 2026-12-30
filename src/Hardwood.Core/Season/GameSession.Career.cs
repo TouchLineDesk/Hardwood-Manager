@@ -547,7 +547,7 @@ public sealed partial class GameSession
             Post(offers.Count == 1 ? $"Job offer: {offers[0].FullName}" : $"{offers.Count} job offers",
                 string.Join("\n", offers.Select(t => $"• {t.Owner.Name} wants you as head coach of {t.TheFullName} ({ContextOf(t).Name}{GoingDownNote(t)})"
                     + (MoveKind(t) == JobMove.StepUp ? "." : $": {MoveWords(MoveKind(t))}."))) + "\n\n" // H349 (review): an offer across says so
-                + "Your season has been noticed. Accept or decline on the Board page before the new season starts; if you accept, you leave "
+                + $"Your season has been noticed. Accept or decline on the {JobsPage} before the new season starts; if you accept, you leave "
                 + $"{HumanTeam.TheFullName} straight away." + (rest.Count > 0 ? $" {Count(rest.Count, "other job")} {(rest.Count == 1 ? "is" : "are")} open: apply there too." : ""), "Board");
         else if (rest.Count > 0)
         {
@@ -562,7 +562,7 @@ public sealed partial class GameSession
                 + (ups == rest.Count ? $"These clubs changed coach this summer and would be a step up from {HumanTeam.TheFullName}."
                    : ups == 0 ? $"These {(InCollege ? "clubs" : "programs")} changed coach this summer: {across} for you."
                    : $"These changed coach this summer: {rest.Count - ups} (marked) {(rest.Count - ups == 1 ? "is" : "are")} {across}, the rest a step up from {HumanTeam.TheFullName}.")
-                + " Apply on the Board page without leaving your job; they answer during the summer.", "Board");
+                + $" Apply on the {JobsPage} without leaving your job; they answer during the summer.", "Board");
         }
     }
 
@@ -585,7 +585,7 @@ public sealed partial class GameSession
                 if (rng.Chance(HireChanceFor(t))) // H194: an NBA club answers a losing college coach's application, usually no
                 {
                     v.Status = "offered"; v.DecideOn = Today.AddDays(7);
-                    Post($"Job offer: {t.FullName}", $"{t.Owner.Name} wants you as head coach of {t.TheFullName}. Accept or decline on the Board page"
+                    Post($"Job offer: {t.FullName}", $"{t.Owner.Name} wants you as head coach of {t.TheFullName}. Accept or decline on the {JobsPage}"
                         + (summer ? " before the new season starts." : " within a week.") + $" If you accept, you leave {HumanTeam.TheFullName} straight away.", "Board");
                 }
                 else

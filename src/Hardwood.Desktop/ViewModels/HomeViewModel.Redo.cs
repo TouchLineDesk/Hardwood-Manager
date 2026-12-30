@@ -322,7 +322,7 @@ public sealed partial class HomeViewModel
         // H690 (run 556): the assistant's own headline for a star out of the playoffs or a promotion playoff, not "when you have time".
         else if (questions == 0 && !callUp && hurtIn == null && Hardwood.Core.Guide.Assistant.GameNews(s, all) is { } news) { HomeHeadline = news; HomeHeadlineBrush = SoftAmber; }
         if (Needs.Count == 0)
-            Needs.Add(new NeedItem { Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = "Nothing needs you", Sub = "Press Continue when you're ready.",
+            Needs.Add(new NeedItem { Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = "Nothing needs you", Sub = Shell.PlayOnLine,
                 Button = "Continue", ButtonBg = Gold, ButtonFg = GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on" });
     }
 

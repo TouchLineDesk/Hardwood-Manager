@@ -225,7 +225,9 @@ public sealed partial class GuideViewModel : ObservableObject
 
         HasStrategy = Strategy.Count > 0;
         NoTasks = Tasks.Count == 0;
-        NoTasksText = _liveRead != null ? LiveNoTasks : IdleNoTasks;
+        // H654 (run B4): by the button's own words, and no "nothing needs you" over a worry Home still lists.
+        NoTasksText = _liveRead != null ? LiveNoTasks
+            : ((Assistant.Worry(s) == null ? "Nothing needs you right now. " : "I've nothing new on it today. ") + _shell.PlayOnLine).TrimEnd();
         if (_liveRead != null) LiveTick();
         OnPropertyChanged(nameof(ShowPageTip)); OnPropertyChanged(nameof(ShowStrategy));
         OnPropertyChanged(nameof(HasTips)); OnPropertyChanged(nameof(TipsButtonText));

@@ -284,6 +284,10 @@ public sealed partial class BoardViewModel : PageViewModel
     public static (string Label, string Colour) MoodNow(Hardwood.Core.Season.GameSession s) =>
         s.NotYetJudged ? ("New", "#8B96A5") : Board.Mood(s.Job.Confidence, WinningForMood(s));
 
+    /// <summary>H608 (run B4): the mood word for everything under 35, so the gauge's and the bar's legends say what the page's big word says
+    /// ("25 Under pressure" stood over "0–32 Sack zone · 32–35 Critical").</summary>
+    internal static string LowWord(Hardwood.Core.Season.GameSession s) => Board.Mood(0, WinningForMood(s)).Label;
+
     /// <summary>H70 (run 123): "Critical" needs a losing record; before a ball is bounced, last season's record counts.</summary>
     public static bool WinningForMood(Hardwood.Core.Season.GameSession s) =>
         s.MyRecord is { Games: > 0 } r ? r.Wins >= r.Losses : s.Job.LastSeasonWinning ?? false;

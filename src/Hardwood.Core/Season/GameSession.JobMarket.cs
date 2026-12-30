@@ -105,11 +105,25 @@ public sealed partial class GameSession
         // H124 (run 254): straight after a sacking, no club decides before the wait is over.
         if (ClubsWaiting && Job.ClubsWaitUntil is { } until && v.DecideOn < until) v.DecideOn = until;
         bool summer = Phase == SessionPhase.Offseason;
-        Post($"Application sent: {FindTeam(teamId)!.FullName}", (ClubsWaiting ? ApplicationWaitLine(v)
-                : summer ? "They'll answer at the next step of the summer." : $"They'll decide by {v.DecideOn:MMM d}.")
-            + (Employed ? $" You stay with {HumanTeam.TheFullName} unless you accept an offer." : ""), "Board");
+        PostApplication(FindTeam(teamId)!.FullName, ClubsWaiting ? ApplicationWaitLine(v)
+            : summer ? "They'll answer at the next step of the summer." : $"They'll decide by {v.DecideOn:MMM d}.");
         SaveNow();
         return null;
+    }
+
+    /// <summary>H1022 (run B4): the day's applications are one message, not one each (a coach out of work sent eight on one day).</summary>
+    private void PostApplication(string club, string answer)
+    {
+        const string one = "Application sent: ", many = "Applications sent: ";
+        string stay = Employed ? $" You stay with {HumanTeam.TheFullName} unless you accept an offer." : "";
+        int at = Inbox.FindIndex(m => m.Date == Today && (m.Title.StartsWith(one, StringComparison.Ordinal) || m.Title.StartsWith(many, StringComparison.Ordinal)));
+        if (at < 0) { Post(one + club, answer + stay, "Board"); return; }
+        var sent = Inbox[at];
+        string before = stay.Length > 0 && sent.Body.EndsWith(stay.TrimStart(), StringComparison.Ordinal) ? sent.Body[..^stay.TrimStart().Length].TrimEnd() : sent.Body;
+        var lines = sent.Title.StartsWith(one, StringComparison.Ordinal) ? new List<string> { $"• {sent.Title[one.Length..]}: {before}" } : before.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        lines.Add($"• {club}: {answer}");
+        Inbox.RemoveAt(at);
+        Post($"{many}{lines.Count} clubs", string.Join("\n", lines) + (stay.Length > 0 ? "\n\n" + stay.TrimStart() : ""), "Board");
     }
 
     /// <summary>Accept a job offer and take over the club.</summary>

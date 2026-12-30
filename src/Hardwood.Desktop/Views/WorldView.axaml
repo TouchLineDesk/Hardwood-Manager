@@ -85,21 +85,21 @@
             <ComboBox ItemsSource="{Binding GameFilters}" SelectedItem="{Binding GameFilter}" MinWidth="130"/>
             <ComboBox ItemsSource="{Binding TeamFilters}" SelectedItem="{Binding TeamFilter}" MinWidth="260"/>
           </StackPanel>
-          <DataGrid ItemsSource="{Binding Games}" CanUserSortColumns="False" RowHeight="28">
+          <DataGrid x:Name="GamesGrid" ItemsSource="{Binding Games}" CanUserSortColumns="False" RowHeight="28">
             <DataGrid.Columns>
-              <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="110"/>
+              <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="Auto"/>
               <DataGridTemplateColumn Header="Home" Width="*">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:LeagueGameRow">
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="4,0"><c:TeamLogo Team="{Binding Home}" Width="20" Height="20" ShowText="False"/><c:TeamLink Team="{Binding Home}"/></StackPanel>
+                    <Grid ColumnDefinitions="Auto,*" Margin="4,0,0,0"><c:TeamLogo Team="{Binding Home}" Width="20" Height="20" ShowText="False" Margin="0,0,4,0"/><c:TeamLink Grid.Column="1" Trim="True" HorizontalAlignment="Left" Team="{Binding Home}"/></Grid>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Score" Binding="{Binding Score}" Width="90"/>
+              <DataGridTextColumn Header="Score" Binding="{Binding Score}" Width="Auto" MinWidth="70"/>
               <DataGridTemplateColumn Header="Away" Width="*">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate x:DataType="vm:LeagueGameRow">
-                    <StackPanel Orientation="Horizontal" Spacing="6" Margin="4,0"><c:TeamLogo Team="{Binding Away}" Width="20" Height="20" ShowText="False"/><c:TeamLink Team="{Binding Away}"/></StackPanel>
+                    <Grid ColumnDefinitions="Auto,*" Margin="4,0,0,0"><c:TeamLogo Team="{Binding Away}" Width="20" Height="20" ShowText="False" Margin="0,0,4,0"/><c:TeamLink Grid.Column="1" Trim="True" HorizontalAlignment="Left" Team="{Binding Away}"/></Grid>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
@@ -109,7 +109,7 @@
                   <DataTemplate x:DataType="vm:LeagueGameRow"><Button Content="Box" Command="{Binding Open}" IsVisible="{Binding HasBox}" Padding="8,1" FontSize="11"/></DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="Auto" MinWidth="90"/>
+              <DataGridTextColumn Header="Stage" Binding="{Binding Stage}" Width="Auto" MinWidth="60"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

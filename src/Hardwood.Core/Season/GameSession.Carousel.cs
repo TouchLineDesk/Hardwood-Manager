@@ -317,14 +317,14 @@ public sealed partial class GameSession
         }
         lines.AddRange(big.Select(m => "• " + CarouselLine(m)));
         int rest = shown.Count - ours.Count - big.Count;
-        if (rest > 0) lines.Add($"• and {rest} more on the Board page");
+        if (rest > 0) lines.Add($"• and {rest} more on the {JobsPage}");
         int hired = moves.Count(m => m.FromProgramId != null);
         string title = $"The coaching carousel: {moves.Count} programs change coach";
         string body = $"{moves.Count} college programs changed head coach this spring: {moves.Count(m => m.Why is "fired" or "you")} let go, "
             + $"{moves.Count(m => m.Why == "retired")} retired" + (moves.Count(m => m.Why == "nba") is var nba and > 0 ? $", {nba} left for the NBA" : "")
             + (hired > 0 ? $", and {hired} hired another program's coach" : "") + ".\n\n"
             + string.Join("\n", lines)
-            + (moves.Any(m => m.OpenToYou) ? "\n\nThe jobs still open to you are on the Board page." : "");
+            + (moves.Any(m => m.OpenToYou) ? $"\n\nThe jobs still open to you are on the {JobsPage}." : "");
         if (mineCollege) Post(title, body, "World");
         else PostWorld(title, body, college: true);
     }
