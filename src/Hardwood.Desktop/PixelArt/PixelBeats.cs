@@ -14,6 +14,8 @@ public sealed class PixelBeats
     {
         /// <summary>Visual run V7: how long after the ball is through he holds on to the rim.</summary>
         public double Hangs { get; init; }
+        /// <summary>Visual run V23: when a jump shooter began to bring the ball up.</summary>
+        public double Gathers { get; init; }
     }
 
     private readonly List<Beat> _all = new();
@@ -37,7 +39,7 @@ public sealed class PixelBeats
             }
             if (s.Mode != BallMode.Shot) continue;
             var shot = ShotOf(c, s);
-            if (s.FreeThrow) _all.Add(new(s.Holder, Act.Shoot, s.T0 - 0.45, s.T0 + 0.5, s.T0, s.T1, 0, true));
+            if (s.FreeThrow) _all.Add(new(s.Holder, Act.Shoot, s.T0 - 0.45, s.T0 + 0.5, s.T0, s.T1, 0, true) { Gathers = PixelForms.From(c, s.Holder, s.T0) });
             else if (shot is { } d && Choreography.IsDunk(d)) {
                 var style = PixelDunk.Of(d.Actor!, d); double hangs = 0;
                 // (He hangs only while the choreography leaves him under the rim.)
@@ -45,7 +47,7 @@ public sealed class PixelBeats
                 _all.Add(new(s.Holder, Act.Dunk, s.T0 - PixelDunk.Lead(style), s.T1 + 0.32 + hangs, s.T0, s.T1, 13, Style: style) { Hangs = hangs });
             }
             else if (shot is { Zone: ShotZone.Rim }) _all.Add(new(s.Holder, Act.Layup, s.T0 - 0.32, s.T0 + 0.42, s.T0, s.T1, 10));
-            else _all.Add(new(s.Holder, Act.Shoot, s.T0 - 0.42, s.T0 + 0.5, s.T0, s.T1, 8));
+            else _all.Add(new(s.Holder, Act.Shoot, s.T0 - 0.42, s.T0 + 0.5, s.T0, s.T1, 8) { Gathers = PixelForms.From(c, s.Holder, s.T0) });
             // A three or a dunk that goes in: his arms go up for a moment, if he isn't already running back.
             if (shot is { Made: true } m && (m.Zone is ShotZone.CornerThree or ShotZone.AboveBreakThree || Choreography.IsDunk(m)))
                 _all.Add(new(s.Holder, Act.Cheer, s.T1 + 0.4, s.T1 + 1.2, s.T1, s.T1, 0));
@@ -76,7 +78,7 @@ public sealed class PixelBeats
         foreach (var s in c.Ball) if (s.FreeThrow) _line.Add((s.T0, s.Holder));
         foreach (var a in c.Actions) if (a.Tag == "screen" && a.Slot >= 0) _all.Add(new(a.Slot, Act.Screen, a.T - 0.1, a.T + 0.7, a.T, a.T, 0));
         // Visual run V11: the rest of a man's trade.
-        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all);
+        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all);
     }
 
     /// <summary>Visual run V19: one more thing a man does, known only with the night or the score in hand; it takes the place of arms in the air for the same basket.</summary>

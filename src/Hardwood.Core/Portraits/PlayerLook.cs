@@ -51,6 +51,11 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
     public bool TapedFingers => Worn(14, 100) < 12;
     public int WristWrap => Share(Worn(15, 100), (1, 5), (2, 5));
     public bool AnkleBrace => Worn(16, 100) < 11;
+    /// <summary>Visual run V23: his build beyond height and weight. How much longer than his height his arms are, tip to tip (cm; the game's own measure, about 12 for most), in steps: −1 short, 0, 1 long, 2 very long. His shoulders: −1 sloping, 0, 1 wide. Big calves.</summary>
+    public int Span { get; init; } = 12;
+    public int Arms => Span >= 19 ? 2 : Span >= 15 ? 1 : Span <= 6 ? -1 : 0;
+    public int Shoulders => Gear == 0 ? 0 : Worn(17, 100) is var lot && lot < 12 + 22 * Build ? 1 : lot >= 78 + 18 * Build ? -1 : 0;
+    public bool BigCalves => Gear != 0 && Worn(18, 100) < 12 + 14 * Build;
     /// <summary>How high the socks come: 1 to 3.</summary>
     public int SockHigh => 1 + Worn(11, 3);
     /// <summary>−1: his own colour; else one of <see cref="Dyes"/>, all of it or (<see cref="DyedTips"/>) only the ends.</summary>
@@ -112,7 +117,7 @@ public sealed record PlayerLook(int Tone, int Hair, HairCut Cut, BeardCut Beard,
     }
 
     /// <param name="tone">His tone where it is known (read from his face or photo); null: one of his appearance group's.</param>
-    public static PlayerLook Of(Player p, DateOnly on, int? tone = null) => Of(p.Id, p.Ethnicity, p.Age(on), p.HeightCm, p.WeightKg, tone);
+    public static PlayerLook Of(Player p, DateOnly on, int? tone = null) => Of(p.Id, p.Ethnicity, p.Age(on), p.HeightCm, p.WeightKg, tone) with { Span = p.WingspanCm > 0 ? p.WingspanCm - p.HeightCm : 12 };
 
     public static PlayerLook Of(int id, Ethnicity group, int age, int heightCm, int weightKg, int? tone = null)
     {

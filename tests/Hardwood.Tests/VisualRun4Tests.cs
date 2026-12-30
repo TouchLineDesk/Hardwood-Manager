@@ -63,7 +63,7 @@ public class VisualRun4Tests
             var card = PortraitCard.One(p, null, t, true, null, Day);
             var look = PixelCards.Look(card, root);
             Assert.Equal(6, look.Tone);
-            Assert.Equal(PlayerLook.Of(p, Day, PixelTones.For(p)), look);        // (the match's own way to him)
+            Assert.Equal(PlayerLook.Of(p, Day, PixelTones.For(p)), look with { Span = p.WingspanCm - p.HeightCm });        // (the match's own way to him; the card ends at his chest, so it isn't told how long his arms are: visual run V23)
             // The key: the same tomorrow; new with another club, tier, or a haircut lost to age.
             string key = PixelCards.Key(card, true);
             Assert.Equal(key, PixelCards.Key(PortraitCard.One(p, null, t, true, null, Day.AddDays(1)), true));
