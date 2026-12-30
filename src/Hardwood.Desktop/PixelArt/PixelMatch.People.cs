@@ -15,6 +15,8 @@ public sealed partial class PixelMatch
     private readonly PixelBench _benches; public PixelBench Benches => _benches;
     private CourtPeople _people = CourtPeople.None; private readonly HashSet<Player> _been = new(); private readonly HashSet<Player> _strips = new(); private readonly HashSet<Player> _tops = new(); private readonly Dictionary<Player, int> _lastOn = new(), _tossTo = new(); private (Player[] Five, int Index)? _trip;
     private (int Slot, double X, double Y, double High)? _slam;
+    /// <summary>Visual run V26: the ball in nobody's hands, as it is drawn: a hand goes up at it.</summary>
+    private (double X, double Y, double High)? _loose;
     private (bool Out, double X, double Y, double Vx, double Vy, int Slot, bool Home, bool There)[] _help = new (bool, double, double, double, double, int, bool, bool)[2]; private readonly PixelGait[] _helpGait = { new(), new() };
 
     /// <summary>What the game knows of the men, as this trip began.</summary>

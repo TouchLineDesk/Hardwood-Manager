@@ -37,6 +37,9 @@ public readonly record struct Pose(Act Act, double T, double Air, double Stride,
     public ShotKind Shot { get; init; }
     public PassKind Pass { get; init; }
     public (double X, double Y) Throws { get; init; }
+    // Visual run V26.
+    public BlockKind Block { get; init; }
+    public bool Chases { get; init; }
     /// <summary>Visual run V25: how far his body is over to one side of his feet (art pixels): the feet that are down stay, and one he lifts goes with him.</summary>
     public (double X, double Y) Sway { get; init; }
 }
@@ -223,7 +226,7 @@ public sealed partial class PixelMan
                 fx = side ? hx - dir * (i == 1 ? 4 : 0) : hx + (i == 1 ? 1 : -1); fy = i == 1 ? -3 : -0.5;
                 kx = side ? hx + dir * (i == 1 ? 1.5 : 1) : hx + (i == 1 ? 1 : -1);
                 // Off one foot with the other knee up for a layup, both heels tucked behind him for a dunk, legs straight under a jump shot.
-                if (Kicks(p, side, dir, i, hx, ref fx, ref fy, ref kx)) { }
+                if (Kicks(p, side, dir, i, hx, ref fx, ref fy, ref kx) || Strides(p, side, dir, i, hx, ref fx, ref fy, ref kx)) { }
                 else if (g != null && a == Act.Layup && i == 1) { kx = hx + (side ? dir * 4 : 1.5); fx = hx + (side ? dir * 2.5 : 1.5); fy = -4.5; }
                 else if (g != null && a == Act.Layup) { fx = hx - (side ? dir * 1.5 : 0); fy = 0; }
                 else if (g != null && a == Act.Dunk && p.Style == DunkStyle.Hang && t > Release) { double sway = Math.Sin(t * 9 + i) * 2.5; kx = hx + (side ? dir * 1.5 : i == 1 ? 1 : -1); fx = hx + (side ? sway + dir * 1.5 : i == 1 ? 2 : -2); fy = -1.5; }
@@ -347,7 +350,7 @@ public sealed partial class PixelMan
                 if (g != null) { if (side) { Rt = (lean + dir * 8, top + 1 - w); L = (lean - dir * 5, top + 5 + w); } else { L = (lean - half - 6, top + 3 + w); Rt = (lean + half + 5, top + 2 - w); } }
                 break; }
             case Act.Contest: up = true; Rt = side ? (dir * 9, reach + 1) : (dir > 0 ? 9 : 10, reach + 1); L = side ? (-dir * 4, top + 4) : (-half - 5, top + 3); break;
-            case Act.Block: up = true; Rt = side ? (dir * 10, reach - 1) : (10, reach - 1); L = side ? (-dir * 5, top + 1) : (-half - 5, top); break;
+            case Act.Block: up = true; Rt = side ? (dir * 10, reach - 1) : (10, reach - 1); L = side ? (-dir * 5, top + 1) : (-half - 5, top); Blocks(p, side, dir, half, top, reach, lean, ref L, ref Rt); break;
             case Act.Rebound: up = true; Rt = (9, reach); L = (-11, reach); if (ball is { } r) { Rt = (r.X + 3, r.Y); L = (r.X - 5, r.Y); } break;
             case Act.Cheer: { up = true; double w = Math.Sin(clock * 11 + id) > 0 ? 2 : 0; Rt = (10, reach + 2 + w); L = (-12, reach + 4 - w); break; }
             case Act.Signal: up = true; Rt = (9, reach); break;

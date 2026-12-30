@@ -28,7 +28,7 @@ public sealed partial class PixelMan
     }
 
     /// <summary>From the side, an arm he puts up in front of his face, not behind his hair.</summary>
-    private static bool InFront(in Pose p) => p.Act is Act.Shoot or Act.Layup && p.Shot is ShotKind.Floater or ShotKind.FingerRoll or ShotKind.Reverse or ShotKind.Hook or ShotKind.UpUnder || p is { Act: Act.Pass, Pass: PassKind.OneHand };
+    private static bool InFront(in Pose p) => p.Act is Act.Shoot or Act.Layup && p.Shot is ShotKind.Floater or ShotKind.FingerRoll or ShotKind.Reverse or ShotKind.Hook or ShotKind.UpUnder || p is { Act: Act.Pass, Pass: PassKind.OneHand } or { Act: Act.Block, Block: not BlockKind.None };
 
     /// <summary>Where his hands go.</summary>
     private static void Lets(in Pose p, bool side, bool back, int dir, int half, double top, double reach, double lean, ref (double X, double Y) L, ref (double X, double Y) Rt, ref bool up)
@@ -65,6 +65,8 @@ public sealed partial class PixelMan
                 else if (side) { Rt = (lean + dir * (7 + u * 2), reach + 3 + down * 9); L = (lean + dir * (6 + u * 2), reach + 4 + down * 9); }
                 else { Rt = (half + 1, reach + 3 + down * 9); L = (-half - 2, reach + 3 + down * 9); }
                 break;
+            // Visual run V26: up and over them all, both hands going up after it.
+            case PassKind.Lob when p.Ball == null: up = true; if (side) { Rt = (lean + dir * (6 + u * 2), top + 2 - 12 * u + down * 7); L = (lean + dir * (5 + u * 2), top + 3 - 12 * u + down * 7); } else { Rt = (half + 1, top + 2 - 12 * u + down * 7); L = (-half - 2, top + 2 - 12 * u + down * 7); } break;
             case PassKind.OneHand:
                 up = true; if (p.Ball is { } h) Rt = (h.X - dir, h.Y + 3); else Rt = (lean + (side ? dir * (7 + u * 3) : 4), reach + 3 + down * 13);
                 L = side ? (lean + dir * (7 - 9 * u), top + 1 + 4 * u) : (-half - 4, top + 2 + 3 * u); break;
