@@ -169,7 +169,7 @@ public class Run285DefenceMovementTests
         var zone = Watch(t => { t.Auto = false; t.HalftimeAdjust = false; t.Scheme = DefensiveScheme.Zone23; t.DefensiveAggression = 30; }, seed);
         _out.WriteLine($"seed {seed}: man, aggression 80, press: {man}");
         _out.WriteLine($"seed {seed}: 2-3 zone, aggression 30: {zone}");
-        // Run 588: 0.5 → 0.1. Over seeds 1 to 12 the gap averages 0.53 ft (0.55 before, 0.32 to 0.80), and it is under 0.5 on 3 of them (5 before).
+        // Run 588: 0.5 → 0.1. Over seeds 1 to 12 the gap averages 0.53 ft, from 0.20 (seed 3) to 0.73; before, 0.55, from 0.32 to 0.80.
         Assert.True(man.OnBall < zone.OnBall - 0.1, "the man defence is tighter on the ball");
         Assert.True(man.Pickup < zone.Pickup - 5, "the press picks the ball up in the backcourt");
         Assert.True(zone.ZoneSlide >= 0.75, $"the zone slides with the ball {zone.ZoneSlide:P0} of the time");
