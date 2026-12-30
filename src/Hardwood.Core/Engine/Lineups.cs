@@ -19,6 +19,15 @@ public static class Lineups
     /// legs and fouls bring them on for longer.</summary>
     public static double PlaysHurtMinutes(int fit, int hurt) => hurt == 0 ? 0 : Math.Max(PlaysHurtLeast, (240 - FitMost * fit) / hurt);
 
+    /// <summary>H998 (run 588): who is better, for every choice of who starts and who plays how long: the ability the pages show, then
+    /// <see cref="Player.Overall"/> between equals. Overall alone (the same sum of ratings for every position) used to decide, so a club's best man
+    /// could sit behind a lesser one with nothing on screen to say why.</summary>
+    public static IOrderedEnumerable<Player> BestFirst(IEnumerable<Player> men) =>
+        men.OrderByDescending(p => p.CurrentAbility).ThenByDescending(p => p.Overall).ThenBy(p => p.Id);
+
+    /// <summary>H998 (run 588): a man's ability on the 1 to 20 scale of the ratings, where the bench weighs him against minutes owed.</summary>
+    public static double Quality(Player p) => 4 + p.CurrentAbility * 0.07;
+
     /// <summary>The players a side dresses on <paramref name="date"/>, best first: the healthy ones. H940 (run 572): with fewer than
     /// eight fit, men with a knock (<see cref="CanPlayHurt"/>) make up the eight at the end of the list, the nearest to fit first. A man
     /// with a serious injury, or further from fit, plays only when there aren't five others (the sim must still run).</summary>
@@ -28,7 +37,7 @@ public static class Lineups
     /// coach also sits the men <see cref="Sits"/> names tonight (H357, run 391).</summary>
     public static List<Player> Dressed(Team team, DateOnly? date, EngineConfig? cfg)
     {
-        var healthy = (date is { } d ? team.Roster.Where(p => p.PlaysFor(team, d)) : team.Roster).OrderByDescending(p => p.Overall).ToList();
+        var healthy = BestFirst(date is { } d ? team.Roster.Where(p => p.PlaysFor(team, d)) : team.Roster).ToList();
         // H940 (run 572): on a projection's copy (no date) the men who play hurt stay last, in the order they were dressed.
         if (date == null && team.PlayingHurt is { Count: > 0 })
             return healthy.Where(p => !MakesUpNumbers(team, p, null)).Concat(team.Roster.Where(p => MakesUpNumbers(team, p, null))).ToList();
@@ -38,7 +47,7 @@ public static class Lineups
             // Run 471: a man away with his national team is never dressed, even on a short night (he isn't in the building).
             int DaysOut(Player p) => p.IsHurt(day) ? p.Injury!.DaysOut(day) : 0;
             var rest = team.Roster.Where(p => !p.PlaysFor(team, day)).OrderBy(p => p.IsAwayFrom(team, day)).ThenBy(p => p.IsIneligible(day))
-                .ThenBy(DaysOut).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).ToList();
+                .ThenBy(DaysOut).ThenByDescending(p => p.CurrentAbility).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).ToList();
             healthy.AddRange(rest.Where(p => CanPlayHurt(team, p, day)).Take(FullBench - healthy.Count));
             if (healthy.Count < 5) healthy.AddRange(rest.Except(healthy).Take(5 - healthy.Count).ToList());
             return healthy;
@@ -148,7 +157,8 @@ public static class Lineups
 
     /// <summary>The five who start from <paramref name="available"/> (best first): the chart's starters still available, then
     /// one per position not yet covered by a starter's main position (the first available whose main or second position it
-    /// is), then the best left.</summary>
+    /// is), then the best left. K113 (run 588): a much better man on the bench then takes the place of a weak one picked for his
+    /// position (<see cref="LiftWeak"/>).</summary>
     public static List<Player> Starters(DepthChart? chart, IReadOnlyList<Player> available)
     {
         var starters = new List<Player>();
@@ -162,7 +172,61 @@ public static class Lineups
             if (best != null) starters.Add(best);
         }
         foreach (var p in available) { if (starters.Count >= 5) break; if (!starters.Contains(p)) starters.Add(p); }
+        LiftWeak(starters, chart, available);
         return starters;
+    }
+
+    /// <summary>K113 (run 588): how much better than a starter picked for his position a man on the bench must be to take his place.</summary>
+    public const int StarterGap = 20;
+
+    /// <summary>K113 (run 588): nobody starts only because of his position while a much better man (more than <see cref="StarterGap"/>)
+    /// sits, as long as the five still covers the floor (<see cref="Covers"/>): a third-string guard makes way for a forward who can
+    /// slide over, and the only centre stays when just guards are left. The chart's own starters never move.</summary>
+    private static void LiftWeak(List<Player> five, DepthChart? chart, IReadOnlyList<Player> available)
+    {
+        if (five.Count != 5) return;
+        bool Swap()
+        {
+            var weakest = five.Where(p => chart?.Starters.Contains(p.Id) != true).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+            foreach (var better in BestFirst(available.Where(p => !five.Contains(p))))
+                foreach (var weak in weakest)
+                {
+                    if (better.CurrentAbility - weak.CurrentAbility <= StarterGap) break;
+                    var with = five.Select(p => p == weak ? better : p).ToList();
+                    if (!Covers(with, five)) continue;
+                    five[five.IndexOf(weak)] = better;
+                    return true;
+                }
+            return false;
+        }
+        while (Swap()) { }   // each swap makes the five better, so it ends
+    }
+
+    /// <summary>K113 (run 588): whether <paramref name="five"/> covers the floor: every man at his own position, his second or the one
+    /// beside it (<see cref="Cover"/> 1 or more). When <paramref name="before"/> didn't either, it must be no worse and
+    /// keep a guard and a big man if there was one.</summary>
+    private static bool Covers(IReadOnlyList<Player> five, IReadOnlyList<Player> before)
+    {
+        int now = Cover(five);
+        if (now >= 1) return true;
+        static bool Guard(Player p) => p.PrimaryPosition is Position.PG or Position.SG || p.SecondaryPosition is Position.PG or Position.SG;
+        static bool Big(Player p) => p.PrimaryPosition is Position.PF or Position.C || p.SecondaryPosition is Position.PF or Position.C;
+        return now >= Cover(before) && (five.Any(Guard) || !before.Any(Guard)) && (five.Any(Big) || !before.Any(Big));
+    }
+
+    /// <summary>K113 (run 588): the worst <see cref="SlotFit"/> in a five, in the arrangement where that is best.</summary>
+    internal static int Cover(IReadOnlyList<Player> five)
+    {
+        int best = int.MinValue;
+        void Walk(int slot, int used, int worst)
+        {
+            if (worst <= best) return;
+            if (slot == 5) { best = worst; return; }
+            for (int i = 0; i < 5; i++)
+                if ((used & (1 << i)) == 0) Walk(slot + 1, used | (1 << i), Math.Min(worst, SlotFit(five[i], (Position)slot)));
+        }
+        Walk(0, 0, int.MaxValue);
+        return best;
     }
 
     /// <summary>The five a team starts on <paramref name="date"/>, in slot order PG to C. With no chart, the engine's pick
@@ -206,7 +270,7 @@ public static class Lineups
         var pool = team.Roster.Where(p => p.Id != gone && !chart.Starters.Contains(p.Id)).ToList();
         if (chart.Starters.Count != 5 || slot > 4 || pool.Count == 0) { chart.Starters.RemoveAt(slot); return; }
         var next = pool.OrderByDescending(p => on is not { } d || p.PlaysFor(team, d)).ThenByDescending(p => SlotFit(p, (Position)slot))
-            .ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).First();
+            .ThenByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.CurrentAbility).ThenByDescending(p => p.Overall).ThenBy(p => p.Id).First();
         chart.Starters[slot] = next.Id;
         if (chart.MinutesTargets.GetValueOrDefault(next.Id) < mins && (on is not { } day || next.PlaysFor(team, day))) chart.MinutesTargets[next.Id] = mins;
     }

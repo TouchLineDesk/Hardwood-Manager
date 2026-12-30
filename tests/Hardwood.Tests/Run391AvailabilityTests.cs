@@ -67,7 +67,7 @@ public sealed class Run391AvailabilityTests
         foreach (var team in league.Teams.OrderBy(t => t.Id))
             for (var day = new DateOnly(2026, 11, 1); day < new DateOnly(2026, 12, 31); day = day.AddDays(1))
             {
-                var healthy = team.Roster.Where(p => p.IsAvailable(day)).OrderByDescending(p => p.Overall).ToList();
+                var healthy = Lineups.BestFirst(team.Roster.Where(p => p.IsAvailable(day))).ToList();   // run 588 (H998): the engine's own order
                 var sits = Lineups.Sits(team, healthy, day, cfg);
                 if (sits.Count > 0 && want(team, day, sits)) return (team, day, sits);
             }
@@ -80,7 +80,7 @@ public sealed class Run391AvailabilityTests
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026, 2026);
         var cfg = EngineConfig.Default;
         var (team, day, sits) = ARestNight(league, (_, _, _) => true);
-        var healthy = team.Roster.Where(p => p.IsAvailable(day)).OrderByDescending(p => p.Overall).ToList();
+        var healthy = Lineups.BestFirst(team.Roster.Where(p => p.IsAvailable(day))).ToList();   // run 588 (H998): the engine's own order
         _out.WriteLine($"{team.Abbreviation} {day}: {string.Join(", ", sits.Select(p => $"{p.Name} ({p.Age(day)}, #{healthy.IndexOf(p) + 1})"))}");
 
         // The same night always gives the same answer, and no draw is taken from any stream.

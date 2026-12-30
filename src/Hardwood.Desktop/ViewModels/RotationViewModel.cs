@@ -225,7 +225,7 @@ public sealed partial class RotationViewModel : PageViewModel
         Rows.Clear();
         // Run 344: fitness is read at the next game (a man back by then can start; one out then is "INJURED").
         var on = SuggestDate(Session, team);
-        foreach (var p in team.Roster.OrderByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.Overall))
+        foreach (var p in team.Roster.OrderByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.CurrentAbility).ThenByDescending(p => p.Overall))
         {
             bool healthy = p.PlaysFor(team, on); // run 471: away with his nation counts as out
             Rows.Add(new RotationRow
@@ -247,7 +247,7 @@ public sealed partial class RotationViewModel : PageViewModel
         {
             var (left, top) = SpotFor(i);
             var slot = new StarterSlot { Position = positions[i], Owner = this, Left = left, Top = top };
-            foreach (var p in team.Roster.OrderByDescending(p => p.Overall)) slot.Options.Add(p);
+            foreach (var p in Lineups.BestFirst(team.Roster)) slot.Options.Add(p);
             slot.Selected = i < chart.Starters.Count ? team.Roster.FirstOrDefault(p => p.Id == chart.Starters[i]) : null;
             Starters.Add(slot);
         }
@@ -458,7 +458,7 @@ public sealed partial class RotationViewModel : PageViewModel
 
         double[] starterMins = { 36, 34, 32, 30, 28 };
         double[] benchMins = { 24, 20, 16, 12, 8 };
-        var s = starters.OrderByDescending(p => p.Overall).ToList();
+        var s = Lineups.BestFirst(starters).ToList();
         for (int i = 0; i < s.Count; i++) chart.MinutesTargets[s[i].Id] = starterMins[i];
         var bench = pool.Where(p => !starters.Contains(p)).Take(5).ToList();
         for (int i = 0; i < bench.Count; i++) chart.MinutesTargets[bench[i].Id] = benchMins[i];

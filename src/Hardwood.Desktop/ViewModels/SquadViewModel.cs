@@ -129,7 +129,7 @@ public sealed partial class SquadViewModel : PageViewModel
         IReadOnlyList<Hardwood.Core.International.NationalPick> held = u23 ? Array.Empty<Hardwood.Core.International.NationalPick>() : Session.MyNationHeld;
         var chart = side.DepthChart ?? RotationViewModel.Suggest(side, RotationViewModel.SuggestDate(Session, side)); // the five the Rotation page shows left automatic (H397)
         NationRows.Clear();
-        foreach (var p in side.Roster.OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => p.Overall))
+        foreach (var p in side.Roster.OrderByDescending(p => chart.Starters.Contains(p.Id)).ThenByDescending(p => p.CurrentAbility).ThenByDescending(p => p.Overall))
         {
             var pick = picks.GetValueOrDefault(p.Id);
             var who = p;

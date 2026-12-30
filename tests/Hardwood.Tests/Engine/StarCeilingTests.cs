@@ -48,7 +48,7 @@ public sealed class StarCeilingTests
         var cfg = EngineConfig.Default;
         var team = league.Teams.OrderBy(t => t.Id).First(t => t.Roster.Count >= 12);
         foreach (var p in team.Roster) p.Injury = null;
-        var healthy = team.Roster.OrderByDescending(p => p.Overall).ToList();
+        var healthy = Lineups.BestFirst(team.Roster).ToList();
         var top3 = healthy.Take(3).ToHashSet();
 
         int nights = 0, rested = 0;
