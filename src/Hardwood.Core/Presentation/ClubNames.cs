@@ -19,8 +19,10 @@ public static class ClubNames
     public static string Nick(Team t) => t.Name.Length == 0 || SaysNothing(t.Name) && t.City.Length > 0 ? t.City : t.Name;
 
     /// <summary>What to call him where only one club is named (H1000, run B3: "NEXT: VS UNITED"): a nickname half the lower tiers
-    /// share ("United", "City", "Athletic") gives way to the city. On a night, with both sides named, <see cref="Call"/> decides.</summary>
-    public static string Alone(Team t) => t.Name is "United" or "City" or "Athletic" && t.City.Length > 0 ? t.City : Nick(t);
+    /// share ("United", "City", "Athletic") gives way to the city, but never to your own: Milwaukee United is still "United" to
+    /// Milwaukee BC. On a night, with both sides named, <see cref="Call"/> decides.</summary>
+    public static string Alone(Team t, Team us) => string.Equals(t.City, us.City, StringComparison.OrdinalIgnoreCase) ? Call(t, us)
+        : t.Name is "United" or "City" or "Athletic" && t.City.Length > 0 ? t.City : Nick(t);
 
     /// <summary>What to call <paramref name="t"/> on a night against <paramref name="other"/>: the nickname, or the city when the
     /// two share one, or the full name when they share the city as well.</summary>

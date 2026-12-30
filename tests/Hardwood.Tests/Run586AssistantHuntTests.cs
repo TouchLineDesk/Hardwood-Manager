@@ -6,6 +6,7 @@ using Hardwood.Core.Generation;
 using Hardwood.Core.Guide;
 using Hardwood.Core.International;
 using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
 using Hardwood.Core.RealWorld;
 using Hardwood.Core.Season;
 using Hardwood.Core.World;
@@ -217,5 +218,18 @@ public class Run586AssistantHuntTests
             s.AdvanceDay();
         }
         Assert.True(blank > 0 && shared > 0, $"{blank} and {shared}");
+    }
+
+    /// <summary>Run B3: a club named by itself is its city when its last name says nothing, but not when the city is yours too.</summary>
+    [Fact]
+    public void A_club_named_alone_says_which_club()
+    {
+        static Team T(string city, string name) => new() { City = city, Name = name, Abbreviation = "XXX", Division = "" };
+        var us = T("Milwaukee", "BC");
+        foreach (var n in new[] { "United", "City", "Athletic", "FC" }) Assert.Equal("Austin", ClubNames.Alone(T("Austin", n), us));
+        Assert.Equal("Bucks", ClubNames.Alone(T("Milwaukee", "Bucks"), us));
+        Assert.Equal("United", ClubNames.Alone(T("Milwaukee", "United"), us));
+        Assert.Equal("Milwaukee BC", ClubNames.Alone(us, T("Milwaukee", "United")));
+        Assert.Equal("Hawks", ClubNames.Alone(T("Atlanta", "Hawks"), us));
     }
 }
