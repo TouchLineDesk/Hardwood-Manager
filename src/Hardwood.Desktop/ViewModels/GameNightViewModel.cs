@@ -173,7 +173,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             Home = Side(home, true, homeFive), Away = Side(away, false, awayFive),
             Rows = tape.Where(t => t.Label != "Last 10" && t.Label != "Streak").Take(6).Select(Line).ToList(),
             ShowName = show?.ShowName.ToUpperInvariant() ?? "HSN",
-            TapeTitle = nations && met is { Rival: true } ? "TALE OF THE TAPE · RIVALS" : "TALE OF THE TAPE",
+            TapeTitle = s.LiveNational is { } nat && Hardwood.Core.International.NationRivals.Are(nat.Home, nat.Away) ? "TALE OF THE TAPE · RIVALS" : "TALE OF THE TAPE",
             LastMet = met == null ? "" : s.LastMetLine(met),
             Beat = Tape,
         };
@@ -407,27 +407,27 @@ public sealed partial class GameNightViewModel : ObservableObject
     {
         var club = p.TeamId is { } id ? s.FindTeam(id) : null;
         var season = ClubSeason(s, p);
-        var card = Starter(s, club ?? s.HumanTeam, p, numbers, season is { } x ? (x.G, x.Pts, x.Reb, x.Ast) : null);
+        var card = Starter(s, club ?? s.HumanTeam, p, numbers, season);
         string where = club == null ? "No club" : ClubNames.Call(club, null);
         return card with { Line = season != null ? card.Line : where, Bio = season != null ? $"{where} · {card.Bio}" : card.Bio };
     }
 
-    /// <summary>His season so far (in the summer, the one just played) for the club he had the most games with, whichever career you have: a
-    /// nation's men come from the NBA, the leagues abroad and college, and may have moved since.</summary>
-    private static (int TeamId, int G, double Pts, double Reb, double Ast)? ClubSeason(GameSession s, Player p)
+    /// <summary>His season so far (in the summer, the one just played) in the competition he played most, whatever club he is at now and whichever career you have: a
+    /// nation's men come from the NBA, the leagues abroad and college.</summary>
+    private static (int G, double Pts, double Reb, double Ast)? ClubSeason(GameSession s, Player p)
     {
-        (int TeamId, int G, double Pts, double Reb, double Ast)? best = null;
-        void Try(int team, int g, double pts, double reb, double ast) { if (g > 0 && (best == null || g > best.Value.G)) best = (team, g, pts / g, reb / g, ast / g); }
-        if (s.Stats.TryGetValue(p.Id, out var x)) Try(x.TeamId, x.Games, x.Ppg * x.Games, x.Rpg * x.Games, x.Apg * x.Games);
+        (int G, double Pts, double Reb, double Ast)? best = null;
+        void Try(int g, double pts, double reb, double ast) { if (g > 0 && (best == null || g > best.Value.G)) best = (g, pts / g, reb / g, ast / g); }
+        if (s.Stats.TryGetValue(p.Id, out var x)) Try(x.Games, x.Ppg * x.Games, x.Rpg * x.Games, x.Apg * x.Games);
         foreach (var source in s.World.Playing.Select(c => c.Season.Stats).Concat(s.World.College is { } college ? new[] { college.Season.Stats } : Array.Empty<Dictionary<int, StatLine>>()))
-            if (source.TryGetValue(p.Id, out var l)) Try(l.TeamId, l.G, l.Pts, l.Reb, l.Ast);
+            if (source.TryGetValue(p.Id, out var l)) Try(l.G, l.Pts, l.Reb, l.Ast);
         return best;
     }
 
     private static string NationKey(GameSession s, IReadOnlyList<Player> five)
     {
         var best = five.Select(p => (p, st: ClubSeason(s, p))).Where(x => x.st is { G: >= 3 }).OrderByDescending(x => x.st!.Value.Pts).FirstOrDefault();
-        return best.p == null ? "" : $"{best.p.Name}: {best.st!.Value.Pts:F1} points a night" + (s.FindTeam(best.st.Value.TeamId) is { } club ? $" for {club.FullName}" : "");
+        return best.p == null ? "" : $"{best.p.Name}: {best.st!.Value.Pts:F1} points a night";
     }
 
     /// <summary>The man to watch: the starter (or anyone dressed) with the most points a night this season for this club.</summary>

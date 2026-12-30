@@ -111,7 +111,8 @@ public class Run585NationRivalsTests
         Assert.StartsWith("USA have their own back", calls[^1]);
     }
 
-    /// <summary>A game you only watch never tells another score of the same tournament (they stay hidden until asked for, run 583).</summary>
+    /// <summary>What this run tells of a game you only watch gives no other score of the tournament away (they stay hidden until asked for, run 583), and
+    /// two sides who met in it already aren't given an older last meeting.</summary>
     [Fact]
     public void Watching_gives_no_score_away()
     {
@@ -119,8 +120,10 @@ public class Run585NationRivalsTests
         var job = s.NationalJobState;
         while (s.MyTournamentNext is { Next: { } f } && f.Group != WorldCup.FinalRound) job.Games.Add(Won(f, job.Code!));
         var show = s.SummerToWatch!;
-        int tried = 0;
-        foreach (var g in show.Games.Where(g => !g.Mine && (g.Round == WorldCup.SecondRound || g.Round == WorldCup.QuarterRound || g.Round == WorldCup.SemiRound)).TakeLast(4))
+        int tried = 0, rematches = 0;
+        bool Met(GameSession.SummerGame g) => show.Games.Take(g.No).Any(x => x.Home == g.Home && x.Away == g.Away || x.Home == g.Away && x.Away == g.Home);
+        var games = show.Games.Where(g => !g.Mine && !g.Round.StartsWith("Group ")).ToList();
+        foreach (var g in games.TakeLast(4).Concat(games.Where(Met).Take(2)).Distinct())
         {
             var live = s.WatchSummerGame(g);
             Assert.NotNull(live);
@@ -130,10 +133,18 @@ public class Run585NationRivalsTests
             Assert.Contains(tape, t => t.Label == "World ranking");
             Assert.False(GameSession.IsRecordChip(s.NationChip()));
             Assert.All(s.NationTip(), l => Assert.DoesNotContain("2027 World Cup:", l.Replace("qualifying for the 2027 World Cup:", "")));
+            if (Met(g))
+            {
+                rematches++;
+                Assert.Null(s.LiveNationRecord); Assert.Null(s.NationAfter(true)); Assert.Null(s.NationAfter(false));
+                Assert.DoesNotContain(tape, t => t.Label == "Head to head");
+                Assert.All(s.NationTip(), l => Assert.DoesNotContain("meeting", l));
+            }
             s.EndSummerGame();
             tried++;
         }
         Assert.True(tried >= 3);
+        _out.WriteLine($"{tried} watched, {rematches} rematches");
     }
 
     [Fact]
@@ -196,6 +207,7 @@ public class Run585NationRivalsTests
             Look("tape");
             page.NightNextCommand.Execute(null); Look("five");
             var tip = s.NationTip();
+            Assert.All(new[] { page.GameNight.Home.Key, page.GameNight.Away.Key }, k => Assert.EndsWith("points a night", k));
             page.TipOffCommand.Execute(null); Settle();
             Assert.False(page.PregameUp);
             page.Play(0.5);

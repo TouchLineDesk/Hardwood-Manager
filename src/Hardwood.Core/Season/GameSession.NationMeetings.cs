@@ -120,17 +120,23 @@ public sealed partial class GameSession
             : h.Won > h.Lost ? $"{h.Name} lead {h.OpponentName} {h.Won}-{h.Lost} {since}" : $"{h.OpponentName} lead {h.Name} {h.Lost}-{h.Won} {since}";
     }
 
-    /// <summary>The live national game's two sides before tonight, from the side the night is told from (yours); null when none is live.</summary>
-    public NationHeadToHead? LiveNationRecord => _liveNational is not { } f || NightCode is not { } code ? null
+    /// <summary>You are watching two nations who already met in this tournament: its scores stay hidden, so nothing is said of their past
+    /// (an older "last meeting" would be wrong).</summary>
+    private bool PastHidden => Watching && _liveNational is { } f && _liveTournament?.SoFar is { } rec
+        && rec.Games.Any(g => g.Home == f.Home && g.Away == f.Away || g.Home == f.Away && g.Away == f.Home);
+
+    /// <summary>The live national game's two sides before tonight, from the side the night is told from (yours); null when none is live,
+    /// or their past stays hidden.</summary>
+    public NationHeadToHead? LiveNationRecord => _liveNational is not { } f || NightCode is not { } code || PastHidden ? null
         : NationRecord(code, f.Home == code ? f.Away : f.Home, f.Day);
 
     /// <summary>The voice's lines before the tip: the rivalry's name, then their record and the last time they met. None for two nations with no past.</summary>
     public List<string> NationTip()
     {
         var lines = new List<string>();
-        if (LiveNationRecord is not { } h) return lines;
-        if (NationRivals.Line(h.Code, h.Opponent) is { } rivalry) lines.Add(rivalry);
-        if (h.Last == null) return lines;
+        if (_liveNational is not { } f) return lines;
+        if (NationRivals.Line(f.Home, f.Away) is { } rivalry) lines.Add(rivalry);
+        if (LiveNationRecord is not { Last: not null } h) return lines;
         string record = RecordLine(h);
         lines.Add((record.Length > 0 ? record + ". " : "") + LastMetLine(h));
         return lines;
@@ -232,7 +238,7 @@ public sealed partial class GameSession
         double hs = StudioShow.StrengthTonight(home, f.Day, college: false), aw = StudioShow.StrengthTonight(away, f.Day, college: false);
         tape.Add(new("Top-8 strength", aw.ToString("F0", inv), hs.ToString("F0", inv), Math.Sign(hs.CompareTo(aw))));
         var met = NationRecord(f.Home, f.Away, f.Day);
-        if (met.Games > 0) tape.Add(new("Head to head", $"{met.Lost}", $"{met.Won}", Math.Sign(met.Won.CompareTo(met.Lost))));
+        if (met.Games > 0 && !PastHidden) tape.Add(new("Head to head", $"{met.Lost}", $"{met.Won}", Math.Sign(met.Won.CompareTo(met.Lost))));
         return tape;
     }
 }

@@ -1,5 +1,7 @@
+using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.VisualTree;
 using Hardwood.Core.Season;
 using Hardwood.Desktop;
 using Hardwood.Desktop.ViewModels;
@@ -77,6 +79,8 @@ public class Run215NationalLiveTests
             live.SimToEnd();
             Assert.False(live.DeskUp, "no studio desk for a national game");
             Settle(window);
+            // Run 585: the group's record before tonight goes from the bug at the horn.
+            Assert.DoesNotMatch(@" \d+-\d+$", window.GetVisualDescendants().OfType<TextBlock>().First(t => t.Name == "SlotText").Text!);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"final card | {p}");
             live.Continue();
             Assert.Equal((recordBefore.Wins, recordBefore.Losses), (s.MyRecord.Wins, s.MyRecord.Losses));
