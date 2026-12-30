@@ -175,9 +175,11 @@ public class VisualRun28Tests
             if (night == default) return;
             var c = New(); while (c.Today < night) { if (!c.MyGames().Any(g => g.Date == c.Today && !g.Played)) { c.AdvanceDay(); continue; } var (l, p) = c.BeginLiveDay(); while (!l!.Complete) l.Step(); c.FinishLiveDay(l, p); }
             var vm = new MainViewModel(); w = new MainWindow { DataContext = vm, Width = 1480, Height = 900 }; w.Show(); var (live, played) = c.BeginLiveDay(); vm.AttachSession(c); var page = new LiveGameViewModel(vm, live!, played) { PauseAtBreaks = false }; vm.InLiveGame = true; vm.CurrentPage = page; page.Play(0.05); if (page.MomentUp) page.SkipMomentCommand.Execute(null);
+            PixelCourt? court = null; using var b = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(1480, 900));
             void Settle() { for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w!.UpdateLayout(); } }
-            void Shot(string name) { foreach (bool whole in new[] { false, true }) { page.PixelWhole = whole; Settle(); using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(1480, 900)); f.Render(w!); Directory.CreateDirectory(Dir!); f.Save(Path.Combine(Dir!, $"v28-page-{club.ToLowerInvariant()}-{name}{(whole ? "-whole" : "")}.png")); } page.PixelWhole = false; Settle(); }
-            Settle(); var court = w.GetVisualDescendants().OfType<PixelCourt>().First(x => x.Name == "PixelMatch"); using var b = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(1480, 900)); int balls = 0, steps = 0; Choreography? was = null; bool watching = false; double left = 0;
+            // (The page's own clock runs on while it settles: a moment is put back to its time.)
+            void Shot(string name, double? at = null) { foreach (bool whole in new[] { false, true }) { page.PixelWhole = whole; Settle(); if (at is { } x) { page.MomentAt = x; b.Render(court!); } using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new Avalonia.PixelSize(1480, 900)); f.Render(w!); Directory.CreateDirectory(Dir!); f.Save(Path.Combine(Dir!, $"v28-page-{club.ToLowerInvariant()}-{name}{(whole ? "-whole" : "")}.png")); } page.PixelWhole = false; Settle(); if (at is { } y) page.MomentAt = y; }
+            Settle(); court = w.GetVisualDescendants().OfType<PixelCourt>().First(x => x.Name == "PixelMatch"); int balls = 0, steps = 0; Choreography? was = null; bool watching = false; double left = 0;
             for (; steps < 120_000 && !page.Complete; steps++)
             {
                 page.Play(0.05); if (page.Complete) break; if (page.MatchFrame is not { Script: { } script } now) continue; if (was != script) { was = script; watching = script.OutOfBounds.Count > 0; }
@@ -186,7 +188,7 @@ public class VisualRun28Tests
                 else if (script.HornAt != null && script.Input.Events[0].Period >= script.Input.Periods && now.Time > script.HornAt - 0.6) b.Render(court);
             }
             Settle(); _out.WriteLine($"{page.AwayTeam.FullName} {live!.Result.Away.Points} at {page.HomeTeam.FullName} {live.Result.Home.Points}; {page.Commentary}; acts {string.Join(", ", page.Moment?.Parts.Select(p => p.Kind.ToString()) ?? Array.Empty<string>())}"); Assert.Equal(MomentKind.Mob, page.Moment!.Parts[0].Kind);
-            for (int i = 0; page.MomentUp && page.MomentAt < 5; i++) { page.Play(0.05); b.Render(court); if (i is 14 or 30 or 60 or 86) Shot($"mob-{i}"); }
+            for (int i = 0; page.MomentUp && page.MomentAt < 5; i++) { page.Play(0.05); b.Render(court); if (i is 14 or 30 or 60 or 86) Shot($"mob-{i}", page.MomentAt); }
             var ms = court.FrameMs.Skip(5).OrderBy(x => x).ToList(); _out.WriteLine($"{ms.Count} frames, median {ms[ms.Count / 2]:0.0} ms, 95% within {ms[(int)(ms.Count * 0.95)]:0.0} ms"); Assert.Null(PixelCourt.LastRenderError);
         }
         finally { w?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
