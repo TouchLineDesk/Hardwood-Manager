@@ -120,3 +120,11 @@ The broadcast package's headline face (run 509). Anton Regular 2.116, from Googl
 subset to Latin with its extended ranges (run 526, fontTools: names such as Jokić, Dončić and Şengün; before that the basic
 latin subset). Copyright 2020 The Anton Project Authors
 (https://github.com/googlefonts/AntonFont). Licensed under the SIL Open Font License 1.1 (https://openfontlicense.org).
+
+## The outlines of the fifty states (src/Hardwood.Core/Presentation/StateShapes.cs)
+
+The state outlines in the wood of some pixel floors (visual run V22). Made from the U.S. Census Bureau's cartographic boundary files (2017 edition,
+public domain) as carried by the npm package us-atlas 3.0.1 (https://github.com/topojson/us-atlas, Copyright 2013-2019 Michael Bostock, ISC licence),
+simplified and rounded to a 100-step grid.
+
+> Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies. THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.

@@ -17,8 +17,8 @@ public enum Stall { HotDogs, Drinks, IceCream, Shirts }
 /// </summary>
 public sealed class PixelGuests
 {
-    /// <summary>Where the carts and the shirt stand are (the middle of each, and its foot): at the foot of the outer stairs and in the ways out under the baskets.</summary>
-    public static readonly (int X, int Y) LeftStairs = (PixelArena.FarAisles[0] + 16, PixelArena.FarFirst + 1), RightStairs = (PixelArena.FarAisles[3] + 16, PixelArena.FarFirst + 1), LeftWay = (128, 250), RightWay = (871, 250);
+    /// <summary>Where the carts and the shirt stand are (the middle of each, and its foot): at the foot of the stairs and in the ways out under the baskets.</summary>
+    public static readonly (int X, int Y) LeftStairs = (PixelArena.FarAisles[0] + 16, PixelArena.FarFirst + 1), MiddleStairs = (PixelArena.FarAisles[2] + 16, PixelArena.FarFirst + 1), LeftWay = (128, 250), RightWay = (871, 250);
     /// <summary>An ushers' or a guard's place, and which way he looks along the picture (0: at us).</summary>
     public sealed record Watch(int X, int Y, int Looks, bool Guard, PixelMan Art);
     public sealed record Stand(Stall Kind, int X, int Y, PixelCanvas Art, PixelMan Seller);
@@ -44,7 +44,11 @@ public sealed class PixelGuests
         const int half = PixelArena.W / 2;
         if (n.Superfan > 0) Give(Guest.Super, PixelArt.Seat.Facing, 0, 612 + n.Superfan % 9 * 16, PixelArena.FarFirst, s => s.X > half + 60);
         // Visual run V20: the scouts, side by side in the front row as near the middle as there are chairs (four in the smallest gap: beside a big screen, or on a neutral floor).
-        for (int k = 0; k < n.Scouts; k++) Give(Guest.Scout, PixelArt.Seat.Facing, 0, half, PixelArena.FarFirst, _ => true);
+// (All on the one side of a scoreboard: the first takes a chair with room beside it for the rest, away from it.)
+        bool Open(int x) { for (int i = 0; i < seats.Count; i++) if (seats[i].From == PixelArt.Seat.Facing && seats[i].Row == 0 && seats[i].X == x) return !visitors(i) && own?.Invoke(i) != true && !who.ContainsKey(i); return false; }
+        bool Room(int x) => new[] { -16, 16 }.Any(d => Enumerable.Range(1, n.Scouts - 1).All(q => Open(x + d * q)));
+        bool some = n.Scouts > 0 && seats.Any(q => q.From == PixelArt.Seat.Facing && q.Row == 0 && Open(q.X) && Room(q.X));
+        for (int k = 0; k < n.Scouts; k++) Give(Guest.Scout, PixelArt.Seat.Facing, 0, half, PixelArena.FarFirst, s => !some || (k == 0 ? Room(s.X) : who.Any(w => w.Value == Guest.Scout && Math.Abs(seats[w.Key].X - s.X) == 16)));
         Give(Guest.Kid, PixelArt.Seat.Facing, 0, half + 100 + n.Turn % 160, PixelArena.FarFirst, s => s.X > half && Free(s, 48));
         if (n.Turn / 7 % 2 == 0) Give(Guest.Kid, PixelArt.Seat.Side, 0, PixelArena.W, 290 + n.Turn / 11 % 40, s => s.X > half && s.Y > 280);
         for (int k = 0; k < 2; k++) Give(Guest.Father, PixelArt.Seat.Facing, k, half - 60 + (n.Turn / (13 + 6 * k)) % 330, PixelArena.FarFirst - 20 * k, s => s.X > 380 && Free(s, 48));
@@ -62,12 +66,12 @@ public sealed class PixelGuests
         // Guards in yellow at two corners of the floor, looking at the stands; ushers in the club's jacket on the stairs.
         var vest = new PixelKit(Hex("#F4D03A"), black, black, Suit: true, Shorts: black) { Wear = Hardwood.Core.Jobs.CoachWear.Polo }; var jacket = new PixelKit(club, PixelKit.Contrast(trim, club) >= 1.6 ? trim : PixelHead.White, black, Suit: true, Shorts: black);
         var staff = new List<Watch> { new(PixelArena.X0 - PixelArena.ApronX - 10, PixelArena.Y0 + PixelArena.CourtH + 12, -1, true, Worker(1, vest)) };
-        if (!gym) { staff.Add(new(PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 10, PixelArena.Y0 + PixelArena.CourtH + 12, 1, true, Worker(2, vest))); staff.Add(new(PixelArena.FarAisles[2] + 7, PixelArena.FarFirst, 0, false, Worker(3, jacket))); }
+        if (!gym) { staff.Add(new(PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 10, PixelArena.Y0 + PixelArena.CourtH + 12, 1, true, Worker(2, vest))); staff.Add(new(PixelTunnel.X + PixelTunnel.W - 1, PixelArena.FarFirst + 24, 0, false, Worker(3, jacket))); }
         if (big) staff.Add(new(PixelArena.FarAisles[1] + 4, PixelArena.FarFirst, 0, false, Worker(4, jacket)));
         Staff = staff;
 
         var stands = new List<Stand>(); void Open(Stall what, (int X, int Y) at, int k, PixelKit kit, PixelCanvas art) => stands.Add(new(what, at.X, at.Y, art, Worker(k, kit)));
-        Open(Stall.HotDogs, RightStairs, 5, new(Hex("#D8323E"), PixelHead.White, black, Suit: true, Shorts: black), Cart(Stall.HotDogs));
+        Open(Stall.HotDogs, MiddleStairs, 5, new(Hex("#D8323E"), PixelHead.White, black, Suit: true, Shorts: black), Cart(Stall.HotDogs));
         if (!gym) Open(Stall.Drinks, LeftWay, 6, new(Hex("#2E78C8"), PixelHead.White, black, Suit: true, Shorts: black), Cart(Stall.Drinks));
         if (big) Open(Stall.IceCream, LeftStairs, 7, new(PixelHead.White, Hex("#F2719B"), black, Suit: true, Shorts: Hex("#F2719B")), Cart(Stall.IceCream));
         if (n.Star is { } star) Open(Stall.Shirts, RightWay, 8, jacket, Shop(star, home));

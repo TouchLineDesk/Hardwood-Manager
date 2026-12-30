@@ -29,9 +29,12 @@ public sealed record PixelFloor(FloorPattern Pattern, bool Dark, string Arena, s
     }
     /// <summary>Visual run V21: what is stained into a host country's floor, and the three ribbons of the Olympic Games.</summary>
     public Core.Presentation.HostScene Scene { get; init; } public bool Ribbons { get; init; }
+    /// <summary>Visual run V22: the picture in a club's own wood (<see cref="PixelGround"/>), and the paint of a cup's floor.</summary>
+    public WoodMap? Picture { get; init; } public CupPaint? Cup { get; init; }
     private static readonly uint Stain = Hex("#5C300E");
     public uint Wood(uint wood, double x, double y)
     {
+        if (Cup != null) return Cup.At(x, y); if (Picture != null) return Picture.On(wood, x, y);
         if (Scene != Core.Presentation.HostScene.None && PixelHost.Stained(Scene, x, y)) wood = Mix(wood, Stain, 0.2);
         if (Ribbons && PixelHost.Ribbon(x, y) is >= 0 and var r) return Mix(wood, r == 0 ? PixelHost.Gold : r == 1 ? PixelHead.White : PixelHost.Bronze, r == 1 ? 0.5 : 0.42);
         return Stains(wood, x, y);

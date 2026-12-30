@@ -33,9 +33,10 @@ public static class PixelNight
         string s = PixelFont.Plain(t.Floor); bool cup = t.Kind is NightKind.Final or NightKind.Playoffs; if (s.Length == 0 && !cup) return;
         // The club's paint when it reads on the wood, else its second colour, else ink.
         uint wood = h.Inner ?? h.Wood, ink = new[] { h.Paint, h.Trim, PixelHead.Ink }.First(k => k == PixelHead.Ink || PixelKit.Contrast(k, wood) >= 2.4);
+        bool paint = h.Floor?.Cup != null; if (paint) ink = PixelHead.White;   // (visual run V22: two colours under one word)
         foreach (double at in WordAt)
         {
-            int x = R(PixelArena.Sx(at)), y = R(PixelArena.Sy(WordLine));
+            int x = R(PixelArena.Sx(at)), y = R(PixelArena.Sy(WordLine)); if (paint) for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) PixelFont.Draw(c, s, x - PixelFont.Width(s, true) / 2 + dx, y + dy, PixelHead.Ink, true);
             PixelFont.Draw(c, s, x - PixelFont.Width(s, true) / 2, y, ink, true);
             if (cup && h.Night.Games > 0) PixelHost.Medals(c, x, y - 4, h.Paint);
             else if (cup) Cup(c, x, y - 4, t.Kind == NightKind.Final ? Gold : ink, t.Kind == NightKind.Final ? GoldD : ink, 0);

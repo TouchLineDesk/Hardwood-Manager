@@ -100,7 +100,7 @@ public sealed class PixelArena
             string s = PixelFont.Plain(h.Side); int w = PixelFont.Width(s, true);
             PixelFont.Draw(c, s, X0 + CourtW / 2 - w / 2, Y0 + CourtH + 2, h.Lettering, true);
         }
-        Stands();
+        Hall.Shadow(c); Stands();
         // The light falls off away from the floor; a black-out turns the stands down.
         double dark = PixelNight.House(h.Night?.Theme);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++)
@@ -156,7 +156,7 @@ public sealed class PixelArena
 
     // ---- the stands
     private const int Pitch = 16, RowDeep = 20;
-    public static readonly int[] FarAisles = { 118, 342, 566, 790 };
+    public const int FarAisles3 = 790; public static readonly int[] FarAisles = { 118, 342, 566, FarAisles3 };
     private static bool InAisle(int x) => FarAisles.Any(a => x > a - 14 && x < a + 46);
     public const int FarFirst = 73, NearFirst = Y0 + CourtH + ApronY + 64;
 
@@ -184,7 +184,7 @@ public sealed class PixelArena
                 int x = SideX(right, col) - 11;
                 c.Rect(x, 100, 22, Y0 + CourtH - 74, col % 2 == 0 ? Hall.Riser : Hall.RiserB); c.Rect(right ? x : x + 21, 100, 1, Y0 + CourtH - 74, Hall.Edge);
             }
-        Hall.Lamps(c);
+        PixelGym.Dress(c, Hall, House); Hall.Lamps(c); PixelTunnel.Floor(c, House, Hall); PixelCase.Paint(c, House.Night, Hall);
     }
     internal static int SideX(bool right, int col) => right ? X0 + CourtW + ApronX + 37 + col * 21 : X0 - ApronX - 37 - col * 21;
 
@@ -230,7 +230,7 @@ public sealed class PixelArena
             {
                 // (The painted man is himself whatever the night; the others are whoever has come.)
                 bool super = guest == Guest.Super; int id = super ? night!.Superfan : seed; if (guest == Guest.Scout) { Fans.Add(PixelFolk.Scout(s.X, s.Y, s.Light, Hall.Chair, seed)); continue; }
-                Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, Math.Min(0.97, s.Light + 0.14) * (super ? 1 : lamps), true, home, homeTrim, Hall.Chair, id) { Gear = super ? FanGear.Foam : FanGear.None, Wears = PixelFolk.ShirtFor(night!.HomeShirts, id, guest == Guest.Kid) ?? -1, Super = super, Kid = guest == Guest.Kid, Carries = guest == Guest.Father }); continue;
+                Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, Math.Min(0.97, s.Light + 0.14) * (super ? 1 : lamps), true, home, homeTrim, Hall.Chair, id) { Bench = Hall.Gym, Gear = super ? FanGear.Foam : FanGear.None, Wears = PixelFolk.ShirtFor(night!.HomeShirts, id, guest == Guest.Kid) ?? -1, Super = super, Kid = guest == Guest.Kid, Carries = guest == Guest.Father }); continue;
             }
             bool drum = ultras && PixelFolk.Drums(s.X, s.Y, s.From);
             if (!visitor && !band && !own && !drum && Roll(n + tonight, 1000) >= (loud ? students && !split ? 0.4 + 0.6 * night!.StudentSize : Math.Min(1, h.Full + 0.25) : Can(i) ? others : h.Full) * 1000 || visitor && split && Roll(n, 1000) >= Math.Min(1, h.Full + 0.1) * 1000) { Empty(s.X, s.Y, s.From, s.Dir, s.Light); continue; }
@@ -251,7 +251,7 @@ public sealed class PixelArena
             if (number != null && (visitor || worn == null || worn.Value.Shirt == home)) shirt = club; (uint, uint)? face = night is { Nation: true } && Of(8, 100) < 26 ? (club, PixelKit.Contrast(club, trim) >= 1.5 ? trim : Luma(club) > 0.5 ? PixelHead.Ink : PixelHead.White) : null;
             // Visual run V21: about one in four at a national game has brought a flag.
             var flag = night is { Nation: true } && !band && !drum && Of(11, 100) < 24 ? PixelNation.Cloth(PixelFont.Plain(visitor ? night.AwayCode : night.HomeCode), club, trim, PixelFan.FlagW, PixelFan.FlagH) : null; if (flag != null) gear = FanGear.None;
-            Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, (keen ? Math.Min(0.97, s.Light + 0.12) : s.Light) * lamps, !visitor, band ? home : shirt, trim, Hall.Chair, seed) { Gear = gear, Flag = flag, Wears = backs == null ? null : number ?? -1, Colours = face, Regular = own, Old = legend, Hat = Roll(n + 290000, 1000) < hats * 1000, Standing = (loud || band) && students || leftEnd && loud && ultras, Young = (loud || band) && students, Paint = loud && students && want is >= 30 and < 52 ? want % 2 == 0 ? club : trim : 0, Costume = dressed, Spirit = loud && students ? night!.StudentSpirit : 0.35 });
+            Fans.Add(new PixelFan(s.X, s.Y, s.Row, s.From, s.Dir, (keen ? Math.Min(0.97, s.Light + 0.12) : s.Light) * lamps, !visitor, band ? home : shirt, trim, Hall.Chair, seed) { Bench = Hall.Gym, Gear = gear, Flag = flag, Wears = backs == null ? null : number ?? -1, Colours = face, Regular = own, Old = legend, Hat = Roll(n + 290000, 1000) < hats * 1000, Standing = (loud || band) && students || leftEnd && loud && ultras, Young = (loud || band) && students, Paint = loud && students && want is >= 30 and < 52 ? want % 2 == 0 ? club : trim : 0, Costume = dressed, Spirit = loud && students ? night!.StudentSpirit : 0.35 });
         }
         if (night != null) Hold(night, split, home, homeTrim, away, awayTrim);
     }
@@ -262,7 +262,7 @@ public sealed class PixelArena
         int turn = 0; uint white = Hex("#F4F1EA"), hand = Hex("#C28655");
         void Up(string text, int x, int y, bool ours, bool side) { uint card = turn % 3 == 1 ? ours ? home : away : turn % 3 == 2 && Luma(ours ? homeTrim : awayTrim) > 0.4 ? ours ? homeTrim : awayTrim : white; Signs.Add(new PixelSign(text, x, y, ours, card, PixelKit.InkOn(card), hand, turn++, side && x < W / 2 ? 121 : side ? X0 + CourtW + ApronX + 4 : 0, side && x < W / 2 ? X0 - ApronX - 4 : side ? W - 121 : W)); }
         // Behind the baskets, clear of the hoops' stands; along the far side, over the second row.
-        var left = new[] { (150, 154), (140, 198), (150, 288), (140, 330) }; int top = Hall.Gym ? FarFirst - 36 : FarFirst - 56; var far = new[] { (Hall.HasScreen ? 430 : 526, top), (690, FarFirst - 36), (850, top), (594, FarFirst - 36) }; var right = new[] { (852, 154), (Hall.Gym ? 852 : 872, 290), (852, 330) };
+        var left = new[] { (150, 154), (140, 198), (150, 288), (140, 330) }; int top = Hall.Gym ? FarFirst - 36 : FarFirst - 56; var far = new[] { (Hall.HasScreen ? 430 : 526, top), (690, FarFirst - 36), (762, top), (594, FarFirst - 36) }; var right = new[] { (852, 154), (Hall.Gym ? 852 : 872, 290), (852, 330) };
         var ours = night.Signs; int k = 0;
         if (night.Ultras) left = left.Where(p => p.Item2 is not (154 or 288)).ToArray(); if (night.Nation) left = left.Where(p => p.Item2 != 198).ToArray(); if (night.Nation) far = far.Where(p => p.Item1 != 690).ToArray();   // (somebody stands there, or a great flag flies: visual run V20)
         foreach (var (x, y) in split ? right.Concat(far.Where(p => p.Item1 > 560)) : left.Take(2).Concat(far.Take(1)).Concat(left.Skip(2)).Concat(far.Skip(1))) if (k < ours.Count) Up(ours[k++], x, y, true, x < 160 || x > 840);
@@ -283,7 +283,7 @@ public sealed class PixelArena
     {
         var c = Still; uint chair = Hall.Chair;
         // A gym's empty places are bare bench; in a worn building some chairs are another colour, or gone.
-        if (Hall.Gym) { uint b = Mul(chair, light); if (s == Seat.Side) { c.Rect(x - 4, y - 14, 9, 15, b); c.Rect(dir > 0 ? x + 4 : x - 4, y - 14, 1, 15, Mul(b, 0.7)); } else { c.Rect(x - 8, y - 9, 16, 4, b); c.Rect(x - 8, y - 5, 16, 1, Mul(b, 0.7)); } return; }
+        if (Hall.Gym) { uint b = PixelFan.Plank(chair, light); if (s == Seat.Side) { c.Rect(x - 4, y - 14, 9, 15, b); c.Rect(dir > 0 ? x + 4 : x - 4, y - 14, 1, 15, Mul(b, 0.7)); } else { c.Rect(x - 8, y - 9, 16, 4, b); c.Rect(x - 8, y - 5, 16, 1, Mul(b, 0.7)); } return; }
         if (Hall.Level == 1) { int odd = Roll(x * 31 + y * 7 + 300000, 100); if (odd < 9) return; if (odd < 24) chair = Hex("#5E5348"); }
         uint seat = Mul(chair, light), edge = Mul(Lit(chair, 0.25), light);
         if (s == Seat.Side) { c.Rect(x - dir * 7 - (dir < 0 ? 1 : 0), y - 17, 2, 11, seat); c.Rect(dir > 0 ? x - 7 : x - 4, y - 6, 11, 2, edge); return; }

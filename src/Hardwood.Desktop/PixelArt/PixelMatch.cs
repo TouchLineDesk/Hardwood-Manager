@@ -25,6 +25,8 @@ public sealed partial class PixelMatch
     public PixelGuests Guests { get; }
     /// <summary>Visual run V20: the owner's suite, the man who leads the songs, a country's great flags.</summary>
     public PixelFolk Folk { get; }
+    /// <summary>Visual run V22: the players' tunnel and the people over it.</summary>
+    public PixelTunnel Tunnel { get; }
     private readonly PixelSideline _side; private string _shout = ""; private double _shoutAt = -9;
     /// <summary>Visual run V2: the people at work round the floor.</summary>
     public PixelSideline Sideline => _side;
@@ -61,7 +63,7 @@ public sealed partial class PixelMatch
         int i = 0;
         foreach (int dir in new[] { 1, -1 }) foreach (int y in new[] { 170, 186, 292, 308 }) if (!(dir > 0 && y > 200 && arena.House.Night is { Ultras: true }))   // (the man who leads the songs stands there)
             _photographers.Add(new PixelFan(dir > 0 ? PixelArena.X0 - PixelArena.ApronX - 11 : PixelArena.X0 + PixelArena.CourtW + PixelArena.ApronX + 11, y, dir, Hex("#343A63"), arena.House.Seed + 31 * ++i));
-        _side = new PixelSideline(arena); Crowd = new PixelCrowd(arena); Marks = new PixelMarks(arena.House, home, away); _benches = new PixelBench(arena, home, away, look, number); Guests = new PixelGuests(arena, home, number); Folk = new PixelFolk(arena);
+        _side = new PixelSideline(arena); Crowd = new PixelCrowd(arena); Marks = new PixelMarks(arena.House, home, away); _benches = new PixelBench(arena, home, away, look, number); Guests = new PixelGuests(arena, home, number); Folk = new PixelFolk(arena); Tunnel = new PixelTunnel(arena);
     }
 
     /// <summary>The man on the floor nearest a point of the picture, within half a body of it; null on the empty floor.</summary>
@@ -95,6 +97,7 @@ public sealed partial class PixelMatch
 
         Array.Copy(a.Still.Px, to.Px, to.Px.Length);
         Crowd.Draw(to, false, _joy, _gloom, RealClock); Guests.Draw(to, _joy, RealClock); Folk.Draw(to, f.HomeScore - f.AwayScore, Final(f) != null, _joy, Crowd.Song, RealClock);
+        bool early = f.Script is { Input.Index: <= 1 } && a.House.Night is { Shared: false, Split: false, Nation: false }; Tunnel.Draw(to, Final(f) != null && f.HomeScore > f.AwayScore ? Math.Max(0.6, _joy[0]) : _joy[0], early ? Math.Clamp(9 - RealClock, 0, 1) : 0, early ? Math.Clamp(1 - RealClock / 6, 0, 1) : 0, RealClock);
         a.Hall.Screen(to, f.HomeScore, f.AwayScore, f.Clock, Shouted(true), RealClock);
         PixelNight.Lights(to, a.House.Night?.Theme, RealClock);
         foreach (var flag in a.Flags) flag.Draw(to, _joy[flag.Home ? 0 : 1], RealClock);
