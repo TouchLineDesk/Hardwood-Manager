@@ -189,7 +189,8 @@ public sealed class BallPath
         double t = l.T0 + (before == null && _c.Carries ? 0 : before is { Mode: BallMode.Loose } ? 0.3 : SpeedOf(s, l.T0) > 7 ? 0.08 : 0.18);
         // At the free-throw line he bounces it a time or two (run 566: more when he waits longer for the others); with the ball dead anywhere else he holds it.
         bool line = l.Shoots && !Live(l.T1 - 0.2);
-        if (line) t = Math.Max(t, l.Gather - Math.Max(1.1, 0.45 * (l.Gather - l.T0))); else while (t < l.Gather && !Live(t)) t += 0.1;
+        // (Visual run V23: as many times as he always does, if there is time for it.)
+        if (line) t = Math.Max(t, l.Gather - Math.Min(Math.Max(1.1, 0.45 * (l.Gather - l.T0)), LineRoutine.Of(p.Id).Dribbles * Rhythm(p, 0) + 0.02)); else while (t < l.Gather && !Live(t)) t += 0.1;
         // (The man taking it out holds it.)
         if (s == _c.Inbounder && l.T1 <= (_c.InboundCaught ?? 0) || _c.Input.How == PossessionStart.AfterMake && _c.Ball[0].Mode == BallMode.Loose && _legs.Count > 0 && _legs.All(x => x.Mode == BallMode.Loose) && next?.Mode == BallMode.Pass) return;
         double room = l.Gather - t;
