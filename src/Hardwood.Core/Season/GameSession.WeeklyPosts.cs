@@ -43,6 +43,10 @@ public sealed partial class GameSession
         }
         if (Employed && InCollege && !college && !World.CollegeTitles.Contains(title)) return;
         if (!(Employed && InCollege) && body.Contains(College.CollegeWorld.AutoBidWords, StringComparison.Ordinal)) { TellAutoBid(title); return; }
+        // H985 (run B2): an All-Star game's rosters are no news beside its result.
+        if (title.IndexOf(" win the ", StringComparison.Ordinal) is var won and > 0)
+            WorldDigest.RemoveAll(d => d.Title.EndsWith(" rosters are named", StringComparison.Ordinal) && d.Title.StartsWith("The ", StringComparison.Ordinal)
+                && title.AsSpan(won + 9).StartsWith(d.Title.AsSpan(4, d.Title.Length - 4 - " rosters are named".Length)));
         WorldDigest.Add(new DigestItem(Today, title, FirstSentence(body)));
         if (WorldDigest.Count > 200) WorldDigest.RemoveRange(0, WorldDigest.Count - 200);
     }

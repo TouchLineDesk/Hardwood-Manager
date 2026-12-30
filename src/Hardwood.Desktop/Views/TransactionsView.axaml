@@ -52,7 +52,7 @@
       </Border>
       <StackPanel x:Name="OpenPanel" Spacing="12" IsVisible="{Binding Open}">
         <ItemsControl x:Name="TxTiles" ItemsSource="{Binding Tiles}" Margin="0,0,-10,-10">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="200" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="160" MaxColumns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:TxTile">
             <Border Classes="recruitCard" Padding="12,10" Margin="0,0,10,10" ToolTip.Tip="{Binding Tip}">
               <StackPanel Spacing="5">
@@ -79,7 +79,8 @@
               </Grid>
               <Border Background="#13161D" BorderBrush="#222834" BorderThickness="1" CornerRadius="8" Padding="10,8">
                 <StackPanel Spacing="4">
-                  <Button x:Name="AddButton" Height="30" MinWidth="170" Padding="10,0" ToolTip.Tip="Tick a row to switch it on or off; the arrows reorder; And / Or joins it to the rows above; the number on the right is how many players are left after it">
+                  <WrapPanel>
+                  <Button x:Name="AddButton" Margin="0,0,8,0" Height="30" MinWidth="170" Padding="10,0" ToolTip.Tip="Tick a row to switch it on or off; the arrows reorder; And / Or joins it to the rows above; the number on the right is how many players are left after it">
                     <Button.Flyout>
                       <Flyout Placement="BottomEdgeAlignedLeft">
                         <ScrollViewer MaxHeight="320"><ItemsControl ItemsSource="{Binding AddMenu}" ItemTemplate="{StaticResource MenuTemplate}"/></ScrollViewer>
@@ -87,6 +88,9 @@
                     </Button.Flyout>
                     <TextBlock Text="+ Add condition" FontSize="12" FontWeight="Bold" VerticalAlignment="Center"/>
                   </Button>
+                  <!-- H917 (run B2): on a short page the rows fold away, so the list starts on the first screen. -->
+                  <Button x:Name="FoldButton" Height="30" Padding="10,0" Click="OnFold" FontSize="12" FontWeight="Bold" VerticalContentAlignment="Center" Content="Hide conditions" IsVisible="{Binding !NoConditions}" ToolTip.Tip="Shows or hides the rows; they stay on either way"/>
+                  </WrapPanel>
                   <ItemsControl x:Name="ConditionRows" ItemsSource="{Binding Conditions}">
                     <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:FinderCondition">
                       <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,58,Auto" Opacity="{Binding Dim}" Margin="0,3">

@@ -70,7 +70,7 @@ public sealed partial class GameSession
         long wage = (long)(baseWage * (1 + Math.Max(0, gap) / 60.0) / 1000) * 1000;
         string style = $"He's a {st.Style.ToLower()}: {StyleHere(st)}";
         return new StaffAnswer(true, wage, years,
-            $"{st.Name} would join as {Staff.RoleWords(st.Role, CollegeWords)} for ${wage / 1e6:F2}M a year{(InNabl ? $" over {years} years" : "")}. {style}");
+            $"{st.Name} would join as {Staff.RoleWords(st.Role, CollegeWords)} for {Budgets.Wage(wage)} a year{(InNabl ? $" over {years} years" : "")}. {style}");
     }
 
     /// <summary>Hire on the terms he gave in the interview.</summary>
@@ -82,7 +82,7 @@ public sealed partial class GameSession
         if (!HireStaff(st, a.Wage, a.Years)) return $"{st.Name} is no longer available.";
         League.StaffShortlist.Remove(st.Id);   // Staff F2 (run 310): he's yours now, not a target
         SaveNow();
-        return $"{st.Name} has joined: ${a.Wage / 1e6:F2}M a year{(InNabl ? $" for {a.Years} years" : "")}.";
+        return $"{st.Name} has joined: {Budgets.Wage(a.Wage)} a year{(InNabl ? $" for {a.Years} years" : "")}.";
     }
 
     /// <summary>
@@ -103,7 +103,7 @@ public sealed partial class GameSession
         // H505 (run 372): the going rate and the premium a new man would ask, never a raise on his last salary (a physio reached $12.8M).
         long wage = (long)(StaffPayFor(st) * (1 + Math.Max(0, gap) / 60.0) / 1000) * 1000;
         int years = st.Age(Today) >= 60 ? 1 : st.Age(Today) >= 52 ? 2 : 3;
-        return new StaffAnswer(true, wage, years, $"{st.Name} would sign on for {years} more year{(years == 1 ? "" : "s")} at ${wage / 1e6:F2}M a year.");
+        return new StaffAnswer(true, wage, years, $"{st.Name} would sign on for {years} more year{(years == 1 ? "" : "s")} at {Budgets.Wage(wage)} a year.");
     }
 
     /// <summary>Extend on the terms he asked for.</summary>
@@ -113,9 +113,9 @@ public sealed partial class GameSession
         if (!a.Willing) return a.Text;
         st.Salary = a.Wage;
         st.ContractYears += a.Years;
-        Post($"{st.Name} extends", $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has signed on until {StaffDealEnds(st)}: ${a.Wage / 1e6:F2}M a year.", "Staff");
+        Post($"{st.Name} extends", $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has signed on until {StaffDealEnds(st)}: {Budgets.Wage(a.Wage)} a year.", "Staff");
         SaveNow();
-        return $"Done: {st.Name} stays {a.Years} more year{(a.Years == 1 ? "" : "s")} at ${a.Wage / 1e6:F2}M.";
+        return $"Done: {st.Name} stays {a.Years} more year{(a.Years == 1 ? "" : "s")} at {Budgets.Wage(a.Wage)}.";
     }
 
     /// <summary>Your staff whose contracts end this summer (they leave unless extended).</summary>

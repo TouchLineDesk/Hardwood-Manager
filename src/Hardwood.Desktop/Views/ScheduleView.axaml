@@ -219,7 +219,7 @@
       </Border>
       <StackPanel Orientation="Horizontal" Spacing="10" IsVisible="{Binding ShowPlayoffs}">
         <c:CompetitionBadge Kind="Playoffs" Width="36" Height="36"/>
-        <TextBlock Text="Playoffs" Classes="h2" Margin="0" VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding PlayoffsTitle}" Classes="h2" Margin="0" VerticalAlignment="Center"/>
       </StackPanel>
       <!-- One card per series: round above, matchup and series score below, so long round names wrap rather than clip. -->
       <ScrollViewer x:Name="SeriesList" IsVisible="{Binding ShowPlayoffs}" MaxHeight="440">

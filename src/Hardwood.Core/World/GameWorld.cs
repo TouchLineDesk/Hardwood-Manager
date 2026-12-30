@@ -1726,6 +1726,9 @@ public sealed class GameWorld
         StartSeason(newYear);
     }
 
+    /// <summary>The greats among this summer's fading stars, until the session has said goodbye (the same step; never saved).</summary>
+    internal List<Player> FadedGreats { get; } = new();
+
     /// <summary>
     /// H61 (run 226, #932 "some fading stars retire rather than drop that far"): at the end of the summer, a free agent of
     /// top-league ability aged <see cref="ContractMarket.FadingStarAge"/>+ whom no top-league club signed retires (LeBron
@@ -1743,6 +1746,10 @@ public sealed class GameWorld
             freeAgents.RemoveAll(x => x == p); p.TeamId = null; p.Contract = null; p.DraftRightsTeamId = null;
             if (!Nabl.Retired.Contains(p)) Nabl.Retired.Add(p);
         }
+        if (gone.Count == 0) return;
+        // H981 (run B2): one of the greats gets a farewell of his own from the session, not a place in this list.
+        var greats = gone.Where(p => Nabl.Careers.TryGetValue(p.Id, out var c) && Season.GameSession.AmongTheGreats(p, c)).ToList();
+        FadedGreats.AddRange(greats); gone.RemoveAll(greats.Contains);
         if (gone.Count == 0) return;
         string names = string.Join(", ", gone.Take(3).Select(p => $"{p.Name} ({p.Age(date)})")) + (gone.Count > 3 ? $" and {gone.Count - 3} more" : "");
         News.Add((gone.Count == 1 ? $"{gone[0].Name} retires" : $"{gone[0].Name} and {gone.Count - 1} more veterans retire",

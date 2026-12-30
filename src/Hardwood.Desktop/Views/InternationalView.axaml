@@ -89,14 +89,15 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SummerWatchRow">
                 <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,5">
-                  <Grid ColumnDefinitions="92,28,*,Auto,28,*,Auto">
-                    <TextBlock Text="{Binding Round}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <c:FlagMark Grid.Column="1" Nation="{Binding Home}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding HomeName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Score}" FontSize="13" FontWeight="Bold" MinWidth="56" TextAlignment="Center" Margin="4,0,10,0" VerticalAlignment="Center"/>
-                    <c:FlagMark Grid.Column="4" Nation="{Binding Away}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="5" Text="{Binding AwayName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <Button Grid.Column="6" Content="{Binding Button}" Command="{Binding Go}" IsVisible="{Binding CanWatch}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}"/>
+                  <!-- H869 (run B2): the round over the game, not beside it: at large text "Montenegr / o" had 60 px. -->
+                  <Grid ColumnDefinitions="28,*,Auto,28,*,Auto" RowDefinitions="Auto,Auto">
+                    <TextBlock Grid.ColumnSpan="5" Text="{Binding Round}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <c:FlagMark Grid.Row="1" Nation="{Binding Home}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding HomeName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Score}" FontSize="13" FontWeight="Bold" MinWidth="44" TextAlignment="Center" Margin="4,0" VerticalAlignment="Center"/>
+                    <c:FlagMark Grid.Row="1" Grid.Column="3" Nation="{Binding Away}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="4" Text="{Binding AwayName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="5" Grid.RowSpan="2" Content="{Binding Button}" Command="{Binding Go}" IsVisible="{Binding CanWatch}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}"/>
                   </Grid>
                 </Border>
               </DataTemplate>

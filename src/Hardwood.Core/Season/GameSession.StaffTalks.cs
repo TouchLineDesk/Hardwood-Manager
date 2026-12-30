@@ -104,7 +104,7 @@ public sealed partial class GameSession
             {
                 st.Salary = wage;
                 st.ContractYears += years;
-                Post($"{st.Name} extends", $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has signed on until {StaffDealEnds(st)}: ${wage / 1e6:F2}M a year.", "Staff");
+                Post($"{st.Name} extends", $"{st.Name} ({Staff.RoleWords(st.Role, CollegeWords)}) has signed on until {StaffDealEnds(st)}: {Budgets.Wage(wage)} a year.", "Staff");
                 SaveNow();
             }
             else

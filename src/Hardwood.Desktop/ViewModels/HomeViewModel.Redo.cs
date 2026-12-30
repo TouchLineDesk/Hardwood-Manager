@@ -214,7 +214,8 @@ public sealed partial class HomeViewModel
         int hurtStarters = hurt.Count(p => starters.Contains(p.Id));
         string injSub = hurt.Count == 0 ? "Everyone fit"
             : (hurtStarters == hurt.Count && hurt.Count > 1 ? "both starters · " : hurtStarters > 0 ? $"{hurtStarters} starter{(hurtStarters == 1 ? "" : "s")} · " : "")
-              + "back " + string.Join(" and ", hurt.Take(2).Select(p => p.Injury!.ReturnDate.ToString("MMM d"))) + (hurt.Count > 2 ? " …" : "");
+              + "back " + (hurt.Count > 2 ? "from " + hurt[0].Injury!.ReturnDate.ToString("MMM d")   // H1014 (run B2): "back Jan 2 and Jan 27 …" was cut
+                  : string.Join(" and ", hurt.Select(p => p.Injury!.ReturnDate.ToString("MMM d"))));
         if (hurt.Count == 2 && hurtStarters is > 0 and < 2) injSub = injSub.Replace("both starters · ", "");
         bool injBlock = hurt.Count > 0 && SquadRules.InjuredInRotation(s) != null;   // H447 (run 371): only an injury that holds the game
         Tiles.Add(new HomeTile("INJURIES", $"{hurt.Count}", hurt.Count == 0 ? SoftGreen : SoftRed, injSub, hurt.Count == 0 ? SoftGreen : SoftRed,
@@ -226,6 +227,14 @@ public sealed partial class HomeViewModel
     public static string ZoneOrTitle(GameSession s, string word, bool open) =>
         !open && s.Job.Current?.Achieved == Hardwood.Core.Jobs.SeasonGoal.Title && s.SeasonHonours() is [var title, ..]
         && word is "playoffs" or "third-place tournament" or "play-in" ? title : word;
+
+    /// <summary>H472 (run B2): your place and the table it is in, by the rule Home's RECORD tile and table use: your division in the NBA and the
+    /// lower tiers ("2nd", "National Road division"), the league elsewhere.</summary>
+    public static (int Rank, string Table) PlaceNow(GameSession s)
+    {
+        var mine = Rows(s, "div").FirstOrDefault(r => r.team == s.HumanTeam);
+        return mine.team == null ? (s.MyRank, s.MyTableName) : (mine.pos, mine.group.Length > 0 ? mine.group : s.MyTableName);
+    }
 
     private static string CollegePlace(GameSession s)
     {
@@ -392,7 +401,8 @@ public sealed partial class HomeViewModel
         var read = s.ReadOpponent(team, opp, next.Date);   // K111 (run 580): the Pre-game page's read, its man too
         var (sys, scheme) = (read.System, read.Scheme);
         var star = CoachAi.ScoutingReport(team, opp, next.Date, s.InCollege, read);
-        string watch = read.Scorer is { } p ? $" Watch: {p.Name}{(read.Ppg is { } v ? $" ({v:0.0} a game)" : "")}." : "";
+        // H991 (run B2): the text engine can end a line between "(1" and "6.2", so the average isn't in brackets.
+        string watch = read.Scorer is { } p ? $" Watch: {p.Name}{(read.Ppg is { } v ? $", {v:0.0} a game" : "")}." : "";
         LikelyText = $"They'll likely run {Systems.Name(sys)} on offence and {Systems.Name(scheme).ToLowerInvariant()} on defence.{watch}";
         NextTip = string.Join("\n", new[] { NextDetail, CourtLine, StyleLine, star }.Where(x => !string.IsNullOrEmpty(x)));
     }
@@ -580,13 +590,13 @@ public sealed partial class HomeViewModel
     }
 
     /// <summary>H429 (run 371): a table nobody has played in yet is in alphabetical order, so its places mean nothing.</summary>
-    private List<Row> Rows(GameSession s, string mode)
+    private static List<Row> Rows(GameSession s, string mode)
     {
         var rows = AllRows(s, mode);
         return rows.Any(r => r.games > 0) ? rows : rows.Select(r => r with { zone = "" }).ToList();
     }
 
-    private List<Row> AllRows(GameSession s, string mode)
+    private static List<Row> AllRows(GameSession s, string mode)
     {
         var list = new List<Row>();
         var me = s.HumanTeam;

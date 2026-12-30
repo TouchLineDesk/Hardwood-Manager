@@ -167,7 +167,7 @@ public sealed partial class GameSession
         var us = r.Home.Team == HumanTeam ? r.Home : r.Away;
         var them = us == r.Home ? r.Away : r.Home;
         bool won = us.Points > them.Points;
-        string where = tie.Neutral ? $"in {NbaCup.Venue}" : us == r.Home ? "at home" : $"in {them.Team.City}";
+        string where = tie.Neutral ? $"in {NbaCup.Venue}" : us == r.Home ? "at home" : them.Team.InTheirCity;
         string next = !won ? (tie.Round == NbaCup.Final ? " Runners-up: the cup goes to them." : " Out of the cup; the league season goes on.")
             : tie.Round == NbaCup.Final ? " The cup is yours."
             : tie.Round == NbaCup.SemiFinal ? $" On to the final in {NbaCup.Venue}." : $" On to the semi-finals in {NbaCup.Venue}.";

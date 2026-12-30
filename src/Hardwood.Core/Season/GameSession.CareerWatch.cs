@@ -85,8 +85,8 @@ public sealed partial class GameSession
         int game = m.Stat switch { "points" => l.Points, "rebounds" => l.Rebounds, "assists" => l.Assists, _ => 0 };
         bool home = r.Home.Team == us;
         int usPts = home ? r.Home.Points : r.Away.Points, themPts = home ? r.Away.Points : r.Home.Points;
-        string where = home ? "at home" : $"in {opp.City}";
-        string result = usPts > themPts ? $"a {usPts}-{themPts} win" : $"a {themPts}-{usPts} loss";
+        string where = home ? "at home" : opp.InTheirCity;
+        string result = usPts > themPts ? $"{Presentation.GameCalls.Article(usPts)} {usPts}-{themPts} win" : $"{Presentation.GameCalls.Article(themPts)} {themPts}-{usPts} loss";
         string first = m.Stat == "games"
             ? $"{m.PlayerName} played the {CareerWatch.Ordinal(m.Threshold)} game of his career tonight, against the {opp.FullName} {where} ({result})."
             : $"{m.PlayerName} passed {m.Threshold:N0} career {m.Stat} tonight against the {opp.FullName} {where}, with {game} in the game ({result}).";
