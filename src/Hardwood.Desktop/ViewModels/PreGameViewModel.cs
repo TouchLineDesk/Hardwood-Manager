@@ -48,19 +48,28 @@ public sealed partial class PreGameViewModel : PageViewModel
     private readonly DateOnly _date;
     private readonly Team _club;
 
-    public PreGameViewModel(MainViewModel shell) : base(shell) { _date = Session.Today; _club = Session.HumanTeam; }
+    /// <param name="nation">Your nation's game (<see cref="NationReady"/>), not your club's.</param>
+    public PreGameViewModel(MainViewModel shell, bool nation = false) : base(shell)
+    {
+        _date = Session.Today; _club = Session.HumanTeam;
+        if (nation) _fixture = Session.NationFixtureAhead;
+    }
 
     /// <summary>The page can show today's game: your club plays, the nation doesn't have you, and the fixture is known.</summary>
     public static bool Ready(GameSession s) => s.Employed && s.ClubPlaysToday && !(s.MyNationalGameToday is { } f && s.CoachesNation(f)) && TodaysGame(s) != null;
 
+    /// <summary>N2 part 2 (run 587): the page can show your nation's game: the summer tournament's next one, or today's qualifier when it is yours to coach.</summary>
+    public static bool NationReady(GameSession s) => s.NationFixtureAhead != null;
+
     /// <summary>Your club's game today, or null.</summary>
     public static MyGame? TodaysGame(GameSession s) => s.NextClubGame is { } n && n.Date == s.Today ? n : null;
     /// <summary>Still this page's match day (the game hasn't been played and you haven't changed jobs).</summary>
-    public bool Current => Session.Today == _date && ReferenceEquals(Session.HumanTeam, _club) && !Shell.InLiveGame && Ready(Session);
+    public bool Current => _fixture != null ? !Shell.InLiveGame && Session.NationFixtureAhead == _fixture
+        : Session.Today == _date && ReferenceEquals(Session.HumanTeam, _club) && !Shell.InLiveGame && Ready(Session);
 
     [ObservableProperty] private Team? _usTeam;
     [ObservableProperty] private Team? _themTeam;
-    public string DayLine => $"Match day · {_date:ddd, MMM d yyyy}";
+    public string DayLine => $"Match day · {_fixture?.Day ?? _date:ddd, MMM d yyyy}";
 
     // The strip over the hero
     /// <summary>Run 357: the competition's mark, and the names the round's, division's or conference's own logo may have.</summary>
@@ -91,7 +100,7 @@ public sealed partial class PreGameViewModel : PageViewModel
     public IBrush HolidayInk => B(Holiday is { } h ? Hardwood.Core.Presentation.BroadcastPackage.Readable(h.Ink, h.Apron) : "#FFFFFF");
     public IBrush HolidayTagBack => B(Holiday?.Clock ?? "#12151C");
     public string HolidayTag { get; private set; } = "";
-    public IBrush HeroEdge => Big ? Gold : HasHoliday ? HolidayEdge : Line;
+    public IBrush HeroEdge => Big ? Gold : HasHoliday ? HolidayEdge : NationEdge ?? Line;
 
     // The hero
     public string UsName { get; private set; } = "";
@@ -130,9 +139,9 @@ public sealed partial class PreGameViewModel : PageViewModel
 
     // The bottom bar
     /// <summary>The studio show airs first by itself: a big night, unless "Skip the show" is on.</summary>
-    public bool ShowFirst => Big && AppSettings.Current.StudioShow;
+    public bool ShowFirst => !ForNation && Big && AppSettings.Current.StudioShow;
     public string WatchText => ShowFirst ? "▶ Watch live · show first" : "▶ Watch live";
-    public bool ShowLink => !ShowFirst;
+    public bool ShowLink => !ShowFirst && !ForNation;
     public IReadOnlyList<SpeedChip> Speeds => LiveGameViewModel.Speeds.Select((v, i) =>
     {
         bool on = Math.Clamp(AppSettings.Current.LiveSpeed, 0, LiveGameViewModel.Speeds.Length - 1) == i;
@@ -158,11 +167,12 @@ public sealed partial class PreGameViewModel : PageViewModel
     public IBrush StopEdge => Stops ? Gold : ChipEdge;
 
     [RelayCommand] public void Back() => Shell.GoBack();
-    [RelayCommand] private void ChangeRotation() => Shell.Navigate("Rotation");
-    [RelayCommand] private void ChangeTactics() => Shell.Navigate("Tactics");
+    [RelayCommand] private void ChangeRotation() { ToSide(); Shell.Navigate("Rotation"); }
+    [RelayCommand] private void ChangeTactics() { ToSide(); Shell.Navigate("Tactics"); }
     [RelayCommand]
     private void ChangeMatchups()
     {
+        ToSide();
         Shell.Navigate("Tactics");
         if (Shell.CurrentPage is TacticsViewModel t) t.SelectedTab = TacticsViewModel.MatchupsTab;
     }
@@ -174,6 +184,7 @@ public sealed partial class PreGameViewModel : PageViewModel
     public override void Refresh()
     {
         if (!Current) return;   // the day has gone: the shell leaves the page
+        if (_fixture != null) { BuildNation(Session); OnPropertyChanged(string.Empty); return; }
         Build(Session, TodaysGame(Session)!);
         OnPropertyChanged(string.Empty);
     }
@@ -404,17 +415,17 @@ public sealed partial class PreGameViewModel : PageViewModel
 
     private void StartProjection(GameSession s, MyGame game)
     {
-        var us = s.HumanTeam;
+        var us = UsTeam!;
         var plan = TacticProjection.Clone(us.Tactic);
         (plan.System, plan.Scheme) = (_system, _scheme);
         string key = System.Text.Json.JsonSerializer.Serialize(plan) + System.Text.Json.JsonSerializer.Serialize(us.DepthChart);
         if (key == _projKey) return;
         _projKey = key;
-        var snap = TacticProjection.Take(us, plan, game.Opponent, game.Date);
+        var snap = TacticProjection.Take(us, plan, game.Opponent, On(game));
         _proj = null; _projecting = snap != null;
         SetTiles();
         if (snap == null) return;
-        var rules = s.InCollege ? Rules.College : s.HumanLeague?.Profile.Rules ?? s.League.Rules;
+        var rules = ForNation ? game.Neutral ? Rules.FibaNational : GameSession.WindowRules : s.InCollege ? Rules.College : s.HumanLeague?.Profile.Rules ?? s.League.Rules;
         ProjectionTask = Task.Run(() =>
         {
             TacticProjection.Line? r = null;
@@ -434,20 +445,20 @@ public sealed partial class PreGameViewModel : PageViewModel
 
     private void BuildFives(GameSession s, MyGame game)
     {
-        var us = s.HumanTeam; var them = game.Opponent; bool college = s.InCollege;
+        var us = UsTeam!; var them = game.Opponent; bool college = s.InCollege && !ForNation; var on = On(game);
         var t = us.Tactic;
         bool his = t.Auto || t.AssistantPlans;
         (_system, _scheme) = (t.System, t.Scheme);
         int? stopper = t.StarStopperId; _double = t.DoubleStar;
-        if (his && CoachAi.Rotation(us, game.Date).Count > 0) (_system, _scheme, stopper, _double) = CoachAi.HisCall(us, them, game.Date, college);
-        else if (t.AssistantMatches && CoachAi.Rotation(us, game.Date).Count > 0) (_, _, stopper, _double) = CoachAi.HisCall(us, them, game.Date, college);   // K52: his matchup at tip-off
+        if (his && CoachAi.Rotation(us, on).Count > 0) (_system, _scheme, stopper, _double) = CoachAi.HisCall(us, them, on, college);
+        else if (t.AssistantMatches && CoachAi.Rotation(us, on).Count > 0) (_, _, stopper, _double) = CoachAi.HisCall(us, them, on, college);   // K52: his matchup at tip-off
 
         _bothRosters = us.Roster.Concat(them.Roster).ToList();
-        var ours = TacticSetups.StartingFive(us, game.Date, _rest); var theirs = TacticSetups.StartingFive(them, game.Date, _rest);
+        var ours = TacticSetups.StartingFive(us, on, _rest); var theirs = TacticSetups.StartingFive(them, on, _rest);
         _worst = null; _best = null; _star = null; _onScorer = null;
         _read = s.ReadOpponent(us, them, game.Date);   // K111 (run 580): one read for Home, this page and Tactics
         Fives = Array.Empty<FiveRow>(); MismatchLine = ""; MismatchFg = Muted;
-        var ppg = s.ScoringOf(us, them);
+        var ppg = ForNation ? NationScoring(s, us, them) : s.ScoringOf(us, them);
         string Avg(Player p) => ppg.TryGetValue(p.Id, out var v) ? $" · {v.Ppg:0.0} ppg" : "";
         if (ours.Count >= 5 && theirs.Count >= 5)
         {
@@ -483,12 +494,12 @@ public sealed partial class PreGameViewModel : PageViewModel
             MismatchFg = bad.Count == 0 ? Green : Red;
         }
         var start = ours.Select(p => p.Id).ToHashSet();
-        var bench = CoachAi.RotationTonight(us, game.Date, s.InCollege).Where(p => !start.Contains(p.Id)).Take(6).Select(p => s.ShowsTired(p, game.Date)
+        var bench = CoachAi.RotationTonight(us, on, college).Where(p => !start.Contains(p.Id)).Take(6).Select(p => s.ShowsTired(p, game.Date)
             ? new BenchChip($"{Lineups.Label(p, us.Roster)} · tired", Chip, Amber, $"{p.Name} is {Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()}: open his profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))   // S3 part 2 (run 505)
             : new BenchChip(Lineups.Label(p, us.Roster), Chip, Grey, $"Open {p.Name}'s profile", new RelayCommand(() => Shell.ShowPlayerCard(p)))).ToList();
-        bench.AddRange(Lineups.PlayHurt(us, game.Date).Where(p => !start.Contains(p.Id))
+        if (!ForNation) bench.AddRange(Lineups.PlayHurt(us, game.Date).Where(p => !start.Contains(p.Id))
             .Select(p => new BenchChip($"{Lineups.Label(p, us.Roster)} · plays hurt", Chip, Amber, $"{p.Name} ({p.OutShort(game.Date)}): he makes up the numbers", new RelayCommand(() => Shell.ShowPlayerCard(p)))));   // H940 (run 572)
-        bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
+        if (!ForNation) bench.AddRange(OutOf(us, game.Date).OrderByDescending(p => p.CurrentAbility).Take(3)
             .Select(p => p.OutShort(game.Date) is { Length: > 0 }
                 ? new BenchChip($"{Lineups.Label(p, us.Roster)} · out", RedBg, Red, $"{p.Name}: {Why(p, game.Date, true)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))
                 : new BenchChip($"{Lineups.Label(p, us.Roster)} · rests", Chip, Amber, $"{p.Name}: {Why(p, game.Date, true)}", new RelayCommand(() => Shell.ShowPlayerCard(p)))));   // H571 (run 508): your assistant's rest night
@@ -501,9 +512,9 @@ public sealed partial class PreGameViewModel : PageViewModel
 
     private void BuildPlans(GameSession s, MyGame game)
     {
-        var us = s.HumanTeam; var them = game.Opponent; bool college = s.InCollege;
+        var us = UsTeam!; var them = game.Opponent; bool college = s.InCollege && !ForNation; var on = On(game);
         var t = us.Tactic; bool his = t.Auto || t.AssistantPlans;
-        var rot = CoachAi.Rotation(us, game.Date);
+        var rot = CoachAi.Rotation(us, on);
         PlanTitle = us.AssistantRunsGames ? "THE PLAN · YOUR ASSISTANT RUNS THE GAME" : his ? "YOUR PLAN · ASSISTANT DECIDES" : "YOUR PLAN";
         Plan = new[]
         {
@@ -539,11 +550,11 @@ public sealed partial class PreGameViewModel : PageViewModel
         // S3 part 2 (run 505): tired legs in your rotation (the engine plays them below full energy and sits them sooner);
         // a rested opponent's tired men are an edge.
         var tiredUs = rot.Where(p => s.ShowsTired(p, game.Date)).OrderByDescending(p => s.TirednessOn(p, game.Date)).ToList();
-        var tiredThem = CoachAi.RotationTonight(them, game.Date, college).Take(8)   // review: who their coach plays tonight
+        var tiredThem = CoachAi.RotationTonight(them, on, college).Take(8)   // review: who their coach plays tonight
            .Where(p => s.ShowsTired(p, game.Date)).ToList();
         if (tiredUs.Count > 0)
             keys.Add(new("−", $"Tired legs: {string.Join(", ", tiredUs.Take(3).Select(p => $"{Nm(p)} ({Hardwood.Core.Engine.Tiredness.Word(s.TirednessOn(p, game.Date)).ToLowerInvariant()})"))}"
-                + (tiredUs.Count > 3 ? $" +{tiredUs.Count - 3}" : "") + (s.AssistantRunsGames ? ". Your assistant sets the minutes." : ". Fewer minutes or a night off is your call (Rotation)."), "", Amber));
+                + (tiredUs.Count > 3 ? $" +{tiredUs.Count - 3}" : "") + (us.AssistantRunsGames ? ". Your assistant sets the minutes." : ". Fewer minutes or a night off is your call (Rotation)."), "", Amber));
         else if (tiredThem.Count >= 2)
             keys.Add(new("+", $"Their legs are tired: {string.Join(", ", tiredThem.Take(3).Select(Nm))}.", "", Green));
         if (keys.Count == 0) keys.Add(new("·", "Nothing stands out: an even matchup.", "", Grey));

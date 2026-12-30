@@ -141,8 +141,8 @@
                 <TextBlock x:Name="HomeFinalScore" Grid.Column="1" Text="{Binding HomeScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="110" Foreground="{Binding Home.Ink}" Opacity="{Binding HomeScoreOpacity}" VerticalAlignment="Center" Margin="16,0,0,0"/>
               </Grid>
             </Border>
-            <Border Grid.Column="1" Background="#F2B632">
-              <TextBlock x:Name="FinalWordText" Text="{Binding FinalWord}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" LetterSpacing="3" Foreground="#141007" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Background="{Binding Slab}">
+              <TextBlock x:Name="FinalWordText" Text="{Binding FinalWord}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="50" LetterSpacing="3" Foreground="{Binding SlabInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <Border Grid.Column="2" Background="{Binding Away.Fill}" CornerRadius="0,14,14,0" Padding="40,0">
               <Grid ColumnDefinitions="Auto,*">
@@ -208,8 +208,8 @@
                 <TextBlock x:Name="HalfHomeScore" Grid.Column="1" Text="{Binding HomeScore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" Foreground="{Binding Home.Ink}" Opacity="{Binding HomeScoreOpacity}" VerticalAlignment="Center" Margin="14,0,0,0"/>
               </Grid>
             </Border>
-            <Border Grid.Column="1" Background="#F2B632">
-              <TextBlock x:Name="HalfWordText" Text="{Binding HalfWord}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" LetterSpacing="3" Foreground="#141007" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Border Grid.Column="1" Background="{Binding Slab}">
+              <TextBlock x:Name="HalfWordText" Text="{Binding HalfWord}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" LetterSpacing="3" Foreground="{Binding SlabInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <Border Grid.Column="2" Background="{Binding Away.Fill}" CornerRadius="0,14,14,0" Padding="34,0">
               <Grid ColumnDefinitions="Auto,*">
@@ -278,6 +278,14 @@
             </Grid>
           </Grid>
         </Panel>
+
+        <!-- N2 part 2 (run 587): a national game's strap: the event, the round and what the game is for, in the feed's colours. -->
+        <Border x:Name="StrapBar" Height="36" VerticalAlignment="Top" Background="{Binding StrapFill}" BorderBrush="{Binding StrapInk}" BorderThickness="0,0,0,2" IsVisible="{Binding HasStrap}">
+          <Grid ColumnDefinitions="*,Auto" Margin="70,0">
+            <TextBlock x:Name="StrapText" Text="{Binding Strap}" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="{Binding StrapInk}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <TextBlock x:Name="StrapCodeText" Grid.Column="1" Text="{Binding StrapCode}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="{Binding StrapInk}" VerticalAlignment="Center" Margin="20,0,0,0"/>
+          </Grid>
+        </Border>
 
         <!-- The HSN light sweep: crosses once as each beat lands. -->
         <Rectangle x:Name="Sweep" Width="140" Height="900" Fill="#22FFFFFF" HorizontalAlignment="Left" VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False"/>

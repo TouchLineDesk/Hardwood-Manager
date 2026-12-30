@@ -5,7 +5,7 @@ namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>
 /// Game night's boards (run 513, broadcast package item 3): the tale of the tape and the starting fives over the court before
-/// the tip, and the final with the player of the game at the horn. Club games only (a national game has no studio, by design; since run 585 it has the boards before the tip),
+/// the tip, and the final with the player of the game at the horn. A national game has no studio, by design, but it has the boards (before the tip since run 585, at the half and the horn since run 587),
 /// and only with the studio shows on in Settings, as the halftime and postgame desks. The boards are presentation: they never
 /// hold the game; Play, Step or Sim to end takes the pregame boards away, and Continue works from the final.
 /// </summary>
@@ -42,19 +42,22 @@ public sealed partial class LiveGameViewModel
     partial void OnFinalUpChanged(bool value) => UpdateDuck();
     partial void OnHalfUpChanged(bool value) => UpdateDuck();
 
-    /// <summary>The boards are on for this game: a club game with the shows on.</summary>
-    private bool NightBoards => !IsNationalGame && AppSettings.Current.StudioShow;
+    /// <summary>The boards are on for this game: the shows are on in Settings.</summary>
+    private static bool NightBoards => AppSettings.Current.StudioShow;
 
-    /// <summary>N2 (run 585): a national game opens with the tape and the fives too (it still has no studio, half or final board).</summary>
-    private static bool PregameBoards => AppSettings.Current.StudioShow;
+    /// <summary>N2 part 2 (run 587): a national game's boards wear the event: its name, the round and what it is for, in the feed's colours. A
+    /// group's records leave the strap at the horn (tonight changed them).</summary>
+    private GameNightViewModel.EventLook? NationEvent(bool final = false) => !IsNationalGame ? null
+        : new(string.Join(" · ", new[] { Night.Slot, final && Hardwood.Core.Season.GameSession.IsRecordChip(NationStakes) ? "" : NationStakes }.Where(x => x.Length > 0)), Look,
+            Session.LiveTournamentTitle != null && Session.LiveNational is { } f ? f.Group.ToUpperInvariant() : "");
 
     /// <summary>Before the tip: the tale of the tape, then the two fives as the engine will start them.</summary>
     private void OpenPregame()
     {
-        if (!PregameBoards || _live.Period != 0) return;
+        if (!NightBoards || _live.Period != 0) return;
         try
         {
-            GameNight = GameNightViewModel.Pregame(Session, _live.Result, Watching ? null : Us, _live.HomeOnCourt, _live.AwayOnCourt, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>());
+            GameNight = GameNightViewModel.Pregame(Session, _live.Result, Watching ? null : Us, _live.HomeOnCourt, _live.AwayOnCourt, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>(), NationEvent());
             PregameUp = true;
         }
         catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.PregameBoard", e); GameNight = null; PregameUp = false; }   // a board never stands between the coach and his game
@@ -75,7 +78,7 @@ public sealed partial class LiveGameViewModel
         try
         {
             ClearPop();
-            GameNight = GameNightViewModel.HalftimeBoard(_live.Result);
+            GameNight = GameNightViewModel.HalftimeBoard(_live.Result, NationEvent());
             HalfUp = true;
             HalftimeReel?.Leave();
             OnPropertyChanged(nameof(HalfShowText));
@@ -120,11 +123,11 @@ public sealed partial class LiveGameViewModel
         if (!NightBoards) return;
         try
         {
-            GameNight = GameNightViewModel.FinalBoard(Session, _live.Result, Watching ? null : Us, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>(), Night);
+            GameNight = GameNightViewModel.FinalBoard(Session, _live.Result, Watching ? null : Us, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>(), Night, NationEvent(final: true));
             FinalUp = true;
             HalftimeReel?.Leave();
         }
-        catch (Exception) { GameNight = null; FinalUp = false; }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.FinalBoard", e); GameNight = null; FinalUp = false; }
     }
 
     /// <summary>"Tip off": the boards go and the game starts.</summary>

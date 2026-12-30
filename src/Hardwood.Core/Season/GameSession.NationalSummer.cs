@@ -107,6 +107,7 @@ public sealed partial class GameSession
         if (f.Day > Today) Today = f.Day;
         if (FixSummerCallUp() && MyTournamentNext is { Next: { } f2 } p2) { p = p2; f = f2; } // N2: the twelve, then the game
         var r = _sim.Simulate(p.NextHome!, p.NextAway!, Rules.FibaNational, NationalGames.GameSeed(Seed, f), keepLog: true, tiredOn: f.Day);   // S3 part 3 (run 506)
+        LastNationalResult = (r, Presentation.CompetitionBrand.National(p.Title));   // run 587
         RecordTournamentGame(p, f, r, live: false);
         return true;
     }
@@ -125,11 +126,7 @@ public sealed partial class GameSession
     {
         var job = NationalJobState;
         string code = job.Code!;
-        var lines = new[] { (r.Home, f.Home), (r.Away, f.Away) }
-            .SelectMany(x => x.Item1.Lines.Where(l => l.Seconds > 0)
-                .Select(l => new CoachedLine(l.Player.Id, l.Player.Name, x.Item2, l.Points, l.Rebounds, l.Assists, l.Minutes)))
-            .ToList();
-        var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, r.Home.Points, r.Away.Points, f.Day, live) { Lines = lines };
+        var g = new CoachedGame(f.Key, f.Group, f.Home, f.Away, r.Home.Points, r.Away.Points, f.Day, live) { Lines = CoachedLines(f, r) };
         var box = f.Home == code ? r.Home : r.Away;
         LearnNationalPlan(box);   // before the next game is looked up: its replay dresses your side with the saved plan
         job.Games.Add(g);
