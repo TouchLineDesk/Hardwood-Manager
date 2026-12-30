@@ -399,15 +399,16 @@ public sealed partial class GameSession
         TransferLog.Add(new TransferRecord(Today, p.Id, p.Name, from.Id, from.FullName, to.Id, to.FullName, fee, oldRank, newRank));
         if (TransferLog.Count > 150) TransferLog.RemoveAt(0);
         bool ours = from == HumanTeam || to == HumanTeam;
+        string why = SummerGoingDown(from) ? $", after {from.FullName} went down" : "";   // H969 (run B2): Dallas sold Cooper Flagg, and no story said why
         bool big = fee >= (League.Teams.Contains(to) ? 15_000_000 : 1_500_000);
         // CS4 (run 129): for a college coach the pros' transfers are world news (the weekly digest).
         if (!ours && Employed && InCollege)
         {
-            if (big) PostWorld($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M.");
+            if (big) PostWorld($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M{why}.");
         }
         else if (ours || big || HumanLeague?.Clubs.Contains(to) == true || HumanLeague?.Clubs.Contains(from) == true)
             Post($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M, "
-                + $"on ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}.", ours ? "Roster" : InCollege ? "League" : "Transactions");
+                + $"on ${wage / 1e6:F2}M a year for {years} year{(years == 1 ? "" : "s")}{why}.", ours ? "Roster" : InCollege ? "League" : "Transactions");
         if (to == HumanTeam) TieStoriesOnSigning(p, to, from); // career ties step 2 (run 397): a reunion, coming home
     }
 

@@ -80,7 +80,7 @@ public sealed partial class StaffTalkViewModel : ObservableObject
         bool yearsOk = StaffTalks.YearsOk(open.Years, Years, ShowYears);
         long ask = _s.StaffAskNow(Staff, yearsOk ? Years : open.Years, Role);
         int round = _s.StaffTalkRound(Staff);
-        AskLine = $"He asks ${ask / 1e6:F2}M" + (ShowYears ? $" × {(yearsOk ? Years : open.Years)}" : " a year") + (round > 0 ? $" · round {round + 1} of {StaffTalks.Patience + 1}" : "");
+        AskLine = $"He asks {Hardwood.Core.Season.Budgets.Wage(ask)}" + (ShowYears ? $" × {(yearsOk ? Years : open.Years)}" : " a year") + (round > 0 ? $" · round {round + 1} of {StaffTalks.Patience + 1}" : "");
         long wage = WageDollars;
         string? cannot = _s.StaffCannotTalk(Staff);
         if (cannot != null) { AcceptText = cannot; AcceptFg = Drawn.Red; }

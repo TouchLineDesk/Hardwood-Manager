@@ -1163,10 +1163,7 @@ public static class UsaPyramid
         if (lost.Count > 0) downParts.Add($"{names(lost)} finished last in their divisions, lost the promotion playoff and drop into {t2.Profile.Name}.");
         if (autoDown.Count > 0) downParts.Add($"{names(autoDown)} finished last in their divisions and drop into {t2.Profile.Name}." + LevelRecordsNote);
         if (down.Count > 0) news.Add(($"Relegated from the {top}: {names(down)}", string.Join(" ", downParts)));
-        var saved = playoffs.Where(x => !x.ChallengerWon).ToList();
-        if (saved.Count > 0)
-            news.Add(($"Staying up: {names(saved.Select(x => x.Top))}", string.Join(" ", saved.Select(x =>
-                $"{x.Top.FullName} beat {x.Challenger.FullName} {x.Score} in the promotion playoff and stay in the {top}; {x.Challenger.FullName} stay in {t2.Profile.Name}."))));
+        // H985 (run B2): nothing about the clubs that stayed up: their playoff was in April, and this is the end of August.
         return news;
     }
 

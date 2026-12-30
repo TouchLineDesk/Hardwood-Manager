@@ -21,6 +21,14 @@ public static class AwardsNight
                 "\"Every early morning in the gym, this is what it was for.\"",
                 "\"I'm not done. I want the one that comes with a ring.\"",
                 "\"My teammates made me look good every night. Thank you, all of you.\"",
+                // H962 (run B2): four lines for every MVP night there is, so the same man said the same words, in one career after another.
+                "\"Ask me in ten years what this means. Tonight I just want to call my family.\"",
+                "\"I was tired in January. These guys wouldn't let me be tired.\"",
+                "\"I read what they wrote about us in October. I kept the page.\"",
+                "\"The coaches drew it up. I got to be the one in the photograph.\"",
+                "\"There's a kid in a gym somewhere who thinks this is out of reach. It isn't.\"",
+                "\"I got better at the boring things this year. That's the whole secret.\"",
+                "\"I'll enjoy this until the morning. Then there's a shot I want to fix.\"",
             },
             "DPOY" or "Defensive" => new List<string>
             {
@@ -54,7 +62,8 @@ public static class AwardsNight
         // list is kept, so every other speech reads the same with or without it.
         if (noRingLine && lines.FindIndex(l => l.Contains("comes with a ring")) is var ring and >= 0)
             lines[ring] = "\"I'll remember who was in the gym with me when nobody was watching.\"";
-        if (club != null && award is "MVP" or "Player of the Year") lines.Add($"\"{club}, this is yours. You were loud every night.\"");
+        // H962: always twelve, so his line moves on by one each season and none comes back for a dozen years, whatever club he is at.
+        if (award is "MVP" or "Player of the Year") lines.Add(club != null ? $"\"{club}, this is yours. You were loud every night.\"" : "\"Everybody who ever passed me the ball owns a piece of this.\"");
         uint h = 2166136261;
         foreach (char ch in $"{name}:{award}:awards") { h ^= ch; h *= 16777619; }
         return lines[(int)((h % (uint)lines.Count + (uint)season) % (uint)lines.Count)];   // the next line each season: his 2031 and 2033 speeches were the same words

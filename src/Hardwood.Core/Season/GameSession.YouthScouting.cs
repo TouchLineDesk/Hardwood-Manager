@@ -9,13 +9,23 @@ public sealed partial class GameSession
     /// Youth pipeline part 2 (run 431; Danny's queue: "a monthly scouting report on your nation's pool (club form, injuries, a
     /// newly eligible prospect)"). On the first of each month a national coach gets one message: his twelve's fitness and who is
     /// hurt, who is in form at his club, and the youth pool (its best prospect, and the best who came of youth age this month).
-    /// Read-only: no draws, nothing written but the message.
+    /// Read-only: no draws, nothing written but the message. H967 (run B2): only in the five weeks before a window or a tournament of
+    /// his zone; every first of the month told him the same three men again, in May and June of a season that was over.
     /// </summary>
     private void NationalScoutingDay()
     {
-        if (Today.Day != 1 || NationalJobState.Code is not { } code) return;
+        if (Today.Day != 1 || NationalJobState.Code is not { } code || !NationalGamesSoon(code)) return;
         if (NationalScoutingReport(code, Today) is not { } body) return;
         Post($"{NationalJobState.Name} scouting report: {Today:MMMM yyyy}", body, "World");
+    }
+
+    /// <summary>H967: a qualifying window, or a tournament his nation could be at, starts within five weeks.</summary>
+    internal bool NationalGamesSoon(string code)
+    {
+        var zone = NationalTeams.ByCode(code)?.Zone;
+        return FibaCalendar.From(Today, 1).Any(e => e.Start > Today && e.Start <= Today.AddDays(35)
+            && (e.Kind is FibaEventKind.Window or FibaEventKind.WorldCup or FibaEventKind.Olympics or FibaEventKind.OlympicQualifying
+                || e.Kind == FibaEventKind.Continental && Continentals.Events.Any(c => c.Zone == zone && e.Name.StartsWith(c.Prefix, StringComparison.Ordinal))));
     }
 
     /// <summary>The monthly report's body for <paramref name="code"/>'s pool on <paramref name="day"/>, or null when the nation has no team.</summary>
@@ -27,7 +37,7 @@ public sealed partial class GameSession
         lines.Add($"Your twelve: {team.Squad.Count - hurt.Count} of {team.Squad.Count} fit"
             + (hurt.Count == 0 ? "." : ". Hurt: " + string.Join(", ", hurt.Select(x => $"{x.Player.Name} ({ClubWord(x)}, back {x.Player.Injury!.ReturnDate:MMM d})")) + "."));
         // Club form only while the season is on (in the summer the lines are last season's).
-        var form = Phase == SessionPhase.Offseason ? new() : team.Pool.Take(24).Select(x => (x, Line: FormOf(x.Player))).Where(f => f.Line.G >= 5).OrderByDescending(f => f.Line.Ppg).Take(3).ToList();
+        var form = Phase == SessionPhase.Offseason || day.Month is >= 5 and <= 9 ? new() : team.Pool.Take(24).Select(x => (x, Line: FormOf(x.Player))).Where(f => f.Line.G >= 5).OrderByDescending(f => f.Line.Ppg).Take(3).ToList();
         if (form.Count > 0)
             lines.Add("In form: " + string.Join(", ", form.Select(f => $"{f.x.Player.Name} ({ClubWord(f.x)}) {f.Line.Ppg:0.0} points a game")) + ".");
         // The youth pool: the nation's best under-19, and the best who turned fifteen (the youth pools' floor) in the month just gone.

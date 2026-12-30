@@ -114,8 +114,10 @@ public class PolishBatch501Tests
         Assert.Contains($"{p.Name} leaves the game after 19 seasons, 1,200 of his 1,300 games in your colours", line);
         Assert.Contains("28,607 points", line);
         Assert.Contains("his number goes up in your rafters", line);
-        // A short stay gets no farewell.
+        // A short stay gets a few words if he was one of the greats (H981, run B2), and no farewell if he wasn't.
         c.GamesByTeam[s.HumanTeam.Id] = 120;
+        Assert.Contains($"{p.Name} ({p.PrimaryPosition}, {p.Age(s.Today)}) retires after 19 seasons, the last of them with you", s.LegendFarewells(new[] { p }));
+        c.Seasons = 6; c.Points = 5000; c.Mvps = c.AllStars = c.AllLeague = c.Titles = 0;
         Assert.Equal("", s.LegendFarewells(new[] { p }));
     }
 

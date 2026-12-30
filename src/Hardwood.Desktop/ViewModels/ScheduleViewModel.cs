@@ -122,6 +122,13 @@ public sealed partial class ScheduleViewModel : PageViewModel
     [ObservableProperty] private bool _hasViewTabs;
     [ObservableProperty] private IReadOnlyList<ViewTab> _viewTabs = Array.Empty<ViewTab>();
     [ObservableProperty] private bool _showPlayoffs;
+    /// <summary>H993 (run B2): a college coach's own schedule had the NBA's series under "Playoffs".</summary>
+    [ObservableProperty] private string _playoffsTitle = "Playoffs";
+
+    /// <summary>H994 (run B2): "at home, " / "away, " / "on a neutral court, ". The book of past seasons doesn't know a neutral court, so a
+    /// meeting that isn't on this season's list says nothing about it.</summary>
+    private string LastCourt(Hardwood.Core.Model.Team opp, DateOnly day, bool home) =>
+        _all.FirstOrDefault(g => g.Played && g.Date == day && g.Opponent.Id == opp.Id) is not { } g ? "" : g.Neutral ? "on a neutral court, " : home ? "at home, " : "away, ";
     /// <summary>College (C2): the event gets its own column and opponents go by their school's name, so long names fit.</summary>
     [ObservableProperty] private bool _showEvent;
 
@@ -200,7 +207,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         RivalName = s.InCollege ? Hardwood.Core.College.CollegeWorld.WithRank(s.World.College?.Rank(opp.Id), opp.FullName) : opp.FullName;
         RivalRecord = r.Games == 0 ? "None yet" : $"{r.Wins}-{r.Losses}";
         RivalPoints = r.Games == 0 ? "" : $"{r.PointsFor / (double)r.Games:F1} for, {r.PointsAgainst / (double)r.Games:F1} against a game · {r.Games} game{(r.Games == 1 ? "" : "s")}";
-        RivalLast = r.LastDate is { } d ? $"Last meeting: {(r.LastUs > r.LastThem ? "W" : "L")} {r.LastUs}-{r.LastThem} {(r.LastHome ? "at home" : "away")}, {d:MMM d, yyyy}" : "";
+        RivalLast = r.LastDate is { } d ? $"Last meeting: {(r.LastUs > r.LastThem ? "W" : "L")} {r.LastUs}-{r.LastThem} {LastCourt(opp, d, r.LastHome)}{d:MMM d, yyyy}" : "";
         RivalSince = $"Your record {s.HeadToHeadSince}.";
         if (s.InCollege && s.World.College is { } cw && cw.RivalryOf(s.HumanTeam.Id, opp.Id) is { } rv)
         {
@@ -329,6 +336,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         ShowRival(Selected?.OpponentTeam);
 
         Series.Clear();
+        PlayoffsTitle = s.InNabl || s.HumanLeague?.Season.Series.Count > 0 ? "Playoffs" : $"{Hardwood.Core.Names.Brand.TopShort} playoffs";
         ShowPlayoffs = s.Postseason != null || s.HumanLeague?.Season.Series.Count > 0;
         // A top-league club's promotion playoff (run 102) is in tier 2's season.
         if (s.InNabl && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, us.Id) is { } ps)

@@ -118,7 +118,7 @@ public class YouthPipelinePart2Tests
     }
 
     [Fact]
-    public void A_national_coach_gets_a_monthly_scouting_report_and_a_college_coach_without_a_nation_does_not()
+    public void A_national_coach_gets_a_scouting_report_before_a_window_and_a_college_coach_without_a_nation_does_not()
     {
         var s = NewCareer();
         Assert.Null(s.NationalJobState.Code);
@@ -133,9 +133,12 @@ public class YouthPipelinePart2Tests
         today.SetValue(s, new DateOnly(2026, 11, 2));
         day.Invoke(s, null);
         Assert.DoesNotContain(s.Inbox, x => x.Title.Contains("scouting report")); // only on the first of the month
-        today.SetValue(s, new DateOnly(2026, 12, 1));
+        // H967 (run B2): no window or tournament within five weeks, no report.
+        foreach (var quiet in new[] { new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 1), new DateOnly(2027, 5, 1), new DateOnly(2027, 6, 1) }) { today.SetValue(s, quiet); day.Invoke(s, null); }
+        Assert.DoesNotContain(s.Inbox, x => x.Title.Contains("scouting report"));
+        today.SetValue(s, new DateOnly(2027, 2, 1));
         day.Invoke(s, null);
-        var m = Assert.Single(s.Inbox, x => x.Title == $"{s.NationalJobState.Name} scouting report: December 2026");
+        var m = Assert.Single(s.Inbox, x => x.Title == $"{s.NationalJobState.Name} scouting report: February 2027");
         _out.WriteLine(m.Body);
         Assert.Matches(@"^Your twelve: \d+ of 12 fit", m.Body);
         Assert.Contains("Youth pool: ", m.Body);

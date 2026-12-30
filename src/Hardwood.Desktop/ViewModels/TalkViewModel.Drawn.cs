@@ -66,7 +66,7 @@ public sealed partial class TalkViewModel
         Sub = $"{PosText.Of(p)} · {p.Age(s.Today)}" + (IsRenewal && st != null ? $" · {st.Ppg:F1} pts · {st.Rpg:F1} reb · {st.Mpg:F0} min" : "");
         int years = (int)(Years ?? 0);
         YearPicks = Enumerable.Range(1, 5).Select(n => new DrawnPill(n.ToString(), n == years, new RelayCommand(() => Years = n), Solid: true)).ToList();
-        AskLine = $"He asks ${ask.Wage / 1e6:F2}M × {ask.Years}";
+        AskLine = $"He asks {Hardwood.Core.Season.Budgets.Wage(ask.Wage)} × {ask.Years}";
 
         // The owner's rule (GameSession.OwnerAllows): what is signed or kept back, plus this deal, against the budget and his stretch.
         long wage = (long)Math.Round((Wage ?? 0) * 1_000_000m / 10_000m) * 10_000;
