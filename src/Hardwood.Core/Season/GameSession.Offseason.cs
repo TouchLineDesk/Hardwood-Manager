@@ -134,7 +134,7 @@ public sealed partial class GameSession
         if (staffGone.Count > 0) Post("Staff contracts expired", $"{string.Join(", ", staffGone)} left at the end of their deals. Hire replacements from the staff market.", "Staff");
         var expiring = Offseason.Expiring[HumanTeam.Id];
         var dev = Offseason.Report.Development.Where(d => d.Player.TeamId == HumanTeam.Id && Math.Abs(d.NewCa - d.OldCa) >= 6).OrderByDescending(d => d.NewCa - d.OldCa).ToList();
-        if (dev.Count > 0) SummerNote("Player development", string.Join("\n", dev.Select(d => $"{d.Player.Name}: {(d.NewCa > d.OldCa ? "+" : "")}{d.NewCa - d.OldCa} ability{LateBloomerNote(d)}")), "Roster");
+        if (dev.Count > 0) SummerNote("Player development since the autumn", string.Join("\n", dev.Select(d => $"{d.Player.Name}: {(d.NewCa > d.OldCa ? "+" : "")}{d.NewCa - d.OldCa} ability{LateBloomerNote(d)}")), "Roster");
         var notes = _summerNotes ?? new();
         _summerNotes = null;
         Post("Contract decisions",

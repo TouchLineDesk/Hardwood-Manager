@@ -482,7 +482,10 @@
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill"><Button Classes="keep" Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="7,3" FontSize="10.5" FontWeight="Bold" Margin="0,0,4,4"/></DataTemplate></ItemsControl.ItemTemplate>
                           </ItemsControl>
-                          <TextBlock Text="{Binding Trend}" Foreground="{Binding TrendFg}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="Where his ability is heading this summer at his minutes, before luck"/>
+                          <StackPanel VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding TrendTip}">
+                            <TextBlock Text="{Binding Trend}" Foreground="{Binding TrendFg}" FontSize="12" FontWeight="Bold"/>
+                            <TextBlock Text="{Binding SoFar}" IsVisible="{Binding HasSoFar}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                          </StackPanel>
                         </c:FoldColumns>
                       </Border>
                     </DataTemplate></ItemsControl.ItemTemplate>
@@ -527,7 +530,7 @@
                         <ItemsControl ItemsSource="{Binding Cons}"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Text="{Binding StringFormat='− {0}'}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                       </StackPanel>
                     </c:SplitPanel>
-                    <TextBlock Text="▲▲ faster than normal · ▲ normal growth · ▽ slower · ▼ declining · – no change. Growth lands in the summer." Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+                    <TextBlock Text="▲▲ faster than normal · ▲ normal growth · ▽ slower · ▼ declining · – no change. Growth lands month by month, November to July." Classes="muted" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel></Border>
                 </DataTemplate></ContentControl.ContentTemplate>
               </ContentControl>

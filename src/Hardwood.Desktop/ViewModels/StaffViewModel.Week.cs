@@ -85,7 +85,7 @@ public sealed partial class StaffViewModel
     public string[] HowTrainingWorks => StaffTrainsHere
         ? new[]
         {
-            "1 · Load → how fast everyone develops, and the injury risk in every game. Growth reads the week that's in place when the summer starts.",
+            "1 · Load → how fast everyone develops, and the injury risk in every game. Growth lands on the first of each month, November to July, at the week in place that day.",
             "2 · The week's lean → if one kind is 40% of your own week's work (load 6 or more), players set to \"Follow the week\" develop that area faster. A skill lean slows the other two skills.",
             "3 · Game nights → training doesn't change how you play tonight. Only hard days you set do, through morale.",
         }
@@ -217,14 +217,14 @@ public sealed partial class StaffViewModel
         var list = new List<PlanGauge>();
         if (StaffTrainsHere)
         {
-            list.Add(new("Development pace", "this summer", new[] { "Slow", "Normal", "Fast" }[step - 1], step == 1 ? Drawn.Amber : Drawn.Green, Steps(step, step == 1 ? Drawn.AmberBar : Drawn.GreenBar),
-                step == 1 ? "A light week: everyone develops slower if it's still in place when the summer starts." : step == 2 ? "Normal development for everyone." : "Heavy work: the fastest development, at a price in injuries."));
-            list.Add(new("The week's lean", "this summer", lean is { } l ? AreaName(l) : "None", lean != null ? Drawn.Gold : Drawn.Muted, Steps(lean != null ? 3 : 1, lean != null ? Drawn.Gold : Idle),
+            list.Add(new("Development pace", "every month", new[] { "Slow", "Normal", "Fast" }[step - 1], step == 1 ? Drawn.Amber : Drawn.Green, Steps(step, step == 1 ? Drawn.AmberBar : Drawn.GreenBar),
+                step == 1 ? "A light week: everyone develops slower for every month that starts with it in place." : step == 2 ? "Normal development for everyone." : "Heavy work: the fastest development, at a price in injuries."));
+            list.Add(new("The week's lean", "every month", lean is { } l ? AreaName(l) : "None", lean != null ? Drawn.Gold : Drawn.Muted, Steps(lean != null ? 3 : 1, lean != null ? Drawn.Gold : Idle),
                 lean is not { } a ? "Players who follow the week develop evenly. Put 40% of your own week's work (load 6 or more) on one kind to lean it."
                 : IsSkill(a) ? $"Players who follow the week ({follow}) develop {AreaName(a)} faster and the other two skills slower. Players with their own focus ignore the lean."
                 : $"Players who follow the week ({follow}) get extra {AreaName(a)} growth. Players with their own focus ignore the lean."));
         }
-        else list.Add(new("Development pace", "this summer", "League standard", Drawn.Muted, Steps(2, Drawn.Bar), "Every club here grows at the league's standard rate. Training changes injuries, and morale if you set hard days."));
+        else list.Add(new("Development pace", "every month", "League standard", Drawn.Muted, Steps(2, Drawn.Bar), "Every club here grows at the league's standard rate. Training changes injuries, and morale if you set hard days."));
         list.Add(new("Injury risk", "every game", new[] { "Low", "Normal", "High" }[step - 1], new[] { Drawn.Green, Drawn.Muted, Drawn.Red }[step - 1], Steps(step, new[] { Drawn.GreenBar, Drawn.Bar, Drawn.RedBar }[step - 1]),
             step == 3 ? "A heavy week: more injuries in games. Swap a heavy slot for Recovery or Film." : step == 2 ? "The usual risk for a normal week." : "Low risk: good in a heavy schedule."));
         Gauges = list;
@@ -246,7 +246,7 @@ public sealed partial class StaffViewModel
         else costs.Add(PlanChip.Cost($"Load {i.Load:0.#}: " + (i.Load >= 3 ? "the most injury risk" : i.Load <= 1 ? "almost no injury risk" : "injury risk")));
         if (StaffTrainsHere && i.Trains is { } t && IsSkill(t)) costs.Add(PlanChip.Cost($"{Others(t)} grow slower if the week leans {AreaName(t)}"));
         SessionCard = new(i.Name, _placed.Length > 0 ? $"Placed: {_placed}" : "Your brush: click slots to place it", i.Text, b.Fill, adds, costs,
-            (StaffTrainsHere && i.Trains != null ? $"{AreaName(i.Trains.Value)} grows faster only if your week leans that way. Growth lands in the summer. " : "")
+            (StaffTrainsHere && i.Trains != null ? $"{AreaName(i.Trains.Value)} grows faster only if your week leans that way. Growth lands month by month. " : "")
             + (i.Load >= PracticeWeek.LoadedSession ? "Three loaded sessions in one day cost a little morale." : i.Load <= 0 ? "A whole day off wins back morale that hard days cost." : "Too light to make a hard day."));
     }
 

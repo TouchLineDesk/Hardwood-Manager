@@ -226,7 +226,7 @@ public static class BalanceAudit
 
             progress?.Invoke($"Season {year}-{(year + 1) % 100:00}");
             // The world: its seasons end before the NABL summer starts; measure them, then the summer moves players.
-            world.FinishSeasons(sim);
+            world.FinishSeasonsGrowing(sim, year, career.GrowthSeed);
             if (world.College != null) college.Add(world.College); // C4 step 0: March Madness and college scoring
             foreach (var c in world.Playing)
             {

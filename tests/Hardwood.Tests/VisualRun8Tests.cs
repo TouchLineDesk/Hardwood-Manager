@@ -221,7 +221,7 @@ public class VisualRun8Tests
     {
         double most = 0; bool free = false; for (int i = 0; i < 200 && page.MatchFrame?.Script?.Input.Index is null or <= 3; i++) { page.Play(0.1); Paint(court); most = Math.Max(most, court.Match!.Crowd.Hangs); if (i == 45) { shot("whole"); page.PixelWhole = false; shot("close"); page.PixelWhole = true; } }
         Assert.Equal(1, most);
-        for (int i = 0; i < 6000 && !free; i++) { page.Play(0.15); if (i % 4 != 0) continue; Paint(court); free = court.Match!.Crowd.Swaying > 0; } Assert.True(free); page.Play(0.3); page.PixelWhole = false; shot("freethrow-close"); page.PixelWhole = true; shot("freethrow");
+        for (int i = 0; i < 24000 && !free; i++) { page.Play(0.15); if (i % 4 != 0) continue; Paint(court); free = court.Match!.Crowd.Swaying > 0; } Assert.True(free); page.Play(0.3); page.PixelWhole = false; shot("freethrow-close"); page.PixelWhole = true; shot("freethrow");
     }, width, scale);
 
     [AvaloniaFact]

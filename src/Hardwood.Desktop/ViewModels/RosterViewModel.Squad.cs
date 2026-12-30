@@ -330,6 +330,7 @@ public sealed partial class RosterViewModel
         int ca = AbilityBadge.HighOf(row.CA) ?? p.CurrentAbility, pa = AbilityBadge.HighOf(row.PA) ?? p.PotentialAbility;
         int grow = Math.Max(0, pa - ca);
         string growth = grow >= 15 ? $"Room to grow: +{grow}" : grow > 0 ? $"Near his peak: +{grow} left" : "At his peak";
+        if (GameSession.GrownThisSeason(p) is > 0 and var grown) growth += $" · +{grown} this season";   // K110 B (run 581)
         string note; IBrush noteBrush; string action; string tip; Action act;
         if (mine && p.IsHurt(s.Today))
         {
