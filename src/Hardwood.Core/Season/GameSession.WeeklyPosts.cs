@@ -254,7 +254,8 @@ public sealed partial class GameSession
         _resultsSince = null;
     }
 
-    /// <summary>The day of the oldest result waiting in <see cref="WeekResults"/> (not saved: after a load the next message just says "This week").</summary>
+    /// <summary>The day of the oldest result waiting in <see cref="WeekResults"/> (saved since run B5; an older save has none, and
+    /// its next message says "This week").</summary>
     private DateOnly? _resultsSince;
 
     /// <summary>
@@ -263,6 +264,13 @@ public sealed partial class GameSession
     /// </summary>
     public List<string> JobOpenings { get; } = new();
     private DateOnly _lastJobsPost;
+
+    /// <summary>H1028 (run B5): the days the weekly messages count from, for the save. The openings lines go beside them.</summary>
+    internal (DateOnly? Jobs, DateOnly? Results) WeeklyMarks
+    {
+        get => (_lastJobsPost == default ? null : _lastJobsPost, _resultsSince);
+        set => (_lastJobsPost, _resultsSince) = (value.Jobs ?? default, value.Results);
+    }
 
     private void MaybePostJobs()
     {
