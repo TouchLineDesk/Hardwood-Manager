@@ -94,13 +94,13 @@ public sealed partial class GameSession
                 pl.Status = "broken";
                 p.Morale = Math.Max(0, p.Morale - 20); p.DistrustUntil = Today.AddDays(90);
                 c.BrokenWordUntil = Today.AddDays(365);
-                Post($"Promise broken: {p.Name}", $"You promised {p.Name} a starting role as a freshman. He was fit for {fit} games, played in {g} and started {starts}{(g == 0 ? "" : $", {mpg:0} minutes a time")}, and he feels lied to. "
+                Post($"Promise broken: {p.Name}", $"You promised {p.Name} a starting role as a freshman. He was fit for {fit} games, played in {g} and started {starts}{(g == 0 ? "" : $", {mpg:0} minutes a game over all of them")}, and he feels lied to. "
                     + $"The recruiting trail has heard too: until {c.BrokenWordUntil:MMMM d, yyyy} your appeal is {CollegeWorld.BrokenWordPenalty:0} lower with every prospect, and your promises won't sway anyone.", "Squad");
             }
         }
     }
 
-    /// <summary>H990 (run 584): how a promised freshman's season stands: the games he was fit for, those he played and started, his minutes in them,
+    /// <summary>H990 (run 584): how a promised freshman's season stands: the games he was fit for, those he played and started, his minutes a game over all of them,
     /// and whether that is the starting role he was promised (half of them started, or <see cref="CollegeWorld.PromiseMpg"/> minutes over all of them).</summary>
     internal (int Fit, int Played, int Starts, double Mpg, bool Held) PromiseSoFar(Player p)
     {
@@ -111,7 +111,8 @@ public sealed partial class GameSession
         int fit = Math.Max(played, MyGames().Count(x => x.Played && !Out(x.Date)));
         // Review: a save from before v0.135.0 has no college starts for the games before it; judge on minutes alone then.
         bool startsKnown = HumanTeam.Roster.Any(x => MyStats.TryGetValue(x.Id, out var y) && y.Starts > 0);
-        return (fit, played, starts, st?.Mpg ?? 0, fit > 0 && (startsKnown && starts * 2 >= fit || (st?.Minutes ?? 0) / fit >= CollegeWorld.PromiseMpg));
+        double mpg = fit == 0 ? 0 : (st?.Minutes ?? 0) / fit;
+        return (fit, played, starts, mpg, fit > 0 && (startsKnown && starts * 2 >= fit || mpg >= CollegeWorld.PromiseMpg));
     }
 
     /// <summary>H990 (run 584): the freshmen promised a starting role who aren't getting it, from December until they are judged in January.</summary>

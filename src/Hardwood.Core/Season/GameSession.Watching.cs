@@ -97,6 +97,11 @@ public sealed partial class GameSession
         foreach (var later in held.After) later();
     }
 
+    /// <summary>H997 (run 584): the career is saved during your own game, with another one waiting to be watched after it. The games after that one
+    /// are played but wait for it to be written down, and a save would keep what they did to their players without the games themselves. So the
+    /// waiting game is played out and the night's games go in, in their order.</summary>
+    private void SettleHeld() { if (_held != null && !Watching && _inPlay is { Complete: false }) RecordHeld(new()); }
+
     /// <summary>The tale of the tape for two NBA clubs, neither of them yours: the season so far, tonight's strength and who is out.</summary>
     public List<TapeRow> WatchTape(Team home, Team away)
     {

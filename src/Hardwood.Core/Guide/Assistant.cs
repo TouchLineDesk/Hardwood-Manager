@@ -475,7 +475,7 @@ public static class Assistant
         {
             var so = s.PromiseSoFar(p);
             yield return new($"promise-{p.Id}", HurtStarterPriority, $"You promised {p.Name} a starting role",
-                $"He was fit for {so.Fit} games, played in {so.Played} and started {so.Starts}{(so.Played == 0 ? "" : $", {so.Mpg:0} minutes a time")}. In mid-January he judges it: half his games started, or {College.CollegeWorld.PromiseMpg:0} minutes a game. "
+                $"He was fit for {so.Fit} games, played in {so.Played} and started {so.Starts}{(so.Played == 0 ? "" : $", {so.Mpg:0} minutes a game over all of them")}. {(today < new DateOnly(today.Month == 12 ? today.Year + 1 : today.Year, 1, 15) ? "In mid-January he judges it" : "He judges it any week now")}: half those games started, or {College.CollegeWorld.PromiseMpg:0} minutes a game. "
                 + (team.AssistantRunsGames ? "I pick the five, and I go by who is best: start him yourself on the Rotation page." : "Start him on the Rotation page."), "Rotation");
         }
 

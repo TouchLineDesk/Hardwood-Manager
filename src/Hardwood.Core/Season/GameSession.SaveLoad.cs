@@ -35,6 +35,7 @@ public sealed partial class GameSession
     /// 7 days, on Settings' Save now, and when you go to the main menu or close the window (D74 B).</summary>
     public void SaveNow()
     {
+        if (Save != null) SettleHeld();   // H997 (run 584)
         SyncHeadToHead(); // the day's results into the head-to-head book (#529)
         NoteCampus();   // visual run V13
         SettleFreedBids();

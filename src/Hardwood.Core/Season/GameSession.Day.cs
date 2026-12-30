@@ -140,6 +140,8 @@ public sealed partial class GameSession
     /// <summary>Record the finished live game and close the day.</summary>
     public List<GameResult> FinishLiveDay(GameSimulator.LiveGame? live, List<GameResult> played)
     {
+        // H997 (run 584): a day is closed once. A game that isn't today's (its page reached again with Back) closes no other.
+        if (live != null && live != _inPlay) return played;
         if (live != null && !live.Complete) live.Finish();
         live?.EndReads();
         LeaveLiveGame();
@@ -439,10 +441,14 @@ public sealed partial class GameSession
     private void ThirdPlaceNight()
     {
         if (Phase != SessionPhase.Postseason || Postseason is not { DivisionFormat: true } ps) return;
-        if (ps.Series.FirstOrDefault(x => x.Round == Postseason.ThirdFinal) is not { Complete: true } final || final.Games.Count == 0 || final.Games[^1].Date != Today) return;
+        if (ps.Series.FirstOrDefault(x => x.Round == Postseason.ThirdFinal) is not { Complete: true } final || final.Games.Count == 0 || final.Games[^1].Date is not { } night) return;
         var (w, l) = (final.Winner!, final.Loser!);
+        // Yours, won before this was told on the night (an older save): it still goes in your book, and is told unless it was.
+        bool late = night < Today && Employed && w == HumanTeam && Job.HiredOn <= night && !Coach.CupsWon.Any(c => c.Season == League.Season && c.Cup == Postseason.ThirdPlaceName);
+        if (night != Today && !late) return;
         string score = $"{Math.Max(final.HigherWins, final.LowerWins)}-{Math.Min(final.HigherWins, final.LowerWins)}";
         KeepCup(Postseason.ThirdPlaceName, w.Id, l.Id, score);
+        if (late && ps.Stage != "Conference Finals") return;
         PostPro($"{w.FullName} win the {Postseason.ThirdPlaceName}",
             $"{w.FullName} beat {l.FullName} {score} in the {Postseason.ThirdFinal} and take the trophy. The prize money, {Franchise.Money(Postseason.ThirdPlacePrizeFor(true))} for the winners and " +
             $"{Franchise.Money(Postseason.ThirdPlacePrizeFor(false))} for the runners-up, is paid when the conference finals are over." + (w == HumanTeam ? " Congratulations: silverware for your club." : ""));

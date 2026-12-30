@@ -114,6 +114,32 @@ public class Run584HalfDayTests
     }
 
     [Fact]
+    public void The_other_game_you_asked_for_and_those_after_it_go_in_before_the_save()
+    {
+        var dir = Directory.CreateTempSubdirectory("hw-run584-"); string path = Path.Combine(dir.FullName, "a.hwsave");
+        try
+        {
+            var s = New("NBA", path);
+            while (!(s.GamesToWatch.Count >= 6 && s.HumanPlaysToday && s.GamesOn(s.Today).Count() >= 7)) s.AdvanceDay();
+            s.AskToWatch(s.GamesToWatch[0]);
+            var (live, day) = (s.BeginLiveDay().live!, s.Today);
+            Assert.NotNull(s.WatchedGame);
+            for (int i = 0; i < 40; i++) live.Step();
+            s.SaveNow(); SqliteConnection.ClearAllPools();
+            var back = GameSession.Load(path);
+            Assert.Equal(day, back.Today);
+            Assert.All(back.GamesOn(day), g => Assert.Equal(g.Home != back.HumanTeam && g.Away != back.HumanTeam, back.Results.ContainsKey(g.Index)));
+            int hurt = back.League.Teams.Where(t => back.GamesOn(day).Any(g => (g.Home == t || g.Away == t) && back.Results.ContainsKey(g.Index))).SelectMany(t => t.Roster).Sum(p => p.InjuryHistory.Count);
+            var (own, played) = back.BeginLiveDay(); back.FinishLiveDay(own, played);
+            Assert.Equal(hurt, back.League.Teams.Where(t => back.GamesOn(day).Any(g => (g.Home == t || g.Away == t) && g.Home != back.HumanTeam && g.Away != back.HumanTeam)).SelectMany(t => t.Roster).Sum(p => p.InjuryHistory.Count));
+            Once(back);
+            // A day is closed once, whoever asks.
+            Assert.Equal(day.AddDays(1), back.Today); back.FinishLiveDay(own, played); Assert.Equal(day.AddDays(1), back.Today);
+        }
+        finally { SqliteConnection.ClearAllPools(); dir.Delete(true); }
+    }
+
+    [Fact]
     public void A_tournament_game_left_in_the_middle_waits_for_you()
     {
         var dir = Directory.CreateTempSubdirectory("hw-run584-"); string path = Path.Combine(dir.FullName, "a.hwsave");
@@ -139,7 +165,7 @@ public class Run584HalfDayTests
 [Collection(SharedUiState.Name)]
 public class Run584LeaveTests
 {
-    private static void With(Action<GameSession, MainViewModel, Action, string> body)
+    private static void With(Action<GameSession, MainViewModel, Action, string> body, bool show = false)
     {
         var (old, oldPath) = (AppSettings.Current, AppSettings.FilePath);
         string path = Path.Combine(Path.GetTempPath(), $"hw-run584-{Guid.NewGuid():N}.hwsave");
@@ -156,7 +182,7 @@ public class Run584LeaveTests
             w.Show(); vm.AttachSession(s); vm.LiveGames = true;
             void Settle() { for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
             Settle();
-            var t = vm.StartMatch(false);
+            var t = vm.StartMatch(show);
             for (int i = 0; i < 600 && !t.IsCompleted; i++) { Thread.Sleep(10); Settle(); }
             body(s, vm, Settle, path);
         }
@@ -198,6 +224,21 @@ public class Run584LeaveTests
         Assert.Equal(day.AddDays(1), s.Today);
         Assert.IsType<HomeViewModel>(vm.CurrentPage);
     });
+
+    [AvaloniaFact]
+    public void Back_to_the_pre_game_show_doesnt_play_the_game_again() => With((s, vm, settle, path) =>
+    {
+        var day = s.Today;
+        var show = Assert.IsType<StudioShowViewModel>(vm.CurrentPage);
+        Assert.Equal("Tip off", show.GoText);
+        show.SimGame(); settle();
+        vm.GoBack(); settle();
+        Assert.Same(show, vm.CurrentPage); Assert.Equal("Back", show.GoText);
+        show.TipOff(); settle();
+        Assert.IsNotType<LiveGameViewModel>(vm.CurrentPage);
+        Assert.True(vm.SaveOnLeave());
+        Assert.Equal(day.AddDays(1), s.Today);
+    }, show: true);
 }
 
 /// <summary>H987: a club taken while your country's World Cup holds the summer is yours from the season about to start.</summary>
@@ -262,7 +303,8 @@ public class Run584TrophyAndPromiseTests
     [Fact]
     public void The_third_place_trophy_comes_before_the_review()
     {
-        var s = GameSession.NewGame(584, 5, null);
+        string path = Path.Combine(Path.GetTempPath(), $"hw-run584-{Guid.NewGuid():N}.hwsave");
+        var s = GameSession.NewGame(584, 5, path);
         while (s.Postseason?.Series.FirstOrDefault(x => x.Round == Postseason.ThirdFinal) == null) { foreach (var q in s.OpenDecisions.ToList()) s.Answer(q.Id, q.SafeOption); s.AdvanceDay(); }
         var final = s.Postseason!.Series.First(x => x.Round == Postseason.ThirdFinal);
         // The final's better seed hires you, and has won it tonight.
@@ -271,6 +313,14 @@ public class Run584TrophyAndPromiseTests
             s.Job.Vacancies.Add(new Vacancy { TeamId = final.Higher.Id, Opened = s.Today, Status = "offered", DecideOn = s.Today.AddDays(7) });
             Assert.Null(s.AcceptOffer(final.Higher.Id));
         }
+        // The stage's first night, left in the middle of your game: no series has moved to another day.
+        while (!s.HumanPlaysToday) s.AdvanceDay();
+        var (first, played) = s.BeginLiveDay();
+        first!.Step(); s.SaveNow(); SqliteConnection.ClearAllPools();
+        var back = GameSession.Load(path);
+        Assert.Equal(s.Postseason!.Series.Where(x => !x.Complete).Select(x => (x.Round, x.NextOn)), back.Postseason!.Series.Where(x => !x.Complete).Select(x => (x.Round, x.NextOn)));
+        Assert.True(back.HumanPlaysToday);
+        s.FinishLiveDay(first, played);
         var night = s.Today;
         final.Games.Add(new GameSimulator().Simulate(final.Higher, final.Lower, s.League.Rules, 7, date: night));
         final.HigherWins = 2; final.LowerWins = 1; final.NextOn = null;
@@ -278,7 +328,7 @@ public class Run584TrophyAndPromiseTests
         string title = $"{s.HumanTeam.FullName} win the Third-place tournament";
         var told = Assert.Single(s.Inbox, m => m.Title == title);
         Assert.Equal(night, told.Date); Assert.Contains("2-1", told.Body);
-        var review = Assert.Single(s.Inbox, m => m.Category == "Board" && m.Body.Contains("Result: "));
+        var review = Assert.Single(s.Inbox, m => m.Date == night && m.Category == "Board" && m.Body.Contains("Result: "));
         _out.WriteLine(told.Body + "\n" + review.Body);
         Assert.Equal(night, review.Date);
         Assert.Contains($"The Third-place tournament is in the cabinet: 2-1 over {final.Lower.TheFullName} in the final.", review.Body);
