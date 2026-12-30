@@ -28,7 +28,7 @@ public sealed partial class StudioShowViewModel : PageViewModel
     public DeskReelViewModel Reel { get; }
     /// <summary>"New York at Boston · Tue, Jan 19 · 7:30 PM ET · TD Garden".</summary>
     public string DayLine => string.Join(" · ", new[] { $"{DeskReelViewModel.Head(Show.Away, Show.Home)} {(Show.Neutral ? "v" : "at")} {DeskReelViewModel.Head(Show.Home, Show.Away)}", Show.Date.ToString("ddd, MMM d"), Show.TipTime, Show.Venue }.Where(x => x != ""));
-    public bool CanTipOff => _live != null;
+    public bool CanTipOff => _live is { Complete: false };   // run 584: Back from the box score comes here with the game over
     public string GoText => CanTipOff ? "Tip off" : "Back";
 
     public bool SkipShow
@@ -37,14 +37,14 @@ public sealed partial class StudioShowViewModel : PageViewModel
         set { AppSettings.Current.StudioShow = !value; AppSettings.Current.Save(); OnPropertyChanged(); }
     }
 
-    public override void Refresh() { }
+    public override void Refresh() { OnPropertyChanged(nameof(CanTipOff)); OnPropertyChanged(nameof(GoText)); }
 
     [RelayCommand]
     public void TipOff()
     {
         Reel.StopAutorun(); Reel.Silence();
-        if (_live == null) { Shell.GoBack(); return; }
-        Shell.CurrentPage = new LiveGameViewModel(Shell, _live, _played);
+        if (!CanTipOff) { Shell.GoBack(); return; }
+        Shell.CurrentPage = new LiveGameViewModel(Shell, _live!, _played);
     }
 
     /// <summary>Play the game without watching it and go to the box score.</summary>
@@ -52,8 +52,8 @@ public sealed partial class StudioShowViewModel : PageViewModel
     public void SimGame()
     {
         Reel.StopAutorun(); Reel.Silence();
-        if (_live == null) { Shell.GoBack(); return; }
-        _live.Finish();
+        if (!CanTipOff) { Shell.GoBack(); return; }
+        _live!.Finish();
         if (Shell.OpenWatch(_live, _played)) return;   // W1 (run 583)
         Session.FinishLiveDay(_live, _played);
         Shell.AfterTick();

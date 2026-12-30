@@ -127,7 +127,7 @@ public sealed partial class GameSession
     public (int Wins, int Losses) OwnSeasonRecord()
     {
         var rec = MyRecord;
-        if (Job.HiredSeason > League.Season) return (0, 0);   // hired in the spring for next season
+        if (HiredForNextSeason) return (0, 0);   // hired in the spring for next season
         if (Job.HiredSeason < League.Season) return (rec.Wins, rec.Losses);
         var before = MyGames().Where(g => g.Played && g.Date <= Job.HiredOn).ToList();
         if (before.Count == 0) return (rec.Wins, rec.Losses);

@@ -62,7 +62,8 @@ public sealed partial class GameSession
     /// K15b (run 147): from mid-January of a freshman's first season, the starting-role promise his recruiters made is
     /// judged on his own numbers: at least half his games started, or <see cref="CollegeWorld.PromiseMpg"/> minutes a game.
     /// Kept, he trusts you; broken, he feels lied to and the trail hears (<see cref="CollegeWorld.BrokenWordUntil"/>). A
-    /// freshman who has barely played (an injury) doesn't hold it against you. Pledges to a program you no longer coach lapse.
+    /// freshman who was hurt for nearly all of it doesn't hold it against you. Pledges to a program you no longer coach lapse.
+    /// H990 (run 584): every game he was fit for counts, played or not. A man left on the bench all year let you off as if he'd been injured.
     /// </summary>
     internal void WeeklyPromises()
     {
@@ -73,34 +74,54 @@ public sealed partial class GameSession
         {
             var p = HumanTeam.Roster.FirstOrDefault(x => x.Id == pl.PlayerId);
             if (pl.ProgramId != HumanTeam.Id || p == null || pl.Season < c.Season.Year) { pl.Status = "lapsed"; continue; }
-            MyStats.TryGetValue(p.Id, out var st);
-            int g = st?.Games ?? 0;
-            if (g < 6)
+            var (fit, g, starts, mpg, held) = PromiseSoFar(p);
+            if (fit < 6)
             {
                 if (Today < due.AddDays(31)) continue;
                 pl.Status = "lapsed";
-                Post($"Promise on hold: {p.Name}", $"{p.Name} has played only {g} game{(g == 1 ? "" : "s")} this season, so he doesn't hold your promise of a starting role against you.", "Squad");
+                Post($"Promise on hold: {p.Name}", $"{p.Name} has been fit for only {fit} game{(fit == 1 ? "" : "s")} this season, so he doesn't hold your promise of a starting role against you.", "Squad");
                 continue;
             }
-            int starts = st!.Starts;
-            // Review: a save from before v0.135.0 has no college starts for the games before it; judge on minutes alone then.
-            bool startsKnown = HumanTeam.Roster.Any(x => MyStats.TryGetValue(x.Id, out var y) && y.Starts > 0);
-            if ((startsKnown && starts * 2 >= g) || st.Mpg >= CollegeWorld.PromiseMpg)
+            if (held)
             {
                 pl.Status = "kept";
                 p.Morale = Math.Min(100, p.Morale + 8);
                 People.PeopleEngine.Boost(p, 10, Today.AddDays(56), "Trusts you after a kept promise", Today);
-                Post($"Promise kept: {p.Name}", $"You promised {p.Name} a starting role as a freshman, and he has it: {starts} starts in {g} games, {st.Mpg:0} minutes a game. He trusts you.", "Squad");
+                Post($"Promise kept: {p.Name}", $"You promised {p.Name} a starting role as a freshman, and he has it: {starts} start{(starts == 1 ? "" : "s")} in the {fit} games he was fit for, {mpg:0} minutes a game. He trusts you.", "Squad");
             }
             else
             {
                 pl.Status = "broken";
                 p.Morale = Math.Max(0, p.Morale - 20); p.DistrustUntil = Today.AddDays(90);
                 c.BrokenWordUntil = Today.AddDays(365);
-                Post($"Promise broken: {p.Name}", $"You promised {p.Name} a starting role as a freshman. By mid-January he has {starts} starts in {g} games and {st.Mpg:0} minutes a game, and he feels lied to. "
+                Post($"Promise broken: {p.Name}", $"You promised {p.Name} a starting role as a freshman. He was fit for {fit} games, played in {g} and started {starts}{(g == 0 ? "" : $", {mpg:0} minutes a game over all of them")}, and he feels lied to. "
                     + $"The recruiting trail has heard too: until {c.BrokenWordUntil:MMMM d, yyyy} your appeal is {CollegeWorld.BrokenWordPenalty:0} lower with every prospect, and your promises won't sway anyone.", "Squad");
             }
         }
+    }
+
+    /// <summary>H990 (run 584): how a promised freshman's season stands: the games he was fit for, those he played and started, his minutes a game over all of them,
+    /// and whether that is the starting role he was promised (half of them started, or <see cref="CollegeWorld.PromiseMpg"/> minutes over all of them).</summary>
+    internal (int Fit, int Played, int Starts, double Mpg, bool Held) PromiseSoFar(Player p)
+    {
+        MyStats.TryGetValue(p.Id, out var st);
+        // The day he was hurt he was there; until he is back he wasn't. An injury since the last game costs him none of these.
+        bool Out(DateOnly d) => p.InjuryHistory.Any(x => x.Occurred < d && d < x.ReturnDate) || p.IsIneligible(d);
+        int played = st?.Games ?? 0, starts = st?.Starts ?? 0;
+        int fit = Math.Max(played, MyGames().Count(x => x.Played && !Out(x.Date)));
+        // Review: a save from before v0.135.0 has no college starts for the games before it; judge on minutes alone then.
+        bool startsKnown = HumanTeam.Roster.Any(x => MyStats.TryGetValue(x.Id, out var y) && y.Starts > 0);
+        double mpg = fit == 0 ? 0 : (st?.Minutes ?? 0) / fit;
+        return (fit, played, starts, mpg, fit > 0 && (startsKnown && starts * 2 >= fit || mpg >= CollegeWorld.PromiseMpg));
+    }
+
+    /// <summary>H990 (run 584): the freshmen promised a starting role who aren't getting it, from December until they are judged in January.</summary>
+    internal List<Player> PromisesSlipping()
+    {
+        if (!TrailOpen || World.College is not { } c || Today < new DateOnly(c.Season.Year, 12, 1) || Today >= new DateOnly(c.Season.Year + 1, 3, 1)) return new();
+        return c.Pledges.Where(x => x.Status == "pending" && x.Season == c.Season.Year && x.ProgramId == HumanTeam.Id)
+            .Select(x => HumanTeam.Roster.FirstOrDefault(p => p.Id == x.PlayerId)).OfType<Player>()
+            .Where(p => p.IsAvailable(Today) && PromiseSoFar(p) is { Fit: >= 4, Held: false }).ToList();
     }
 
     /// <summary>Monday: fade your effort, let the assistant spend last week's spare hours if he recruits for you, refill the hours.</summary>

@@ -33,7 +33,7 @@ public sealed partial class GameSession
         if (m.Category is "Board" or "Game" && m.Title.StartsWith(PromotedLead, StringComparison.Ordinal)) return $"we're going up to {m.Title[PromotedLead.Length..]}";
         if (m.Category == "League" && m.Title == $"{us} are champions") return $"we win the {Hardwood.Core.Names.Brand.TopShort} title";
         // K95 (run 546): the two US cups, in their own bulletins.
-        foreach (string cup in new[] { NationalCup.Name, NbaCup.Name })
+        foreach (string cup in new[] { NationalCup.Name, NbaCup.Name, Postseason.ThirdPlaceName })
             if (m.Category == "League" && m.Title == $"{us} win the {cup}") return $"we win the {cup}";
         const string Lead = "You are the ", Tail = " champions.";
         string first = m.Body.Split('\n')[0];

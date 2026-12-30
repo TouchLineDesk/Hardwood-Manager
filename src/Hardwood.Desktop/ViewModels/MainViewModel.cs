@@ -1043,7 +1043,7 @@ public sealed partial class MainViewModel : ViewModelBase
     {
         if (s.Save == null || s.LastSaved == default) return ("Not saved", "This career has no save file.");
         string text = s.LastSaved == s.Today ? "Saved today" : $"Saved {s.LastSaved:MMM d}";
-        return (text, $"The game saves every {GameSession.SaveEveryDays} days, when the season moves on (preseason, season, playoffs, each summer step), after your decisions, and when you go to the main menu or close the window. Settings has Save now.");
+        return (text, $"The game saves every {GameSession.SaveEveryDays} days, when the season moves on (preseason, season, playoffs, each summer step), after your decisions, and when you go to the main menu or close the window. Leave in the middle of your own game and it starts again from the tip-off. Settings has Save now.");
     }
 
     /// <summary>Save before leaving the career (main menu or closing the window, D74 B). Not while a day is being played:
@@ -1053,7 +1053,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (Session == null || IsBusy) return false;
         if (CurrentPage is LiveGameViewModel { Watching: true } other) other.LeaveWatch();   // W1 (run 583): the day is closed, your own game in it
         // D75 A (run 69): leaving mid-game, a halftime read you applied was for the second half only: save your own plan.
-        if (CurrentPage is LiveGameViewModel live) { live.RestoreRead(); live.ClearShouts(); }   // M3 review (run 150): shouts are for one game
+        if (CurrentPage is LiveGameViewModel live) { live.RestoreRead(); live.ClearShouts(); live.LeaveFinished(); }   // M3 review (run 150): shouts are for one game; H997 (run 584)
         try { Session.SaveNow(); return true; }
         catch (Exception e) { Console.Error.WriteLine($"Save on leave failed: {e.Message}"); return false; }
     }
