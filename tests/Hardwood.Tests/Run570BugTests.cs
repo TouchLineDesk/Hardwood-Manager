@@ -81,7 +81,7 @@ public class Run570BugTests
         var nba = s.League.Teams.Select(t => t.Id).ToHashSet();
         Assert.DoesNotContain(s.League.NationalCup.Current!.Ties, t => t.Date == new DateOnly(2027, 2, 14) && (nba.Contains(t.HomeId) || nba.Contains(t.AwayId)));
         // Danny's calendar comes before the break (review): no club's game beside its cup tie, nor four in five days.
-        // Run 588 (H1015): the cup's placer finds no clear night for a tie in some seasons (3 worlds of 10 before, 1 of 10 now): Cleveland's Round of 32 on seed 77.
+        // Run 588 (H1017): the cup's placer finds no clear night for a tie in some seasons (3 worlds of 10 before, 1 of 10 now): Cleveland's Round of 32 on seed 77.
         bool Leftover(CalendarBreach b) => club != "" && b.Club == "Detroit Pistons" || seed == 77 && b.Club == "Cleveland Cavaliers";
         Assert.All(CalendarCheck.Breaches(s), b => Assert.True(seed == 77 && Leftover(b), b.ToString()));
         var by = s.Schedule.SelectMany(g => new[] { (g.Home, g.Date), (g.Away, g.Date) }).GroupBy(x => x.Item1).ToList();

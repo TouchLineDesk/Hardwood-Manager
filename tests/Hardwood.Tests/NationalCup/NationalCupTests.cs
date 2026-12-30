@@ -168,7 +168,7 @@ public class NationalCupTests
                         .Select(g => $"{NationalCup.Rounds[t.Round]} {t.Date:MMM d} {s.FindTeam(t.HomeId)?.Abbreviation}-{s.FindTeam(t.AwayId)?.Abbreviation}: league {g.Home.Abbreviation}-{g.Away.Abbreviation} {g.Date:MMM d}")))
                 .ToList();
             foreach (var b in beside) _out.WriteLine(b);
-            // Run 588 (H1015): in some worlds one tie finds no clean night (3 of 10 before, 1 of 10 now): here Detroit's semi-final on seed 77.
+            // Run 588 (H1017): in some worlds one tie finds no clean night (3 of 10 before, 1 of 10 now): here Detroit's semi-final on seed 77.
             Assert.InRange(beside.Count, 0, seed == 77 ? 1 : 0);
             Assert.All(beside, b => Assert.Contains("DET", b));
             // Danny's limit: no breach involves the cup, and the moves add none elsewhere.
