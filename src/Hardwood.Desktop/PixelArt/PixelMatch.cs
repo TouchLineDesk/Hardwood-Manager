@@ -202,13 +202,14 @@ public sealed partial class PixelMatch
         m.Watches = speed < (m.Watches ? 4.5 : 3);
         if (i != f.Holder && i < 5 == f.HomeOffense && m.Watches && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
         // A shooter looks at the rim; a man throwing it, at the man he throws it to.
-        if (shoots) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = beat!.Value.Act == Act.Shoot ? rim : ((rim.X < 0 ? -1 : 1) * (beat.Value is { Act: Act.Dunk, Style: DunkStyle.Reverse } r && t > r.At - 0.24 ? -1 : 1), 0); }   // (a reverse: his back to the rim)
+        if (shoots) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = beat!.Value is { Act: Act.Shoot, Shot: ShotKind.Plain } ? rim : ((rim.X < 0 ? -1 : 1) * (beat.Value is { Act: Act.Dunk, Style: DunkStyle.Reverse } or { Shot: ShotKind.Reverse } && t > beat.Value.At - 0.24 ? -1 : 1), 0); }   // (a reverse: his back to the rim)
         else if (beat is { Act: Act.Post }) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = (-rim.X, -rim.Y); }   // his back to the rim
+        else if (beat is { Act: Act.Pass, Pass: PassKind.NoLook or PassKind.Behind } sly) (wx, wy) = sly.Faces;   // (visual run V24)
         else if (beat is { Act: Act.Pass or Act.Inbound, With: >= 0 } p) (wx, wy) = Towards(at, f.Players[p.With]);
         else if (beat is { Act: Act.Catch or Act.Reach or Act.Rebound or Act.Call or Act.Scoop } && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
         else if (beat is { } said && Speaks(f, said) is { } way) (wx, wy) = way;   // (visual run V17)
         // (The man with the ball never turns his back on it: he backs up with it instead.)
-        if (ball is { } b0 && !shoots && beat is not { Act: Act.Post } && Math.Abs(b0.X) > 3 && wx * b0.X < 0) (wx, wy) = (Math.Sign(b0.X), 0);
+        if (ball is { } b0 && !shoots && beat is not ({ Act: Act.Post } or { Act: Act.Pass, Pass: not PassKind.Chest }) && Math.Abs(b0.X) > 3 && wx * b0.X < 0) (wx, wy) = (Math.Sign(b0.X), 0);
         int was = SideOf(m.Fx, m.Fy), now = Turned(was, wx, wy); bool first = !m.Known; (m.Known, m.Left) = (true, null);
         if (first || beat is { Act: Act.Dunk or Act.Layup }) { m.Turned = Clock; (m.Fx, m.Fy) = (wx, wy); }
         // (He turns when a new side has been the right one for a moment; the half-way side of a man turning about goes by quicker.)
@@ -217,6 +218,7 @@ public sealed partial class PixelMatch
         else if (now == was || Clock - m.Wanted >= (shoots ? 0 : 0.1) && Clock - m.Turned > (m.Half ? 0.07 : 0.16)) { if (now != was) (m.Turned, m.Half) = (Clock, now != SideOf(wx, wy)); (m.Fx, m.Fy) = Shown(now, wx, wy); }
         // His head follows the ball as far as his neck lets it.
         (double X, double Y) eyes = i == f.Holder || shoots || at.DistanceTo(f.Ball) < 1.5 ? (m.Fx, m.Fy) : beat is { Act: Act.Stare or Act.Bump, With: >= 0 } him1 ? Towards(at, f.Players[him1.With]) : toBall;
+        if (beat is { Pass: PassKind.NoLook, With: >= 0 } no) { var there = Towards(at, f.Players[no.With]); eyes = Unit(m.Fx - there.X, m.Fy - there.Y); }   // (anywhere but at him)
         if (eyes.X * m.Fx + eyes.Y * m.Fy < -0.25) eyes = (m.Fx, m.Fy);
         int saw = SideOf(m.Ex, m.Ey), sees = Turned(saw, eyes.X, eyes.Y);
         if (first || sees == saw || Clock - m.Glanced > 0.22) { if (sees != saw) m.Glanced = Clock; (m.Ex, m.Ey) = first ? eyes : Shown(sees, eyes.X, eyes.Y); }
@@ -254,7 +256,7 @@ public sealed partial class PixelMatch
         m.Gait.Step(PixelArena.Sx(at.X), PixelArena.Sy(at.Y), vx, vy, px, py, m.Fx, m.Fy, PixelMan.StandWide(act), act is Act.Guard or Act.Seal or Act.Post or Act.Call, air > 0, dt);
         return new Pose(act, when, air, 0, Math.Clamp(speed / 11, 0, 1), m.Fx, m.Fy, hands, m.Gait, Eyes: (m.Ex, m.Ey))
         {
-            Form = m.Form, Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
+            Form = PixelShots.FormOf(beat?.Shot ?? ShotKind.Plain, m.Form), Shot = beat?.Shot ?? ShotKind.Plain, Pass = beat?.Pass ?? PassKind.Chest, Throws = beat is { Act: Act.Pass, With: >= 0 } thrown ? Towards(at, f.Players[thrown.With]) : default, Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
             Points = beat is { Act: Act.Thank or Act.Five, With: >= 0 } to ? Towards(at, f.Players[to.With]) : act is Act.Idle or Act.Guard && _beats?.PointsAt(i, t) is >= 0 and var him ? Towards(at, f.Players[him]) : null,
         };
     }
@@ -313,28 +315,34 @@ public sealed partial class PixelMatch
             }
             if (_beats?.Of(f.Holder, t) is { Act: Act.Dunk } up) { var (sx, sy) = PixelDunk.Swing(up.Style, (t - up.From) / (up.At - up.From)); x += sx * (f.Holder < 5 ? 1 : -1); h += sy; }
             // Visual run V23: his own way up to the release, and the ball flipped up at the line.
-            if (_beats?.Of(f.Holder, t) is { Act: Act.Shoot } shot) { var (on, more) = PixelForms.Shift(m.Form, shot, t, m.Art.ReachAt + 2 - m.Art.WaistAt); x += on * RimSide(f.Holder, at); h += more; }
+            if (_beats?.Of(f.Holder, t) is { Act: Act.Shoot } shot) { var (on, more) = PixelForms.Shift(PixelShots.FormOf(shot.Shot, m.Form), shot, t, m.Art.ReachAt + 2 - m.Art.WaistAt); x += on * RimSide(f.Holder, at); h += more; }
             else if (_beats?.Of(f.Holder, t) is { Act: Act.Twirl } flip) h += PixelForms.Tossed(flip, t);
+            // Visual run V24: a shot of another sort, a pass that isn't from his chest.
+            bool behind = false; if (_beats?.Of(f.Holder, t) is { } now && now.Shot != ShotKind.Plain) { var (on, more) = PixelShots.Shift(now, t); x += on * (f.Holder < 5 ? 1 : -1); h += more; }
+            else if (_beats?.Of(f.Holder, t) is { Act: Act.Pass } sent) { var (dx, dy, over) = PixelPasses.Carry(sent, t); x += dx; y += dy; h += (m.Art.ReachAt + 1 - h) * over; behind = sent.Pass == PassKind.Behind && t > sent.At - 0.12; }
             poses[f.Holder] = Strike(f, f.Holder, m, _dt, (x - fx, y - fy - h + air));
+            if (behind) return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 ? 1 : -1);
             return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 && y < fy + 1.5 ? -1 : 1);   // (his back to us: the ball is in front of him, so behind him in the picture)
         }
         if (f.Script is { } c)
             foreach (var s in c.Ball)
                 if (s.Mode == BallMode.Shot && t >= s.T0 - 1e-6 && t < s.T1)   // (the choreography has let it go by then: a frame on the very moment is the shot's)
                 {
-                    double u = (t - s.T0) / (s.T1 - s.T0), from = PixelArena.Rim; bool dunk = false;
+                    double u = (t - s.T0) / (s.T1 - s.T0), from = PixelArena.Rim, arc = 1; bool dunk = false;
                     if (s.Holder is >= 0 and < 10)
                     {
                         var hit = _beats!.Of(s.Holder, s.T0);
                         dunk = hit is { Act: Act.Dunk };
                         from = men[s.Holder].Art.ReachAt + 2 + (hit is { } b ? PixelBeats.Air(b, s.T0) : 0);
-                        if (hit is { Act: Act.Shoot }) { from += PixelForms.Lift(men[s.Holder].Form); x += PixelForms.Ahead(men[s.Holder].Form) * RimSide(s.Holder, c.PositionOf(s.Holder, s.T0)) * (1 - u); }
+                        if (hit is { } sort && sort.Shot != ShotKind.Plain) { var (on, more) = PixelShots.Off(sort.Shot); from += more; x += on * (s.Holder < 5 ? 1 : -1) * (1 - u); arc = PixelShots.Arc(sort.Shot); }
+                        if (hit is { Act: Act.Shoot }) { var form = PixelShots.FormOf(hit.Value.Shot, men[s.Holder].Form); from += PixelForms.Lift(form); x += PixelForms.Ahead(form) * RimSide(s.Holder, c.PositionOf(s.Holder, s.T0)) * (1 - u); }
                     }
-                    double high = from + (PixelArena.Rim + 3 - from) * u + Math.Sin(Math.PI * u) * (dunk ? 5 : s.Arc * 6.5); if (dunk) _slam = (s.Holder, x, y, high);
+                    double high = from + (PixelArena.Rim + 3 - from) * u + Math.Sin(Math.PI * u) * (dunk ? 5 : s.Arc * 6.5 * arc); if (dunk) _slam = (s.Holder, x, y, high);
                     return ((x, y), high, 1);
                 }
         double high0 = Lift(f.BallZ, 13, PixelArena.Rim + 3);
-        if (_beats?.ThrowIn is { } thrown && t > thrown.At && t < thrown.End) { double over = PixelMoves.Over(thrown, t); var by = men[thrown.Slot]; high0 += Math.Max(0, by.Art.ReachAt + 1 - high0) * over; x += Ahead(f, thrown) * over; }
+        if (_beats?.ThrowIn is { } thrown && t > thrown.At - 0.03 && t < thrown.End) { double over = PixelMoves.Over(thrown, t); var by = men[thrown.Slot]; high0 += Math.Max(0, by.Art.ReachAt + 1 - high0) * over; x += Ahead(f, thrown) * over; }
+        else if (_beats?.Flying(t) is { Slot: var by1 } sent1) { var (dx, dy, over) = PixelPasses.Carry(sent1, t); x += dx; y += dy; high0 += Math.Max(0, men[by1].Art.ReachAt + 1 - high0) * over; }
         return ((x, y), high0, 1);
     }
 

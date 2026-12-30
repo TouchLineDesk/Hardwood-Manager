@@ -16,6 +16,11 @@ public sealed class PixelBeats
         public double Hangs { get; init; }
         /// <summary>Visual run V23: when a jump shooter began to bring the ball up.</summary>
         public double Gathers { get; init; }
+        // Visual run V24: the sort of shot or pass; which way he faces as he throws it, and how far off its plain way the ball leaves him (art pixels).
+        public ShotKind Shot { get; init; }
+        public PassKind Pass { get; init; }
+        public (double X, double Y) Faces { get; init; }
+        public (double X, double Y) Off { get; init; }
     }
 
     private readonly List<Beat> _all = new();
@@ -78,8 +83,22 @@ public sealed class PixelBeats
         foreach (var s in c.Ball) if (s.FreeThrow) _line.Add((s.T0, s.Holder));
         foreach (var a in c.Actions) if (a.Tag == "screen" && a.Slot >= 0) _all.Add(new(a.Slot, Act.Screen, a.T - 0.1, a.T + 0.7, a.T, a.T, 0));
         // Visual run V11: the rest of a man's trade.
-        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all);
+        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all); Sorts();
     }
+
+    /// <summary>Visual run V24: which sort of shot and pass each is. (Last, when it is known who posted up and which pass is a throw-in.)</summary>
+    private void Sorts()
+    {
+        for (int i = 0; i < _all.Count; i++)
+        {
+            var b = _all[i];
+            if (b.Act == Act.Pass && !(ThrowIn is { } t && t.Slot == b.Slot && t.End == b.End)) _all[i] = PixelPasses.Of(Script, b);
+            else if (b.Act is Act.Shoot or Act.Layup && !b.Floor && Script.Ball.FirstOrDefault(s => s.Mode == BallMode.Shot && s.Holder == b.Slot && s.T0 == b.At) is { } s && ShotOf(Script, s) is { } e)
+                _all[i] = b with { Shot = PixelShots.Of(Script, s, e, _all.Any(x => x.Act == Act.Post && x.Slot == b.Slot && x.To > b.At - 1.2 && x.From < b.At)) };
+        }
+    }
+    /// <summary>The pass in the air at <paramref name="t"/>, when nobody has the ball. (Its release is known to a fiftieth of a second.)</summary>
+    public Beat? Flying(double t) { foreach (var b in _all) if (b.Act == Act.Pass && t > b.At - 0.03 && t < b.End) return b; return null; }
 
     /// <summary>Visual run V19: one more thing a man does, known only with the night or the score in hand; it takes the place of arms in the air for the same basket.</summary>
     public void Add(Beat b) { _all.RemoveAll(x => x.Act == Act.Cheer && x.Slot == b.Slot && x.At == b.At); _all.Add(b); }
