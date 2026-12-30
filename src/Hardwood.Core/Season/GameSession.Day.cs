@@ -84,6 +84,8 @@ public sealed partial class GameSession
             MarkCoasting(Today);   // H616 (run 464)
             foreach (var g in GamesOn(Today))
             {
+                // H997 (run 584): the career was saved in the middle of this day, during your own live game. This game was played and counted then.
+                if (Results.TryGetValue(g.Index, out var before)) { played.Add(before); continue; }
                 bool human = g.Home == HumanTeam || g.Away == HumanTeam;
                 if (human && clubLive)
                 {
@@ -267,6 +269,7 @@ public sealed partial class GameSession
         DivisionFateDay(); // run 339 (H405): the day your lower-tier club's fate is settled
         PromotionRaceDay(); // run 476 (L3): the promotion race at 10, 5 and 1 games left
         LoansDay(); // run 488 (L6): loans go back when a season is over (before the summer's business), offers on their days
+        ThirdPlaceNight(); // H988 (run 584): before the review, which names the trophy
         OwnSeasonEndDay(); // U2 (run 478): your review the day your season ends; the college carousel after the national final
         LeagueSeasonEndDay(); // U2 part 2 (run 479): each league's clubs change coach the day its season is complete
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night
@@ -376,13 +379,6 @@ public sealed partial class GameSession
                 Post(third ? $"{mineNow.Round} begin" : $"{Postseason.Stage} {(Postseason.Stage.EndsWith('s') ? "begin" : "begins")}", string.Join("\n", round.Select(s => $"{s.Higher.FullName} vs {s.Lower.FullName}"))
                     + (mineNow.NextOn is { } g1 ? $"\n\nYour {(mineNow.WinsNeeded > 1 ? "Game 1" : "game")}: {g1:ddd, MMM d}." : ""), "League");   // S1 (run 469)
             }
-            if (Postseason.DivisionFormat && _stageBefore == "Conference Finals" && Postseason.Stage == "Finals" && Postseason.ThirdPlaceWinner is { } tw)
-            {
-                bool ours = tw == HumanTeam || Postseason.ThirdPlaceRunnerUp == HumanTeam;
-                PostPro($"{tw.FullName} win the {Postseason.ThirdPlaceName}",
-                    $"{tw.FullName} beat {Postseason.ThirdPlaceRunnerUp!.FullName} in the {Postseason.ThirdFinal} and take the trophy and {Franchise.Money(Postseason.ThirdPlacePrizeFor(true))} in prize money " +
-                    $"({Franchise.Money(Postseason.ThirdPlacePrizeFor(false))} to the runner-up)." + (tw == HumanTeam ? " Congratulations: silverware for your club." : ours ? " The runner-up's prize is in your accounts." : ""));
-            }
             if (Postseason.Complete)
             {
                 string title = $"{Postseason.Champion!.FullName} are champions";
@@ -436,6 +432,20 @@ public sealed partial class GameSession
             if (day.Any(r => r.Home.Team == HumanTeam || r.Away.Team == HumanTeam)) break;
         }
         return all;
+    }
+
+    /// <summary>H988 (run 584): the third-place tournament is won tonight: the news, and the trophy in its coach's book. (It waited for the
+    /// conference finals to end, nine days after the owner's review of the same season. The prize is still paid then.)</summary>
+    private void ThirdPlaceNight()
+    {
+        if (Phase != SessionPhase.Postseason || Postseason is not { DivisionFormat: true } ps) return;
+        if (ps.Series.FirstOrDefault(x => x.Round == Postseason.ThirdFinal) is not { Complete: true } final || final.Games.Count == 0 || final.Games[^1].Date != Today) return;
+        var (w, l) = (final.Winner!, final.Loser!);
+        string score = $"{Math.Max(final.HigherWins, final.LowerWins)}-{Math.Min(final.HigherWins, final.LowerWins)}";
+        KeepCup(Postseason.ThirdPlaceName, w.Id, l.Id, score);
+        PostPro($"{w.FullName} win the {Postseason.ThirdPlaceName}",
+            $"{w.FullName} beat {l.FullName} {score} in the {Postseason.ThirdFinal} and take the trophy. The prize money, {Franchise.Money(Postseason.ThirdPlacePrizeFor(true))} for the winners and " +
+            $"{Franchise.Money(Postseason.ThirdPlacePrizeFor(false))} for the runners-up, is paid when the conference finals are over." + (w == HumanTeam ? " Congratulations: silverware for your club." : ""));
     }
 
     private void ReportGame(GameResult r, Series? series = null, bool knockout = false)

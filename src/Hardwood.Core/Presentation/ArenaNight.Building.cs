@@ -87,7 +87,7 @@ public sealed partial record ArenaNight
         Since(CaseKind.Continental, "INTL", Of(CompetitionKind.Continental)); Since(CaseKind.League, "LEAGUE", Of(CompetitionKind.Domestic));
         // (Whose a cup is, his own book says: it is won in the middle of a season.)
         var cups = s.League.Cup.Winners.Where(w => w.WinnerId == home.Id).Select(w => NbaCup.KnockoutNights(w.Season).final.Year).Concat(s.League.NationalCup.Winners.Where(w => w.WinnerId == home.Id).Select(w => NationalCup.Nominal(w.Season, NationalCup.Final).Year)).ToList();
-        if (cups.Count > 0) x.Add(new(CaseKind.Cup, "CUP", cups.Count, s.CoachCups().Any(c => c.TeamId == home.Id), cups.Max()));
+        if (cups.Count > 0) x.Add(new(CaseKind.Cup, "CUP", cups.Count, s.CoachCups().Any(c => c.TeamId == home.Id && c.Cup != Postseason.ThirdPlaceName), cups.Max()));
         // Where there are more kinds than places, the first stays, and then yours.
         return x.Count == 0 && !nba ? null : x.Take(1).Concat(x.Skip(1).OrderByDescending(c => c.Yours)).Take(CaseMost).ToList();
     }

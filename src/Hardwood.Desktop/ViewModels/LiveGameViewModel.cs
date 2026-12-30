@@ -819,16 +819,29 @@ public sealed partial class LiveGameViewModel : PageViewModel
         OpenFinal();   // run 513
     }
 
+    /// <summary>H997 (run 584): the career is left with your game over and its box score on screen: the result is kept and the day closed, as
+    /// Continue does it. A game still being played isn't: it is saved as it was before the tip-off, and starts again.</summary>
+    public void LeaveFinished()
+    {
+        if (Watching || _left || !_live.Complete) return;
+        _left = true;
+        _timer.Stop();
+        ReleaseAudio();
+        Session.FinishLiveDay(_live, _played);
+    }
+
     [RelayCommand]
     public void Continue()
     {
         _timer.Stop(); PassIntro(); Moment = null;
         if (Watching) { ContinueWatching(); return; }
+        if (_left) { Shell.Navigate("Home"); return; }   // H997 (run 584): the day is closed (Back from the box score comes here): once is enough
         while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(simmed: true); if (!_live.Step()) break; }
         if (!_live.Complete) _live.Finish();
         RestoreRead();
         ClearShouts();   // M3: shouts are for this game only
         ReleaseAudio();  // M6: the crowd goes home
+        _left = true;
         if (Shell.OpenWatch(_live, _played, Brand)) return;   // W1 (run 583): the other game you asked for, then the day closes
         Session.FinishLiveDay(_live, _played);
         Shell.AfterTick();

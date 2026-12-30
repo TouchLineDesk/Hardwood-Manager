@@ -196,14 +196,38 @@ public sealed class GameSimulator
     public LiveGame StartLive(Team home, Team away, Rules rules, ulong seed, DateOnly? date = null, DateOnly? tiredOn = null)
     {
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
-        var bench = _cfg.ForBench(rules.Periods == 2, rules.GameMinutes < 48); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
+        var bench = _cfg.ForBench(rules.Periods == 2, rules.GameMinutes < 48); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench);
+        var film = new[] { new Film(home.Tactic), new Film(away.Tactic) };   // H997 (run 584)
+        CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);
         var result = new GameResult { Home = new TeamBox { Team = home }, Away = new TeamBox { Team = away }, Seed = seed, Date = date, Neutral = rules.NeutralSite };
         var cfg = _cfg.For(rules);
         var h = new Side(home, result.Home, rng, cfg, isHome: true, date, pro: rules.Periods != 2, tiredOn: date ?? tiredOn);
         var a = new Side(away, result.Away, rng, cfg, isHome: false, date, pro: rules.Periods != 2, tiredOn: date ?? tiredOn);
         var game = new GameState(h, a, rules, rng, cfg, result, log: true) { Interactive = true };
-        return new LiveGame(game, result, rng, cfg, date, date == null ? tiredOn : null);
+        return new LiveGame(game, result, rng, cfg, date, date == null ? tiredOn : null) { Before = film };
+    }
+
+    /// <summary>H997 (run 584): what a side had on film, and how well it knew its plans, before a tip-off added tonight's.</summary>
+    internal sealed class Film
+    {
+        private readonly Tactic _of;
+        private List<OffensiveSystem> _systems; private List<DefensiveScheme> _schemes;
+        private double[]? _offence, _defence;
+        public Film(Tactic t)
+        {
+            _of = t; _systems = t.RecentSystems.ToList(); _schemes = t.RecentSchemes.ToList();
+            _offence = (double[]?)t.SystemFamiliarity?.Clone(); _defence = (double[]?)t.SchemeFamiliarity?.Clone();
+        }
+        /// <summary>Puts the kept film on the side, and keeps what it had: called again, it puts that back.</summary>
+        public void Swap()
+        {
+            var (systems, schemes) = (_of.RecentSystems.ToList(), _of.RecentSchemes.ToList());
+            _of.RecentSystems.Clear(); _of.RecentSystems.AddRange(_systems); _of.RecentSchemes.Clear(); _of.RecentSchemes.AddRange(_schemes);
+            (_systems, _schemes) = (systems, schemes);
+            (_of.SystemFamiliarity, _offence) = (_offence, _of.SystemFamiliarity);
+            (_of.SchemeFamiliarity, _defence) = (_defence, _of.SchemeFamiliarity);
+        }
     }
 
     /// <summary>A game in progress. Step one possession at a time; tactics and depth-chart changes on the Team objects take effect immediately.</summary>
@@ -322,8 +346,16 @@ public sealed class GameSimulator
         public void EndRead(Team team) => _game.EndRead(team == Result.Home.Team);
         /// <summary>Both sides' reads come off: the game is over, or is being left.</summary>
         public void EndReads() { _game.EndRead(true); _game.EndRead(false); }
-        /// <summary>The coaches' own plans while <paramref name="work"/> runs (a save made mid-game), then the reads again.</summary>
-        internal void WithOwnPlans(Action work) => _game.WithOwnPlans(work);
+        internal IReadOnlyList<Film> Before { get; init; } = Array.Empty<Film>();
+        /// <summary>The coaches' own plans while <paramref name="work"/> runs (a save made mid-game), then the reads again. H997 (run 584): the
+        /// career loads at the tip-off, so an unfinished game isn't on film yet either: played again, it would count twice.</summary>
+        internal void WithOwnPlans(Action work)
+        {
+            var film = Complete ? Array.Empty<Film>() : Before;
+            foreach (var f in film) f.Swap();
+            try { _game.WithOwnPlans(work); }
+            finally { foreach (var f in film) f.Swap(); }
+        }
 
         private void Finalise()
         {
