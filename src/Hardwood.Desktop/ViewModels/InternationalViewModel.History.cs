@@ -17,6 +17,9 @@ public sealed record HistoryLeaderRow(string No, Player? Player, string Name, st
     public bool NoPlayer => Player == null;
 }
 
+/// <summary>N2 (run 585): a nation it has met: the record between them and the last meeting.</summary>
+public sealed record HistoryOpponentRow(string Code, string Name, bool Rival, string Record, IBrush RecordBrush, string Last);
+
 /// <summary>Run 435: one of your spells on a nation's history page.</summary>
 public sealed record HistorySpellRow(string When, string Record, string Note, IBrush NoteBrush);
 
@@ -42,6 +45,8 @@ public sealed partial class InternationalViewModel
     public ObservableCollection<HistoryLeaderRow> HistoryScorers { get; } = new();
     public ObservableCollection<HistoryLeaderRow> HistoryLegends { get; } = new();
     public ObservableCollection<HistorySpellRow> HistorySpells { get; } = new();
+    public ObservableCollection<HistoryOpponentRow> HistoryOpponents { get; } = new();
+    [ObservableProperty] private bool _hasHistoryOpponents;
 
     /// <summary>The nations the ‹ › buttons step through: those with any history, your own first.</summary>
     private List<(string Code, string Name)> _historyNations = new();
@@ -82,7 +87,7 @@ public sealed partial class InternationalViewModel
 
     private void BuildHistory()
     {
-        HistoryTiles.Clear(); HistoryTours.Clear(); HistoryCaps.Clear(); HistoryScorers.Clear(); HistoryLegends.Clear(); HistorySpells.Clear();
+        HistoryTiles.Clear(); HistoryTours.Clear(); HistoryCaps.Clear(); HistoryScorers.Clear(); HistoryLegends.Clear(); HistorySpells.Clear(); HistoryOpponents.Clear();
         if (!ShowHistory || HistoryCode is not { } code) return;
         var s = Session;
         var playing = s.PlayingIds();
@@ -136,6 +141,10 @@ public sealed partial class InternationalViewModel
         foreach (var x in h.Legends)
             HistoryLegends.Add(Row(++n, x, x.Medals > 0 ? Drawn.Plural(x.Medals, "medal") : $"{x.Games}", $"{Drawn.Plural(x.Games, "game")} · {x.Pts.ToString("N0", Inv)} pts", s));
         HasLegends = HistoryLegends.Count > 0;
+
+        foreach (var o in s.NationOpponents(code))
+            HistoryOpponents.Add(new(o.Opponent, o.OpponentName, o.Rival, o.Games == 0 ? "–" : $"{o.Won}-{o.Lost}", o.Won > o.Lost ? Drawn.Green : o.Won < o.Lost ? Drawn.Red : Drawn.Ink, s.LastMetLine(o)));
+        HasHistoryOpponents = HistoryOpponents.Count > 0;
 
         foreach (var sp in h.Spells)
             HistorySpells.Add(new($"{sp.From.ToString("MMM yyyy", Inv)} – {(sp.To is { } to ? to.ToString("MMM yyyy", Inv) : "now")}", $"{sp.Won}-{sp.Lost}",

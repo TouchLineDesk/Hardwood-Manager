@@ -142,6 +142,8 @@ public sealed class WindowGameRow
     public string Code { get; init; } = "";
     /// <summary>"v Nigeria" / "at Nigeria".</summary>
     public string Opponent { get; init; } = "";
+    /// <summary>N2 (run 585): the record against them and the last meeting, or "".</summary>
+    public string Met { get; init; } = "";
     /// <summary>"Spurs v BOS", or "" when the club is idle.</summary>
     public string Club { get; init; } = "";
     public bool Clash { get; init; }
@@ -190,6 +192,8 @@ public sealed partial class InternationalViewModel : PageViewModel
     [ObservableProperty] private string _summerGroup = "";
     [ObservableProperty] private string _summerNext = "";
     [ObservableProperty] private string? _summerNextCode;
+    /// <summary>N2 (run 585): your record against the next opponent and the last time you met, or "".</summary>
+    [ObservableProperty] private string _summerMet = "";
     public ObservableCollection<SummerTableRow> SummerTable { get; } = new();
     public ObservableCollection<SummerResultRow> SummerResults { get; } = new();
 
@@ -313,6 +317,15 @@ public sealed partial class InternationalViewModel : PageViewModel
         return summer.Count == 0 ? "None of your players is in a national twelve." : $"In a national twelve: {Names(summer)}.";
     }
 
+    /// <summary>N2 (run 585): "USA lead France 2-1 since 2027. Last met in …", or "" for two nations with no past.</summary>
+    private static string MetWords(Hardwood.Core.Season.GameSession s, string code, string? opponent)
+    {
+        if (opponent == null) return "";
+        var h = s.NationRecord(code, opponent);
+        string record = s.RecordLine(h);
+        return (record.Length > 0 ? record + ". " : "") + s.LastMetLine(h);
+    }
+
     /// <summary>N3b (run 327): your group's table, your results and the next game, while your nation's tournament holds the summer.</summary>
     private void FillSummer()
     {
@@ -320,7 +333,7 @@ public sealed partial class InternationalViewModel : PageViewModel
         SummerTable.Clear(); SummerResults.Clear();
         var card = s.MySummerTournament;
         HasSummer = card != null;
-        if (card == null) { SummerTitle = SummerGroup = SummerNext = ""; SummerNextCode = null; return; }
+        if (card == null) { SummerTitle = SummerGroup = SummerNext = SummerMet = ""; SummerNextCode = null; return; }
         string code = s.NationalJobState.Code ?? "";
         string NameOf(string c) => _teams.FirstOrDefault(t => t.Nation.Code == c)?.Name ?? c;
         SummerTitle = $"{card.Title} · {s.NationalJobState.Name}";
@@ -338,6 +351,7 @@ public sealed partial class InternationalViewModel : PageViewModel
             });
         }
         SummerNextCode = card.Next is { } n ? (n.Home == code ? n.Away : n.Home) : null;
+        SummerMet = MetWords(s, code, SummerNextCode);
         SummerNext = card.Next is { } f ? $"Next: {card.NextOpponent} · {f.Day:ddd, MMM d} · {f.Group}" : "No game left: the medals come at the summer's end";
     }
 
@@ -433,7 +447,7 @@ public sealed partial class InternationalViewModel : PageViewModel
             WindowGames.Add(new WindowGameRow
             {
                 Day = f.Day.ToString("ddd MMM d"), Code = g.Home ? f.Away : f.Home,
-                Opponent = $"{(g.Home ? "v" : "at")} {g.Opponent}",
+                Opponent = $"{(g.Home ? "v" : "at")} {g.Opponent}", Met = MetWords(s, s.NationalJobState.Code!, g.Home ? f.Away : f.Home),
                 Club = g.Club is { } c ? $"{club} {(c.Home ? "v" : "at")} {c.Opponent.Abbreviation}" : "",
                 Mine = s.NationalJobState.Code!, Clash = g.Clash, NationPicked = g.CoachNation, Decided = g.Decided, NationName = nation, ClubName = ClubShort(s),
                 PickNation = g.Clash ? new RelayCommand(() => { JobStatus = s.ChooseClash(f, nation: true); Refresh(); }) : null,

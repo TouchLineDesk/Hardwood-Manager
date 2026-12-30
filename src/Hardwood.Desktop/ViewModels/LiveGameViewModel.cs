@@ -399,6 +399,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     partial void OnRunningChanged(bool value) { UpdateBed(); OnPropertyChanged(nameof(MotionMs)); OnPropertyChanged(nameof(PlayPauseText)); OnPropertyChanged(nameof(PlayPauseIcon)); OnPropertyChanged(nameof(CanStep)); }
     partial void OnCompleteChanged(bool value)
     {
+        OnPropertyChanged(nameof(SlotLine));   // run 585: a group record on the bug is out of date once this one is played
         OnPropertyChanged(nameof(PlayPauseText)); OnPropertyChanged(nameof(CanStep)); OnPropertyChanged(nameof(TickerTag)); OnPropertyChanged(nameof(TakeOverInPanel));
         // H471 (run 382 review): the header's plan tags read Complete; nothing else raises them after the last frame.
         OnPropertyChanged(nameof(OffenceTagHome)); OnPropertyChanged(nameof(OffenceTagAway)); OnPropertyChanged(nameof(OurTag)); OnPropertyChanged(nameof(TheirTag));
