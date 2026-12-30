@@ -58,6 +58,8 @@ public sealed class PixelStage
         }
         public (double X, double Y) Speed(double t) { var (a, b) = (Place(t - 0.03), Place(t + 0.03)); return ((b.X - a.X) / 0.06, (b.Y - a.Y) / 0.06); }
         public bool There(double t) => _legs.Count == 0 || t >= _legs[^1].T1;
+        /// <summary>Visual run V28: nothing takes him anywhere after this.</summary>
+        public bool Free(double t) => _legs.Count == 0 || _legs[^1].T0 < t;
         public bool On(double t) => t >= Comes && t < Goes;
     }
 
@@ -78,6 +80,8 @@ public sealed class PixelStage
     public List<(double Y, Action<PixelCanvas, double> Draw)> Props { get; } = new();
     /// <summary>Visual run V22: when somebody comes out of the tunnel, in order: smoke and light go with him.</summary>
     public List<double> Jets { get; } = new();
+    /// <summary>Visual run V28: a man the camera goes with, from when until when.</summary>
+    public List<(double From, double To, Actor Who)> Focuses { get; } = new();
     /// <summary>The words across the board.</summary>
     public List<(double From, double To, string Says)> Board { get; } = new();
     /// <summary>Confetti comes down from here on.</summary>
@@ -100,6 +104,7 @@ public sealed class PixelStage
     {
         // (Visual run V22: while the home five come out, one steady look that has the tunnel at its edge and their places in the middle.)
         if (Jets.Count > 0 && t >= Jets[0] - 1.2 && t < Jets[^1] + 2.2) return FromTunnel;
+        foreach (var (from, to, who) in Focuses) if (t >= from && t < to) return Math.Clamp(who.Place(t).X, 24, 70);
         foreach (var p in Pools) if (t >= p.From && t < p.To && p.Wide < 60) return Math.Clamp(p.At(t).X, 24, 70);
         return 47;
     }

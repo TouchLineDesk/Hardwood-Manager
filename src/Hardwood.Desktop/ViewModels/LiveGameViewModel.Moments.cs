@@ -44,7 +44,7 @@ public sealed partial class LiveGameViewModel
     {
         // (Simulated, the picture is from before the end: the fives and the score on the arena's own board are the final ones.)
         if (simmed && PixelView && PixelNight is { } n && (_live.HomeScore > _live.AwayScore ? n.HomePrize : n.AwayPrize).Length > 0) try { MatchFrame = StillFrame(); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.Moment", e); }
-        if (Made(() => simmed ? PixelProgram.After(PixelNight, _live.HomeScore > _live.AwayScore, MatchFrame!.Who, NumberOf) : PixelProgram.Closing(PixelNight, _live.HomeScore > _live.AwayScore, MatchFrame!.Who, NumberOf, StarOfTheGame())) is not { } show) return false;
+        if (Made(() => simmed ? PixelProgram.After(PixelNight, _live.HomeScore > _live.AwayScore, MatchFrame!.Who, NumberOf) : PixelProgram.Closing(PixelNight, _live.HomeScore > _live.AwayScore, MatchFrame!.Who, NumberOf, StarOfTheGame(), PixelMob.Winner(_live.Result.Plays, _live.Result.Periods)?.Who)) is not { } show) return false;
         ClosePregame(); EndBreakCard(); ClearPop();   // (simulated from the pregame boards or a break: nothing of theirs stays over it)
         _lastWord = (Commentary, CommentaryBig); MomentAt = 0; Moment = show; _sw.Restart(); _lastFrame = TimeSpan.Zero; _timer.Start(); return true;
     }
