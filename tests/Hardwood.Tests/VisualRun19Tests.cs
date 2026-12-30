@@ -52,7 +52,7 @@ public class VisualRun19Tests
     public void A_stare_after_a_dunk_over_a_rival()
     {
         var s = Boston(); int dunks = 0, over = 0, looks = 0, frames = 0; bool shot = false; var hard = new List<double>();
-        foreach (int seed in new[] { 3, 4 })
+        foreach (int seed in new[] { 3, 4, 10 })   // run 588: with 10, where the look begins before the trip is over (3 and 4 have one such dunk, at the very end of its trip)
         {
             var (m, _) = Floor(s, s.HumanTeam, Guest(s), null, n => n with { Rivalry = true }); var game = Trips(seed);
             for (int g = 0; g < game.Count; g++)

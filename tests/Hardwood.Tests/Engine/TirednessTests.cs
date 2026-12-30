@@ -135,7 +135,7 @@ public class TirednessTests
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026);
         // A computer club with veterans in its top eight.
         var team = league.Teams.Where(x => x.Coach == null && x.Tactic.Auto).OrderByDescending(x => x.Roster.Count(p => p.Age(Day) >= 33)).First();
-        var healthy = team.Roster.OrderByDescending(p => p.Overall).ToList();
+        var healthy = Lineups.BestFirst(team.Roster).ToList();
         int Rests(bool tired)
         {
             int n = 0;

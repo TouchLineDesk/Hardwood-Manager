@@ -207,7 +207,9 @@ public class Run585NationRivalsTests
             Look("tape");
             page.NightNextCommand.Execute(null); Look("five");
             var tip = s.NationTip();
-            Assert.All(new[] { page.GameNight.Home.Key, page.GameNight.Away.Key }, k => Assert.EndsWith("points a night", k));
+            // Run 588: a side none of whose five has a club season kept (free agents, clubs nobody plays out) has no such line.
+            Assert.All(new[] { page.GameNight.Home.Key, page.GameNight.Away.Key }, k => Assert.True(k == "" || k.EndsWith("points a night"), k));
+            Assert.Contains(new[] { page.GameNight.Home.Key, page.GameNight.Away.Key }, k => k != "");
             page.TipOffCommand.Execute(null); Settle();
             Assert.False(page.PregameUp);
             page.Play(0.5);

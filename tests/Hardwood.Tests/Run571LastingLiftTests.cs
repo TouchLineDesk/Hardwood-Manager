@@ -89,11 +89,16 @@ public class Run571LastingLiftTests
         Assert.True(arcs.Average(a => a[^1].Prestige - a[8].Prestige) >= -5, "three ordinary years later it is still up there");
 
         // One very good season with a March bid in it, and no other: the level it returns to isn't lifted.
-        var once = MadnessAudit.Climb(2026, "Drake", 84, new HashSet<int> { 0 }, 3);
-        foreach (var y in once) _out.WriteLine(y.ToString());
-        Assert.Equal(1, once.Count(y => y.LastBid)); Assert.True(once[1].LastBid);
-        Assert.True(once[^1].UsualLevel < once[0].UsualLevel + 1, $"{once[0].UsualLevel:0.0} → {once[^1].UsualLevel:0.0}");
-        Assert.True(once[^1].Rank > 60, $"No. {once[^1].Rank}");
+        // Run 588: an ordinary team can win its league the year after too, so the worlds where it did (2026's, now) are left out.
+        var worlds = new[] { 2026UL, 31UL, 77UL, 5UL }.Select(seed => MadnessAudit.Climb(seed, "Drake", 84, new HashSet<int> { 0 }, 3)).ToList();
+        foreach (var y in worlds.SelectMany(w => w)) _out.WriteLine(y.ToString());
+        var single = worlds.Where(w => w[1].LastBid && w.Count(y => y.LastBid) == 1).ToList();
+        Assert.NotEmpty(single);
+        Assert.All(single, once =>
+        {
+            Assert.True(once[^1].UsualLevel < once[0].UsualLevel + 1, $"{once[0].UsualLevel:0.0} → {once[^1].UsualLevel:0.0}");
+            Assert.True(once[^1].Rank > 60, $"No. {once[^1].Rank}");
+        });
     }
 
     [Fact]

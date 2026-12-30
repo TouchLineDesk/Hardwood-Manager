@@ -80,8 +80,8 @@ public sealed class ShootingSpreadTests
     [Fact]
     public void The_best_scorers_make_fewer_of_their_threes_and_the_league_keeps_its_points()
     {
-        var now = Measure(EngineConfig.Default, 240);
-        var old = Measure(Old(), 240);
+        var now = Measure(EngineConfig.Default, 960);   // run 588: 960 games, not 240 (the busiest men's threes swing by two points over 240)
+        var old = Measure(Old(), 960);
         _out.WriteLine($"league FG {old.leagueFg:P1} → {now.leagueFg:P1}; top 20 scorers FG {old.topFg:P1} → {now.topFg:P1}, 3P {old.top3:P1} → {now.top3:P1}; league 3P {old.league3:P1} → {now.league3:P1}; points {old.pts:F1} → {now.pts:F1}");
         // Run 565 (D100): the claim is on threes. The busiest men are the real first options under both settings now, so over 240 games
         // the gap in all shots barely closes (5.5 → 5.4 points) and is no longer asserted.

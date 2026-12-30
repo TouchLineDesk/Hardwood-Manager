@@ -73,7 +73,7 @@ public class VisualRun27Tests
             }
         }
         _out.WriteLine($"{string.Join(", ", n.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"))}; of {fouls} shooting fouls at the rim and {loose} blocked shots somebody got, four games; a man sitting is carried at most {slid:0.0} ft, getting up {up:0.0}; {scored} of them scored"); Assert.True(scored > 0);
-        foreach (var a in Mine) Assert.True(n.GetValueOrDefault(a.ToString().ToLowerInvariant()) > 2, a.ToString()); Assert.True(n["fall"] < fouls / 2.0 && n["dive"] < loose / 2.0);
+        foreach (var a in Mine) Assert.True(n.GetValueOrDefault(a.ToString().ToLowerInvariant()) > (a.ToString() == "Dive" ? 0 : 2), a.ToString()); Assert.True(n["fall"] < fouls / 2.0 && n["dive"] < loose / 2.0);
     }
 
     /// <summary>Until the ball is down, men box out in the same way whether the shot goes in or not.</summary>

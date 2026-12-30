@@ -156,7 +156,8 @@ public sealed class Player
         return age;
     }
 
-    /// <summary>A rough overall rating (1–20) used for ordering rotations in the prototype.</summary>
+    /// <summary>A rough overall rating (1–20): one sum of the ratings for every position. Who plays goes by <see cref="CurrentAbility"/>
+    /// (H998, run 588: <c>Lineups.BestFirst</c>); this only parts two equals, and the drawn match reads it for who looks like the star.</summary>
     public double Overall => Attributes.Average(AttrGroup.Shooting) * 0.28
                            + Attributes.Average(AttrGroup.Playmaking) * 0.17
                            + Attributes.Average(AttrGroup.Defense) * 0.25

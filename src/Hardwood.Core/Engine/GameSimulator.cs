@@ -498,8 +498,9 @@ public sealed class GameSimulator
             }
             else
             {
-                // AI rotation: starters first, then the best of the rest; minutes by slot.
-                Rotation.AddRange(starters.OrderByDescending(p => p.Overall));
+                // AI rotation: starters first, then the best of the rest; minutes by slot. (Run 588 tried minutes by ability whoever starts: the
+                // clubs with the most talent then won 70 games about three times as often.)
+                Rotation.AddRange(Lineups.BestFirst(starters));
                 Rotation.AddRange(available.Where(p => !starters.Contains(p)).Take(Math.Max(cfg.RotationSize, 5) - 5));
                 for (int i = 0; i < Rotation.Count; i++)
                 {
@@ -1805,7 +1806,7 @@ public sealed class GameSimulator
                 {
                     if (Array.IndexOf(side.OnCourt, starter) >= 0 || side.Line(starter).FouledOut || side.Energy[starter] < 0.45) continue;
                     // Replace the weakest non-starter on the floor.
-                    var weakest = side.OnCourt.Where(p => !side.Starters.Contains(p)).OrderBy(p => p.Overall).FirstOrDefault();
+                    var weakest = side.OnCourt.Where(p => !side.Starters.Contains(p)).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Overall).FirstOrDefault();
                     if (weakest == null) break;
                     side.OnCourt[Array.IndexOf(side.OnCourt, weakest)] = starter;
                 }
@@ -1845,7 +1846,7 @@ public sealed class GameSimulator
             // Prefer the player furthest behind his minutes target, with positional fit and quality as tie-breakers.
             double regulation = _rules.GameMinutes * 60.0;
             var pick = list
-                .OrderByDescending(p => (side.TargetSeconds[p] * progress - side.Line(p).Seconds) / 60.0 + PositionFit(p, outgoing) * 2.0 + p.Overall * 0.4
+                .OrderByDescending(p => (side.TargetSeconds[p] * progress - side.Line(p).Seconds) / 60.0 + PositionFit(p, outgoing) * 2.0 + Lineups.Quality(p) * 0.4
                     - (side.Hurt.Contains(p) ? HurtLast : 0))
                 .First();
             // H940 (run 572): a man who plays hurt comes on when his minutes are due, not to give a fit man a longer rest.

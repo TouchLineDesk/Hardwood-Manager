@@ -75,8 +75,9 @@ public class VisualRun17Tests
                 Assert.DoesNotContain(new PixelBeats(c).All, x => x.Act == Act.Cheer && x.Slot == b.Slot && x.At == b.At);
             }
         }
+        // (Run 588: 90 → 120. A slap of hands follows the free throws, and these three games have 96.)
         _out.WriteLine($"three games: {string.Join(", ", seen.Select(s => $"{s.Key} {s.Value}"))}; {threes} threes, {assisted} assisted baskets, {fouls} fouls");
-        Assert.All(seen.Values, n => Assert.InRange(n, 6, 90)); Assert.InRange(seen[Act.Three] / (double)threes, 0.05, 0.5); Assert.InRange(seen[Act.Thank] / (double)assisted, 0.12, 0.45); Assert.InRange(seen[Act.Plead] / (double)fouls, 0.12, 0.5);
+        Assert.All(seen.Values, n => Assert.InRange(n, 6, 120)); Assert.InRange(seen[Act.Three] / (double)threes, 0.05, 0.5); Assert.InRange(seen[Act.Thank] / (double)assisted, 0.12, 0.45); Assert.InRange(seen[Act.Plead] / (double)fouls, 0.12, 0.5);
     }
 
     /// <summary>A trip is over 0.8 s after its basket: the hand stays up into the next one, and doesn't after a skip. Nobody's feet are moved for it.</summary>
