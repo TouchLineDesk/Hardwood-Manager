@@ -232,8 +232,10 @@ public sealed partial class GameSession
     /// session doesn't stop. Nothing is saved at the stop, so the career goes on as it would have.</summary>
     public bool StopToWatch { get; set; }
     private int _stoppedIn;
+    /// <summary>A club's offer is answered before the season: taken while the summer stands here, the club would seem to have changed league.</summary>
+    private bool OfferWaiting => LiveVacancies.Any(v => v.Status == "offered");
     /// <summary>"World Cup" or "Olympics" when the summer's last step stops at one, else null. Reads no replay.</summary>
-    public string? TournamentThisSummer => Phase == SessionPhase.Offseason && Offseason != null && TournamentOf(Today.Year) is { } kind ? kind == "" ? "World Cup" : kind : null;
+    public string? TournamentThisSummer => Phase == SessionPhase.Offseason && Offseason != null && !OfferWaiting && TournamentOf(Today.Year) is { } kind ? kind == "" ? "World Cup" : kind : null;
     /// <summary>The summer stands before its jump with a tournament to watch.</summary>
     public bool StoppedToWatch { get; private set; }
 
@@ -241,8 +243,7 @@ public sealed partial class GameSession
     {
         StoppedToWatch = false;
         if (!StopToWatch || _stoppedIn == League.Season || TournamentOf((NationalJobState.SummerHeldOn ?? Today).Year) == null) return false;
-        // A club's offer is answered before the season: taken while the summer stands here, the club would seem to have changed league.
-        if (LiveVacancies.Any(v => v.Status == "offered")) return false;
+        if (OfferWaiting) return false;
         _stoppedIn = League.Season;
         return StoppedToWatch = SummerToWatch != null;
     }
