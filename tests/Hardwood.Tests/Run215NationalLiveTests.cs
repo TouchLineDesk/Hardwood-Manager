@@ -57,6 +57,8 @@ public class Run215NationalLiveTests
             Assert.Equal("WHF", live.Look.Code);
             Assert.Equal((live.Look.Code, live.Look.Package.BugTop), GameSession.NationalPackage(live.HomeTeam, live.AwayTeam) is { } after ? (after.Code, after.BugTop) : default);
             Assert.All(live.OurPlayers, r => Assert.Contains(r.Player, live.Us.Roster));
+            Assert.True(live.PregameUp);   // run 585: a national game opens with the tape; the break card comes after the tip
+            live.SkipBoardsCommand.Execute(null);
             foreach (var (width, scale) in new[] { (1480, 1.0), (1280, 1.0), (1280, 1.3) })
             {
                 window.Width = width; window.ApplyScale(scale);

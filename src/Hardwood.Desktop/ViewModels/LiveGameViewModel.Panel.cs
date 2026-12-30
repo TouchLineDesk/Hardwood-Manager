@@ -109,7 +109,7 @@ public sealed partial class LiveGameViewModel
         ? $"{Night.Slot} · {rv.Title.ToUpperInvariant()}"
         : !IsNationalGame && !CollegeGameNow && Session.DerbyTitle(HomeTeam, AwayTeam) is { } derby ? $"{Night.Slot} · {derby.ToUpperInvariant()}"   // L2 (run 475)
         : !IsNationalGame && !CollegeGameNow && Session.TableChip(HomeTeam, AwayTeam) is { Length: > 0 } chip ? $"{Night.Slot} · {chip}"   // L10 (run 494): your place in the division
-        : IsNationalGame && NationStakes.Length > 0 ? $"{Night.Slot} · {NationStakes}"   // N2 (run 585): what a national game is for
+        : IsNationalGame && NationStakes.Length > 0 && !(Complete && Hardwood.Core.Season.GameSession.IsRecordChip(NationStakes)) ? $"{Night.Slot} · {NationStakes}"   // N2 (run 585): what a national game is for
         : Night.Slot;
     /// <summary>N2 (run 585): read once: the finished game is in the record before the page closes.</summary>
     private string NationStakes => _nationStakes ??= Session.NationChip();

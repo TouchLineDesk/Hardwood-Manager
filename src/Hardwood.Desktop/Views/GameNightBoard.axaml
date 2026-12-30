@@ -118,7 +118,7 @@
                       <StackPanel Grid.Row="6" Spacing="3">
                         <TextBlock Text="{Binding Line}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
                                    Foreground="{Binding Ink}"/>
-                        <TextBlock Text="{Binding Bio}" FontSize="16" Opacity="0.8"
+                        <TextBlock Text="{Binding Bio}" FontSize="16" Opacity="0.8" TextWrapping="Wrap"
                                    Foreground="{Binding Ink}"/>
                       </StackPanel>
                     </Grid>

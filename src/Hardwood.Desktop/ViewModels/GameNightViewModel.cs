@@ -402,27 +402,32 @@ public sealed partial class GameNightViewModel : ObservableObject
         return new StarterCard(p, PositionWord(p.PrimaryPosition), numbers.TryGetValue(p, out var n) ? n.ToString() : "", p.FirstName, p.LastName.ToUpperInvariant(), line, bio);
     }
 
-    /// <summary>N2 (run 585): a nation's starter: his club, and his season for it (the national side has none of its own).</summary>
+    /// <summary>N2 (run 585): a nation's starter: his club, and his club season (the national side has none of its own).</summary>
     private static StarterCard NationStarter(GameSession s, Player p, IReadOnlyDictionary<Player, int> numbers)
     {
         var club = p.TeamId is { } id ? s.FindTeam(id) : null;
-        var season = club == null ? null : SeasonAnywhere(s, p, club);
-        var card = Starter(s, club ?? s.HumanTeam, p, numbers, season);
-        bool played = season != null;
-        string where = club == null ? "No club" : ClubNames.Call(club, null!);
-        return card with { Line = played ? card.Line : where, Bio = played ? $"{where} · {card.Bio}" : card.Bio };
+        var season = ClubSeason(s, p);
+        var card = Starter(s, club ?? s.HumanTeam, p, numbers, season is { } x ? (x.G, x.Pts, x.Reb, x.Ast) : null);
+        string where = club == null ? "No club" : ClubNames.Call(club, null);
+        return card with { Line = season != null ? card.Line : where, Bio = season != null ? $"{where} · {card.Bio}" : card.Bio };
     }
 
-    /// <summary>His season for his club, whichever career you have: a nation's men come from the NBA, the leagues abroad and college.</summary>
-    private static (int G, double Pts, double Reb, double Ast)? SeasonAnywhere(GameSession s, Player p, Team club) =>
-        SeasonLine(s, p, club) ?? SeasonIn(s.World.Playing.Select(c => c.Season.Stats), p, club)
-        ?? (s.World.College is { } college ? SeasonIn(new[] { college.Season.Stats }, p, club) : null);
+    /// <summary>His season so far (in the summer, the one just played) for the club he had the most games with, whichever career you have: a
+    /// nation's men come from the NBA, the leagues abroad and college, and may have moved since.</summary>
+    private static (int TeamId, int G, double Pts, double Reb, double Ast)? ClubSeason(GameSession s, Player p)
+    {
+        (int TeamId, int G, double Pts, double Reb, double Ast)? best = null;
+        void Try(int team, int g, double pts, double reb, double ast) { if (g > 0 && (best == null || g > best.Value.G)) best = (team, g, pts / g, reb / g, ast / g); }
+        if (s.Stats.TryGetValue(p.Id, out var x)) Try(x.TeamId, x.Games, x.Ppg * x.Games, x.Rpg * x.Games, x.Apg * x.Games);
+        foreach (var source in s.World.Playing.Select(c => c.Season.Stats).Concat(s.World.College is { } college ? new[] { college.Season.Stats } : Array.Empty<Dictionary<int, StatLine>>()))
+            if (source.TryGetValue(p.Id, out var l)) Try(l.TeamId, l.G, l.Pts, l.Reb, l.Ast);
+        return best;
+    }
 
     private static string NationKey(GameSession s, IReadOnlyList<Player> five)
     {
-        var best = five.Select(p => (p, club: p.TeamId is { } id ? s.FindTeam(id) : null)).Select(x => (x.p, x.club, st: x.club == null ? null : SeasonAnywhere(s, x.p, x.club)))
-            .Where(x => x.st is { G: >= 3 }).OrderByDescending(x => x.st!.Value.Pts).FirstOrDefault();
-        return best.p == null ? "" : $"{best.p.Name}: {best.st!.Value.Pts:F1} points a night for {best.club!.FullName}";
+        var best = five.Select(p => (p, st: ClubSeason(s, p))).Where(x => x.st is { G: >= 3 }).OrderByDescending(x => x.st!.Value.Pts).FirstOrDefault();
+        return best.p == null ? "" : $"{best.p.Name}: {best.st!.Value.Pts:F1} points a night" + (s.FindTeam(best.st.Value.TeamId) is { } club ? $" for {club.FullName}" : "");
     }
 
     /// <summary>The man to watch: the starter (or anyone dressed) with the most points a night this season for this club.</summary>
@@ -437,12 +442,8 @@ public sealed partial class GameNightViewModel : ObservableObject
     public static (int G, double Pts, double Reb, double Ast)? SeasonLine(GameSession s, Player p, Team t)
     {
         if (s.Stats.TryGetValue(p.Id, out var x) && x.TeamId == t.Id && x.Games > 0) return (x.Games, x.Ppg, x.Rpg, x.Apg);
-        return SeasonIn(s.InCollege && s.World.College != null ? new[] { s.World.College.Season.Stats } : s.World.Playing.Select(c => c.Season.Stats), p, t);
-    }
-
-    private static (int G, double Pts, double Reb, double Ast)? SeasonIn(IEnumerable<Dictionary<int, StatLine>> sources, Player p, Team t)
-    {
         int g = 0; double pts = 0, reb = 0, ast = 0;
+        var sources = s.InCollege && s.World.College != null ? new[] { s.World.College.Season.Stats } : s.World.Playing.Select(c => c.Season.Stats);
         foreach (var source in sources)
             if (source.TryGetValue(p.Id, out var l) && l.TeamId == t.Id) { g += l.G; pts += l.Pts; reb += l.Reb; ast += l.Ast; }
         return g == 0 ? null : (g, pts / g, reb / g, ast / g);

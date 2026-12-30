@@ -5,7 +5,7 @@ namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>
 /// Game night's boards (run 513, broadcast package item 3): the tale of the tape and the starting fives over the court before
-/// the tip, and the final with the player of the game at the horn. Club games only (a national game has no studio, by design),
+/// the tip, and the final with the player of the game at the horn. Club games only (a national game has no studio, by design; since run 585 it has the boards before the tip),
 /// and only with the studio shows on in Settings, as the halftime and postgame desks. The boards are presentation: they never
 /// hold the game; Play, Step or Sim to end takes the pregame boards away, and Continue works from the final.
 /// </summary>
@@ -57,7 +57,7 @@ public sealed partial class LiveGameViewModel
             GameNight = GameNightViewModel.Pregame(Session, _live.Result, Watching ? null : Us, _live.HomeOnCourt, _live.AwayOnCourt, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>());
             PregameUp = true;
         }
-        catch (Exception) { GameNight = null; PregameUp = false; }   // a board never stands between the coach and his game
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("LiveGame.PregameBoard", e); GameNight = null; PregameUp = false; }   // a board never stands between the coach and his game
     }
 
     /// <summary>Play, Step or Sim to end: the pregame boards go away.</summary>

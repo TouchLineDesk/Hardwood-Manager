@@ -51,7 +51,7 @@ public class Run585NationRivalsTests
         var job = s.NationalJobState;
         // Before a meeting in the career: the real one, in the tooltip's words.
         var none = s.NationRecord("USA", "SRB");
-        if (none.Games == 0) Assert.Equal("Last met in the semi-final of the 2024 Olympics: USA won 95-91.", s.LastMetLine(none));
+        if (none.Games == 0) Assert.Equal("Last World Cup or Olympic meeting: the semi-final of the 2024 Olympics. USA won 95-91.", s.LastMetLine(none));
         // The windows' games are counted, each once, from both sides.
         var w = s.World.International.Windows.SelectMany(x => x.Games).First();
         var h = s.NationRecord(w.Home, w.Away);
@@ -62,7 +62,7 @@ public class Run585NationRivalsTests
 
         // To the final, winning each game: every knockout has its stakes, and a group night both records.
         string code = job.Code!;
-        var rounds = new HashSet<string>();
+        var rounds = new HashSet<string>(); bool paid = false;
         while (s.BeginTournamentGame() is not null)
         {
             var f = s.LiveNational!;
@@ -86,12 +86,15 @@ public class Run585NationRivalsTests
             var before = s.NationRecord(code, opp, f.Day);
             string? after = s.NationAfter(f.Home == code);   // we win
             if (before.Games > 0 && before.Last!.Winner == code) Assert.Equal(s.RecordLine(before with { Won = before.Won + 1 }), after);
+            if (before is { Games: 0, Rival: true, Last: { Knockout: true } real } && real.Winner != code) { paid = true; Assert.Equal($"{job.Name} have their own back for {real.Place}", after); }
+            if (NationRivals.Are(code, opp)) Assert.StartsWith("The second half of USA against", s.NationSecondHalf(s.NationRecord(f.Home, f.Away).Name, s.NationRecord(f.Home, f.Away).OpponentName, 50, 44));
             _out.WriteLine($"  after: {after}");
             rounds.Add(f.Group);
             job.Games.Add(Won(f, code));
             Assert.True(job.Games.Count < 20);
         }
         Assert.Contains(WorldCup.FinalRound, rounds);
+        Assert.True(paid, "Serbia beat the USA in the final");
         // Ours of the summer under way are counted before the record exists.
         var last = job.Games[^1];
         string lastOpp = last.Home == code ? last.Away : last.Home;
@@ -106,6 +109,31 @@ public class Run585NationRivalsTests
             new Hardwood.Core.Presentation.GameCalls.Occasion(Cup: "USA will play for gold; Canada play for bronze", Meeting: "USA have their own back for the bronze medal game of the 2023 World Cup"));
         Assert.Equal(3, calls.Count);
         Assert.StartsWith("USA have their own back", calls[^1]);
+    }
+
+    /// <summary>A game you only watch never tells another score of the same tournament (they stay hidden until asked for, run 583).</summary>
+    [Fact]
+    public void Watching_gives_no_score_away()
+    {
+        var (s, _) = Run327TournamentLiveTests.HeldAtTheOpener(null);
+        var job = s.NationalJobState;
+        while (s.MyTournamentNext is { Next: { } f } && f.Group != WorldCup.FinalRound) job.Games.Add(Won(f, job.Code!));
+        var show = s.SummerToWatch!;
+        int tried = 0;
+        foreach (var g in show.Games.Where(g => !g.Mine && (g.Round == WorldCup.SecondRound || g.Round == WorldCup.QuarterRound || g.Round == WorldCup.SemiRound)).TakeLast(4))
+        {
+            var live = s.WatchSummerGame(g);
+            Assert.NotNull(live);
+            Assert.True(s.Watching);
+            var tape = s.NationTape(live!.Result.Home.Team, live.Result.Away.Team);
+            Assert.DoesNotContain(tape, t => t.Label is "This tournament" or "Points scored");
+            Assert.Contains(tape, t => t.Label == "World ranking");
+            Assert.False(GameSession.IsRecordChip(s.NationChip()));
+            Assert.All(s.NationTip(), l => Assert.DoesNotContain("2027 World Cup:", l.Replace("qualifying for the 2027 World Cup:", "")));
+            s.EndSummerGame();
+            tried++;
+        }
+        Assert.True(tried >= 3);
     }
 
     [Fact]
@@ -175,7 +203,7 @@ public class Run585NationRivalsTests
             for (int i = 0; i < 40_000 && !page.Complete; i++) page.Play(1.0);
             Assert.True(page.Complete);
             foreach (var t in tip) Assert.Contains(page.SaidForTest, l => l.Text == t);
-            Assert.Contains(page.SaidForTest, l => l.Text.StartsWith("One half left in this World Cup 2027 semi-final"));
+            Assert.Contains(page.SaidForTest, l => l.Text.StartsWith("One half left in this 2027 World Cup semi-final"));
             Assert.False(page.FinalUp);   // no final board for a national game yet (part 2)
             Assert.EndsWith("WINNER PLAYS FOR GOLD", page.SlotLine);
             foreach (var l in page.SaidForTest.TakeLast(4)) _out.WriteLine(l.Text);

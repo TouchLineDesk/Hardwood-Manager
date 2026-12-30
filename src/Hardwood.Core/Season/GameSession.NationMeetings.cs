@@ -45,8 +45,9 @@ public sealed partial class GameSession
             if (w.Key.Length < 4 || !int.TryParse(w.Key[..4], NumberStyles.None, inv, out int year)) continue;
             foreach (var g in w.Games) Cup(g.Round, g.Home, g.Away, g.HomePts, g.AwayPts, g.Day, year, $"qualifying for the {w.Target}");
         }
-        foreach (var rec in SeniorRecords(h).Concat(_liveTournament?.SoFar is { } now ? new[] { now } : Array.Empty<WorldCupRecord>()))
-            foreach (var g in rec.Games) Cup(g.Round, g.Home, g.Away, g.HomePts, g.AwayPts, g.Day, rec.Year, PlaceOf(g.Round, rec.Short));
+        // The tournament under way, but not when you only watch: its other scores stay hidden until you ask for them (W1).
+        foreach (var rec in SeniorRecords(h).Concat(TournamentSoFar is { } now ? new[] { now } : Array.Empty<WorldCupRecord>()))
+            foreach (var g in rec.Games) Cup(g.Round, g.Home, g.Away, g.HomePts, g.AwayPts, g.Day, rec.Year, rec.Kind == "Olympic qualifying" ? $"Olympic qualifying in {rec.Year.ToString(inv)}" : PlaceOf(g.Round, rec.Short));
         // Your games of a window or a summer under way: not in the records yet.
         foreach (var g in NationalJobState.Games)
             Add(g.Day, g.Home, g.Away, g.HomePts, g.AwayPts, IsTournamentKey(g.Key) ? PlaceOf(g.Group, TitleShort(NationalJobState.SummerTitle ?? "tournament")) : $"qualifying for the {WindowTarget(g.Key, g.Day)}",
@@ -54,20 +55,23 @@ public sealed partial class GameSession
         return list.OrderBy(m => m.Day).ToList();
     }
 
+    /// <summary>The live tournament's games before tonight; null outside one, and when you only watch.</summary>
+    private WorldCupRecord? TournamentSoFar => Watching ? null : _liveTournament?.SoFar;
+
     private static bool IsKnockout(string round) => round is Tournament.RoundOf16 or WorldCup.QuarterRound or WorldCup.SemiRound or WorldCup.BronzeRound or WorldCup.FinalRound;
 
     /// <summary>"the semi-final of the 2027 World Cup", "the group stage of the 2029 AmeriCup".</summary>
     private static string PlaceOf(string round, string tournament)
     {
         string r = round == WorldCup.BronzeRound ? "bronze medal game" : round.StartsWith("Group ", StringComparison.Ordinal) ? "group stage" : round.ToLowerInvariant();
-        return $"the {r} of {TheTournament(tournament)}";
+        return $"the {r} of the {YearFirst(tournament)}";
     }
 
-    /// <summary>"World Cup 2027" → "the 2027 World Cup".</summary>
-    private static string TheTournament(string name)
+    /// <summary>"World Cup 2027" → "2027 World Cup".</summary>
+    private static string YearFirst(string name)
     {
         int at = name.LastIndexOf(' ');
-        return at > 0 && name.Length - at == 5 && name[(at + 1)..].All(char.IsAsciiDigit) ? $"the {name[(at + 1)..]} {name[..at]}" : $"the {name}";
+        return at > 0 && name.Length - at == 5 && name[(at + 1)..].All(char.IsAsciiDigit) ? $"{name[(at + 1)..]} {name[..at]}" : name;
     }
 
     private string NationName(string code) => NationalTeams.ByCode(code)?.Name ?? _liveTournament?.SoFar?.NameOf(code) ?? code;
@@ -100,8 +104,10 @@ public sealed partial class GameSession
             .Take(most).ToList();
     }
 
-    /// <summary>"Last met in the final of the 2024 Olympics: USA won 98-87."; "" when they have never met.</summary>
+    /// <summary>"Last met in the final of the 2027 World Cup: USA won 98-87."; "" when they have never met. A game from before the career is
+    /// their last at a World Cup or an Olympics, and says so (they may have met in a continental championship since).</summary>
     public string LastMetLine(NationHeadToHead h) => h.Last is not { } m ? ""
+        : m.Real ? $"Last World Cup or Olympic meeting: {m.Place}. {NationName(m.Winner)} won {m.Won}-{m.Lost}."
         : $"Last met in {m.Place}{(m.Place.Contains(m.Year.ToString(CultureInfo.InvariantCulture)) ? "" : $" ({m.Year.ToString(CultureInfo.InvariantCulture)})")}: {NationName(m.Winner)} won {m.Won}-{m.Lost}.";
 
     /// <summary>"USA lead Serbia 2-1 since 2027" ("… this year" when it all happened this year), "Serbia and USA are level at 1-1 since
@@ -134,7 +140,7 @@ public sealed partial class GameSession
     public OneGameAtTip? NationKnockout()
     {
         if (_liveNational is not { } f || _liveTournament is not { } p) return null;
-        string title = TitleShort(p.Title);
+        string title = YearFirst(TitleShort(p.Title));
         return f.Group switch
         {
             Tournament.RoundOf16 => new(title, "round of 16 game", "goes to the quarter-finals", "go to the quarter-finals", "the quarter-finals", "goes home", "go home"),
@@ -168,6 +174,9 @@ public sealed partial class GameSession
         return line.Length == 0 ? null : line;
     }
 
+    /// <summary>The chip is a record, which tonight's result changes, not a knockout's stakes.</summary>
+    public static bool IsRecordChip(string chip) => chip.Any(char.IsAsciiDigit);
+
     /// <summary>The score bug's stakes after the round ("WINNER PLAYS FOR GOLD"; in a group both records, "USA 1-0 · SRB 0-1"), or "".</summary>
     public string NationChip()
     {
@@ -186,7 +195,7 @@ public sealed partial class GameSession
             _ => null,
         };
         if (stakes != null) return stakes;
-        if (p.SoFar is not { } rec) return "";
+        if (TournamentSoFar is not { } rec) return "";
         (int W, int L, int D) Of(string c) => f.Group == WorldCup.SecondRound ? SecondRoundRecord(rec, c) : WorldCup.Record(rec, c, g => g.Round == f.Group);
         var (h, a) = (Of(f.Home), Of(f.Away));
         return h.W + h.L + a.W + a.L == 0 ? "" : $"{f.Home} {h.W}-{h.L} · {f.Away} {a.W}-{a.L}";
@@ -199,10 +208,11 @@ public sealed partial class GameSession
         var tape = new List<TapeRow>();
         if (_liveNational is not { } f) return tape;
         var inv = CultureInfo.InvariantCulture;
-        var ranks = NationalTeams.Ranked(this).ToDictionary(t => t.Nation.Code, t => t.Rank);
+        // A tournament's teams carry their rank; a qualifier's are looked up.
+        var ranks = _liveTournament?.SoFar is { Teams.Count: > 0 } cup ? cup.Teams.ToDictionary(t => t.Code, t => t.Rank) : NationalTeams.Ranked(this).ToDictionary(t => t.Nation.Code, t => t.Rank);
         int hr = ranks.GetValueOrDefault(f.Home), ar = ranks.GetValueOrDefault(f.Away);
         if (hr > 0 && ar > 0) tape.Add(new("World ranking", $"{ar}", $"{hr}", Math.Sign(ar.CompareTo(hr))));
-        if (_liveTournament?.SoFar is { } rec)
+        if (TournamentSoFar is { } rec)
         {
             (int W, int L, int For) Of(string c)
             {
@@ -222,7 +232,7 @@ public sealed partial class GameSession
         double hs = StudioShow.StrengthTonight(home, f.Day, college: false), aw = StudioShow.StrengthTonight(away, f.Day, college: false);
         tape.Add(new("Top-8 strength", aw.ToString("F0", inv), hs.ToString("F0", inv), Math.Sign(hs.CompareTo(aw))));
         var met = NationRecord(f.Home, f.Away, f.Day);
-        if (met.Games > 0) tape.Add(new("Wins between them", $"{met.Lost}", $"{met.Won}", Math.Sign(met.Won.CompareTo(met.Lost))));
+        if (met.Games > 0) tape.Add(new("Head to head", $"{met.Lost}", $"{met.Won}", Math.Sign(met.Won.CompareTo(met.Lost))));
         return tape;
     }
 }

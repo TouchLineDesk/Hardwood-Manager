@@ -785,7 +785,7 @@
         </Border>
         <Border x:Name="HistoryOpponentsCard" Classes="recruitCard" Padding="16,12" IsVisible="{Binding HasHistoryOpponents}">
           <StackPanel Spacing="4">
-            <TextBlock Text="Rivals and opponents" Classes="h2" Margin="0" ToolTip.Tip="Wins and losses in senior games in this career. A rival not met yet shows the last real World Cup or Olympic meeting."/>
+            <TextBlock Text="Rivals and opponents" Classes="h2" Margin="0" ToolTip.Tip="Wins and losses in senior games in this career. A rival not met yet shows their last real meeting at a World Cup or an Olympics."/>
             <ItemsControl x:Name="HistoryOpponentsList" ItemsSource="{Binding HistoryOpponents}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:HistoryOpponentRow">
