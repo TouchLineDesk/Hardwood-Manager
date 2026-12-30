@@ -140,7 +140,7 @@ public class YouthPipelinePart2Tests
         day.Invoke(s, null);
         var m = Assert.Single(s.Inbox, x => x.Title == $"{s.NationalJobState.Name} scouting report: February 2027");
         _out.WriteLine(m.Body);
-        Assert.Matches(@"^Your twelve: \d+ of 12 fit", m.Body);
+        Assert.Matches(@"^Your twelve for the window: \d+ of 12 fit", m.Body);   // H1019 (run B4)
         Assert.Contains("Youth pool: ", m.Body);
         Assert.Contains("under-19s. The best: ", m.Body);
         today.SetValue(s, new DateOnly(2027, 6, 1));   // the World Cup's summer: once, with no form of a season that is over
@@ -148,7 +148,7 @@ public class YouthPipelinePart2Tests
         Assert.DoesNotContain("In form", Assert.Single(s.Inbox, x => x.Title.EndsWith("scouting report: June 2027")).Body);
         today.SetValue(s, new DateOnly(2027, 2, 1));
         // A player of the twelve who gets hurt is named, with his return date.
-        var team = NationalTeams.Build(s).Single(t => t.Nation.Code == "USA");
+        var team = NationalTeams.For(s, s.Today, window: true).Single(t => t.Nation.Code == "USA");
         var star = team.Squad[0].Player;
         var old = star.Injury;
         try

@@ -250,6 +250,6 @@ public sealed partial class GameSession
     {
         if (World.College is not { } c || c.NonConferenceSummary(HumanTeam.Id) is not { Length: > 0 } slate) return null;
         string sos = c.ScheduleStrength(HumanTeam.Id) is { } st ? $" Strength of schedule: {Hardwood.Core.Presentation.GameCalls.Ordinal(st.Rank)} of {st.Of}." : "";
-        return $"Your schedule: {slate}{sos} Next season's non-conference plan is on the Board page.";
+        return $"Your schedule: {slate}{sos} Next season's non-conference plan is on the {JobsPage}.";
     }
 }

@@ -124,7 +124,7 @@ public sealed partial class GameSession
             $"The academic advisers' midterm report for the {name} term: " + string.Join("; ", flagged.Select(Line)) + ". "
             + $"A player under {Academics.PassMark:0.0} when the grades come out on {due:MMM d} sits out until {back:MMM d}."
             + $"\n\nStudy hall lifts a player's grades by {Academics.StudyHallLift:0.0} (enough for anyone at risk, though not always for a player already failing) and takes {Academics.StudyHallHours} of the coaches' recruiting hours a week. "
-            + "Put players in it on the Board page, where the academic-support center can also be built with booster money.", "Board");
+            + "Put players in it on the Program page, where the academic-support center can also be built with booster money.", "Board");
     }
 
     private void TermGrades()

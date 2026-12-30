@@ -130,7 +130,7 @@ public sealed partial class GameSession
         long result = f.LastIncome - f.LastWages - f.LastUpkeep;
         string M(long v) => Franchise.Money(v);
         var sb = new System.Text.StringBuilder();
-        sb.Append($"The books for the season: {M(f.LastIncome)} came in; player wages and staff cost {M(f.LastWages)} and the facilities {M(f.LastUpkeep)} to run, ");
+        sb.Append($"The books for the season: {M(f.LastIncome)} came in; player wages and staff cost {M(f.LastWages)} and the facilities {(f.LastUpkeep < 1_000 ? "next to nothing" : M(f.LastUpkeep))} to run, ");
         sb.Append(result >= 0 ? $"a profit of {M(result)}." : $"a loss of {M(-result)}.");
         if (f.LastInvested > 0) sb.Append($" Building work took another {M(f.LastInvested)}.");
         sb.Append($" {t.Owner.Name} is {Franchise.StyleWords(t)}");

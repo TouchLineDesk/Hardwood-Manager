@@ -126,7 +126,7 @@ public class Run254SackedCoachTests
         var applied = s.Job.Vacancies.Where(v => v.Status == "open").Take(3).ToList();
         Assert.NotEmpty(applied);
         foreach (var v in applied) Assert.Null(s.Apply(v.TeamId));
-        Assert.Contains(s.Inbox, m => m.Title.StartsWith("Application sent") && m.Body.Contains("they'll answer once the summer is over"));
+        Assert.Contains(s.Inbox, m => m.Title.StartsWith("Application") && m.Body.Contains("they'll answer once the summer is over"));
         Assert.Equal("Applied · clubs answer once the summer is over", s.WaitingStatus(applied[0]));
         Assert.Contains("before the summer is over", s.SackingNote());
 

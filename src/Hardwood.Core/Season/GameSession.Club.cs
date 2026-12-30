@@ -57,6 +57,9 @@ public sealed partial class GameSession
 
     /// <summary>You coach a college program (slice C2, #168). <see cref="Abroad"/> is true too: the NABL plays on without you.</summary>
     public bool InCollege => World.College?.Programs.Contains(HumanTeam) == true;
+
+    /// <summary>H1021 (run B4): where a letter sends you for jobs and the schedule. A college coach's menu has Program, with "Jobs &amp; schedule" on it, not Board.</summary>
+    internal string JobsPage => Employed && InCollege ? "Program page (Jobs & schedule)" : "Board page";
     /// <summary>Your program's conference (null outside college).</summary>
     public College.ConferenceInfo? MyConference =>
         InCollege && World.College!.ConferenceOf.TryGetValue(HumanTeam.Id, out var key) ? College.CollegeWorld.Conferences.First(c => c.Key == key) : null;

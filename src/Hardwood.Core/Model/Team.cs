@@ -12,11 +12,12 @@ public sealed class Team
     public string FullName => World.RealClubs.FullOf(City, Name) ?? (Name.Length == 0 ? City : $"{City} {Name}"); // N1b (run 325): a national side has no nickname
     /// <summary>
     /// H80 (run 105): the name in a sentence. "the Boston Celtics", but "Providence City" and "Charlotte FC": club-style names
-    /// (the pyramid's United, City, BC, Athletic, Basketball Club, FC) take no article.
+    /// (the pyramid's United, City, BC, Athletic, Basketball Club, FC) take no article. H1023 (run B4): Long Beach State, whose nickname is
+    /// "The Beach", is "Long Beach State", not "the Long Beach State The Beach".
     /// </summary>
-    public string TheFullName => World.RealClubs.FullOf(City, Name) is { } own ? own : TakesArticle(Name) && !City.StartsWith("The ", StringComparison.Ordinal) ? $"the {City} {Name}" : $"{City} {Name}";
+    public string TheFullName => World.RealClubs.FullOf(City, Name) is { } own ? own : Name.StartsWith("The ", StringComparison.Ordinal) ? City : TakesArticle(Name) && !City.StartsWith("The ", StringComparison.Ordinal) ? $"the {City} {Name}" : $"{City} {Name}";
     /// <summary>The same at the start of a sentence: "The Boston Celtics", "Providence City".</summary>
-    public string TheFullNameCap => World.RealClubs.FullOf(City, Name) is { } own ? own : TakesArticle(Name) && !City.StartsWith("The ", StringComparison.Ordinal) ? $"The {City} {Name}" : $"{City} {Name}";   // H995: not "the The Citadel Bulldogs"
+    public string TheFullNameCap => World.RealClubs.FullOf(City, Name) is { } own ? own : Name.StartsWith("The ", StringComparison.Ordinal) ? City : TakesArticle(Name) && !City.StartsWith("The ", StringComparison.Ordinal) ? $"The {City} {Name}" : $"{City} {Name}";   // H995: not "the The Citadel Bulldogs"
     /// <summary>H995 (run B2): where you play a game away from home, in a sentence: "in Boston", but "away" at a club whose first word is no place
     /// ("You lost to the Valley Suns 103-86 in Valley", "in Raptors").</summary>
     public string InTheirCity => (City, Name) is ("Raptors", "905") or ("Valley", "Suns") ? "away" : $"in {City}";

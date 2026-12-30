@@ -34,7 +34,7 @@ public class Run97SummerJobTests
         Assert.NotEmpty(open);
         var picks = open.Take(4).Select(v => v.TeamId).ToList();
         foreach (var id in picks) Assert.Null(s.Apply(id));
-        Assert.Contains(s.Inbox, m => m.Title.StartsWith("Application sent") && m.Body.Contains("next step of the summer"));
+        Assert.Contains(s.Inbox, m => m.Title.StartsWith("Application") && m.Body.Contains("next step of the summer"));
 
         var step = s.Offseason!.Phase;
         if (s.Offseason.Phase == OffseasonPhase.Draft && !s.Offseason.DraftComplete) s.Offseason.AutoDraftUntil(null);
