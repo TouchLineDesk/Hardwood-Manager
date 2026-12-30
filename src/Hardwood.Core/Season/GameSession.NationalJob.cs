@@ -235,13 +235,12 @@ public sealed partial class GameSession
         var top = box.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).FirstOrDefault();
         string opp = (f.Home == code ? r.Away : r.Home).Team.City;
         Post($"{job.Name} {(won ? "beat" : "lost to")} {opp} {Math.Max(g.HomePts, g.AwayPts)}-{Math.Min(g.HomePts, g.AwayPts)}",
-            (ClubGameToday ? $"Your assistant took the {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}) while you were with the club today. "
-                : $"The {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}) was played without you watching: your assistant ran the bench. ")
+            (ClubGameToday && !CoachesNation(f) ? $"Your assistant took the {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}) while you were with the club today. "
+                : $"Your assistant ran the bench for the {f.Group} qualifier ({(f.Home == code ? "at home" : "away")}). ")
             + (top != null ? $"{top.Player.Name} led {job.Name} with {top.Points} points. " : "")
             + planNote
-            + (ClubGameToday && CoachesNation(f) ? "You'd picked the nation for today: with Watch games on, you coach it yourself."
-                : ClubGameToday ? "To coach a clash yourself, pick the nation for that game on the International page (Watch games on)."
-                : "With Watch games on, you coach your nation's game yourself."), "World");
+            + (ClubGameToday && !CoachesNation(f) ? "To coach a clash yourself, pick the nation for that game on the International page (Watch games on)."
+                : "To coach your nation yourself, choose Watch live on the game's Pre-game page (Watch games on)."), "World");
     }
 
     /// <summary>I6b: after a window is played, your results move your reputation (wins above what the ranking expected).</summary>

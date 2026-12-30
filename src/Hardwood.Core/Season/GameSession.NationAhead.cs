@@ -11,11 +11,12 @@ namespace Hardwood.Core.Season;
 /// <param name="Stakes">"Group A, game 1 of 3: USA open; the top two go through to the second round."</param>
 /// <param name="Chip">What a knockout is for ("WINNER PLAYS FOR GOLD"), or "".</param>
 /// <param name="Venue">"Neutral court · QATAR", or the home nation; never an arena's name.</param>
-/// <param name="Form">Each side's last senior games (true: won), oldest first, ours and theirs.</param>
-/// <param name="Off">Days off since each side's last senior game that is known (null: none in the career).</param>
+/// <param name="OurForm">Our last senior games (true: won), oldest first; theirs beside it.</param>
+/// <param name="OurRest">Days off since our last senior game (null: none in the career); theirs too, a game earlier in this window counted.</param>
+/// <param name="TheirPending">Their games earlier in this window: the window's other results come when it is over, so they aren't in the record or the form.</param>
 public sealed record NationAhead(NationalFixture Fixture, MyGame Game, Team Us, Team Them, bool Tournament, string Stakes, string Chip, bool Rivals,
     int OurRank, int TheirRank, string OurRecord, string TheirRecord, NationHeadToHead Past, string RecordLine, string LastMet, string Venue, string Channel,
-    IReadOnlyList<bool> OurForm, IReadOnlyList<bool> TheirForm, int? OurRest, int? TheirRest, double OurStrength, double TheirStrength, double Chance,
+    IReadOnlyList<bool> OurForm, IReadOnlyList<bool> TheirForm, int? OurRest, int? TheirRest, int TheirPending, double OurStrength, double TheirStrength, double Chance,
     CompetitionBrand Brand, BroadcastPackage Look);
 
 /// <summary>
@@ -28,7 +29,18 @@ public sealed partial class GameSession
     /// club is idle or you chose the nation. Null otherwise.</summary>
     public NationalFixture? NationFixtureAhead => Watching || _liveNational != null ? null
         : InSummerTournament ? SummerNextGameDay == null ? null : MyTournamentNext?.Next
-        : Phase != SessionPhase.Offseason && MyNationalGameToday is { } f && (!ClubGameToday || CoachesNation(f)) ? f : null;
+        : Phase != SessionPhase.Offseason && MyNationalGameToday is { } f && (!ClubGameToday || CoachesNation(f)) && BothNameTwelve(f) ? f : null;
+
+    private (DateOnly Day, NationalFixture F, bool Yes)? _twelvesCache;
+    /// <summary>Both sides can name a twelve today; when one can't, the window's quick result stands and nobody coaches it (<see cref="BeginNationalGame"/>). Once a day.</summary>
+    private bool BothNameTwelve(NationalFixture f)
+    {
+        if (_twelvesCache is { } c && c.Day == Today && c.F == f) return c.Yes;
+        var today = NationalTeams.For(this, Today, window: true);
+        bool yes = today.Any(t => t.Nation.Code == f.Home) && today.Any(t => t.Nation.Code == f.Away);
+        _twelvesCache = (Today, f, yes);
+        return yes;
+    }
 
     /// <summary><see cref="NationFixtureAhead"/> with both sides and all that is known before the tip; null too when a side can't name twelve.</summary>
     public NationAhead? NationGameAhead()
@@ -58,6 +70,14 @@ public sealed partial class GameSession
             (string Us, string Them) Row(string label) => tape.FirstOrDefault(t => t.Label == label) is { } r ? (ours ? r.Home : r.Away, ours ? r.Away : r.Home) : ("", "");
             var (ur, tr) = Row("World ranking");
             int Rank(string x) => int.TryParse(x, out int n) ? n : 0;
+            // The other nations' games of a window are played when it ends: theirs of earlier days have been, but nobody knows the scores yet.
+            var pending = new List<DateOnly>();
+            if (cup == null && WindowToday() is { } w)
+            {
+                var teams = NationalTeams.For(this, w.Start);
+                var cycle = Qualifying.CycleFor(World.International, w, FibaRanking.Apply(teams, FibaRanking.Current(World.International, teams)), keep: false);
+                pending = Qualifying.FixturesOf(cycle, w).Where(x => x.Day < f.Day && (x.Home == opp || x.Away == opp) && x.Home != code && x.Away != code).Select(x => x.Day).ToList();
+            }
             string Record(string c)
             {
                 if (cup?.SoFar is { } rec)
@@ -66,7 +86,7 @@ public sealed partial class GameSession
                     return w + l == 0 ? "" : $"{w}-{l} here";
                 }
                 var (qw, ql, _) = QualifyingRecord(f, c);
-                return qw + ql == 0 ? "" : $"{qw}-{ql} in qualifying";
+                return qw + ql == 0 ? "" : $"{qw}-{ql} {(c == opp && pending.Count > 0 ? "before this window" : "in qualifying")}";
             }
             string title = cup != null ? TitleShort(cup.Title) : $"{WindowTarget(f.Key, f.Day)} qualifiers";
             string tip = LiveNationalNight(NationName(code))?.Tip ?? "";
@@ -77,12 +97,12 @@ public sealed partial class GameSession
             var (margin, sd) = StudioShow.TipLine(home, away, null, college: false, neutral);   // no date: a nation's roster is its twelve (K112)
             double chance = StudioShow.Chance(margin, sd);
             var mine = SeniorMeetings(code, f.Day); var theirs = SeniorMeetings(opp, f.Day);
-            int? Rest(List<NationMeeting> l) => l.Count == 0 ? null : f.Day.DayNumber - l[^1].Day.DayNumber - 1;
+            int? Rest(IEnumerable<DateOnly> days) => days.DefaultIfEmpty().Max() is var last && last == default ? null : f.Day.DayNumber - last.DayNumber - 1;
             var host = HostLook.Tonight(this, home);
             return new(f, new MyGame(f.Day, them, ours && !neutral, title, f.Group, null, null, null) { Neutral = neutral, Group = NationalJobState.Name }, us, them, cup != null,
                 tip, IsRecordChip(chip) ? "" : chip, NationRivals.Are(f.Home, f.Away), Rank(ur), Rank(tr), Record(code), Record(opp), past, RecordLine(past), LastMetLine(past),
                 neutral ? "Neutral court" + (host != null ? $" · {host.Place}" : "") : $"In {NationName(f.Home)}", BroadcastTonight(home, away).Code,
-                mine.TakeLast(5).Select(m => m.Winner == code).ToList(), theirs.TakeLast(5).Select(m => m.Winner == opp).ToList(), Rest(mine), Rest(theirs),
+                mine.TakeLast(5).Select(m => m.Winner == code).ToList(), theirs.TakeLast(5).Select(m => m.Winner == opp).ToList(), Rest(mine.Select(m => m.Day)), Rest(theirs.Select(m => m.Day).Concat(pending)), pending.Count,
                 StudioShow.StrengthTonight(us, null, false), StudioShow.StrengthTonight(them, null, false), ours ? chance : 1 - chance,
                 BrandTonight(home, away), NationalPackage(home, away)!);
         }

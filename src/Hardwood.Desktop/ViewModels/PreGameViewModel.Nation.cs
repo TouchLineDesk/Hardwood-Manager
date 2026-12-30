@@ -24,7 +24,7 @@ public sealed partial class PreGameViewModel
     private IBrush? NationEdge { get; set; }
 
     /// <summary>The club/nation switch follows the page's side before Tactics or Rotation opens.</summary>
-    private void ToSide() { if (ForNation) Shell.SetNationActive(true); }
+    private void ToSide() { if (ForNation) Shell.TurnToNation(); }
 
     private void BuildNation(GameSession s)
     {
@@ -47,8 +47,8 @@ public sealed partial class PreGameViewModel
         (Big, BigTitle, BigTag, BigRound) = g.Chip.Length > 0 ? (true, game.Stage.ToUpperInvariant(), g.Chip, game.Competition) : (false, "", "", "");
         PastLine = string.Join(" ", new[] { g.RecordLine.Length > 0 ? g.RecordLine + "." : "", g.LastMet }.Where(x => x.Length > 0));
 
-        PreFormRow Row(Team t, IReadOnlyList<bool> f) => new(t.Abbreviation, f.Select(w => w ? new PreFormBlock("W", EdgeGreen, B("#06210F")) : new PreFormBlock("L", EdgeRed, Brushes.White)).ToList(), f.Count == 0 ? "No games yet" : "");
-        Form = new[] { Row(g.Us, g.OurForm), Row(g.Them, g.TheirForm) };
+        PreFormRow Row(Team t, IReadOnlyList<bool> f, int pending = 0) => new(t.Abbreviation, f.Select(w => w ? new PreFormBlock("W", EdgeGreen, B("#06210F")) : new PreFormBlock("L", EdgeRed, Brushes.White)).ToList(), pending > 0 ? $"{pending} result{(pending == 1 ? "" : "s")} to come" : f.Count == 0 ? "No games yet" : "");
+        Form = new[] { Row(g.Us, g.OurForm), Row(g.Them, g.TheirForm, g.TheirPending) };
         BuildFives(s, game);
         BuildPlans(s, game);
         _baseTiles = new[] { NationRest(s, g), StrengthTile(g), PastTile(g) };
@@ -59,7 +59,7 @@ public sealed partial class PreGameViewModel
     /// <summary>REST, as a club's: only a tournament's days count as a run of games; the club season before it isn't read here.</summary>
     private static BoxTile NationRest(GameSession s, NationAhead g)
     {
-        static string Words(int? d) => d switch { null or > 13 => "Opening game", 0 => "2nd day running", 1 => "1 day off", _ => $"{d} days off" };
+        string Words(int? d) => d switch { null or > 13 => g.Tournament ? "Opening game" : "First of the window", 0 => "2nd day running", 1 => "1 day off", _ => $"{d} days off" };
         var tired = Core.Engine.CoachAi.Rotation(g.Us, null).Where(p => s.ShowsTired(p, g.Fixture.Day)).ToList();
         string tip = "Days since each side's last game as a nation. A night's minutes leave players tired, their club's included, and days off take it away."
             + (tired.Count > 0 ? $" Tired in your rotation: {string.Join(", ", tired.Select(p => p.Name))}." : " Nobody in your rotation is tired.");
@@ -76,7 +76,7 @@ public sealed partial class PreGameViewModel
     private static BoxTile PastTile(NationAhead g)
     {
         var p = g.Past;
-        if (p.Games == 0) return new("HEAD TO HEAD", "First meeting", Grey, p.Last != null ? "in your career" : "none on record", EdgeGrey, g.LastMet.Length > 0 ? g.LastMet : "They haven't met since your career began");
+        if (p.Games == 0) return new("HEAD TO HEAD", "None yet", Grey, "in your career", EdgeGrey, g.LastMet.Length > 0 ? g.LastMet : "They haven't met since your career began");
         return new("HEAD TO HEAD", $"{p.Won}-{p.Lost}", p.Won > p.Lost ? Green : p.Won < p.Lost ? Red : Grey, p.Last is { } m ? $"Last: {(m.Winner == p.Code ? "W" : "L")} {m.Won}-{m.Lost}, {m.Year}" : "",
             p.Won > p.Lost ? EdgeGreen : p.Won < p.Lost ? EdgeRed : EdgeGrey, g.LastMet);
     }

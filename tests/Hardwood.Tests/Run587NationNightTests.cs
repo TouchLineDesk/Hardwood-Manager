@@ -94,7 +94,20 @@ public class Run587NationNightTests
                 Assert.Equal(f.Home == s.NationalJobState.Code, g.Game.Home);
                 Assert.StartsWith("In ", g.Venue);
                 Assert.Equal("", g.Chip);
+                // The window's days are two apart, so both sides had a game two days ago from the second day on (a bye apart); theirs isn't in the books.
+                if (seen > 1) { Assert.Equal(1, g.OurRest); Assert.Equal(seen - 1, g.TheirPending); Assert.Equal(1, g.TheirRest); }
                 _out.WriteLine($"{f.Day} {g.Game.Competition} | {g.Stakes} | {g.Us.FullName} v {g.Them.FullName} | {g.OurRecord} v {g.TheirRecord} | {g.Venue} {g.Chance:P0}");
+                if (seen == 3)
+                {
+                    // Simulated by a coach who chose the nation: the letter doesn't say he was with the club, or tell him to turn on what is on.
+                    s.AdvanceDay();
+                    var letter = s.Inbox.First(m => m.Body.Contains($"{f.Group} qualifier"));
+                    _out.WriteLine(letter.Body);
+                    Assert.StartsWith("Your assistant ran the bench", letter.Body);
+                    Assert.DoesNotContain("while you were with the club", letter.Body);
+                    Assert.NotNull(s.LastNationalResult);
+                    break;
+                }
                 var (live, played) = s.BeginLiveDay();
                 Assert.NotNull(s.LiveNational);
                 foreach (var side in new[] { live!.Result.Home.Team, live.Result.Away.Team })

@@ -789,6 +789,15 @@ public sealed partial class MainViewModel : ViewModelBase
         RefreshHeader();
     }
 
+    /// <summary>Run 587: the switch on the nation for the page about to open (the nation's Pre-game links): no page change and no save of its own.</summary>
+    public void TurnToNation()
+    {
+        if (!HasNation || NationActive && !U23Active) return;
+        U23Active = false; NationActive = true;
+        foreach (var name in FollowSwitch) _pages.Remove(name);
+        RefreshHeader();
+    }
+
     /// <summary>N1b: back to the club without a page change (the page being opened is the club's).</summary>
     private void DropNation()
     {
