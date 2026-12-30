@@ -175,7 +175,7 @@ public sealed partial class PlayoffRaceViewModel : PageViewModel
         _results = board.Results;
         bool played = HasResults(board.Date);
         CanFlip = played;
-        FlipText = board.Results ? "Back to tip-off" : "Final scores in";
+        FlipText = board.Results ? "Back to tip-off" : played ? "Final scores in" : "Scores after the games";
         (_prev, _next) = PlayoffRace.Neighbours(s, _conf, board.Date);
         CanPrev = _prev != null; CanNext = _next != null;
         string day = board.Date.ToDateTime(TimeOnly.MinValue).ToString("dddd, MMMM d", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant();

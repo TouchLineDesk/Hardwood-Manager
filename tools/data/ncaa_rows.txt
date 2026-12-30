@@ -30,12 +30,12 @@ Georgia Tech|Yellow Jackets|acc|GA|Hank McCamish Pavilion|17|2|0|#B3A369|#003057
 Louisville|Cardinals|acc|KY|KFC Yum! Center|45|10|3|#AD0000|#000000
 Miami (FL)|Hurricanes|acc|FL|Watsco Center|13|1|0|#F47321|#005030
 North Carolina|Tar Heels|acc|NC|Dean Smith Center|55|21|6|#7BAFD4|#13294B
-NC State|Wolfpack|acc|NC|PNC Arena|30|4|2|#CC0000|#000000
-Notre Dame|Fighting Irish|acc|IN|Edmund P. Joyce Center|38|1|0|#0C2340|#C99700
+NC State|Wolfpack|acc|NC|Lenovo Center|30|4|2|#CC0000|#000000
+Notre Dame|Fighting Irish|acc|IN|Purcell Pavilion|38|1|0|#0C2340|#C99700
 Pittsburgh|Panthers|acc|PA|Petersen Events Center|27|1|0|#003594|#FFB81C
 SMU|Mustangs|acc|TX|Moody Coliseum|13|1|0|#C8102E|#0033A0
 Stanford|Cardinal|acc|CA|Maples Pavilion|17|2|1|#8C1515|#FFFFFF
-Syracuse|Orange|acc|NY|Carrier Dome|41|6|1|#F76900|#000E54
+Syracuse|Orange|acc|NY|JMA Wireless Dome|41|6|1|#F76900|#000E54
 Virginia|Cavaliers|acc|VA|John Paul Jones Arena|28|3|1|#232D4B|#F84C1E
 Virginia Tech|Hokies|acc|VA|Cassell Coliseum|13|0|0|#630031|#CF4420
 Wake Forest|Demon Deacons|acc|NC|Lawrence Joel Veterans Memorial Coliseum|24|1|0|#9E7E38|#000000
@@ -125,7 +125,7 @@ Oklahoma State|Cowboys|b12|OK|Gallagher-Iba Arena|29|6|2|#FF7300|#000000
 TCU|Horned Frogs|b12|TX|Schollmaier Arena|12|0|0|#4D1979|#A3A9AC
 Texas Tech|Red Raiders|b12|TX|United Supermarkets Arena|22|1|0|#CC0000|#000000
 Utah|Utes|b12|UT|Jon M. Huntsman Center|30|4|1|#CC0000|#FFFFFF
-West Virginia|Mountaineers|b12|WV|WVU Coliseum|31|2|0|#002855|#EAAA00
+West Virginia|Mountaineers|b12|WV|Hope Coliseum|31|2|0|#002855|#EAAA00
 Cal Baptist|Lancers|bw|CA|Fowler Events Center|1|0|0|#002554|#A27D2E
 Cal Poly|Mustangs|bw|CA|Mott Gym|1|0|0|#154734|#C69214
 CSU Bakersfield|Roadrunners|bw|CA|Icardo Center|1|0|0|#003594|#FFC72C
@@ -199,7 +199,7 @@ Ball State|Cardinals|mac|IN|John E. Worthen Arena|7|0|0|#BA0C2F|#FFFFFF
 Bowling Green|Falcons|mac|OH|Stroh Center|4|0|0|#FE5000|#4F2C1D
 Buffalo|Bulls|mac|NY|Alumni Arena|4|0|0|#005BBB|#FFFFFF
 Central Michigan|Chippewas|mac|MI|McGuirk Arena|4|0|0|#6A0032|#FFC82E
-Eastern Michigan|Eagles|mac|MI|Convocation Center|4|0|0|#046A38|#FFFFFF
+Eastern Michigan|Eagles|mac|MI|George Gervin GameAbove Center|4|0|0|#046A38|#FFFFFF
 Kent State|Golden Flashes|mac|OH|Memorial Athletic and Convocation Center|7|0|0|#002664|#EAAB00
 UMass|Minutemen|mac|MA|Mullins Center|9|1|0|#881C1C|#000000
 Miami (OH)|RedHawks|mac|OH|Millett Hall|18|0|0|#C3142D|#FFFFFF

@@ -1,3 +1,4 @@
+using Hardwood.Core.Season;
 using Hardwood.Core;
 using Hardwood.Core.Engine;
 using Hardwood.Core.Generation;
@@ -30,9 +31,11 @@ public class GameHighlightsTests
             Assert.InRange(cards.Count, 1, 6);
             Assert.Equal("star", cards[0].Kind);
             var all = r.Home.Lines.Concat(r.Away.Lines).Where(l => l.Seconds > 0).ToList();
-            var best = all.Max(GameHighlights.GameScore);
             var star = all.First(l => l.Player == cards[0].Player);
-            Assert.Equal(best, GameHighlights.GameScore(star), 6);
+            // H1002 (run 586): the man the box score rates best on his side, as every other screen names him.
+            var side = r.Home.Lines.Contains(star) ? r.Home : r.Away;
+            Assert.Equal(side.Lines.Max(GameHighlights.MatchRating), GameHighlights.MatchRating(star));
+            Assert.Equal(PostgameDesk.PlayerOfTheGame(r)!.Value.Line.Player, star.Player);
             Assert.Equal(GameHighlights.StatLine(star), cards[0].Value);
 
             foreach (var c in cards)
