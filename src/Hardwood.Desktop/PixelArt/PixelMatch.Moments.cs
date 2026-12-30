@@ -54,8 +54,11 @@ public sealed partial class PixelMatch
                 }
                 case MomentKind.Return when p.Night.Back is { } back:
                 {
-                    int slot = Array.IndexOf(s.Five, back.Who, 5, 5); var spot = new Spot(43, 21); var a = slot >= 0 ? ten[slot] : Extra(back.Who, false, double.MinValue, double.MaxValue); double there = a.Go(t + 0.1, spot, 9);
-                    a.Does.Add((there + 0.2, there + 1.7, Act.Signal, 0)); a.Does.Add((there + 2.3, end - 0.5, Act.Cheer, 0)); if (slot < 0) a.GoBy(end - 0.8, Math.Min(p.Length - 0.05, end + 3), SeatOf(back.Who, false));
+                    int slot = Array.IndexOf(s.Five, back.Who, 5, 5); var spot = new Spot(43, 21); var a = slot >= 0 ? ten[slot] : Extra(back.Who, false, double.MinValue, double.MaxValue); double far = slot < 0 ? spot.DistanceTo(SeatOf(back.Who, false)) : 0;
+                    // Run 588: from a chair at the far end he comes on quicker and leaves sooner (he was still arriving when it was time to go, and ran back at 31 ft/s).
+                    double there = a.Go(t + 0.1, spot, Math.Max(9, far * 1.25 / 3));
+                    double by = Math.Min(p.Length - 0.05, end + 3), off = Math.Min(end - 0.8, by - far / 15);
+                    a.Does.Add((there + 0.2, there + 1.7, Act.Signal, 0)); a.Does.Add((there + 2.3, off + 0.3, Act.Cheer, 0)); if (slot < 0) a.GoBy(off, by, SeatOf(back.Who, false));
                     for (int i = 0; i < 5; i++) ten[i].Looks.Add((t, -1, 0.4)); s.House.AddRange(new[] { (t, 0.0), (t + 0.7, 0.7), (end - 0.6, 0.7), (end, 0.0) }); s.Pools.Add(new(t + 0.2, end - 0.2, a.Place, 28)); s.Board.Add((t, end, "WELCOME BACK")); s.Cheers.Add((t + 0.8, true, 1.2)); s.Cheers.Add((t + 2.6, true, 1.2)); s.Cheers.Add((t + 1, false, 0.8)); break;
                 }
                 case MomentKind.Lineups when p.OneByOne:

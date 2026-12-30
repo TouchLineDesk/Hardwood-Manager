@@ -29,6 +29,7 @@ public sealed class TransferFit
     private readonly int _max, _ninth, _level;
     private readonly DateOnly _today;
     private readonly bool _coachPicked;
+    private readonly List<Player> _dressed;
 
     /// <param name="level">H727 (run 550): the ability of a ninth man at the clubs around you (<see cref="LevelOf"/>), used only
     /// while you have fewer than nine men: with four signed, 8,038 of 8,102 players "improved the rotation".</param>
@@ -38,7 +39,8 @@ public sealed class TransferFit
         _roster = team.Roster.OrderByDescending(p => p.CurrentAbility).ToList();
         var chart = team.DepthChart;
         _coachPicked = chart is { Starters.Count: 5 };
-        var five = Lineups.Starters(chart, Lineups.Dressed(team, null));
+        _dressed = Lineups.Dressed(team, null);
+        var five = Lineups.Starters(chart, _dressed);
         // The chart keeps its own slots; a five with no chart is drawn by position.
         var bySlot = chart is { Starters.Count: 5 } && chart.Starters.All(id => five.Any(p => p.Id == id))
             ? chart.Starters.Select(id => five.First(p => p.Id == id)).ToList() : five.Count == 5 ? Lineups.BySlot(five) : five;
@@ -70,8 +72,9 @@ public sealed class TransferFit
         bool below = p.CurrentAbility < _level;   // H727: an empty place isn't a reason by itself; a man better than your starter still is
         if (ahead == null ? !below : p.CurrentAbility > ahead.CurrentAbility)
             return new(FitKind.Starts, ahead == null ? $"Would start at {pos}" : $"Would start at {pos}, ahead of {ahead.LastName}");
-        // Run 588 (K113): a forward who slides over to a place he doesn't play makes way for a man who does, unless he is much the better of the two.
-        if (!below && !_coachPicked && ahead != null && Lineups.SlotFit(ahead, pos) < 2 && ahead.CurrentAbility - p.CurrentAbility <= Lineups.StarterGap)
+        // Run 588 (K113): a forward who slides over to a place he doesn't play makes way for a man who does. The rule for who starts says whether.
+        if (!below && !_coachPicked && ahead != null && Lineups.SlotFit(ahead, pos) < 2 && ahead.CurrentAbility - p.CurrentAbility <= Lineups.StarterGap
+            && Lineups.Starters(null, Lineups.BestFirst(_dressed.Append(p)).ToList()).Contains(p))
             return new(FitKind.Starts, $"Would start at {pos}");
         if (p.SecondaryPosition is { } second && second != pos && (StarterAt(second) is { } other ? p.CurrentAbility > other.CurrentAbility : !below))
             return new(FitKind.Starts, $"Would start at {second}");

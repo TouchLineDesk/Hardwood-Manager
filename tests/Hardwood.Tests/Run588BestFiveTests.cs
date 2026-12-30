@@ -103,6 +103,14 @@ public class Run588BestFiveTests
         Assert.Equal("Would start at C", fit.Text);
         t.Roster.Add(target);
         Assert.Contains(Lineups.StartingFive(t, null), p => p.Id == 20);
+
+        // Boston: the point guard drawn at SG has the forward's second position behind him, so a 139 shooting guard wouldn't start.
+        var bos = Side(Man(1, Position.PG, null, 147), Man(2, Position.PG, null, 146), Man(3, Position.SF, Position.SG, 155), Man(4, Position.PF, null, 143), Man(5, Position.C, null, 139),
+            Man(6, Position.SF, null, 90), Man(7, Position.C, null, 90), Man(8, Position.PG, null, 80), Man(9, Position.SG, null, 80), Man(10, Position.PF, null, 70));
+        var guard = Man(21, Position.SG, null, 139);
+        string says = new Hardwood.Core.Season.TransferFit(bos, 15, new DateOnly(2026, 11, 3)).For(guard).Text;
+        bos.Roster.Add(guard);
+        Assert.Equal(Lineups.StartingFive(bos, null).Contains(guard), says.StartsWith("Would start"));
     }
 
     [Fact]

@@ -83,7 +83,8 @@ public class ConferenceHonoursTests
             // Told once, inside a results message: no message of its own.
             var told = s.Inbox.Where(m => m.Body.Contains($"{mine.Short} honours, ")).ToList();
             Assert.Single(told);
-            Assert.True(GameSession.IsResultsTitle(told[0].Title) || told[0].Title == $"{mine.Short} honours", told[0].Title);
+            Assert.True(GameSession.IsResultsTitle(told[0].Title) || told[0].Title == $"{mine.Short} honours"
+                || told[0].Title.StartsWith("Honours: ") && s.HumanTeam.Roster.Any(p => told[0].Title.Contains(p.Name)), told[0].Title);   // run 588: your own man won one, so the message is his
             Assert.DoesNotContain(s.Inbox, m => m.Title.Contains("first college start") || m.Title.Contains("career-high") || m.Title.Contains("1,000 college points"));
 
             // Milestones: kept on the player page, listed in a results message, none left waiting.

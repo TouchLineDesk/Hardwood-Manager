@@ -297,10 +297,12 @@ public class VisualRun7Tests
             for (int i = 0; i < 40; i++) { page.StepOne(); Check($"step {i}"); }
             for (int i = 0; i < 60; i++) { page.Play(0.4); Check($"play {i}"); }
             // A man who hasn't been on, sent in at your timeout. (A dead ball before it may take the five first: then the next man is tried.)
+            // (Run 588: and a man who is dressed: one his coach rests tonight sits there too, and can't come in.)
+            var dressed = Hardwood.Core.Engine.Lineups.Dressed(s.HumanTeam, s.Today, Hardwood.Core.Engine.EngineConfig.Default);
             bool top = false, strip = false;
             for (int k = 0; k < 6 && !strip; k++)
             {
-                var m0 = draw(); if (s.HumanTeam.Roster.FirstOrDefault(p => m0.Benches.Seated.Contains(p) && live!.Result.Home.Lines.All(x => x.Player != p || x.Seconds == 0)) is not { } fresh) break;
+                var m0 = draw(); if (s.HumanTeam.Roster.FirstOrDefault(p => m0.Benches.Seated.Contains(p) && dressed.Contains(p) && live!.Result.Home.Lines.All(x => x.Player != p || x.Seconds == 0)) is not { } fresh) break;
                 var five = live!.HomeOnCourt.ToList(); five[4] = fresh; live.RequestLineup(s.HumanTeam, five); live.RequestTimeout(s.HumanTeam);
                 for (int i = 0; i < 60 && !page.InTimeout; i++) page.StepOne();
                 int at = Array.IndexOf(page.MatchFrame!.Who, fresh); if (!page.InTimeout || at < 0 || live.Result.Home.Lines.Any(x => x.Player == fresh && x.Seconds > 0)) { if (page.InTimeout) page.StepOne(); continue; }
