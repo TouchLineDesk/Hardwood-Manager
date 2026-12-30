@@ -74,6 +74,36 @@
 
         <c:SplitPanel x:Name="MainSplit" Ratio="1.5" StackBelow="720" Gap="14">
           <StackPanel Spacing="14">
+      <!-- W1 (run 583): the summer's World Cup or Olympics, day by day, each game to watch. -->
+      <Border x:Name="WatchCard" Classes="recruitCard" Padding="16" IsVisible="{Binding HasWatch}">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding WatchTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding WatchNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
+          <WrapPanel>
+            <Button x:Name="WatchBack" Content="‹" Command="{Binding WatchBackCommand}" IsEnabled="{Binding CanWatchBack}" Padding="10,4" Margin="0,0,6,4" ToolTip.Tip="The day before"/>
+            <TextBlock Text="{Binding WatchDay}" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,4"/>
+            <Button x:Name="WatchNext" Content="›" Command="{Binding WatchNextCommand}" IsEnabled="{Binding CanWatchNext}" Padding="10,4" Margin="0,0,16,4" ToolTip.Tip="The next day's games"/>
+            <CheckBox x:Name="WatchScores" Content="Show scores" IsChecked="{Binding ShowScores}" Margin="0,0,0,4" ToolTip.Tip="The scores of every game listed, watched or not"/>
+          </WrapPanel>
+          <ItemsControl x:Name="WatchGames" ItemsSource="{Binding WatchGames}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:SummerWatchRow">
+                <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,5">
+                  <Grid ColumnDefinitions="92,28,*,Auto,28,*,Auto">
+                    <TextBlock Text="{Binding Round}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <c:FlagMark Grid.Column="1" Nation="{Binding Home}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding HomeName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Score}" FontSize="13" FontWeight="Bold" MinWidth="56" TextAlignment="Center" Margin="4,0,10,0" VerticalAlignment="Center"/>
+                    <c:FlagMark Grid.Column="4" Nation="{Binding Away}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="5" Text="{Binding AwayName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="6" Content="{Binding Button}" Command="{Binding Go}" IsVisible="{Binding CanWatch}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
             <Border Classes="recruitCard" Padding="16" IsVisible="{Binding !CoachingNation}">
               <StackPanel Spacing="6">
                 <TextBlock Text="{Binding JobTitle}" FontSize="15" FontWeight="Bold" TextWrapping="Wrap"/>
@@ -146,36 +176,6 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
-      <!-- W1 (run 583): the summer's World Cup or Olympics, day by day, each game to watch. -->
-      <Border x:Name="WatchCard" Classes="recruitCard" Padding="16" IsVisible="{Binding HasWatch}">
-        <StackPanel Spacing="6">
-          <TextBlock Text="{Binding WatchTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
-          <TextBlock Text="{Binding WatchNote}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-          <WrapPanel>
-            <Button x:Name="WatchBack" Content="‹" Command="{Binding WatchBackCommand}" IsEnabled="{Binding CanWatchBack}" Padding="10,4" Margin="0,0,6,4" ToolTip.Tip="The day before"/>
-            <TextBlock Text="{Binding WatchDay}" FontSize="13.5" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,6,4"/>
-            <Button x:Name="WatchNext" Content="›" Command="{Binding WatchNextCommand}" IsEnabled="{Binding CanWatchNext}" Padding="10,4" Margin="0,0,16,4" ToolTip.Tip="The next day's games"/>
-            <CheckBox x:Name="WatchScores" Content="Show scores" IsChecked="{Binding ShowScores}" Margin="0,0,0,4" ToolTip.Tip="The scores of every game listed, watched or not"/>
-          </WrapPanel>
-          <ItemsControl x:Name="WatchGames" ItemsSource="{Binding WatchGames}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:SummerWatchRow">
-                <Border BorderBrush="#232935" BorderThickness="0,1,0,0" Padding="0,5">
-                  <Grid ColumnDefinitions="92,28,*,Auto,28,*,Auto">
-                    <TextBlock Text="{Binding Round}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <c:FlagMark Grid.Column="1" Nation="{Binding Home}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="2" Text="{Binding HomeName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="3" Text="{Binding Score}" FontSize="13" FontWeight="Bold" MinWidth="56" TextAlignment="Center" Margin="4,0,10,0" VerticalAlignment="Center"/>
-                    <c:FlagMark Grid.Column="4" Nation="{Binding Away}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="5" Text="{Binding AwayName}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <Button Grid.Column="6" Content="{Binding Button}" Command="{Binding Go}" IsVisible="{Binding CanWatch}" Padding="10,3" Margin="8,0,0,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}"/>
-                  </Grid>
-                </Border>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </Border>
       <Border Classes="recruitCard" Padding="16" IsVisible="{Binding HasSummer}">
         <StackPanel Spacing="6">
           <StackPanel Orientation="Horizontal" Spacing="8">

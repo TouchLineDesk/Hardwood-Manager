@@ -177,7 +177,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DeskName), nameof(DeskButton), nameof(DeskButtonTip), nameof(CardTip))]
     private bool _postgameDesk;
     public string DeskName => HalftimeReel?.ShowName ?? (PostgameDesk ? "POSTGAME SHOW" : "HALFTIME REPORT");
-    public string DeskButton => PostgameDesk ? "Postgame show" : "Halftime desk";
+    public string DeskButton => Watching ? "Highlights" : PostgameDesk ? "Postgame show" : "Halftime desk";
     public string DeskButtonTip => PostgameDesk ? "Back to the postgame show: the final, the player of the game, how it was won and what it means"
         : "Back to the desk: the half's story, the stat that decided it and the pick";
     public string CardTip => PostgameDesk ? "The final's numbers and highlights" : "The numbers and the assistant's halftime read";

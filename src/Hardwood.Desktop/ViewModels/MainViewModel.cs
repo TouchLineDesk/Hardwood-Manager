@@ -600,6 +600,8 @@ public sealed partial class MainViewModel : ViewModelBase
     public void AfterWatch(Core.Engine.GameResult watched, Core.Engine.GameResult? own, Core.Presentation.CompetitionBrand brand)
     {
         AfterTick();
+        InLiveGame = false;
+        Navigate(watched.Home.Team.Division == "FIBA" ? "International" : "Schedule & Results");   // Back from the box score is where the next game is
         ShowBoxScore(own ?? watched, own == null ? brand : null);
     }
 

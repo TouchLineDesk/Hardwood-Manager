@@ -17,7 +17,10 @@ public sealed record LiveFloorRow(Player Player, string Name, int Cond, IBrush C
     public string? Tip { get; init; }
 }
 /// <summary>Run 355: a player on the bench: press to send him in for the most tired man on the floor.</summary>
-public sealed record LiveBenchRow(Player Player, string Name, string Line, string Action, IBrush ActionFg, bool Enabled, string Tip, IRelayCommand Pick);
+public sealed record LiveBenchRow(Player Player, string Name, string Line, string Action, IBrush ActionFg, bool Enabled, string Tip, IRelayCommand Pick)
+{
+    public bool HasAction => Action.Length > 0;
+}
 /// <summary>Run 355: one line of the Stats tab, your side on the left: green when you lead it, red when they do.</summary>
 public sealed record LiveStatRow(string Us, string Label, string Them, Avalonia.Controls.GridLength UsShare, Avalonia.Controls.GridLength ThemShare, IBrush UsFg);
 /// <summary>Run 355: one line of the play-by-play: the clock, the side's colour, the words and the score after a basket.</summary>
@@ -121,8 +124,8 @@ public sealed partial class LiveGameViewModel
     private CallNames CallsTonight => _callsTonight ??= CallNames.For(HomeTeam.Roster.Concat(AwayTeam.Roster));
 
     /// <summary>What each side runs, yours first like the lines above it (review: home first read as yours to an away coach).</summary>
-    public string OurTag => UsHome ? OffenceTagHome : OffenceTagAway;
-    public string TheirTag => (Watching ? "" : "THEM ") + (UsHome ? OffenceTagAway : OffenceTagHome);
+    public string OurTag => (Watching ? Us.Abbreviation + " " : "") + (UsHome ? OffenceTagHome : OffenceTagAway);
+    public string TheirTag => (Watching ? Them.Abbreviation + " " : "THEM ") + (UsHome ? OffenceTagAway : OffenceTagHome);
 
     private int OurFouls => UsHome ? _live.HomeTeamFouls : _live.AwayTeamFouls;
     private int TheirFouls => UsHome ? _live.AwayTeamFouls : _live.HomeTeamFouls;

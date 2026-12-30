@@ -552,7 +552,7 @@
                         <Grid ColumnDefinitions="*,Auto,Auto" Height="32">
                           <c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" VerticalAlignment="Center"/>
                           <TextBlock Grid.Column="1" Text="{Binding Line}" Foreground="#9AA3B2" FontSize="11" VerticalAlignment="Center" Margin="6,0"/>
-                          <Button Grid.Column="2" Classes="link" Command="{Binding Pick}" IsEnabled="{Binding Enabled}" Padding="8,6" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True">
+                          <Button Grid.Column="2" Classes="link" Command="{Binding Pick}" IsEnabled="{Binding Enabled}" IsVisible="{Binding HasAction}" Padding="8,6" VerticalAlignment="Center" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True">
                             <TextBlock Text="{Binding Action}" Foreground="{Binding ActionFg}" FontSize="12" FontWeight="ExtraBold"/>
                           </Button>
                         </Grid>
