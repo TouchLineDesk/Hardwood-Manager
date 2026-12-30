@@ -125,10 +125,11 @@ public sealed partial class ScheduleViewModel : PageViewModel
     /// <summary>H993 (run B2): a college coach's own schedule had the NBA's series under "Playoffs".</summary>
     [ObservableProperty] private string _playoffsTitle = "Playoffs";
 
-    /// <summary>H994 (run B2): "at home, " / "away, " / "on a neutral court, ". The book of past seasons doesn't know a neutral court, so a
-    /// meeting that isn't on this season's list says nothing about it.</summary>
+    /// <summary>H994 (run B2): "at home, " / "away, " / "on a neutral court, ". The book of past seasons doesn't know a neutral court, so
+    /// for a college program, which plays on many, a meeting before this season says nothing about it.</summary>
     private string LastCourt(Hardwood.Core.Model.Team opp, DateOnly day, bool home) =>
-        _all.FirstOrDefault(g => g.Played && g.Date == day && g.Opponent.Id == opp.Id) is not { } g ? "" : g.Neutral ? "on a neutral court, " : home ? "at home, " : "away, ";
+        _all.FirstOrDefault(g => g.Played && g.Date == day && g.Opponent.Id == opp.Id) is { Neutral: true }
+            ? "on a neutral court, " : Session.InCollege && !_all.Any(g => g.Played && g.Date == day && g.Opponent.Id == opp.Id) ? "" : home ? "at home, " : "away, ";
     /// <summary>College (C2): the event gets its own column and opponents go by their school's name, so long names fit.</summary>
     [ObservableProperty] private bool _showEvent;
 

@@ -134,7 +134,7 @@ public class YouthPipelinePart2Tests
         day.Invoke(s, null);
         Assert.DoesNotContain(s.Inbox, x => x.Title.Contains("scouting report")); // only on the first of the month
         // H967 (run B2): no window or tournament within five weeks, no report.
-        foreach (var quiet in new[] { new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 1), new DateOnly(2027, 5, 1), new DateOnly(2027, 6, 1) }) { today.SetValue(s, quiet); day.Invoke(s, null); }
+        foreach (var quiet in new[] { new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 1), new DateOnly(2027, 5, 1), new DateOnly(2030, 6, 1) }) { today.SetValue(s, quiet); day.Invoke(s, null); }
         Assert.DoesNotContain(s.Inbox, x => x.Title.Contains("scouting report"));
         today.SetValue(s, new DateOnly(2027, 2, 1));
         day.Invoke(s, null);
@@ -143,6 +143,10 @@ public class YouthPipelinePart2Tests
         Assert.Matches(@"^Your twelve: \d+ of 12 fit", m.Body);
         Assert.Contains("Youth pool: ", m.Body);
         Assert.Contains("under-19s. The best: ", m.Body);
+        today.SetValue(s, new DateOnly(2027, 6, 1));   // the World Cup's summer: once, with no form of a season that is over
+        day.Invoke(s, null);
+        Assert.DoesNotContain("In form", Assert.Single(s.Inbox, x => x.Title.EndsWith("scouting report: June 2027")).Body);
+        today.SetValue(s, new DateOnly(2027, 2, 1));
         // A player of the twelve who gets hurt is named, with his return date.
         var team = NationalTeams.Build(s).Single(t => t.Nation.Code == "USA");
         var star = team.Squad[0].Player;

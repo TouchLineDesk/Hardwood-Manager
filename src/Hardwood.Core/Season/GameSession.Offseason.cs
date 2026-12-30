@@ -337,7 +337,7 @@ public sealed partial class GameSession
                 World.HumanClubId = Employed && !InCollege ? HumanTeam.Id : null;
                 SummerClockTo(SummerCalendar.SummerCloses(SummerYear)); // run 458 (K79): the end-of-summer fill is dated when it happens
                 Offseason.Complete();
-                TellFarewells(Offseason.Report.LeftUnsigned, _ => null);   // H981 (run B2): Jimmy Butler and Draymond Green went unsigned, and no word
+                TellUnsignedGreats();   // H981 (run B2): Jimmy Butler and Draymond Green went unsigned, and one line named them
                 PostSummerSignings();
                 CloseSummerOpenings();
                 _summerLeagueBefore = (levelBefore, leagueBefore);

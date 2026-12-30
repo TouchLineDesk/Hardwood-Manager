@@ -9,8 +9,8 @@ public sealed partial class GameSession
     /// Youth pipeline part 2 (run 431; Danny's queue: "a monthly scouting report on your nation's pool (club form, injuries, a
     /// newly eligible prospect)"). On the first of each month a national coach gets one message: his twelve's fitness and who is
     /// hurt, who is in form at his club, and the youth pool (its best prospect, and the best who came of youth age this month).
-    /// Read-only: no draws, nothing written but the message. H967 (run B2): only in the five weeks before a window or a tournament of
-    /// his zone; every first of the month told him the same three men again, in May and June of a season that was over.
+    /// Read-only: no draws, nothing written but the message. H967 (run B2): only in the five weeks before a window, and on June 1 before
+    /// a summer tournament; every first of the month told him the same three men again, in May and June of a season that was over.
     /// </summary>
     private void NationalScoutingDay()
     {
@@ -19,13 +19,19 @@ public sealed partial class GameSession
         Post($"{NationalJobState.Name} scouting report: {Today:MMMM yyyy}", body, "World");
     }
 
-    /// <summary>H967: a qualifying window, or a tournament his nation could be at, starts within five weeks.</summary>
+    /// <summary>H967: a qualifying window or the Olympic qualifiers start within five weeks; or it is June 1 and a tournament of his zone is this
+    /// summer's (the clubs' summer moves in steps, so there is no first of July or August to tell him on).</summary>
     internal bool NationalGamesSoon(string code)
     {
         var zone = NationalTeams.ByCode(code)?.Zone;
-        return FibaCalendar.From(Today, 1).Any(e => e.Start > Today && e.Start <= Today.AddDays(35)
-            && (e.Kind is FibaEventKind.Window or FibaEventKind.WorldCup or FibaEventKind.Olympics or FibaEventKind.OlympicQualifying
-                || e.Kind == FibaEventKind.Continental && Continentals.Events.Any(c => c.Zone == zone && e.Name.StartsWith(c.Prefix, StringComparison.Ordinal))));
+        return FibaCalendar.From(Today, 1).Any(e => e.Start > Today && (e.Kind switch
+        {
+            FibaEventKind.Window or FibaEventKind.OlympicQualifying => e.Start <= Today.AddDays(35),
+            FibaEventKind.WorldCup or FibaEventKind.Olympics => Today.Month == 6 && e.Start.Year == Today.Year,
+            FibaEventKind.Continental => Today.Month == 6 && e.Start.Year == Today.Year
+                && Continentals.Events.Any(c => c.Zone == zone && e.Name.StartsWith(c.Prefix, StringComparison.Ordinal)),
+            _ => false,
+        }));
     }
 
     /// <summary>The monthly report's body for <paramref name="code"/>'s pool on <paramref name="day"/>, or null when the nation has no team.</summary>

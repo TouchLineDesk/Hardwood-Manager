@@ -102,6 +102,14 @@ public class BugRun2Tests
         var c = s.League.Careers[lebron.Id]; c.GamesByTeam[s.HumanTeam.Id] = 60;
         var text = s.LegendFarewells(new[] { lebron }); _out.WriteLine(text);
         Assert.Contains("the last of them with you. Career: ", text); Assert.Contains(" titles", text);
+        // Unsigned, he is told as such, and out of work nobody retires "with you".
+        s.Inbox.Clear(); s.TellFarewells(new[] { lebron }, _ => null, " Nobody offered.");
+        var told = Assert.Single(s.Inbox); Assert.Equal("LeBron James retires", told.Title); Assert.EndsWith(" Nobody offered.", told.Body); Assert.DoesNotContain("with you", told.Body);
+        s.Job.Employed = false;
+        Assert.Contains("the last of them with the Boston Celtics", s.FarewellLine(lebron, c, s.HumanTeam));
+        s.Job.Employed = true;
+        // Without the real honours an older career leaves them out.
+        c.RealHonours = false; Assert.DoesNotContain("titles", s.FarewellLine(lebron, c, null)); c.RealHonours = true;
         var other = s.HumanTeam.Roster.First(p => s.League.Careers.TryGetValue(p.Id, out var k) ? !GameSession.AmongTheGreats(p, k) : true);
         Assert.Equal("", s.LegendFarewells(new[] { other }));
     }
@@ -154,14 +162,15 @@ public class BugRun2Tests
         Assert.True(looked);
         foreach (var m in s.Inbox.Where(m => m.Title.Contains("retire", StringComparison.OrdinalIgnoreCase))) _out.WriteLine($"{m.Date} {m.Title}\n{m.Body}\n");
         foreach (var d in s.WorldDigest) _out.WriteLine($"  digest: {d.Title}: {d.Line}");
-        var great = Assert.Single(s.Inbox, m => m.Date == s.SummerBegan && (m.Title.EndsWith(" retires") || m.Title.EndsWith(" retire")));
-        Assert.Contains("Career: ", great.Body);
         int guard = 0;
         while (s.Phase == SessionPhase.Offseason && guard++ < 40) { Answer(s); s.Delegated.Signings = true; s.AdvanceOffseason(); }
         foreach (var p in s.League.Retired.Where(p => s.League.Careers.TryGetValue(p.Id, out var c) && GameSession.AmongTheGreats(p, c)))
         {
-            _out.WriteLine($"{p.Name} {p.Age(s.Today)}: {s.Inbox.FirstOrDefault(m => m.Body.Contains(p.Name + " (") && m.Title.Contains("retire"))?.Title}");
-            Assert.Contains(s.Inbox, m => m.Body.Contains(p.Name) && (m.Title.Contains("retire") || m.Body.Contains("retire")));
+            // A message of his own, or his line in the digest; never only a place in the list of veterans.
+            var lines = s.Inbox.SelectMany(m => m.Body.Split('\n')).Concat(s.WorldDigest.Select(d => $"{d.Title}: {d.Line}")).Where(l => l.Contains(p.Name) && l.Contains("retire")).ToList();
+            _out.WriteLine($"{p.Name}: {string.Join(" | ", lines)}");
+            Assert.Contains(lines, l => l.Contains(" retires after ") || l.Contains(" leaves the game after ") || l.Contains(" other greats retire: ") || l.Contains("Also leaving the game"));
+            Assert.DoesNotContain(lines, l => l.Contains("would rather retire"));
         }
         foreach (var m in s.Inbox.Where(m => m.Body.Contains("went down"))) _out.WriteLine($"{m.Date} {m.Title}: {m.Body}");
         Assert.DoesNotContain(s.Inbox, m => m.Body.Contains("Staying up"));
