@@ -42,7 +42,8 @@ public class Run332GuideAfterGameTests
             vm.Guide.Refresh();
             _out.WriteLine($"{vm.Guide.Headline} | {vm.Guide.LastGameTitle} | {vm.Guide.NoTasksText}");
             Assert.False(vm.InLiveGame);
-            Assert.Equal(GuideViewModel.IdleNoTasks, vm.Guide.NoTasksText);
+            Assert.NotEqual(GuideViewModel.LiveNoTasks, vm.Guide.NoTasksText);
+            Assert.EndsWith(vm.PlayOnLine.Length > 0 ? vm.PlayOnLine : vm.HeldLine, vm.Guide.NoTasksText);   // H654 (run B4)
             Assert.DoesNotContain("This game against", vm.Guide.LastGameTitle ?? "");
             Assert.DoesNotContain("This game against", vm.Guide.Headline ?? "");
         }

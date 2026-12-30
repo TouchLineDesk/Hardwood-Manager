@@ -80,7 +80,7 @@ public partial class MainWindow : Window
     /// <summary>The shortest a page gets (in layout units, before the text-size scale); below this it scrolls.</summary>
     public const double MinPageHeight = 760;
 
-    /// <summary>H512 (run B4): a page that is one scroll area of its own (Home, Board, Program, Tactics) takes the window's height, however
+    /// <summary>H512 (run B4): a page that is one scroll area of its own (Home, Board, Program, Tactics, Profile and more) takes the window's height, however
     /// short: with the shell's minimum as well, two scroll bars stood side by side at 1280 px and 130%.</summary>
     private bool PageScrollsItself => PageHost.Child is ContentControl { Presenter.Child: UserControl { Content: ScrollViewer { VerticalScrollBarVisibility: not Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };
 

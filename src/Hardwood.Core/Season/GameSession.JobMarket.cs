@@ -111,19 +111,26 @@ public sealed partial class GameSession
         return null;
     }
 
-    /// <summary>H1022 (run B4): the day's applications are one message, not one each (a coach out of work sent eight on one day).</summary>
+    /// <summary>H1022 (run B4): the day's applications are one message, not one each (a coach out of work sent eight on one day). Review: the
+    /// steps of a summer can share a date, so a message whose jobs have since answered is left as it was.</summary>
     private void PostApplication(string club, string answer)
     {
-        const string one = "Application sent: ", many = "Applications sent: ";
-        string stay = Employed ? $" You stay with {HumanTeam.TheFullName} unless you accept an offer." : "";
+        const string one = "Application sent: ", many = "Applications sent: ", stays = "You stay with ";
+        string stay = Employed ? $"{stays}{HumanTeam.TheFullName} unless you accept an offer." : "";
+        bool Waiting(string name) => Job.Vacancies.Any(v => v.Status == "applied" && FindTeam(v.TeamId)?.FullName == name);
         int at = Inbox.FindIndex(m => m.Date == Today && (m.Title.StartsWith(one, StringComparison.Ordinal) || m.Title.StartsWith(many, StringComparison.Ordinal)));
-        if (at < 0) { Post(one + club, answer + stay, "Board"); return; }
-        var sent = Inbox[at];
-        string before = stay.Length > 0 && sent.Body.EndsWith(stay.TrimStart(), StringComparison.Ordinal) ? sent.Body[..^stay.TrimStart().Length].TrimEnd() : sent.Body;
-        var lines = sent.Title.StartsWith(one, StringComparison.Ordinal) ? new List<string> { $"• {sent.Title[one.Length..]}: {before}" } : before.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var lines = new List<string>();
+        if (at >= 0)
+        {
+            var sent = Inbox[at];
+            string before = sent.Body.IndexOf(stays, StringComparison.Ordinal) is >= 0 and var cut ? sent.Body[..cut].TrimEnd() : sent.Body;
+            lines = sent.Title.StartsWith(one, StringComparison.Ordinal) ? new() { $"• {sent.Title[one.Length..]}: {before}" } : before.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (!lines.All(l => l.IndexOf(": ", StringComparison.Ordinal) is > 2 and var colon && Waiting(l[2..colon]))) at = -1;
+        }
+        if (at < 0) { Post(one + club, stay.Length > 0 ? $"{answer} {stay}" : answer, "Board"); return; }
         lines.Add($"• {club}: {answer}");
         Inbox.RemoveAt(at);
-        Post($"{many}{lines.Count} clubs", string.Join("\n", lines) + (stay.Length > 0 ? "\n\n" + stay.TrimStart() : ""), "Board");
+        Post($"{many}{lines.Count} jobs", string.Join("\n", lines) + (stay.Length > 0 ? "\n\n" + stay : ""), "Board");
     }
 
     /// <summary>Accept a job offer and take over the club.</summary>

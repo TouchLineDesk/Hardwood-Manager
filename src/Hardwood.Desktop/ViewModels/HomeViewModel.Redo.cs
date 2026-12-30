@@ -321,10 +321,16 @@ public sealed partial class HomeViewModel
         if (questions == 0 && !callUp && hurtIn == null && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
         // H690 (run 556): the assistant's own headline for a star out of the playoffs or a promotion playoff, not "when you have time".
         else if (questions == 0 && !callUp && hurtIn == null && Hardwood.Core.Guide.Assistant.GameNews(s, all) is { } news) { HomeHeadline = news; HomeHeadlineBrush = SoftAmber; }
-        if (Needs.Count == 0)
-            Needs.Add(new NeedItem { Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = "Nothing needs you", Sub = Shell.PlayOnLine,
-                Button = "Continue", ButtonBg = Gold, ButtonFg = GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on" });
+        if (Needs.Count == 0) Needs.Add(Clear());
     }
+
+    /// <summary>The one row when nothing is open, in the button's own words (H654, run B4).</summary>
+    private NeedItem Clear() => new()
+    {
+        Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = Shell.PlayOnLine.Length > 0 ? "Nothing needs you" : "The game waits for you", Sub = Shell.PlayOnLine.Length > 0 ? Shell.PlayOnLine : Shell.HeldLine,
+        Button = "Continue", ButtonBg = Gold, ButtonFg = GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on",
+    };
+    public void SayClear() { if (Needs.Count == 1 && Needs[0].Tag == "CLEAR") Needs[0] = Clear(); }
 
     private static string FirstWord(string title) => title.Length > 48 ? title[..48].TrimEnd() + "…" : title;
 

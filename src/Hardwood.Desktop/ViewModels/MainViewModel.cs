@@ -58,7 +58,13 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _continueShort = "Continue";
     /// <summary>H396 (run 404): the board's mood in one word for the top bar at big text ("Under pressure" → "Pressure").</summary>
     public static string ShortMood(string mood) => mood == "Under pressure" ? "Pressure" : mood;
-    partial void OnContinueTextChanged(string value) => ContinueShort = value == "Continue (1 day)" ? "Continue" : value;
+    partial void OnContinueTextChanged(string value)
+    {
+        ContinueShort = value == "Continue (1 day)" ? "Continue" : value;
+        // H654 (run B4): the pages are filled before the header, so the two lines that name the button follow it.
+        Guide?.SayNoTasks();
+        if (_pages.GetValueOrDefault("Home") is HomeViewModel home) home.SayClear();
+    }
     /// <summary>When the career was last saved (D74 B, #635): the game saves every 7 days, at phase changes and on quit.</summary>
     [ObservableProperty] private string _savedText = "";
     [ObservableProperty] private string _savedTip = "";
@@ -71,6 +77,8 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>H654 (run B4): "Press Continue when you're ready", by the words on the button ("Play Sep 5", "Skip to the summer").</summary>
     public string PlayOnLine => ContinueText.StartsWith("Continue", StringComparison.Ordinal) ? "Press Continue when you're ready."
         : ContinueText.EndsWith(" first", StringComparison.Ordinal) ? "" : $"Press \"{ContinueText}\" when you're ready.";
+    /// <summary>What the button waits for when it can't play on: "The game waits for you: answer 1 first."</summary>
+    public string HeldLine => $"The game waits for you: {char.ToLowerInvariant(ContinueText[0])}{ContinueText[1..]}.";
     [ObservableProperty] private string _nextGameText = "";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _hasSession;

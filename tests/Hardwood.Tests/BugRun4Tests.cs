@@ -108,13 +108,20 @@ public class BugRun4Tests
         foreach (var v in open.Skip(1)) Assert.Null(s.Apply(v.TeamId));
         var sent = Assert.Single(s.Inbox, m => m.Title.StartsWith("Application"));
         _out.WriteLine($"{sent.Title}\n{sent.Body}");
-        Assert.Equal("Applications sent: 3 clubs", sent.Title);
+        Assert.Equal("Applications sent: 3 jobs", sent.Title);
         Assert.Equal(3, sent.Body.Split('\n').Length);
         Assert.All(open, v => Assert.Single(sent.Body.Split('\n'), l => l.StartsWith($"• {s.FindTeam(v.TeamId)!.FullName}: ")));
         Assert.Equal(s.Inbox.Count, s.Inbox.Select(m => m.Id).Distinct().Count());
+        // Review: a club that has answered isn't told again on the same date (the steps of a summer can share one).
+        open[0].Status = "rejected";
+        s.CoachLeaves(s.League.Teams.First(t => t != s.HumanTeam && open.All(v => v.TeamId != t.Id)), "fired");
+        var late = s.Job.Vacancies.First(v => v.Status == "open");
+        Assert.Null(s.Apply(late.TeamId));
+        Assert.Contains(s.Inbox, m => m.Title == $"Application sent: {s.FindTeam(late.TeamId)!.FullName}");
+        Assert.Contains(s.Inbox, m => m.Title == "Applications sent: 3 jobs");
     }
 
-    /// <summary>H1021, H1023, H1024, H1020.</summary>
+    /// <summary>H1021, H1023.</summary>
     [Fact]
     public void Names_and_places_read_right()
     {
@@ -146,7 +153,7 @@ public class BugRun4Tests
         foreach (var t in Assistant.Tasks(s, GuideStage.Strategy, progress)) progress.Dismissed.Add(t.Key);
         string head = Assistant.Advise(s, "Home", GuideLevel.StrategyOnly, progress).Headline;
         _out.WriteLine(head);
-        Assert.DoesNotContain("Nothing urgent", head);
+        Assert.Equal("Nothing holds the game, but the board is losing patience.", head);
     }
 
     // ---- pages
@@ -264,7 +271,13 @@ public class BugRun4Tests
             Assert.NotNull(s.SeasonStartHold()); Assert.False(s.SummerStopDue);
             _out.WriteLine(vm.ContinueText);
             Assert.Equal($"Sign {s.MyRosterShort} first", vm.ContinueText);
-            vm.ContinueText = "Play Sep 5"; Assert.Equal("Press \"Play Sep 5\" when you're ready.", vm.PlayOnLine);
+            // The lines that name the button follow it, whichever is filled first.
+            foreach (var t in Assistant.Tasks(s, GuideStage.Strategy, AppSettings.Current.GuideProgress).ToList()) AppSettings.Current.GuideProgress.Dismissed.Add(t.Key);
+            vm.Guide.Refresh(); Assert.DoesNotContain("Nothing needs you", vm.Guide.NoTasksText);
+            Assert.DoesNotContain("Nothing urgent", vm.Guide.Headline);
+            s.Delegated.Signings = true; vm.RefreshHeader();
+            Assert.DoesNotContain(" first", vm.ContinueText); Assert.EndsWith(vm.PlayOnLine, vm.Guide.NoTasksText);
+            vm.ContinueText = "Play Sep 5"; Assert.EndsWith("Press \"Play Sep 5\" when you're ready.", vm.Guide.NoTasksText); Assert.Equal("Press \"Play Sep 5\" when you're ready.", vm.PlayOnLine);
             vm.ContinueText = "Continue (1 day)"; Assert.Equal("Press Continue when you're ready.", vm.PlayOnLine);
         }, 1280, 800, 1);
     }
