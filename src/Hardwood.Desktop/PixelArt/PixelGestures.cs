@@ -18,7 +18,7 @@ public static class PixelGestures
     public const int PointsOneIn = 3, PleadsOneIn = 3;
 
     /// <summary>A steady choice for a moment of a game: the same every time it is drawn, and nothing to do with the simulation's numbers.</summary>
-    private static bool OneIn(int n, Choreography c, int salt) { unchecked { uint h = 2166136261; foreach (uint v in new[] { (uint)c.Input.Seed, (uint)(c.Input.Seed >> 32), (uint)c.Input.Index, (uint)salt }) for (int i = 0; i < 4; i++) { h ^= v >> 8 * i & 255; h *= 16777619; } h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h % (uint)n == 0; } }
+    internal static bool OneIn(int n, Choreography c, int salt) { unchecked { uint h = 2166136261; foreach (uint v in new[] { (uint)c.Input.Seed, (uint)(c.Input.Seed >> 32), (uint)c.Input.Index, (uint)salt }) for (int i = 0; i < 4; i++) { h ^= v >> 8 * i & 255; h *= 16777619; } h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h % (uint)n == 0; } }
 
     /// <summary>A foul he may well have meant: his side is behind in the last two minutes, by no more than it can still make up (<see cref="LateGame"/> fouls down 12 at most). Nobody pleads after one.</summary>
     public static bool OnPurpose(PlayEvent e, int periods) => e.Period >= periods && e.Clock <= 120 && (e.Home ? e.AwayScore - e.HomeScore : e.HomeScore - e.AwayScore) is > 0 and <= 12;
