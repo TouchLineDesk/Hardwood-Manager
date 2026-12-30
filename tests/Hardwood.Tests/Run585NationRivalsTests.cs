@@ -216,7 +216,7 @@ public class Run585NationRivalsTests
             Assert.True(page.Complete);
             foreach (var t in tip) Assert.Contains(page.SaidForTest, l => l.Text == t);
             Assert.Contains(page.SaidForTest, l => l.Text.StartsWith("One half left in this 2027 World Cup semi-final"));
-            Assert.False(page.FinalUp);   // no final board for a national game yet (part 2)
+            Assert.True(page.FinalUp);   // run 587: a national game has its final board
             Assert.EndsWith("WINNER PLAYS FOR GOLD", page.SlotLine);
             foreach (var l in page.SaidForTest.TakeLast(4)) _out.WriteLine(l.Text);
             _out.WriteLine(string.Join("\n", tip));

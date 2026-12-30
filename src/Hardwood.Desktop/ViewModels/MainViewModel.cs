@@ -487,16 +487,13 @@ public sealed partial class MainViewModel : ViewModelBase
                 Navigate("Offseason");
                 if (Page("Offseason") is OffseasonViewModel off) { off.Refresh(); off.HeldAgain(); }   // H976 (run 578)
             }
-            else if (Session.Phase == SessionPhase.Offseason && LiveGames && Session.SummerNextGameDay != null
-                     && Session.BeginTournamentGame() is { } tour) // review (run 327): on the UI thread, as the summer's steps (one replay at a time)
+            // N2 part 2 (run 587): your nation's tournament game opens on its Pre-game page first, as a club's match day does.
+            else if (Session.Phase == SessionPhase.Offseason && CanOpenPreGame && CurrentPage is not PreGameViewModel)
             {
-                // N3b (run 327): your nation's tournament game, live on the 2D court (Watch games off: the assistant's, below).
-                InLiveGame = true;
-                RefreshHeader(); // the calendar has moved to the game's day
-                CurrentPage = new LiveGameViewModel(this, tour, new List<Core.Engine.GameResult>());
-                foreach (var n in Nav) n.IsActive = false;
+                OpenPreGame();
                 return;
             }
+            else if (Session.Phase == SessionPhase.Offseason && LiveGames && Session.SummerNextGameDay != null && BeginTournament()) return;
             else if (Session.Phase == SessionPhase.Offseason)
             {
                 Session.StopToWatch = LiveGames;   // W1 (run 583): once before the jump, when there's a World Cup or Olympics to watch
@@ -508,7 +505,7 @@ public sealed partial class MainViewModel : ViewModelBase
             else if (LiveGames && Session.HumanPlaysToday)
             {
                 // Run 353 (Danny's match-night mock-up): a match day opens on the Pre-game page, before anything is played.
-                if (CurrentPage is not PreGameViewModel && PreGameViewModel.Ready(Session))
+                if (CurrentPage is not PreGameViewModel && CanOpenPreGame)
                 {
                     OpenPreGame();
                     return;
@@ -527,6 +524,18 @@ public sealed partial class MainViewModel : ViewModelBase
             AfterTick();
         }
         finally { IsBusy = false; RequestPortraits(); }
+    }
+
+    /// <summary>N3b (run 327): your nation's tournament game, live on the 2D court (Watch games off: the assistant's). On the UI thread, as the summer's
+    /// steps (one replay at a time). False when there is none.</summary>
+    private bool BeginTournament()
+    {
+        if (Session!.BeginTournamentGame() is not { } tour) return false;
+        InLiveGame = true;
+        RefreshHeader(); // the calendar has moved to the game's day
+        CurrentPage = new LiveGameViewModel(this, tour, new List<Core.Engine.GameResult>());
+        foreach (var n in Nav) n.IsActive = false;
+        return true;
     }
 
     /// <summary>Starts today's live game and opens it (the studio show first when asked; never for a national game). False
@@ -611,7 +620,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (Session == null || IsBusy || InLiveGame) return;
         if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
         IsBusy = true;
-        try { if (!await BeginMatch(show)) AfterTick(); }
+        try { if (Session.Phase == SessionPhase.Offseason ? !BeginTournament() : !await BeginMatch(show)) AfterTick(); }
         finally { IsBusy = false; RequestPortraits(); }
     }
 
@@ -624,6 +633,17 @@ public sealed partial class MainViewModel : ViewModelBase
         try
         {
             var s = Session; var us = s.HumanTeam; var day = s.Today;
+            // N2 part 2 (run 587): your nation's game, by your assistant: the summer's next step, or today with the club's game (if any) his too.
+            if (CurrentPage is PreGameViewModel { ForNation: true })
+            {
+                var before = s.LastNationalResult?.Result;
+                if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason();
+                else if (s.WatchAsked != null) { if (!await BeginWatchDay()) AfterTick(); return; }
+                else await Task.Run(() => s.AdvanceDay());
+                AfterTick();
+                if (s.LastNationalResult is { } nat && !ReferenceEquals(nat.Result, before)) ShowBoxScore(nat.Result, nat.Brand);
+                return;
+            }
             if (s.WatchAsked != null) { if (!await BeginWatchDay()) AfterTick(); return; }   // W1 (run 583): yours simulated, then the other one to watch
             var played = await Task.Run(() => s.AdvanceDay());
             var mine = played.FirstOrDefault(r => r.Home.Team == us || r.Away.Team == us) ?? s.MyGames().LastOrDefault(g => g.Played && g.Date == day)?.Result;
@@ -769,6 +789,15 @@ public sealed partial class MainViewModel : ViewModelBase
         RefreshHeader();
     }
 
+    /// <summary>Run 587: the switch on the nation for the page about to open (the nation's Pre-game links): no page change and no save of its own.</summary>
+    public void TurnToNation()
+    {
+        if (!HasNation || NationActive && !U23Active) return;
+        U23Active = false; NationActive = true;
+        foreach (var name in FollowSwitch) _pages.Remove(name);
+        RefreshHeader();
+    }
+
     /// <summary>N1b: back to the club without a page change (the page being opened is the club's).</summary>
     private void DropNation()
     {
@@ -785,15 +814,16 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private Avalonia.Media.IBrush _jobBrush = Avalonia.Media.Brushes.Gray;
 
     /// <summary>Run 360: whether today's game can open on its Pre-game page (the March page's button reads it, as Continue does).</summary>
-    public bool CanOpenPreGame => Session is { } s && LiveGames && !InLiveGame && s.HumanPlaysToday && PreGameViewModel.Ready(s);
+    public bool CanOpenPreGame => Session is { } s && LiveGames && !InLiveGame && (PreGameViewModel.NationReady(s) || s.HumanPlaysToday && PreGameViewModel.Ready(s));
 
     /// <summary>Opens today's Pre-game page (Continue on a match day, and the March page's button).</summary>
     public void OpenPreGame()
     {
         if (!CanOpenPreGame) return;
-        if (NationActive) DropNation();   // the page is the club's
-        Session!.OpenMatchDay();
-        Open(new PreGameViewModel(this));
+        bool nation = PreGameViewModel.NationReady(Session!);
+        if (NationActive && !nation) DropNation();   // the page is the club's
+        if (Session!.Phase != SessionPhase.Offseason) Session.OpenMatchDay();
+        Open(new PreGameViewModel(this, nation));
     }
 
     [RelayCommand] private void GoBoard() => Navigate(Session is { Employed: true, InCollege: true } ? "Program" : "Board");

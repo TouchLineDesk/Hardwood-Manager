@@ -70,7 +70,9 @@ public class Run327TournamentLiveUiTests
             calls.AssistantTwelveCommand.Execute(null); calls.ConfirmTwelveCommand.Execute(null);
             Assert.Equal($"Play {day:MMM d}", vm.ContinueText);
 
-            Press(vm); // the first game, live
+            Press(vm); // the first game: its Pre-game page (run 587), then live
+            Assert.True(Assert.IsType<PreGameViewModel>(vm.CurrentPage).ForNation);
+            Press(vm);
             Settle(window);
             var live = Assert.IsType<LiveGameViewModel>(vm.CurrentPage);
             Assert.True(live.IsNationalGame);
