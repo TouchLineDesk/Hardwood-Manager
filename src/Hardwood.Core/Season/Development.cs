@@ -67,6 +67,7 @@ public sealed class DevelopmentConfig
     public double MentalGrowth { get; set; } = 0.30;
 }
 
+/// <summary>One player's year. <paramref name="OldCa"/> is the ability he began the season with (K110 B, run 581), not the day before.</summary>
 public sealed record DevelopmentReport(Player Player, int Age, int OldCa, int NewCa, int OldPa, int NewPa, double Mpg);
 
 /// <summary>
@@ -88,6 +89,16 @@ public sealed class DevelopmentEngine
     private readonly DevelopmentConfig _cfg;
     private readonly Rng _rng;
     private AttrGroup? _focus;
+    /// <summary>The share of the year spent on the mental and the physical side (0 to 1): the yearly extra each earns.</summary>
+    private double _mentalWork, _physicalWork;
+    /// <summary>What he works on now, and over the year so far (K110 B: each month counts for its ninth; no record, today's focus is the year's).</summary>
+    private void Work(AttrGroup? focus, GrowthYear? year)
+    {
+        _focus = focus;
+        double rest = 1 - (year?.Done ?? 0);
+        _mentalWork = (year?.MentalWork ?? 0) + (focus == AttrGroup.Mental ? rest : 0);
+        _physicalWork = (year?.PhysicalWork ?? 0) + (focus == AttrGroup.Physical ? rest : 0);
+    }
 
     public DevelopmentEngine(Rng rng, DevelopmentConfig? cfg = null)
     {
@@ -99,27 +110,62 @@ public sealed class DevelopmentEngine
     /// <param name="trainingQuality">Team training quality 1–20 (stub until staff exist; 10 = average).</param>
     public DevelopmentReport Develop(Player p, DateOnly offseasonDate, double mpg, double trainingQuality = 10, AttrGroup? focus = null)
     {
-        _focus = focus;
         int age = p.Age(offseasonDate);
-        int oldCa = p.CurrentAbility, oldPa = p.PotentialAbility;
+        // K110 B (run 581): what the season's months already paid is part of the year, and so is the luck they went by.
+        var year = p.Growth; p.Growth = null;
+        Work(focus, year);
+        int now = p.CurrentAbility, oldCa = now - (year?.Grown ?? 0), oldPa = p.PotentialAbility;
         var gift = Unicorns.Of(p);
 
         // Potential is fixed for life, as in FM (Danny, Nov 10): CA grows toward it and declines with age; late bloomers and
         // busts come from minutes, training, professionalism and luck, not from a moving ceiling.
 
         // --- CA change ---
-        var (growth, decline) = Expected(p, age, mpg, trainingQuality, _cfg);
-        double delta = growth - decline + _rng.NextGaussian(0, _cfg.NoiseSd) * (age <= 24 ? 1.2 : 0.8);
+        var (growth, decline) = Expected(p, age, mpg, trainingQuality, _cfg, oldCa);
+        if (year != null) growth = year.Earned + (1 - year.Done) * growth;
+        double delta = growth - decline + (year != null ? year.Luck * _cfg.NoiseSd : _rng.NextGaussian(0, _cfg.NoiseSd)) * LuckShare(age);
 
-        int newCa = (int)Math.Round(Math.Clamp(p.CurrentAbility + delta, 20, p.PotentialAbility));
-        if (age >= 30) newCa = Math.Min(newCa, p.CurrentAbility + 2); // no late-career leaps
+        double heading = Math.Clamp(oldCa + delta, 20, p.PotentialAbility);
+        int newCa = year?.Whole(heading) ?? (int)Math.Round(heading);
+        if (age >= 30) newCa = Math.Min(newCa, oldCa + 2); // no late-career leaps
         p.CurrentAbility = newCa;
-        KeepShots(p, oldCa);
+        KeepShots(p, now);
         if (p.PotentialAbility < p.CurrentAbility) p.PotentialAbility = p.CurrentAbility;
         Settle(p, age);   // H530: from 33 the ceiling is his ability
 
-        ApplyToAttributes(p, newCa - oldCa, age, gift);
+        ApplyToAttributes(p, newCa - now, age, gift);
         return new DevelopmentReport(p, age, oldCa, newCa, oldPa, p.PotentialAbility, mpg);
+    }
+
+    /// <summary>From this age (on July 1) nobody grows: the year is July's alone.</summary>
+    public const int GrowsUntil = 30;
+    private static double LuckShare(int age) => age <= 24 ? 1.2 : 0.8;
+
+    /// <summary>K110 B (run 581): one month of a pro's year (<see cref="MonthlyGrowth"/>). His ability only rises here; <see cref="Develop"/>
+    /// settles the year on July 1 by the same rule, so the total is the one a single summer gave.</summary>
+    internal void DevelopMonth(Player p, DateOnly day, DateOnly summer, double mpg, double trainingQuality, AttrGroup? focus, GrowthYear year)
+    {
+        int age = p.Age(summer), start = p.CurrentAbility - year.Grown;
+        double share = MonthlyGrowth.ShareOn(day, year.Done);
+        double earned = year.Earned + share * Expected(p, age, mpg, trainingQuality, _cfg, start).Growth, done = year.Done + share;
+        // From 30 only what he worked on is kept for July.
+        double soFar = age >= GrowsUntil ? 0 : Math.Min(earned + done * year.Luck * _cfg.NoiseSd * LuckShare(age), p.PotentialAbility - start);
+        GrowInSeason(p, year.Next(share, focus) with { Earned = Math.Round(earned, 4) }, soFar, age, focus);
+    }
+
+    /// <summary>Bring him up to the whole points <paramref name="soFar"/> comes to, and keep the year's record. Never down.</summary>
+    internal void GrowInSeason(Player p, GrowthYear year, double soFar, int age, AttrGroup? focus)
+    {
+        int more = Math.Min(year.Whole(soFar) - year.Grown, p.PotentialAbility - p.CurrentAbility);
+        if (more > 0)
+        {
+            _focus = focus;
+            var gift = Unicorns.Of(p);
+            p.CurrentAbility += more;
+            ApplyToAttributes(p, more, age, gift, inSeason: true);
+            year = year with { Grown = year.Grown + more };
+        }
+        p.Growth = year;
     }
 
     /// <summary>D100 (run 565, review): a real star's shot habit was set beside the engine's star bonus, so it is often low. As he declines the
@@ -137,17 +183,18 @@ public sealed class DevelopmentEngine
     /// The change this summer's development is heading for, before luck: growth toward potential (age, minutes, training,
     /// professionalism) and veterans' decline. The Staff page shows it, so training's effect is visible in-season.
     /// </summary>
-    public static (double Growth, double Decline) Expected(Player p, int age, double mpg, double trainingQuality, DevelopmentConfig? cfg = null)
+    public static (double Growth, double Decline) Expected(Player p, int age, double mpg, double trainingQuality, DevelopmentConfig? cfg = null, int? from = null)
     {
         cfg ??= new DevelopmentConfig();
+        int gap = p.PotentialAbility - (from ?? p.CurrentAbility);   // K110 B: from the ability he began the season with
         double minutesMod = cfg.MinMinutesModifier + (cfg.MaxMinutesModifier - cfg.MinMinutesModifier) * Math.Clamp(mpg / cfg.FullMinutes, 0, 1);
         double trainingMod = 0.85 + trainingQuality / 20.0 * 0.30;
         double profMod = 0.85 + p.Hidden.Professionalism / 20.0 * 0.30;
-        double growth = (p.PotentialAbility - p.CurrentAbility) * cfg.GapShare(age) * cfg.TalentFactor(p.PotentialAbility) * minutesMod * trainingMod * profMod
+        double growth = gap * cfg.GapShare(age) * cfg.TalentFactor(p.PotentialAbility) * minutesMod * trainingMod * profMod
                         * People.Personalities.GrowthFactor(p, age); // W7b (run 253): a late bloomer grows later
         // D92 review (run 413): no summer closes more than MaxGapClosed of the gap, so an elite late bloomer with the best staff
         // (×1.4 talent × 1.6 late growth) doesn't jump straight to his ceiling at 24.
-        growth = Math.Min(growth, Math.Max(0, p.PotentialAbility - p.CurrentAbility) * cfg.MaxGapClosed);
+        growth = Math.Min(growth, Math.Max(0, gap) * cfg.MaxGapClosed);
         double fitness = (p.Attributes[Attr.NaturalFitness] + p.Attributes[Attr.Durability]) / 2.0;
         double decline = cfg.Decline(age) * (1.35 - fitness / 20.0 * 0.70) * (2.0 - profMod);
         return (growth, decline);
@@ -156,18 +203,22 @@ public sealed class DevelopmentEngine
     /// <summary>Change a player's ability by <paramref name="caDelta"/> and move his attributes to match (college growth uses this).</summary>
     /// <param name="focus">Run 368: what your college player works on (null for everyone else). It moves which attributes grow,
     /// never how much he grows.</param>
-    public void Nudge(Player p, int caDelta, int age, AttrGroup? focus = null)
+    /// <param name="year">K110 B (run 581): the season behind him; the summer still owes the points he gained in it their yearly side.</param>
+    public void Nudge(Player p, int caDelta, int age, AttrGroup? focus = null, GrowthYear? year = null)
     {
-        if (caDelta == 0) return;
-        _focus = focus;
+        if (caDelta == 0 && year is not { Grown: > 0 }) return;
+        Work(focus, year);
         var gift = Unicorns.Of(p);
         p.CurrentAbility = Math.Clamp(p.CurrentAbility + caDelta, 20, Math.Max(20, p.PotentialAbility));
         ApplyToAttributes(p, caDelta, age, gift);
     }
 
     /// <param name="gift">D99 (run 563): the gift he had before his ability moved (<see cref="Unicorns"/>); he keeps it, and nobody grows into one.</param>
-    private void ApplyToAttributes(Player p, int caDelta, int age, UnicornGift? gift)
+    /// <param name="inSeason">K110 B (run 581): a month's points. What comes once a year whatever he gained (mental growth, a young man's body,
+    /// a focus on either) and the correction to his ability wait for July, so eight small steps don't pay them eight times.</param>
+    private void ApplyToAttributes(Player p, int caDelta, int age, UnicornGift? gift, bool inSeason = false)
     {
+        double yearly = inSeason ? 0 : 1;
         var a = p.Attributes;
         // One CA point ≈ 0.07 attribute points on average (200 CA ↔ 14 attribute points).
         double perAttr = caDelta * 14.0 / 200.0;
@@ -186,15 +237,15 @@ public sealed class DevelopmentEngine
             {
                 case AttrGroup.Mental:
                     // Mental keeps growing slowly regardless of CA until the early 30s, and never declines fast.
-                    d = Math.Max(d, 0) * 0.6 + (age <= 31 ? _cfg.MentalGrowth : 0) + Math.Min(d, 0) * 0.25;
-                    if (_focus == AttrGroup.Mental) d += 0.25;
+                    d = Math.Max(d, 0) * 0.6 + (age <= 31 ? _cfg.MentalGrowth * yearly : 0) + Math.Min(d, 0) * 0.25;
+                    d += 0.25 * _mentalWork * yearly;
                     break;
                 case AttrGroup.Physical:
                     // Physical declines with age independently of skill growth; young players gain a bit.
                     if (age >= 30) d = Math.Min(d, 0) * 0.5 - _cfg.PhysicalDeclineBase * (1 + (age - 30) * 0.35);
-                    else if (age <= 22) d = Math.Max(d, 0) * 0.8 + 0.15;
+                    else if (age <= 22) d = Math.Max(d, 0) * 0.8 + 0.15 * yearly;
                     else d = Math.Max(d, 0) * 0.5;
-                    if (_focus == AttrGroup.Physical) d += age >= 30 ? 0.3 : 0.2;
+                    d += (age >= 30 ? 0.3 : 0.2) * _physicalWork * yearly;
                     break;
                 default:
                     // Skill groups carry most of the CA change; growth is a little uneven across attributes.
@@ -214,7 +265,7 @@ public sealed class DevelopmentEngine
         double target = Generation.PlayerGenerator.MeanAttributeFor(p.CurrentAbility);
         double actual = AttrInfo.All.Average(x => (double)a[x]);
         double drift = target - actual; // positive: attributes lag CA
-        if (Math.Abs(drift) > 0.05)
+        if (!inSeason && Math.Abs(drift) > 0.05)
         {
             var skill = AttrInfo.All.Where(x => AttrInfo.GroupOf(x) is AttrGroup.Shooting or AttrGroup.Playmaking or AttrGroup.Defense).ToList();
             double perSkill = drift * AttrInfo.Count / skill.Count;

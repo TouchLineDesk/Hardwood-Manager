@@ -77,7 +77,7 @@ public static class FanCulture
         Math.Round(Math.Clamp(0.5 + Math.Clamp(fanBase, 0, 100) / 200 + (mood - 50) / 250, 0.45, 1.0), 2);
 
     /// <summary>The crowd at a fill, to the nearest ten.</summary>
-    public static int Crowd(int capacity, double fill) => (int)Math.Round(capacity * Math.Clamp(fill, 0, 1) / 10.0) * 10;
+    public static int Crowd(int capacity, double fill) => Math.Min(capacity, (int)Math.Round(capacity * Math.Clamp(fill, 0, 1) / 10.0) * 10);   // run 581: a sell-out of 19,156 seats isn't 19,160
 
     /// <summary>H977 (run 578): the house on a night: the same mood isn't the same number twice. Up to 2% of the seats either way, fixed by the club, the day and the
     /// visitors (no random draw), still short of a sell-out when it isn't one.</summary>

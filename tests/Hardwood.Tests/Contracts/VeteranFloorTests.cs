@@ -18,15 +18,20 @@ public class VeteranFloorTests
             var s = GameSession.NewGame(seed, 1, null);
             int season = s.League.Season, guard = 0;
             OffseasonReport? report = null;
+            var old = new Dictionary<int, long>();   // run 581: a man sold from a club going down keeps his deal (`RelegationSales`); it isn't a new one
             while (s.League.Season == season && guard++ < 3000)
             {
-                if (s.Phase == SessionPhase.Offseason) { report = s.Offseason!.Report; s.AdvanceOffseason(); }
+                if (s.Phase == SessionPhase.Offseason)
+                {
+                    if (report == null) foreach (var p in s.League.AllActivePlayers.Where(p => p.Contract is { Years: >= 1 })) old[p.Id] = p.Contract!.Salary;
+                    report = s.Offseason!.Report; s.AdvanceOffseason();
+                }
                 else s.AdvanceDay();
             }
             Assert.NotNull(report);
             var fin = s.League.Finance;
             var cheap = s.League.Teams.SelectMany(t => t.Roster)
-                .Where(p => p.Contract is { } c && c.StartSeason == s.League.Season && p.CurrentAbility >= Offseason.VeteranFloorLine && c.Salary <= fin.MinSalary * 2)
+                .Where(p => p.Contract is { } c && c.StartSeason == s.League.Season && p.CurrentAbility >= Offseason.VeteranFloorLine && c.Salary <= fin.MinSalary * 2 && old.GetValueOrDefault(p.Id) != c.Salary)
                 .ToList();
             Assert.True(cheap.Count == 0, string.Join(", ", cheap.Select(p => $"{p.Name} CA {p.CurrentAbility} {p.Contract!.Salary}")));
             foreach (var (p, _, salary) in report!.Settled.Where(x => x.player.CurrentAbility >= Offseason.VeteranFloorLine))

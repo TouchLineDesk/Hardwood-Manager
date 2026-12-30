@@ -313,11 +313,12 @@ public static class MadnessAudit
         for (int t = 0; t < tournaments; t++, year++)
         {
             beforeSeason?.Invoke(cw, t);
-            cw.PlayThrough(new DateOnly(year + 1, 4, 30), sim, rng);
+            // K110 B (run 581): college players grow month by month, as in a career.
+            cw.PlayThroughGrowing(new DateOnly(year, 10, 1), new DateOnly(year + 1, 4, 30), sim, rng, seed);
             tally.Add(cw);
             tally.BeforeSummer(cw);
             if ((t + 1) % 10 == 0) progress?.Invoke($"{t + 1} tournaments: 1v16 {tally.Rate(1, 16):P0}, 1-seed titles {tally.TitlesBySeed[1]}/{tally.Tournaments}");
-            cw.PlayThrough(new DateOnly(year + 1, 6, 30), sim, rng);
+            cw.PlayThroughGrowing(new DateOnly(year + 1, 4, 30), new DateOnly(year + 1, 6, 30), sim, rng, seed);
             beforeSummer?.Invoke(cw);
             var pool = new List<Player>();
             gen = new PlayerGenerator(new Rng(rng.NextULong()), gen.NextId);

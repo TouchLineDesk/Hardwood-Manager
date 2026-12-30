@@ -28,11 +28,11 @@ public static class ArenaAudit
             for (var day = new DateOnly(year, 10, 5); day < new DateOnly(year + 1, 6, 30); day = day.AddDays(7))
             {
                 Build(cw, me, day, newArena, inSeason: cw.Season.Games.Any(g => g.Played) && cw.Season.ChampionId == null);
-                cw.PlayThrough(day, sim, rng); cw.NewTrailWeek(me, CollegeWorld.MondayOf(day), delegated: true);
+                cw.PlayThroughGrowing(day.AddDays(-7), day, sim, rng, seed); cw.NewTrailWeek(me, CollegeWorld.MondayOf(day), delegated: true);
             }
             cw.PlayThrough(new DateOnly(year + 1, 6, 30), sim, rng);
             var (w, l) = cw.Record(me.Id); int reached = cw.MadnessReached(me.Id); double fill = cw.CampusFill(me, 0);
-            foreach (var (p, ability) in was) p.CurrentAbility = ability;
+            foreach (var (p, ability) in was) p.CurrentAbility = ability + (p.Growth?.Grown ?? 0);   // K110 B: the months he grew stay
             var freshmen = cw.Recruits.Values.Where(r => r.CommittedTo == me.Id && r.ClassOf == year + 1).ToList();
             var pool = new List<Player>(); gen = new PlayerGenerator(new Rng(rng.NextULong()), gen.NextId);
             cw.Summer(new DateOnly(year + 1, 7, 1), pool, gen, new DevelopmentEngine(rng), rng);

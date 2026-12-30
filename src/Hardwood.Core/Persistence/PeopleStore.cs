@@ -49,6 +49,10 @@ public static class PeopleStore
         var tired = Everyone(s).Where(p => (p.Tired > 0 || p.TiredTip > 0) && p.TiredOn != null).DistinctBy(p => p.Id)
             .ToDictionary(p => p.Id, p => new PlayerTired(p.Tired, p.TiredOn!.Value, p.TiredTip));
         SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('tired', $v)", ("$v", SaveFile.ToJson(tired)));
+        // K110 B (run 581): this season's growth so far (nobody in the summer). An array, not names: about 7,000 men in season.
+        var growth = Everyone(s).Where(p => p.Growth != null).DistinctBy(p => p.Id)
+            .ToDictionary(p => p.Id, p => new[] { p.Growth!.Grown, p.Growth.Done, p.Growth.Earned, p.Growth.Luck, p.Growth.Roll, p.Growth.MentalWork, p.Growth.PhysicalWork });
+        SaveFile.Exec(conn, "INSERT INTO people_meta(key, value) VALUES('growth', $v)", ("$v", SaveFile.ToJson(growth)));
     }
 
     private sealed record PlayerTired(double Tired, DateOnly On, double Tip = 0);
@@ -96,6 +100,10 @@ public static class PeopleStore
         if (Get("tired") is { } tdj && SaveFile.FromJson<Dictionary<int, PlayerTired>>(tdj) is { } tired)
             foreach (var p in Everyone(s))
                 if (tired.TryGetValue(p.Id, out var t)) { p.Tired = t.Tired; p.TiredOn = t.On; p.TiredTip = t.Tip; }
+        // K110 B (run 581): older saves have no key; what is left of the year is spread over the months left.
+        if (Get("growth") is { } gj && SaveFile.FromJson<Dictionary<int, double[]>>(gj) is { } growth)
+            foreach (var p in Everyone(s))
+                if (growth.TryGetValue(p.Id, out var g) && g.Length >= 7) p.Growth = new((int)g[0], g[1], g[2], g[3], g[4]) { MentalWork = g[5], PhysicalWork = g[6] };
         if (Get("promises") is { } prj && SaveFile.FromJson<List<Promise>>(prj) is { } promises)
         {
             s.Promises.Clear();

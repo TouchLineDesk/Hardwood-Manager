@@ -193,7 +193,7 @@ public class VisualRun6Tests
     {
         page.Layout = page.Layout with { Marks = (int)All }; var discs = w.GetVisualDescendants().OfType<MatchCourt>().First(c => c.Name == "Match"); string tag = $"{club}-{width}-{scale * 100:0}";
         for (int i = 0; i < 9000 && page.CourtShots.Count < 45; i++) page.Play(0.25);
-        int lanes = 0, guards = 0, calls = 0, bars = 0, seen = 0;
+        int lanes = 0, guards = 0, inMan = 0, calls = 0, bars = 0, seen = 0;
         for (int i = 0; i < 400 && seen < 24; i++)
         {
             page.Play(0.4); if (page.MatchFrame is not { Holder: >= 0 } f || f.Time < 3) continue; seen++;
@@ -201,12 +201,14 @@ public class VisualRun6Tests
             var m = pixels.Match!.Marks;
             Assert.Equal((discs.ShotsDrawn, discs.MatchupsDrawn, discs.LanesDrawn, discs.LanesShut), (m.ShotsDrawn, m.MatchupsDrawn, m.LanesDrawn, m.LanesShut));
             Assert.Equal(page.CourtEnergy!.Count(e => f.Who.Contains(e.Key) && e.Value < MatchCourt.FullRim), m.Bars.Count);
-            Assert.Equal(f.Call, m.CallDrawn); lanes += m.LanesDrawn; guards += m.MatchupsDrawn; bars += m.Bars.Count; if (f.Call.Length > 0) calls++;
+            Assert.Equal(f.Call, m.CallDrawn); lanes += m.LanesDrawn; guards += m.MatchupsDrawn; if (f.Script?.GuardsAt(f.Time) != null) inMan++; bars += m.Bars.Count; if (f.Call.Length > 0) calls++;
             if (seen is 6 or 14 or 20 && Dir != null) foreach (bool whole in new[] { false, true }) { page.PixelWhole = whole; shot($"{tag}-all-{seen}-{(whole ? "whole" : "follow")}"); }
             if (seen is 6 or 14 or 20 && Dir != null) { page.Layout = page.Layout with { Marks = (int)CourtMarks.Usual }; foreach (bool whole in new[] { true, false }) { page.PixelWhole = whole; shot($"{tag}-usual-{seen}-{(whole ? "whole" : "follow")}"); } page.Layout = page.Layout with { Marks = (int)All }; }
         }
         _out.WriteLine($"{tag}: {seen} moments, {page.CourtShots.Count} shots on the floor, {lanes} lanes, {guards} matchups, {bars} bars, {calls} calls; follow {pixels.Scale:0.00}");
-        Assert.True(seen >= 20 && lanes > 0 && guards > 0 && bars > 0 && page.CourtShots.Count > 20);
+        // A zone has no matchups to draw (run 581: Duke's first home game is now one zone against another).
+        Assert.Equal(5 * inMan, guards); if (club == "BOS") Assert.True(guards > 0);
+        Assert.True(seen >= 20 && lanes > 0 && bars > 0 && page.CourtShots.Count > 20);
     }, width, height, scale);
 
     [AvaloniaFact]

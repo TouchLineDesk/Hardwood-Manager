@@ -378,6 +378,7 @@ public sealed partial class GameSession
                 if (!HumanSeasonOver && Today < new DateOnly(League.Season + 1, 7, 20))
                 {
                     Today = Today.AddDays(1);
+                    GrowthDay();
                     SaveIfDue();
                     return played;
                 }
@@ -390,6 +391,7 @@ public sealed partial class GameSession
         }
 
         Today = Today.AddDays(1);
+        GrowthDay();   // K110 B (run 581): the first of the month, before anyone reads the day's pages
         if (Phase == SessionPhase.RegularSeason) MarkCoasting(Today);   // H616 (run 464): the pages read tomorrow's rest nights
         SaveIfDue();
         return played;

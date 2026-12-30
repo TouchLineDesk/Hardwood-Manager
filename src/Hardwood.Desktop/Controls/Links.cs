@@ -74,7 +74,13 @@ public sealed class PlayerLink : Button
     public static readonly IBrush Gold = new ImmutableSolidColorBrush(Color.Parse("#F3D892"));
     private static readonly IBrush Underline = new ImmutableSolidColorBrush(Color.Parse("#6B7383"));
 
-    private readonly TextBlock _label = new() { TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _label = new()
+    {
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        // Run 581: a name that measures a whole pixel and a rounding error (91.00000000000001) gets a 91-pixel box, and a wrapping label then
+        // loses its last word ("Amari Caldwell" read "Amari"). A hair of spacing keeps text off that edge.
+        LetterSpacing = 0.0001,
+    };
 
     public PlayerLink()
     {

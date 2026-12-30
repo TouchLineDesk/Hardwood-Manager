@@ -34,6 +34,7 @@ public class Run573RealPlayersStayTests
     [Theory]
     [InlineData(31ul)]
     [InlineData(77ul)]
+    [InlineData(2026ul)]
     public void Players_good_enough_for_the_top_league_leave_a_club_going_down(ulong seed)
     {
         var s = ToFreeAgency(seed);
@@ -43,9 +44,10 @@ public class Run573RealPlayersStayTests
         foreach (var x in s.RelegationLeft)
             _out.WriteLine($"{x.Player.Name} (CA {x.Player.CurrentAbility}, {x.Player.Age(o.Date)}) {x.From.Abbreviation} → {x.To.Abbreviation}, {Budgets.Money(x.Player.Contract?.Salary ?? 0)}");
         // Run 577: who goes down depends on the season. On seed 31 Brooklyn now sell their one starter (CA 152) for a fee, so nobody
-        // is left to go on a free: they left either way. Seed 77 still has men who go on a free.
+        // is left to go on a free: they left either way. Run 581: seed 77 sells its four; seed 2026 has men who go on a free.
         Assert.True(s.RelegationSold.Count + s.RelegationLeft.Count > 0);
-        if (seed == 77) Assert.NotEmpty(s.RelegationLeft);
+        if (seed == 2026) Assert.NotEmpty(s.RelegationLeft);
+        _out.WriteLine($"seed {seed}: sold {s.RelegationSold.Count}, left {s.RelegationLeft.Count}");
         foreach (var (p, from, to) in s.RelegationLeft)
         {
             Assert.True(o.IsGoingDown(from));
