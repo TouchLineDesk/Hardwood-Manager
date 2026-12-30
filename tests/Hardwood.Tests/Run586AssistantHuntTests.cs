@@ -71,6 +71,26 @@ public class Run586AssistantHuntTests
     }
 
     [Fact]
+    public void H989_men_you_took_off_the_board_fill_no_need()
+    {
+        var rng = new Rng(2026UL);
+        var c = CollegeWorld.Generate(new PlayerGenerator(new Rng(2026UL ^ 0x51), 2_000_000), rng, new DateOnly(2026, 10, 1), real: true);
+        var t = c.Programs.OrderByDescending(p => QuickSim.Strength(p)).ElementAt(90);   // Iona: no centre next season
+        c.ManagedProgramId = t.Id;
+        int cls = c.RecruitingClass(new DateOnly(2026, 10, 1));
+        c.HandBackCommitments(t, new DateOnly(2026, 10, 1));
+        var board = c.BoardFor(cls);
+        Assert.Equal(0, board.AtPosition.GetValueOrDefault((t.Id, Position.C)));
+        List<Player> Centres() => c.FitsByNeed(t, cls, board, 8, -4, true, out _).Select(x => x.p).Where(p => p.PrimaryPosition == Position.C).ToList();
+        var first = Centres();
+        Assert.NotEmpty(first);
+        foreach (var p in first) { var r = CollegeWorld.Courting(c.Recruits[p.Id], t); r.OfferPulled = true; r.OnBoard = false; }
+        var then = Centres();
+        Assert.NotEmpty(then);
+        Assert.Empty(then.Intersect(first));
+    }
+
+    [Fact]
     public void H999_every_club_has_its_own_staff_as_good_as_its_standing()
     {
         var probe = GameSession.NewGame(128, 1, null);
@@ -83,12 +103,13 @@ public class Run586AssistantHuntTests
             staffs[name] = (string.Join(", ", staff.Select(x => x.Name)), staff.Average(x => x.KeyAttribute));
             _out.WriteLine($"{name}: prestige {s.JobPrestige(s.HumanTeam):0}, standard {GameSession.StaffStandard(s.JobPrestige(s.HumanTeam)):0.0}: {string.Join(", ", staff.Select(x => $"{x.Name} {x.KeyAttribute}"))}, wages {Budgets.Money(staff.Sum(x => x.Salary))}");
             Assert.Equal(5, staff.Count);
+            if (!s.InCollege) Assert.True(staff.Sum(x => x.Salary) <= s.HumanTeam.Money.Revenue * 0.15, $"{name}: {staff.Sum(x => x.Salary)} of {s.HumanTeam.Money.Revenue}");
             var again = GameSession.NewGame(128, Club(name).Id, null);
             Assert.Equal(staff.Select(x => (x.Name, x.KeyAttribute)), again.HumanTeam.Staff.Select(x => (x.Name, x.KeyAttribute)));
         }
         Assert.Equal(5, staffs.Values.Select(x => x.Names).Distinct().Count());
         // One club's five can be lucky: six top programs' staff against six fifth-tier clubs'.
-        double Average(IEnumerable<Team> clubs) => clubs.Average(t => { var made = GameSession.NewGame(128, t.Id, null); return made.HumanTeam.Staff.Average(x => x.KeyAttribute); });
+        double Average(IEnumerable<Team> clubs) => clubs.Average(t => { var made = GameSession.NewGame(128, t.Id, null); _out.WriteLine($"  {t.FullName}: {made.HumanTeam.Staff.Average(x => x.KeyAttribute):0.0}, staff {Budgets.Money(made.HumanTeam.Staff.Sum(x => x.Salary))} of {Budgets.Money(made.HumanTeam.Money.Revenue)}"); return made.HumanTeam.Staff.Average(x => x.KeyAttribute); });
         var tier5 = probe.World.Clubs.Where(t => probe.UsTier(t) == 5).OrderBy(t => t.Id).Take(6);
         var top = probe.World.College!.Programs.OrderByDescending(probe.JobPrestige).ThenBy(t => t.Id).Take(6);
         double big = Average(top), small = Average(tier5);
@@ -116,6 +137,8 @@ public class Run586AssistantHuntTests
             _out.WriteLine($"{s.Today}: {code} next {next.Versus(next.Opponent.FullName)} {next.Date} {next.Competition} {next.Stage}; the record: {opener}");
             Assert.Equal(opener.Home == code ? opener.Away : opener.Home, next.Opponent.Abbreviation);
             Assert.Equal(opener.Day, next.Date.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture));
+            // Schedule & Results has the same game first among those to come.
+            Assert.Equal(next.Date, s.MyNationalGames().Where(g => !g.Played).Min(g => g.Date));
             Assert.Equal((opener.Round, "World Cup 2027", true), (next.Stage, next.Competition, next.Neutral));
         }
     }

@@ -485,12 +485,16 @@ public sealed partial class GameSession
         if (InSummerTournament) return null;
         foreach (var d in UpcomingDraws())
         {
-            int g = d.Groups.FindIndex(x => x.Contains(code));
-            if (g < 0 || FibaCalendar.InYear(d.Year).FirstOrDefault(e => e.Name == d.Key) is not { } ev || ev.Start <= Today) continue;
-            var (home, away) = Qualifying.Rounds(d.Groups[g])[0].FirstOrDefault(x => x.Home == code || x.Away == code);
+            if (d.Groups.All(x => !x.Contains(code)) || FibaCalendar.InYear(d.Year).FirstOrDefault(e => e.Name == d.Key) is not { } ev || ev.Start <= Today) continue;
+            // Review: as the tournament will read the draw: a nation gone from the field since is replaced in its slot.
+            var field = ev.Kind == FibaEventKind.WorldCup ? WorldCup.Setup(this, d.Year)?.Field : Continentals.FieldFor(this, ev).Field;
+            if (field == null || TournamentDraw.Keep(d.Groups, field.Select(t => t.Nation.Code).ToList()) is not { } groups) continue;
+            int g = groups.FindIndex(x => x.Contains(code));
+            if (g < 0) continue;
+            var (home, away) = Qualifying.Rounds(groups[g])[0].FirstOrDefault(x => x.Home == code || x.Away == code);
             if (home == null || away == null) continue;   // a group of odd size: he sits the first day out
             string other = home == code ? away : home;
-            if (NationalTeams.For(this, ev.Start).FirstOrDefault(t => t.Nation.Code == other) is not { } opp) continue;
+            if (field.FirstOrDefault(t => t.Nation.Code == other) is not { } opp) continue;
             return new MyGame(ev.Start, NationalGames.TeamOf(opp, NationalOpponentId), home == code, d.Short, WorldCup.GroupName(g), null, null, null) { Neutral = true };
         }
         return null;

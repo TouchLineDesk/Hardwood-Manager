@@ -294,6 +294,7 @@ public sealed partial class GameSession
     internal List<(LoanDeal Loan, Player Player, double Mpg, int Games)> LoansSlipping()
     {
         var list = new List<(LoanDeal, Player, double, int)>();
+        if (MySeasonDone) return list;   // review: no game left to play him in, and no check to come
         foreach (var l in ActiveLoans.Where(l => l.BorrowerId == HumanTeam.Id && l.PromisedMinutes > 0))
         {
             if (HumanTeam.Roster.FirstOrDefault(x => x.Id == l.PlayerId) is not { } p || !p.IsAvailable(Today)) continue;

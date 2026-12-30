@@ -333,11 +333,12 @@ public sealed partial class CollegeWorld
         bool Offered(Recruit r) => r.CourtedBy == t.Id && r.Offered && r.CommittedTo == null;
         var hoped = have.ToDictionary(x => x.Key, x => x.Value);   // with every offer still out
         foreach (var p in ClassOf(cls)) if (Offered(Recruits[p.Id])) hoped[p.PrimaryPosition]++;
-        bool Room(Player p, Recruit r) => Offered(r) || hoped[p.PrimaryPosition] < FullPosition;
+        // Review: a man you took off the board is never courted again, so he fills no need either.
+        bool Room(Player p, Recruit r) => !(r.CourtedBy == t.Id && r.OfferPulled && !r.OnBoard) && (Offered(r) || hoped[p.PrimaryPosition] < FullPosition);
         var thin = all.Where(x => have[x] < ThinPosition).ToHashSet();
         // The likely men at the thin positions, however far down the class they are, then the likely men anywhere there is room.
-        var pool = thin.Count == 0 ? new List<(Player p, Recruit r)>()
-            : Fits(t, cls, board, want, minEdge, (p, r) => thin.Contains(p.PrimaryPosition) && Room(p, r));
+        var pool = new List<(Player p, Recruit r)>();
+        foreach (var x in all.Where(thin.Contains)) pool.AddRange(Fits(t, cls, board, FullPosition, minEdge, (p, r) => p.PrimaryPosition == x && Room(p, r)));   // each on its own: one could take the whole list
         pool.AddRange(Fits(t, cls, board, want, minEdge, Room));
         pool = pool.DistinctBy(x => x.p.Id).OrderBy(x => x.r.Rank).ToList();
 
@@ -365,8 +366,9 @@ public sealed partial class CollegeWorld
 
         var full = all.Where(x => board.AtPosition.GetValueOrDefault((t.Id, x)) >= FullPosition).ToList();
         string Men(Position x) => board.AtPosition.GetValueOrDefault((t.Id, x)) is var n && n == 0 ? $"{x} (nobody next season)" : $"{x} ({n} next season)";
-        if (thin.Count > 0 && picked.Any(x => thin.Contains(x.p.PrimaryPosition))) why += $" He looks first for {Joined(all.Where(thin.Contains).Select(Men).ToList())}.";
-        if (full.Count > 0) why += $" He passes on {Joined(full.Select(Men).ToList())}.";
+        var first = all.Where(x => thin.Contains(x) && picked.Any(y => y.p.PrimaryPosition == x)).ToList();
+        if (first.Count > 0) why += $" He looks first for {Joined(first.Select(x => Men(x) is var m && keepPlaces && m.EndsWith("(nobody next season)", StringComparison.Ordinal) ? $"{x} (nobody next season, so a place is kept)" : m).ToList())}.";
+        if (full.Count > 0) why += $" He makes no new offers at {Joined(full.Select(Men).ToList())}.";
         return picked;
 
         static string Joined(IReadOnlyList<string> items) => items.Count <= 1 ? string.Join("", items) : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
