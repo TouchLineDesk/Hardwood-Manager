@@ -99,6 +99,7 @@ public sealed partial class PixelCrowd
             // The people behind his basket who want him to miss.
             if (_sway > 0.1 + lot * 0.008 && fan.Dir == -_swayEnd && fan.Row < 8 && fan.Home == _swayEnd < 0 && IsEnd(fan) && !Band(fan)) { (act, up) = (FanMood.Sway, true); Swaying++; }
             if (_kept > 0.1 + lot * 0.008 && Ours(fan)) { (act, up) = (_keeps == StudentTradition.Bounce && (clock * 2.2 + lot * 0.004) % 1 > 0.5 ? FanMood.Clap : FanMood.Cheer, true); Keeping++; }
+            if (Away(fan)) continue; if (Catches(fan) is { } has) (act, up) = (has, true);   // (visual run V28)
             fan.Draw(to, 0, 0, joy[side], gloom[side], clock, up, act);
             if (_keeps == StudentTradition.Keys && _kept > 0.5 && lot < 70 && Ours(fan)) Jingle(to, fan, clock);
         }

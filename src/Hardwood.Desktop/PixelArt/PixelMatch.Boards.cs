@@ -43,7 +43,7 @@ public sealed partial class PixelMatch
     /// <summary>The same game drawn afresh (a skin tone or a logo has been read): what has been told isn't told again, and what is on goes on from where it was.</summary>
     public void TakeOver(PixelMatch old)
     {
-        _announced = old._announced; _honour = old._honour; _cloth = old._cloth; _honourAt = RealClock + old._honourAt - old.RealClock;
+        if (ReferenceEquals(_arena, old._arena)) (_toss, _tossed, _tossOf) = (old._toss, old._tossed, old._tossOf); _announced = old._announced; _honour = old._honour; _cloth = old._cloth; _honourAt = RealClock + old._honourAt - old.RealClock;
         (_shout, _screen, _shoutFor, _shoutAt) = (old._shout, old._screen, old._shoutFor, RealClock + old._shoutAt - old.RealClock);
     }
     /// <summary>How much of the cloth hangs, 0 to 1 (tests read it). For a man of the visitors' there is only the board: the house claps, but hangs nothing.</summary>

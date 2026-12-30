@@ -90,7 +90,7 @@ public sealed class PixelBeats
         foreach (var s in c.Ball) if (s.FreeThrow) _line.Add((s.T0, s.Holder));
         foreach (var a in c.Actions) if (a.Tag == "screen" && a.Slot >= 0) _all.Add(new(a.Slot, Act.Screen, a.T - 0.1, a.T + 0.7, a.T, a.T, 0));
         // Visual run V11: the rest of a man's trade.
-        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all); Sorts(); AtTheRim(); Steps(); PixelContact.Add(c, _all);
+        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all); Sorts(); AtTheRim(); Steps(); PixelContact.Add(c, _all); PixelMob.Add(c, _all);
     }
 
     /// <summary>Visual run V24: which sort of shot and pass each is. (Last, when it is known who posted up and which pass is a throw-in.)</summary>
