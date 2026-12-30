@@ -367,7 +367,7 @@ public static class Assistant
                     $"We have {team.Roster.Count} and need at least {min}. Free agents and college graduates are on the Transactions page; check your wage room on the Board page first.", "Transactions");
             if (s.InCollege)
                 yield return new($"college-summer-{today.Year}", 40, "Nothing to sign this summer",
-                    "College programs don't sign pros. The seniors have graduated and the new class has enrolled (see Roster). Nothing is left to do until the new season.", "Roster");
+                    "College programs don't sign pros. The seniors have graduated and the new class has enrolled (see Roster). There is nothing to sign until the new season.", "Roster");
             else if (off.Phase == OffseasonPhase.FreeAgency && team.Roster.Count >= min && hold == null && !s.SummerStopDue)
                 yield return new($"summer-done-{today.Year}", 40, "Finish the summer when you're happy",
                     "The roster is legal. Keep shopping if you have money left, or start the new season.", null);

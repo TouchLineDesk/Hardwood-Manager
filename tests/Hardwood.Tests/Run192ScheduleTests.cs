@@ -100,7 +100,7 @@ public class Run192ScheduleTests
         _out.WriteLine(line);
         Assert.NotNull(line);
         Assert.Contains("Strength of schedule:", line);
-        Assert.Contains("Board page", line);
+        Assert.Contains("Program page", line);
 
         // Next season with buy games: the AD expects one more win and says so, and the welcome shows the new slate.
         s.Job.Current!.TargetWins = 0; // kept on, whatever the record
