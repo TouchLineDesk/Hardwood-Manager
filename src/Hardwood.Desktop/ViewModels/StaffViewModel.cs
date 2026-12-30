@@ -224,7 +224,7 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>W4 (run 243): the card's line for a former player.</summary>
     private StaffRow WithPast(StaffRow r) => Session.FormerPlayerOf(r.Staff) is { } sc
         ? new StaffRow { Staff = r.Staff, College = r.College, Age = r.Age, Pay = r.Pay, StyleText = r.StyleText, Yours = r.Yours, Comes = r.Comes, Shortlisted = r.Shortlisted, Job = r.Job, Impact = r.Impact, ImpactChip = r.ImpactChip,
-                         Past = Hardwood.Core.People.SecondCareers.CardLine(sc), PastTip = $"He played: {sc.Career}" + (sc.IsYours ? $" ({sc.Yours})." : ".") }
+                         Past = Hardwood.Core.People.SecondCareers.CardLine(sc), PastTip = Hardwood.Core.People.SecondCareers.Who(sc) + "." }
         : r;
 
     private string VacancyText(StaffRole r) => r switch

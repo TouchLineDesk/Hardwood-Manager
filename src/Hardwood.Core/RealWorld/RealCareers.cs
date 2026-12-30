@@ -41,7 +41,29 @@ public static class RealCareers
         return by;
     });
     private static bool On(string name, CareerTotals c, Func<Line, bool> recorded) =>
-        !Players.TryGetValue(name, out var l) || recorded(l) || (_seeded.Value.TryGetValue(name, out int real) && c.Games >= Outgrown * real);
+        !Players.TryGetValue(name, out var l) ? !Unrecorded(name) : recorded(l) || (_seeded.Value.TryGetValue(name, out int real) && c.Games >= Outgrown * real);
+
+    /// <summary>H1006 (bug run B1): real men who played before the game starts and have no line at all here (Luke Kennard, in his tenth season, read
+    /// "Career: 1 seasons" after his first here), with about how many games they had behind them: from their age, a season at least.</summary>
+    private static readonly Lazy<Dictionary<string, int>> _unrecorded = new(() =>
+    {
+        var by = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (var l in RealPlayers.Lines)
+            if (!RealPlayers.Rookies.Contains(l.Name) && !Players.ContainsKey(l.Name))
+                by.TryAdd(l.Name, Math.Clamp((l.Age - YoungestSeason) * GamesPerSeason, GamesPerSeason, UnlistedGamesMax));
+        return by;
+    });
+    /// <summary>At this age a man has about no full season behind him.</summary>
+    private const int YoungestSeason = 20;
+
+    /// <summary>A real man whose seasons before the game aren't on record: his career here is only the part played here, so no page calls it his career.</summary>
+    public static bool Unrecorded(string name) => _unrecorded.Value.ContainsKey(name);
+    private static bool Grown(string name, CareerTotals c) => _unrecorded.Value.TryGetValue(name, out int real) && c.Games >= Outgrown * real;
+    /// <summary>Do his career marks count ("passes 10,000 points")? For a man whose past isn't on record only once the part played here is most of
+    /// the career; his seasons and totals are never told as the whole of it.</summary>
+    public static bool Counted(string name, CareerTotals? c) => !Unrecorded(name) || c != null && Grown(name, c);
+    /// <summary>"14 seasons", or "" for a man whose earlier ones aren't on record.</summary>
+    public static string SeasonsText(string name, CareerTotals c) => !Unrecorded(name) ? $"{c.Seasons} season{(c.Seasons == 1 ? "" : "s")}" : "";
 
     /// <summary>"43,440 pts · 26.8/7.5/7.4", leaving out what isn't on record ("" when nothing is).</summary>
     public static string AveragesLine(string name, CareerTotals c)

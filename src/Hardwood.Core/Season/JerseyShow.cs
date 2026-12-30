@@ -86,9 +86,11 @@ public sealed record JerseyShow(Team Club, bool College, IReadOnlyList<RaisedJer
     {
         var tiles = new List<(string, string)>();
         if (here > 0 && !counted) tiles.Add((N(here), "GAMES HERE"));
-        tiles.Add((N(c.Points), "CAREER POINTS"));
-        tiles.Add(p.PrimaryPosition is Position.PG or Position.SG ? (N(c.Assists), "CAREER ASSISTS") : (N(c.Rebounds), "CAREER REBOUNDS"));
-        tiles.AddRange(new[] { (c.Mvps, "MVP AWARD", "MVP AWARDS"), (counted ? 0 : c.Titles, "CAREER TITLE", "CAREER TITLES"), (counted ? 0 : c.AllStars, "ALL-STAR PICK", "ALL-STAR PICKS"), (c.Seasons, "CAREER SEASON", "CAREER SEASONS") }
+        // H1006 (bug run B1): a real man whose earlier seasons aren't on record.
+        bool whole = !RealWorld.RealCareers.Unrecorded(p.Name); string since = $" SINCE {RealWorld.RealPlayers.RookieYear}";
+        tiles.Add((N(c.Points), whole ? "CAREER POINTS" : "PTS" + since));
+        tiles.Add(p.PrimaryPosition is Position.PG or Position.SG ? (N(c.Assists), whole ? "CAREER ASSISTS" : "AST" + since) : (N(c.Rebounds), whole ? "CAREER REBOUNDS" : "REB" + since));
+        tiles.AddRange(new[] { (c.Mvps, "MVP AWARD", "MVP AWARDS"), (counted ? 0 : c.Titles, "CAREER TITLE", "CAREER TITLES"), (counted ? 0 : c.AllStars, "ALL-STAR PICK", "ALL-STAR PICKS"), (whole ? c.Seasons : 0, "CAREER SEASON", "CAREER SEASONS") }
             .Where(x => x.Item1 > 0).Take(Tiles - tiles.Count).Select(x => (N(x.Item1), x.Item1 == 1 ? x.Item2 : x.Item3)));
         return tiles;
     }

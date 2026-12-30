@@ -117,7 +117,7 @@ public class Run529MilestoneChaseTests
     {
         var s = GameSession.NewGame(529, 1, null);
         while (s.MyRecord.Games < 12) s.AdvanceDay();
-        var p = s.HumanTeam.Roster.Where(p => !p.IsHurt(s.Today) && s.Stats.GetValueOrDefault(p.Id)?.Games >= 6).OrderByDescending(p => p.CurrentAbility).First();
+        var p = s.HumanTeam.Roster.Where(p => !p.IsHurt(s.Today) && RealCareers.Counted(p.Name, s.League.Careers.GetValueOrDefault(p.Id)) && s.Stats.GetValueOrDefault(p.Id)?.Games >= 6).OrderByDescending(p => p.CurrentAbility).First();
         s.Stats[p.Id].Games = 6;   // half of the club's twelve
         Short(s, p, 10_000, 5_000); s.League.Careers[p.Id].Games = 1_000 - 6 - 10;
         var x = s.MilestoneChase(); var his = x.Others.Prepend(x.Lead!).First(c => c.Player == p && c.Stat == "games");

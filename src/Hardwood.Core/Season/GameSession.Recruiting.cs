@@ -135,7 +135,7 @@ public sealed partial class GameSession
         if (Mine(p, out var why) is not { } st) return why!;
         years = Math.Clamp(years, 1, 5);
         if (MyCommittedWages + wage > HumanTeam.Money.WageBudget)
-            return $"The owner won't sanction it: that would take wages to ${(MyCommittedWages + wage) / 1e6:F1}M against a ${HumanTeam.Money.WageBudget / 1e6:F1}M budget.";
+            return $"The owner won't sanction it: that would take wages to ${(MyCommittedWages + wage) / 1e6:F1}M against a ${HumanTeam.Money.WageBudget / 1e6:F1}M budget{OverBy(MyCommittedWages + wage, HumanTeam.Money.WageBudget)}.";
         st.OfferWage = wage; st.OfferYears = years; st.Shortlisted = true;
         return TryCommit(p, st) ?? $"{p.Name} has your offer (${wage / 1e6:F2}M for {years} year{(years == 1 ? "" : "s")}). {Lean(p)}";
     }

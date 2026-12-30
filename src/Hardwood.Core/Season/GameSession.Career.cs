@@ -575,6 +575,7 @@ public sealed partial class GameSession
         if (!Employed) return;
         bool summer = Phase == SessionPhase.Offseason;
         // The date stands still all summer, so each summer step gets its own salt (run 97, independent review of PR #158).
+        var refused = new List<Team>();
         var rng = CareerRng(summer ? 4 + 16 * (1 + (int)(Offseason?.Phase ?? 0)) : 4);
         foreach (var v in LiveVacancies.ToList())
         {
@@ -593,11 +594,12 @@ public sealed partial class GameSession
                     t.CoachName = Successor(v, rng);
                 NoteNewCoach(t);
                     NoteNewCoach(t);
-                    Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead. You stay with {HumanTeam.TheFullName}.", "Board");
+                    refused.Add(t);
                 }
             }
             else if (v.Status == "offered" && !summer && v.DecideOn <= Today) DeclineOffer(v.TeamId);
         }
+        TellRefusals(refused, $" You stay with {HumanTeam.TheFullName}.");
     }
 
     /// <summary>
@@ -611,6 +613,7 @@ public sealed partial class GameSession
         // The date stands still all summer, so each step gets its own salt (independent review of PR #158).
         var rng = CareerRng(8 + 16 * (1 + (int)(Offseason?.Phase ?? 0)));
         if (ClubsWaiting) return; // H124 (run 254): a coach sacked at the season review waits out the summer
+        var refused = new List<Team>();
         foreach (var v in Job.Vacancies.Where(v => v.Status == "applied").ToList())
         {
             if (FindTeam(v.TeamId) is not { } t) { v.Status = "filled"; continue; }
@@ -624,9 +627,18 @@ public sealed partial class GameSession
                 v.Status = "rejected";
                 t.CoachName = Successor(v, rng);
                 NoteNewCoach(t);
-                Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
+                refused.Add(t);
             }
         }
+        TellRefusals(refused);
+    }
+
+    /// <summary>H701 (bug run B1): the clubs that turned you down on one day are one message (45 of them came on one October morning).</summary>
+    private void TellRefusals(IReadOnlyList<Team> refused, string stay = "")
+    {
+        if (refused.Count == 0) return;
+        if (refused.Count == 1) Post($"{refused[0].FullName} went another way", $"{refused[0].FullName} have hired {refused[0].CoachName} instead.{stay}", "Board");
+        else Post($"{refused.Count} clubs went another way", "These jobs you applied for have gone to someone else:\n" + string.Join("\n", refused.Select(t => $"• {t.FullName}: {t.CoachName}")) + (stay.Length > 0 ? "\n\n" + stay.Trim() : ""), "Board");
     }
 
     /// <summary>

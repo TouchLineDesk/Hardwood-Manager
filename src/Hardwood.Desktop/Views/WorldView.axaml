@@ -120,7 +120,7 @@
             <ComboBox ItemsSource="{Binding StatsViews}" SelectedItem="{Binding StatsView}" MinWidth="130" Margin="0,0,8,0"/>
             <TextBlock Text="Leaders in" VerticalAlignment="Center" Margin="0,0,8,0" IsVisible="{Binding ShowStatTable}"/>
             <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" MinWidth="130" Margin="0,0,8,0" IsVisible="{Binding ShowStatTable}"/>
-            <TextBlock Text="Players with at least 40% of the games played; shooting needs enough attempts." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"/>
+            <TextBlock Text="Players with at least 70% of their club's games; shooting needs enough attempts." Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </WrapPanel>
           <Panel>
           <!-- Run 64 (review #13 rank 3): a card per stat, the leader big. -->

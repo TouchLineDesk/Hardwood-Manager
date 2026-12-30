@@ -162,7 +162,7 @@ public sealed partial class GameSession
                 conferenceTitles: InCollege ? World.College!.ConferenceHonourOf(HumanTeam.Id, League.Season).Line : "");
             // K27 (run 180): the program's arc, said where the season is judged (the summer applies it).
             if (InCollege && !sacked && World.College!.Prestige.ContainsKey(HumanTeam.Id)) body += "\n" + World.College.PrestigeReviewLine(HumanTeam.Id);
-            if (!InCollege) body += CupReviewLine();   // K95 (run 546)
+            if (!InCollege) body += CupReviewLine() + HurtInDefeatLine();   // K95 (run 546); K114 (bug run B1)
             Post(Boss(title), Boss(body), "Board");
         }
         if (RelegationTiebreak() is { } tie)
