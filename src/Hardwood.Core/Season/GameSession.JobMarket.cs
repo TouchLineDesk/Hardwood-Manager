@@ -105,11 +105,32 @@ public sealed partial class GameSession
         // H124 (run 254): straight after a sacking, no club decides before the wait is over.
         if (ClubsWaiting && Job.ClubsWaitUntil is { } until && v.DecideOn < until) v.DecideOn = until;
         bool summer = Phase == SessionPhase.Offseason;
-        Post($"Application sent: {FindTeam(teamId)!.FullName}", (ClubsWaiting ? ApplicationWaitLine(v)
-                : summer ? "They'll answer at the next step of the summer." : $"They'll decide by {v.DecideOn:MMM d}.")
-            + (Employed ? $" You stay with {HumanTeam.TheFullName} unless you accept an offer." : ""), "Board");
+        PostApplication(FindTeam(teamId)!.FullName, ClubsWaiting ? ApplicationWaitLine(v)
+            : summer ? "They'll answer at the next step of the summer." : $"They'll decide by {v.DecideOn:MMM d}.");
         SaveNow();
         return null;
+    }
+
+    /// <summary>H1022 (run B4): the day's applications are one message, not one each (a coach out of work sent eight on one day). Review: the
+    /// steps of a summer can share a date, so a message whose jobs have since answered is left as it was.</summary>
+    private void PostApplication(string club, string answer)
+    {
+        const string one = "Application sent: ", many = "Applications sent: ", stays = "You stay with ";
+        string stay = Employed ? $"{stays}{HumanTeam.TheFullName} unless you accept an offer." : "";
+        bool Waiting(string name) => Job.Vacancies.Any(v => v.Status == "applied" && FindTeam(v.TeamId)?.FullName == name);
+        int at = Inbox.FindIndex(m => m.Date == Today && (m.Title.StartsWith(one, StringComparison.Ordinal) || m.Title.StartsWith(many, StringComparison.Ordinal)));
+        var lines = new List<string>();
+        if (at >= 0)
+        {
+            var sent = Inbox[at];
+            string before = sent.Body.IndexOf(stays, StringComparison.Ordinal) is >= 0 and var cut ? sent.Body[..cut].TrimEnd() : sent.Body;
+            lines = sent.Title.StartsWith(one, StringComparison.Ordinal) ? new() { $"• {sent.Title[one.Length..]}: {before}" } : before.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+            if (!lines.All(l => l.IndexOf(": ", StringComparison.Ordinal) is > 2 and var colon && Waiting(l[2..colon]))) at = -1;
+        }
+        if (at < 0) { Post(one + club, stay.Length > 0 ? $"{answer} {stay}" : answer, "Board"); return; }
+        lines.Add($"• {club}: {answer}");
+        Inbox.RemoveAt(at);
+        Post($"{many}{lines.Count} jobs", string.Join("\n", lines) + (stay.Length > 0 ? "\n\n" + stay : ""), "Board");
     }
 
     /// <summary>Accept a job offer and take over the club.</summary>

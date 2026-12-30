@@ -37,10 +37,15 @@ public sealed partial class GameSession
     /// <summary>The monthly report's body for <paramref name="code"/>'s pool on <paramref name="day"/>, or null when the nation has no team.</summary>
     public string? NationalScoutingReport(string code, DateOnly day)
     {
-        if (NationalTeams.Build(this).FirstOrDefault(t => t.Nation.Code == code) is not { } team) return null;
+        // H1019 (run B4): before a qualifying window, the men the window can call: NBA clubs keep theirs, and a report on Durant and Brunson
+        // said nothing about the twelve that played.
+        bool window = FibaCalendar.From(day, 1).Where(e => e.Start > day && e.Start <= day.AddDays(35) && e.Kind is FibaEventKind.Window or FibaEventKind.OlympicQualifying)
+            .OrderBy(e => e.Start).FirstOrDefault()?.Kind == FibaEventKind.Window;
+        var teams = window ? NationalTeams.For(this, day, window: true, hurtToo: true) : NationalTeams.Build(this);
+        if (teams.FirstOrDefault(t => t.Nation.Code == code) is not { } team) return null;
         var lines = new List<string>();
         var hurt = team.Squad.Where(x => x.Player.IsHurt(day)).ToList();
-        lines.Add($"Your twelve: {team.Squad.Count - hurt.Count} of {team.Squad.Count} fit"
+        lines.Add($"Your twelve{(window ? " for the window" : "")}: {team.Squad.Count - hurt.Count} of {team.Squad.Count} fit"
             + (hurt.Count == 0 ? "." : ". Hurt: " + string.Join(", ", hurt.Select(x => $"{x.Player.Name} ({ClubWord(x)}, back {x.Player.Injury!.ReturnDate:MMM d})")) + "."));
         // Club form only while the season is on (in the summer the lines are last season's).
         var form = Phase == SessionPhase.Offseason || day.Month is >= 5 and <= 9 ? new() : team.Pool.Take(24).Select(x => (x, Line: FormOf(x.Player))).Where(f => f.Line.G >= 5).OrderByDescending(f => f.Line.Ppg).Take(3).ToList();

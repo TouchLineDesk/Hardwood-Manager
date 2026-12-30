@@ -58,7 +58,13 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private string _continueShort = "Continue";
     /// <summary>H396 (run 404): the board's mood in one word for the top bar at big text ("Under pressure" → "Pressure").</summary>
     public static string ShortMood(string mood) => mood == "Under pressure" ? "Pressure" : mood;
-    partial void OnContinueTextChanged(string value) => ContinueShort = value == "Continue (1 day)" ? "Continue" : value;
+    partial void OnContinueTextChanged(string value)
+    {
+        ContinueShort = value == "Continue (1 day)" ? "Continue" : value;
+        // H654 (run B4): the pages are filled before the header, so the two lines that name the button follow it.
+        Guide?.SayNoTasks();
+        if (_pages.GetValueOrDefault("Home") is HomeViewModel home) home.SayClear();
+    }
     /// <summary>When the career was last saved (D74 B, #635): the game saves every 7 days, at phase changes and on quit.</summary>
     [ObservableProperty] private string _savedText = "";
     [ObservableProperty] private string _savedTip = "";
@@ -68,6 +74,11 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>H396 (run 422): the stage line at big text (a league abroad by its short name).</summary>
     [ObservableProperty] private string _phaseShort = "";
     [ObservableProperty] private string _continueText = "Continue";
+    /// <summary>H654 (run B4): "Press Continue when you're ready", by the words on the button ("Play Sep 5", "Skip to the summer").</summary>
+    public string PlayOnLine => ContinueText.StartsWith("Continue", StringComparison.Ordinal) ? "Press Continue when you're ready."
+        : ContinueText.EndsWith(" first", StringComparison.Ordinal) ? "" : $"Press \"{ContinueText}\" when you're ready.";
+    /// <summary>What the button waits for when it can't play on: "The game waits for you: answer 1 first."</summary>
+    public string HeldLine => $"The game waits for you: {char.ToLowerInvariant(ContinueText[0])}{ContinueText[1..]}.";
     [ObservableProperty] private string _nextGameText = "";
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _hasSession;
@@ -947,6 +958,9 @@ public sealed partial class MainViewModel : ViewModelBase
         // Run 366: so does a call-up that's due.
         CallUpFix = s.CallUpStopDue ? $"Confirm {s.NationalJobState.Name}'s twelve first" : "";
         if (CallUpFix != "" && QuestionsWaiting == 0 && hurtIn == null) ContinueText = "Pick twelve first";
+        // H654 (run B4): a roster that isn't legal holds the summer: "The season is held: sign 1 more" sat under "On to the World Cup".
+        if (QuestionsWaiting == 0 && hurtIn == null && CallUpFix == "" && s.Phase == SessionPhase.Offseason && !s.SummerStopDue && s.SeasonStartHold() != null)
+            ContinueText = s.OverRosterMax is int over and > 0 ? $"Release {over} first" : $"Sign {s.MyRosterShort} first";
         if (Nav.FirstOrDefault(n => n.Name == "International") is { } intl) intl.Badge = s.MyCallUp is { Final: false, Confirmed: false } || s.NationalJobState.Offers.Count > 0 ? "1" : "";
         var next = s.NextMyGame;
         NextGameText = !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs

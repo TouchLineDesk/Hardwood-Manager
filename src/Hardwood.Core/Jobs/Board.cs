@@ -1989,6 +1989,10 @@ public static class Board
             : wonDivision && !up && !relegated && diff < 0 && ctx.PyramidLevel == 2 && job.Confidence > FinalWarningLine
                 ? $"{owner} is proud of the division title and sore about the promotion playoff: the {Names.Brand.Top} was one series away. Go up next season. Board confidence: {job.Confidence:0}/100."
             // H549 (run 417): a season that went backwards says so, whatever the target did.
+            // H603 (run B4): "backwards" is a lower place and no March bid: "3rd in the conference after 1st" as a 1 seed, or "11th after 11th",
+            // is a record that slipped.
+            : declined && diff < 0 && (reachedPost || conferencePlace <= lastPlace)
+                ? $"{owner} {(e.Goal == SeasonGoal.Develop ? "wanted to see progress" : "expected more")}, and the record slipped: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."
             : declined && diff < 0
                 ? $"{owner} {(e.Goal == SeasonGoal.Develop ? "wanted to see progress" : "expected more")}, and the program went backwards: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."
             : declined && diff >= 0
@@ -2028,6 +2032,9 @@ public static class Board
             // AD wanted to see progress (Arizona State, 15-15 against 17, 5-14 in the Big 12, read "satisfied" at 72).
             : diff == 0 && ctx.IsCollege && wins < e.TargetWins && wins <= losses && e.TargetWins - wins > 1
                 ? $"{owner} wanted to see progress, and {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
+            // H695 (run B4): a goal met in March is met: Creighton made it and read "sees progress, but wants more".
+            : diff == 0 && ctx.IsCollege && reachedPost && e.Goal != SeasonGoal.Develop && wins < e.TargetWins && wins > losses
+                ? $"{owner} is satisfied: the goal was met, though {TargetPhrase(wins, losses, e.TargetWins)}. AD confidence: {job.Confidence:0}/100."
             : diff == 0 && ctx.IsCollege && wins < e.TargetWins ? $"{owner} sees progress, but wants more: {TargetPhrase(wins, losses, e.TargetWins)}{(reachedPost ? "" : " and the team missed the tournament")}. AD confidence: {job.Confidence:0}/100."
             // H70 (run 268): a pro "develop" season a win short is progress, and the verdict names the target it missed.
             : diff == 0 && !relegated && !ctx.IsCollege && e.Goal == SeasonGoal.Develop && !e.Survive && wins < e.TargetWins

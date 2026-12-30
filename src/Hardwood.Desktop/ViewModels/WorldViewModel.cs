@@ -93,6 +93,8 @@ public sealed partial class WorldViewModel : PageViewModel
     [ObservableProperty] private string _champions = "";
     public ObservableCollection<WorldTableRow> Table { get; } = new();
     public ObservableCollection<LeagueGameRow> Games { get; } = new();
+    /// <summary>H663 (run B4): the Stage column shows only when a game on the list has a stage; the names take its room.</summary>
+    [ObservableProperty] private bool _hasStages;
     public ObservableCollection<WorldLeaderRow> Leaders { get; } = new();
     public ObservableCollection<RuleRow> Rules { get; } = new();
 
@@ -319,10 +321,11 @@ public sealed partial class WorldViewModel : PageViewModel
             {
                 Date = g.Date == DateOnly.MinValue ? "" : g.Date.ToString("ddd MMM d"), Home = g.Home, Away = g.Away,
                 Score = g.Played ? $"{g.HomePts} - {g.AwayPts}" : "vs", Box = box,
-                Stage = four != null && g.Neutral ? $"{g.Stage} · {four.City}" : g.Stage,   // H934 (run 570)
+                Stage = four != null && g.Neutral ? $"{g.Stage} · {four.City}" : g.Stage == "Regular season" ? "" : g.Stage,   // H934 (run 570); H663 (run B4): not on every row
                 Open = box == null ? null : new RelayCommand(() => Shell.ShowBoxScore(box)),
             });
         }
+        HasStages = Games.Any(g => g.Stage.Length > 0);
     }
 
     /// <summary>The number a stat ranks by.</summary>

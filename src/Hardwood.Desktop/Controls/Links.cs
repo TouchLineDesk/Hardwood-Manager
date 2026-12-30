@@ -26,6 +26,9 @@ public sealed class TeamLink : Button
 
     /// <summary>H868 (run 556): a long name takes a second line instead of being cut, as <see cref="PlayerLink.Wrap"/>. Set it before the team.</summary>
     public bool Wrap { get; set; }
+    /// <summary>H663 (run B4): in a table row, which has one line, a name too long for its column ends in "…" (the tooltip has it whole). Set it
+    /// before the team.</summary>
+    public bool Trim { get; set; }
 
     public TeamLink()
     {
@@ -40,7 +43,7 @@ public sealed class TeamLink : Button
         {
             var name = Text ?? Team?.FullName ?? "";
             string text = ShowRank && Team != null ? CollegeRank.Prefix(Team, name) : name;
-            Content = Wrap ? new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } : text;
+            Content = Wrap ? new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap } : Trim ? new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis } : text;
             ToolTip.SetTip(this, Team == null ? null : $"Open {Team.FullName}");
         }
     }

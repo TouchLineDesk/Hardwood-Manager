@@ -156,6 +156,7 @@ public sealed partial class OffseasonViewModel
     private void AfterStopDecision(string text)
     {
         Refresh();
+        Shell.RefreshHeader();   // H654 (run B4): the last man let go can leave the roster short, and the button says so
         BuildSummerStop();
         Status = text;
     }

@@ -221,7 +221,7 @@ public sealed partial class GameNightViewModel : ObservableObject
             notes.Add(new("WHAT IT MEANS", ClubNames.Call(us ?? r.Winner.Team, (us ?? r.Winner.Team) == home ? away : home) + ": " + GameSession.OneGameWord(one, us == null || r.Winner.Team == us).ToLowerInvariant(), $"{one.Event} {one.Round}"));
         else if (Best(other) is { } best) notes.Add(best);
         if (us != null && ev == null && s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
-            notes.Add(new("NEXT", $"{next.Versus(ClubNames.Call(next.Opponent, us))}", $"{next.Date:ddd, MMM d}"));
+            notes.Add(new("NEXT", $"{next.Versus(ClubNames.Alone(next.Opponent, us))}", $"{next.Date:ddd, MMM d}"));
         Player? pp = null; Team? pt = null; string pn = "", psub = "", pnum = ""; IBrush pfill = Dark, pink = Plain, paccent = Gold;
         var pstats = new List<NightStat>();
         if (potg is var (box, line))

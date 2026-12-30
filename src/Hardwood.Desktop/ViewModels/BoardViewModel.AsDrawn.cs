@@ -148,7 +148,9 @@ public sealed partial class BoardViewModel
         BoardTiles = new List<RecruitTile>
         {
             new("BOARD APPROVAL RATING", $"{job.Confidence:0} {mood}", tone, move, Edge(tone), "How sure the board is of you, out of 100"),
-            new("SEASON GOAL", goal, plain, paceText, Edge(paceTone), "The regular season's wins against the target"),
+            // H653 (run B4): the short headline here too: "win the Great Lakes division and go straight back up" in headline type left three tiles
+            // stretched empty beside it. The whole goal is the tooltip, and the card below.
+            new("SEASON GOAL", e == null ? goal : Board.GoalHeadline(e, ctx), plain, paceText, Edge(paceTone), (e == null ? "" : goal + ". ") + "The regular season's wins against the target"),
             new("WAGE ROOM", room < 0 ? $"−{M(-room)}" : M(room), room < 0 ? bad : plain, $"{M(wages)} of {M(budget)} budget" + (budget < m.WageBudget ? " after the drop" : "") + (s.MyExpiring.Count > 0 ? $" · {s.MyExpiring.Count} expiring not counted" : ""), Edge(room < 0 ? bad : plain), "What's left of the wage budget"),
             new("BANK", m.Balance < 0 ? $"−{M(-m.Balance)}" : M(m.Balance), m.Balance < 0 ? bad : plain, m.Embargo ? "Deep in debt: no transfer fees" : m.Balance < 0 ? "In debt" : "Balance", Edge(m.Balance < 0 ? bad : plain), "The club's money: revenue minus wages and costs goes in each summer"),
         };
@@ -192,8 +194,8 @@ public sealed partial class BoardViewModel
         ZoneLines = lines;
         ZoneKeys = new BarKey[]
         {
-            new(Ink("#5A2626"), $"0–{sack:0} Sack zone", $"After your first season, a review below {sack:0} can cost you the job unless you won about {Board.WinningRecord * 100:0}% of your games. During a season the line is {Board.MidSeasonSackLine(o):0}. A patient owner's lines are lower."),
-            new(Ink("#5A3420"), $"{sack:0}–35 Critical", "The board is close to acting (a winning team reads as under pressure)"), new(Ink("#5A4C20"), "35–50 Under pressure", "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
+            new(Ink("#5A2626"), $"0–{sack:0} {LowWord(s)}: sack zone", $"After your first season, a review below {sack:0} can cost you the job unless you won about {Board.WinningRecord * 100:0}% of your games. During a season the line is {Board.MidSeasonSackLine(o):0}. A patient owner's lines are lower."),
+            new(Ink("#5A3420"), $"{sack:0}–35 {LowWord(s)}", "The board is close to acting (a winning team reads as under pressure)"), new(Ink("#5A4C20"), "35–50 Under pressure", "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
         };
         var sum = new List<SumChip>();
         if (outlook != null)

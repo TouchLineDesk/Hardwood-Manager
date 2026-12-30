@@ -174,17 +174,18 @@ public static class NationalTeams
     /// <see cref="WorldCup.Entries"/>).</param>
     /// <param name="picks">Run 420: the coach's twelve for this event in place of his standing picks (an Olympic qualifying
     /// tournament's named twelve); null for the usual.</param>
-    public static IReadOnlyList<NationalTeam> For(GameSession s, DateOnly day, bool window = false, IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null)
+    /// <param name="hurtToo">H1019 (run B4): the hurt men stay in, for a report that names them.</param>
+    public static IReadOnlyList<NationalTeam> For(GameSession s, DateOnly day, bool window = false, IReadOnlyDictionary<string, IReadOnlyCollection<int>>? picks = null, bool hurtToo = false)
     {
         var coaching = s.World.International.Coaching;
         picks ??= coaching?.Overrides;
-        var full = Mark(s, Build(WorldCup.Entries(s, day), day, picks, coaching?.StandbyFor(window: false)));
+        var full = Mark(s, Build(WorldCup.Entries(s, day, hurtToo: hurtToo), day, picks, coaching?.StandbyFor(window: false)));
         if (!window) return full;
         picks = coaching?.OverridesFor(window: true); // N2 (run 334): a window call-up's twelve
         var standby = coaching?.StandbyFor(window: true);
         // Review (run 216): a nation with fewer than twelve released players isn't dropped from the window (its games would
         // otherwise be played at full NBA strength): its NBA players are released to make up the twelve, best first.
-        var released = Build(WorldCup.Entries(s, day, window: true), day, picks, standby).ToDictionary(t => t.Nation.Code);
+        var released = Build(WorldCup.Entries(s, day, window: true, hurtToo: hurtToo), day, picks, standby).ToDictionary(t => t.Nation.Code);
         var list = new List<NationalTeam>();
         foreach (var t in full)
         {

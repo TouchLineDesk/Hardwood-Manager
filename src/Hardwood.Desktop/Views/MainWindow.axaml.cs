@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     {
         // H495 (run 371): a page opens at its top. The shell's scroll kept the last page's offset (the Inbox scrolls to its message).
         if (e.PropertyName == nameof(ViewModels.MainViewModel.CurrentPage)) PageScroll.Offset = default;
+        if (e.PropertyName == nameof(ViewModels.MainViewModel.CurrentPage)) Avalonia.Threading.Dispatcher.UIThread.Post(FitPage, Avalonia.Threading.DispatcherPriority.Loaded);
         if (e.PropertyName is nameof(ViewModels.MainViewModel.InLiveGame) or nameof(ViewModels.MainViewModel.MatchDay)) FitLive();
     }
 
@@ -79,9 +80,14 @@ public partial class MainWindow : Window
     /// <summary>The shortest a page gets (in layout units, before the text-size scale); below this it scrolls.</summary>
     public const double MinPageHeight = 760;
 
+    /// <summary>H512 (run B4): a page that is one scroll area of its own (Home, Board, Program, Tactics, Profile and more) takes the window's height, however
+    /// short: with the shell's minimum as well, two scroll bars stood side by side at 1280 px and 130%.</summary>
+    private bool PageScrollsItself => PageHost.Child is ContentControl { Presenter.Child: UserControl { Content: ScrollViewer { VerticalScrollBarVisibility: not Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };
+
     private void FitPage()
     {
-        double h = Math.Max(PageScroll.Bounds.Height, _full ? LivePageMinHeight : MinPageHeight);
+        double least = _full ? LivePageMinHeight : PageScrollsItself ? 0 : MinPageHeight;
+        double h = Math.Max(PageScroll.Bounds.Height, least);
         if (Math.Abs(PageHost.Height - h) > 0.5 || double.IsNaN(PageHost.Height)) PageHost.Height = h;
     }
 

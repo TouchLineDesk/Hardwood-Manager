@@ -225,10 +225,20 @@ public sealed partial class GuideViewModel : ObservableObject
 
         HasStrategy = Strategy.Count > 0;
         NoTasks = Tasks.Count == 0;
-        NoTasksText = _liveRead != null ? LiveNoTasks : IdleNoTasks;
+        SayNoTasks();
         if (_liveRead != null) LiveTick();
         OnPropertyChanged(nameof(ShowPageTip)); OnPropertyChanged(nameof(ShowStrategy));
         OnPropertyChanged(nameof(HasTips)); OnPropertyChanged(nameof(TipsButtonText));
+    }
+
+    /// <summary>H654 (run B4): by the button's own words (the shell calls this when they change), and no "nothing needs you" over a worry Home
+    /// still lists or a button that waits for him.</summary>
+    public void SayNoTasks()
+    {
+        if (_shell.Session is not { } s) return;
+        NoTasksText = _liveRead != null ? LiveNoTasks
+            : _shell.PlayOnLine is not { Length: > 0 } go ? _shell.HeldLine
+            : (Assistant.Worry(s) == null ? "Nothing needs you right now. " : "Nothing new from me today. ") + go;
     }
 
     private void Go(GuideTask t)

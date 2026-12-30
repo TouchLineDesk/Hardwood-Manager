@@ -233,10 +233,11 @@
             <ItemsControl ItemsSource="{Binding Students}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:ProgramStudent">
-                  <Grid ColumnDefinitions="130,*,40,Auto" Margin="0,0,0,6" ToolTip.Tip="{Binding Tip}">
-                    <c:PlayerLink Player="{Binding Player}" FontWeight="Bold" VerticalAlignment="Center"/>
+                  <!-- H448 (run B4): the name takes what it needs up to three fifths and then a second line; the bar gives way first. -->
+                  <Grid ColumnDefinitions="3*,2*,44,Auto" Margin="0,0,0,6" ToolTip.Tip="{Binding Tip}">
+                    <c:PlayerLink Player="{Binding Player}" Wrap="True" FontWeight="Bold" VerticalAlignment="Center"/>
                     <Grid Grid.Column="1" Height="14" VerticalAlignment="Center" Margin="6,0">
-                      <ProgressBar Height="8" MinHeight="8" Minimum="0" Maximum="100" Value="{Binding Fill}" Foreground="{Binding Fg}" Background="#262C38" CornerRadius="4" VerticalAlignment="Center"/>
+                      <ProgressBar Height="8" MinHeight="8" MinWidth="0" Minimum="0" Maximum="100" Value="{Binding Fill}" Foreground="{Binding Fg}" Background="#262C38" CornerRadius="4" VerticalAlignment="Center"/>
                       <Rectangle Width="2" Fill="#EF4444" HorizontalAlignment="Center"/>
                     </Grid>
                     <TextBlock Grid.Column="2" Text="{Binding Gpa}" Foreground="{Binding Fg}" FontWeight="ExtraBold" VerticalAlignment="Center"/>

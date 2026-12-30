@@ -96,6 +96,9 @@ public static class Assistant
             tasks.RemoveAll(t => t.Key.StartsWith("hurt-", StringComparison.Ordinal) && t.Key[5..].Split('.').Contains(heldBy.Id.ToString())
                 || t.Key.StartsWith($"{StarOutKey}{heldBy.Id}-", StringComparison.Ordinal));   // the only star out: a card for two still names the other
             tasks.Insert(0, HoldCard(s, heldBy));
+            // H654 (run B4): the game-day card doesn't say "Press Continue" beside "Fix rotation first".
+            int game = tasks.FindIndex(t => t.Key.StartsWith("scout-", StringComparison.Ordinal) && t.Detail.EndsWith("press Continue to play.", StringComparison.OrdinalIgnoreCase));
+            if (game >= 0) tasks[game] = tasks[game] with { Detail = tasks[game].Detail.Replace("Then press Continue to play.", WaitsForYou).Replace("Press Continue to play.", WaitsForYou) };
         }
         var (title, tip) = PageTip(page, stage, s.Employed && s.InCollege);
         if (page == "Transactions" && stage == GuideStage.Beginner && !s.InCollege && !TradesOpen(s)) tip = NoTradesPageTip;   // H369
@@ -278,6 +281,21 @@ public static class Assistant
     // ------------------------------------------------------------------------------------------
     // What to do next
 
+    private const string WaitsForYou = "The game waits for you first.";
+
+    /// <summary>H654 (run B4): what Home still lists after its card here has gone quiet (a reminder shows on two days a month): "Nothing urgent.
+    /// Nothing needs you" sat beside "The board is losing patience" and beside four unhappy men. Null when all is well.</summary>
+    public static string? Worry(GameSession s) => !s.Employed ? null
+        : s.Job.Confidence < BoardPatienceLine && !s.GoalStillAlive ? s.InCollege ? "the athletic director is losing patience" : "the board is losing patience"
+        : RoomInPieces(s, s.HumanTeam) != null ? "the locker room needs work"
+        : s.Phase != SessionPhase.Offseason && Unhappy(s) is { Count: > 0 } low ? $"{(low.Count == 1 ? "a man is" : $"{low.Count} men are")} unhappy"
+        : null;
+
+    /// <summary>The unhappy men a card names. K37 A (run 442): not a player who has soured for the season (he said his piece; the inbox told you
+    /// once). H258: nor a senior whose career is over.</summary>
+    private static List<Player> Unhappy(GameSession s) => s.HumanTeam.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p)
+        && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today)).OrderBy(p => p.Morale).ToList();
+
     private static string Headline(GameSession s, List<GuideTask> tasks, bool rotationHolds, bool firstWeek = false)
     {
         if (!s.Employed) return "We need a job, coach.";
@@ -288,7 +306,7 @@ public static class Assistant
         // H575 (run 456): one voice on day one. While Home's first-week strip shows its steps, the assistant points to it rather
         // than saying "Ready to play on" beside three "To do" steps.
         // H687 (run 560): the room's card goes quiet after two days a month, but it is never "nothing urgent".
-        string calm = RoomInPieces(s, s.HumanTeam) != null ? "Nothing holds the game, but the locker room needs work." : "Nothing urgent. We're good to play on.";
+        string calm = s.SeasonStartHold() != null ? "The new season waits for our roster." : Worry(s) is { } worry ? $"Nothing holds the game, but {worry}." : "Nothing urgent. We're good to play on.";
         if (firstWeek && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")))
             return "First week: set the steps on Home, or hand them to me. All optional.";
         if (GameNews(s, tasks) is { } news && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-"))) return news;
@@ -349,10 +367,10 @@ public static class Assistant
                     $"We have {team.Roster.Count} and need at least {min}. Free agents and college graduates are on the Transactions page; check your wage room on the Board page first.", "Transactions");
             if (s.InCollege)
                 yield return new($"college-summer-{today.Year}", 40, "Nothing to sign this summer",
-                    "College programs don't sign pros. The seniors have graduated and the new class has enrolled (see Roster). Press Continue until the new season starts.", "Roster");
+                    "College programs don't sign pros. The seniors have graduated and the new class has enrolled (see Roster). There is nothing to sign until the new season.", "Roster");
             else if (off.Phase == OffseasonPhase.FreeAgency && team.Roster.Count >= min && hold == null && !s.SummerStopDue)
                 yield return new($"summer-done-{today.Year}", 40, "Finish the summer when you're happy",
-                    "The roster is legal. Keep shopping if you have money left, or press Continue to start the new season.", null);
+                    "The roster is legal. Keep shopping if you have money left, or start the new season.", null);
         }
 
         // ---- money and the market
@@ -448,9 +466,7 @@ public static class Assistant
                         : $"FIBA window: {(duty.Count == 1 ? "he misses" : "they miss")} {missed} game{(missed == 1 ? "" : "s")} of ours. ")
                     + "The rotation plays the best fit in an away man's place; change it on the Rotation page if you prefer.", "Squad");
             }
-            // K37 A (run 442): nor a player who has soured for the season (he said his piece; the inbox told you once).
-            var unhappy = team.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p) && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today))
-                .OrderBy(p => p.Morale).ToList(); // H258: not a senior whose career is over
+            var unhappy = Unhappy(s);
             if (RoomInPieces(s, team) is { } room) yield return room;   // H687 (run 560): it stands in for the next card (OneMoodCard)
             if (unhappy.Count > 0)
                 yield return new($"morale-{string.Join('.', unhappy.Select(p => p.Id))}", 15, $"{Names(unhappy.Take(2))} {(unhappy.Count == 1 ? "is" : "are")} unhappy",
@@ -495,7 +511,7 @@ public static class Assistant
         // before its promotion playoff, and four days later the owner was delighted.
         if (s.Job.Confidence < BoardPatienceLine && !s.GoalStillAlive)
             yield return new($"board-{(int)s.Job.Confidence / 5}", 12, s.InCollege ? "The AD is losing patience" : "The board is losing patience",
-                $"Confidence is {s.Job.Confidence:F0}/100. {Goal(s)} Check the Board page for what else they want.", "Board");
+                $"Confidence is {s.Job.Confidence:F0}/100. {Goal(s)} Check the {(s.InCollege ? "Program" : "Board")} page for what else they want.", "Board");
 
         // K91 (run 569): the booster fund covers a build. Drake's reached $10.5M and only the June letter ever mentioned it. Not in the
         // first week.
@@ -553,10 +569,11 @@ public static class Assistant
         else tie = null;
         // H797 (run 546): a club abroad opens weeks before the NBA: from its first game it is in season, whatever the NBA's phase.
         bool underWay = s.Phase == SessionPhase.Preseason && !s.InNabl && s.MyGames().Any(g => g.Played);
+        bool held = s.WaitingQuestions().Count > 0 || s.CallUpStopDue;   // H654 (run B4): "Press Continue to play" sat beside a button that said "Answer 1 first"
         if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy && tie == null)
             yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
-                team.Tactic.Auto || team.Tactic.AssistantPlans ? "Your assistant sets the plan for this opponent. Press Continue to play."   // H839 (run 550)
-                    : "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent. Then press Continue to play.", "Tactics");
+                team.Tactic.Auto || team.Tactic.AssistantPlans ? $"Your assistant sets the plan for this opponent. {(held ? WaitsForYou : "Press Continue to play.")}"   // H839 (run 550)
+                    : "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent." + (held ? " " + WaitsForYou : " Then press Continue to play."), "Tactics");
         // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
         // doesn't repeat them.
         bool firstWeek = FirstWeek.Owns(s, progress);
