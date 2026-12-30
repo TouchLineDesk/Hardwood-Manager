@@ -74,7 +74,7 @@ public class VisualRun9Tests
             {
                 var m = Match(House(new(size, level), students)); var a = m.Arena; var hall = a.Hall; Assert.Equal((size, level), (hall.Size, hall.Level));
                 Assert.All(a.Fans, f => { Assert.False(hall.Hides(f.X, f.Row) && f.From == Seat.Facing); if (f.From == Seat.Facing) Assert.True(f.Row < hall.FarRows); if (f.From == Seat.Side) Assert.True(f.Row < hall.EndCols); if (f.From == Seat.Away) Assert.True(f.Row - PixelArena.NearRow < hall.NearRows); });
-                Assert.Equal(size == HallSize.Gym || level == 5, hall.HasScreen);
+                Assert.Equal(size == HallSize.Gym || level == 5 || size == HallSize.Arena && level >= 3, hall.HasScreen);   // (the hanging scoreboard: visual run V22)
                 // (By where they are drawn, not by the rule that seats them.)
                 if (hall.HasScreen) Assert.All(a.Fans.Where(f => f.From == Seat.Facing), f => Assert.False(Math.Abs(f.X - PixelHall.ScreenX) < hall.ScreenHalf + 5 && f.Y - 36 < hall.ScreenTop + hall.ScreenDeep && f.Y > hall.ScreenTop, $"{size} {level}: {f.X},{f.Y}")); Assert.True(a.Fans.Count(f => !f.Home) >= 2); if (students) Assert.True(a.Fans.Count(f => f.Home && f.Standing && f.Dir > 0) >= 8);
                 var pic = Shot(m); if (students && level == 3) { sheet.Blit(pic, 0, PixelArena.H * row++); Assert.True(a.SeatCount > last * 1.3, $"{a.SeatCount} after {last}"); last = a.SeatCount; }
@@ -179,7 +179,8 @@ public class VisualRun9Tests
     [AvaloniaFact]
     public void A_franchise_plays_on_its_own_floor_with_the_channels_tag() => Page(s => s.League.Teams.First(t => t.Abbreviation == "LAL"), "nba", (s, page, court, _) =>
     {
-        var a = court.Match!.Arena; Assert.Equal(ArenaHall.Of(s, page.HomeTeam), page.PixelNight!.Hall); Assert.Equal(Hardwood.Core.Graphics.ClubIdentity.Floor(page.HomeTeam).Pattern, a.House.Floor!.Pattern); Assert.Equal(page.FloorDress!.Broadcast!.Code, a.House.Floor.Net); Assert.True(a.House.Floor.Net.Length > 0);
+        var a = court.Match!.Arena; Assert.Equal(ArenaHall.Of(s, page.HomeTeam), page.PixelNight!.Hall); Assert.NotNull(page.PixelNight.Wood); Assert.Same(PixelGround.Map(page.PixelNight.Wood!), a.House.Floor!.Picture);   // (its skyline, in place of the pattern: visual run V22)
+         Assert.Equal(page.FloorDress!.Broadcast!.Code, a.House.Floor.Net); Assert.True(a.House.Floor.Net.Length > 0);
     });
 
     [AvaloniaFact]

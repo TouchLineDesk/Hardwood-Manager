@@ -59,6 +59,9 @@ public sealed partial class PixelFan
     public uint Jacket { get; init; }
     /// <summary>His side is well behind: he sits with his arms on his knees unless there is something to clap for.</summary>
     public bool Slump { get; set; }
+    /// <summary>Visual run V22: he sits on a gym's wooden bench, not in a chair of his own.</summary>
+    public bool Bench { get; init; }
+    internal static uint Plank(uint wood, double light) => Mix(Mul(wood, light), Hex("#141030"), 0.18);
     /// <summary>A student: 18 to 22.</summary>
     public bool Young { init { if (value) _look = LookOf(_seed, 18 + _seed / 7 % 5); } }
 
@@ -142,7 +145,7 @@ public sealed partial class PixelFan
         if (_from == Seat.Facing)
         {
             int top = 21 + small;
-            if (!Standing) { c.Rect(mid - 7, top - small + 1 + rise, 14, 10, _seat); c.Frame(mid - 7, top - small + 1 + rise, 14, 10, Lit(_seat, 0.18)); }       // the chair's back
+            if (!Standing && !Bench) { c.Rect(mid - 7, top - small + 1 + rise, 14, 10, _seat); c.Frame(mid - 7, top - small + 1 + rise, 14, 10, Lit(_seat, 0.18)); }       // the chair's back
             if (feet) { int foot = top + 16 + rise; c.Rect(mid - 5, top + 9, 10, 3, jean); c.Rect(mid - 5, top + 12, 4, foot - top - 12, jean); c.Rect(mid + 1, top + 12, 4, foot - top - 12, Shade(jean)); c.Rect(mid - 6, foot, 5, 1, pale); c.Rect(mid + 1, foot, 5, 1, pale); }
             else {
             c.Rect(mid - 5, top + 9, 10, 4, jean); c.Rect(mid - 5, top + 13, 3, 3, Shade(jean)); c.Rect(mid + 2, top + 13, 3, 3, Shade(jean)); c.Rect(mid - 5, top + 16, 4, 1, pale); c.Rect(mid + 1, top + 16, 4, 1, pale); }
@@ -166,6 +169,7 @@ public sealed partial class PixelFan
             c.Rect(mid - 6, top, 12, 6 + rise, sh); c.Rect(mid + 5, top + 1, 1, 5 + rise, shD); c.Rect(mid - 5, top, 10, 1, _seed % 4 == 1 ? _trim : sh);
             c.Blit(head, mid - 9, top - 18); Cap(mid - 9, top - 18);
             if (Standing) { int foot = top + 14 + rise; c.Rect(mid - 6, top + 9, 12, 2, jean); c.Rect(mid - 5, top + 11, 4, foot - top - 11, jean); c.Rect(mid + 1, top + 11, 4, foot - top - 11, Shade(jean)); c.Rect(mid - 6, foot, 5, 1, pale); c.Rect(mid + 1, foot, 5, 1, pale); }
+            else if (Bench) c.Rect(mid - 5, top + 6 + rise, 10, 2, jean);
             else {
             // The chair's back in front of him.
             int back = top + rise; c.Rect(mid - 7, back + 4, 14, 8, _seat); c.Frame(mid - 7, back + 4, 14, 8, Lit(_seat, 0.22)); c.Rect(mid - 5, back + 6, 10, 1, Lit(_seat, 0.08));
@@ -174,9 +178,9 @@ public sealed partial class PixelFan
         else
         {
             int top = feet ? 18 : 22 + small;
-            if (up) { c.Rect(mid - 9, 21, 2, 11, _seat); c.Rect(mid - 9, 32, 9, 2, Lit(_seat, 0.15)); c.Rect(mid - 8, 34, 1, 4, pale); c.Rect(mid - 2, 34, 1, 4, pale); }
+            if (up && !Bench) { c.Rect(mid - 9, 21, 2, 11, _seat); c.Rect(mid - 9, 32, 9, 2, Lit(_seat, 0.15)); c.Rect(mid - 8, 34, 1, 4, pale); c.Rect(mid - 2, 34, 1, 4, pale); }
             if (feet) { c.Rect(mid - 4, top + 9, 3, 9, Shade(jean)); c.Rect(mid, top + 9, 3, 9, jean); c.Rect(mid - 4, top + 18, 4, 1, pale); c.Rect(mid, top + 18, 5, 1, pale); }
-            else { int s = top - small; c.Rect(mid - 7, s - 1, 2, 11, _seat); c.Rect(mid - 7, s + 10, 11, 2, Lit(_seat, 0.15)); c.Rect(mid - 6, s + 12, 1, 4, pale); c.Rect(mid + 2, s + 12, 1, 4, pale); }
+            else if (!Bench) { int s = top - small; c.Rect(mid - 7, s - 1, 2, 11, _seat); c.Rect(mid - 7, s + 10, 11, 2, Lit(_seat, 0.15)); c.Rect(mid - 6, s + 12, 1, 4, pale); c.Rect(mid + 2, s + 12, 1, 4, pale); }
             c.Rect(mid - 4, top, 7, 9, sh); c.Rect(mid - 4, top + 1, 1, 8, shD);
             if (!feet) { c.Rect(mid - 3, top + 7, 9, 3, jean); c.Rect(mid + 4, top + 10, 3, 5, Shade(jean)); c.Rect(mid + 4, top + 15, 5, 1, pale); }
             uint sleeve = _jersey ? skin : Lit(sh, 0.08);
@@ -195,9 +199,16 @@ public sealed partial class PixelFan
         if (!sway) Hold(c, m, beat, mid, sh, skin, feet); Wave(c, m, beat, mid, skin);
         if (_camera) { c.Rect(mid + 5, 15, 7, 5, Hex("#4B5170")); c.Rect(mid + 12, 16, 2, 3, Hex("#9FD8FF")); c.Rect(mid + 6, 13, 4, 2, Hex("#363B58")); c.Rect(mid + 3, 19, 5, 2, skin); }
         if (Carries) c = Lifted(c, mid, glee, beat);
-        c.Outline(Hex("#120F1A")); double night = Costume == StudentNight.Neon ? 0.04 : 0.18;
+        c.Outline(Hex("#120F1A")); if (Bench && !Standing) Plank(c, rise); double night = Costume == StudentNight.Neon ? 0.04 : 0.18;
         for (int i = 0; i < c.Px.Length; i++) if (c.Px[i] != 0) c.Px[i] = Mix(Mul(c.Px[i], Light), Hex("#141030"), night);
         return c;
+    }
+
+    /// <summary>The bench he sits on, from his place to the next one's, behind him or, seen from the back, in front.</summary>
+    private void Plank(PixelCanvas c, int rise)
+    {
+        if (_from == Seat.Side) { for (int y = 24; y < 39; y++) for (int x = W / 2 - 4; x < W / 2 + 5; x++) if (c.Get(x, y) == 0) c.Set(x, y, x == W / 2 + 4 ? Mul(_seat, 0.7) : _seat); return; }
+        for (int y = 29; y < 34; y++) for (int x = W / 2 - 8; x < W / 2 + 8; x++) if (_from == Seat.Away || c.Get(x, y + rise) == 0) c.Set(x, y + rise, y == 33 ? Mul(_seat, 0.7) : _seat);
     }
 
     public static readonly uint[] Neons = { Hex("#39FF6A"), Hex("#FF3BD4"), Hex("#F6FF2E"), Hex("#2EE6FF") };

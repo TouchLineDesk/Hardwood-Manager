@@ -190,9 +190,9 @@ public sealed class PixelCourt : Control
         }
         else if (d.CentreText.Length > 0) mark = Logo(d.EventLogo, 128, 96);   // visual run V9: an event's own logo, when he has it
         int seed = 17; foreach (char c in d.LeftBaseline + d.RightBaseline + d.TableText) seed = unchecked(seed * 31 + c) & 0xFFFFF;
-        return PixelHost.Dress(new PixelHouse(apron, trim, letters, wood, inner, lane, PixelCanvas.Hex(d.CrowdColour), d.AwayCrowdColour is { } a ? PixelCanvas.Hex(a) : null, d.Crowd,
+        return PixelGround.Dress(PixelHost.Dress(new PixelHouse(apron, trim, letters, wood, inner, lane, PixelCanvas.Hex(d.CrowdColour), d.AwayCrowdColour is { } a ? PixelCanvas.Hex(a) : null, d.Crowd,
             show?.LeftBaseline ?? d.LeftBaseline, show?.RightBaseline ?? d.RightBaseline, show?.SideBottom ?? d.Sideline, d.TableText, d.CrestTeam?.Abbreviation ?? "HSN",
-            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed, night, Floor(d, look, paint)));
+            centre, ink, mark, lines switch { CourtMarkings.College => PixelLines.College, CourtMarkings.Fiba => PixelLines.Fiba, _ => PixelLines.Nba }, homeKit, awayKit, seed, night, Floor(d, look, paint))));
     }
 
     /// <summary>The first of the names with a logo file that can be read, made small.</summary>
