@@ -42,7 +42,7 @@
     <Style Selector="Button.shout.quick.on:disabled"><Setter Property="Opacity" Value="1"/></Style>
     <Style Selector="Button.shout.quick.on:disabled /template/ ContentPresenter"><Setter Property="BorderBrush" Value="#C9A24A"/></Style>
     <Style Selector="Button.dock"><Setter Property="Padding" Value="9,0"/></Style>
-    <Style Selector="StackPanel.close > Button.dock"><Setter Property="Padding" Value="5,0"/></Style>
+    <Style Selector="StackPanel.close Button.dock"><Setter Property="Padding" Value="5,0"/></Style>
     <Style Selector="Button.lv.wait"><Setter Property="Background" Value="#3A2A12"/><Setter Property="BorderBrush" Value="#F0A33A"/><Setter Property="Foreground" Value="#F6E3B0"/></Style>
     <Style Selector="Border.sclock"><Setter Property="Background" Value="#1E2430"/></Style>
     <Style Selector="Border.sclock.low"><Setter Property="Background" Value="#B3261E"/></Style>
