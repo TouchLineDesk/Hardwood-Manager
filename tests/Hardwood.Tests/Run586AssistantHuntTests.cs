@@ -6,6 +6,7 @@ using Hardwood.Core.Generation;
 using Hardwood.Core.Guide;
 using Hardwood.Core.International;
 using Hardwood.Core.Model;
+using Hardwood.Core.Presentation;
 using Hardwood.Core.RealWorld;
 using Hardwood.Core.Season;
 using Hardwood.Core.World;
@@ -200,21 +201,35 @@ public class Run586AssistantHuntTests
         var probe = GameSession.NewGame(128, 1, null);
         var s = GameSession.NewGame(128, probe.World.Clubs.First(t => t.FullName.StartsWith("Tucson")).Id, null);
         var vm = new MainViewModel(); vm.AttachSession(s);
-        int blank = 0;
-        for (int i = 0; i < 120 && blank < 2; i++)
+        // Run B3: and not "NEXT: VS ATHLETIC" or "VS UNITED" either, the heading a played season at Tucson still showed.
+        int blank = 0, shared = 0;
+        for (int i = 0; i < 120 && (blank == 0 || shared == 0); i++)
         {
-            if (s.NextClubGame is { } g && g.Opponent.Name is "FC" or "BC" or "Basketball Club")
+            if (s.NextClubGame is { } g && g.Opponent.Name is "FC" or "BC" or "Basketball Club" or "United" or "City" or "Athletic")
             {
                 var opp = s.NextClubGame!.Opponent;
                 var page = new TacticsViewModel(vm); page.Refresh();
                 _out.WriteLine($"{s.Today}: {page.ExpectedTitle}; {string.Join(" | ", TacticSetups.Suggest(s.HumanTeam, opp, s.Today).Select(x => x.Title))}");
                 Assert.Contains($" {opp.City.ToUpperInvariant()}", page.ExpectedTitle);
                 Assert.Contains(TacticSetups.Suggest(s.HumanTeam, opp, s.Today), x => x.Title == $"Game plan: {opp.City}");
-                blank++;
+                if (opp.Name is "United" or "City" or "Athletic") shared++; else blank++;
             }
             foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption);
             s.AdvanceDay();
         }
-        Assert.Equal(2, blank);
+        Assert.True(blank > 0 && shared > 0, $"{blank} and {shared}");
+    }
+
+    /// <summary>Run B3: a club named by itself is its city when its last name says nothing, but not when the city is yours too.</summary>
+    [Fact]
+    public void A_club_named_alone_says_which_club()
+    {
+        static Team T(string city, string name) => new() { City = city, Name = name, Abbreviation = "XXX", Division = "" };
+        var us = T("Milwaukee", "BC");
+        foreach (var n in new[] { "United", "City", "Athletic", "FC" }) Assert.Equal("Austin", ClubNames.Alone(T("Austin", n), us));
+        Assert.Equal("Bucks", ClubNames.Alone(T("Milwaukee", "Bucks"), us));
+        Assert.Equal("United", ClubNames.Alone(T("Milwaukee", "United"), us));
+        Assert.Equal("Milwaukee BC", ClubNames.Alone(us, T("Milwaukee", "United")));
+        Assert.Equal("Hawks", ClubNames.Alone(T("Atlanta", "Hawks"), us));
     }
 }

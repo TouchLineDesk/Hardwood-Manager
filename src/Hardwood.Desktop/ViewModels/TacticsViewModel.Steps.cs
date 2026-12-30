@@ -154,8 +154,8 @@ public sealed partial class TacticsViewModel
 
     // How it looks: the engine's projection in plain words, and the plan's main strengths and risks.
     /// <summary>H978 (run 580): the side's short name; a nation has only its country's.</summary>
-    /// <summary>H1000 (run 586): "Tacoma", not "FC": half the clubs in the lower tiers have a last name that says nothing.</summary>
-    private static string NickOf(Team t) => Hardwood.Core.Presentation.ClubNames.Nick(t);
+    /// <summary>H1000 (run 586): "Tacoma", not "FC", and "Austin", not "United": half the clubs in the lower tiers have a last name that says nothing.</summary>
+    private string NickOf(Team t) => Hardwood.Core.Presentation.ClubNames.Alone(t, Me);
     public string ExpectedTitle => NextGame is { } g ? $"NEXT: {g.Versus(NickOf(g.Opponent)).ToUpperInvariant()} · {g.Date:MMM d}" : "NEXT GAME";
     [ObservableProperty] private string _expected = "";
     [ObservableProperty] private string _expectedTip = "";

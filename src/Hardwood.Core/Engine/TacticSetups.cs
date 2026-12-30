@@ -103,7 +103,7 @@ public static class TacticSetups
         if (opp != null && read != null)
         {
             var (cs, cd) = CoachAi.Counter(rot, read.TheirSystem, read.TheirScheme, level);
-            list.Add(Make("plan", $"Game plan: {Presentation.ClubNames.Nick(opp)}", read.PlanPitch(cs, cd), cs, cd));
+            list.Add(Make("plan", $"Game plan: {Presentation.ClubNames.Alone(opp, team)}", read.PlanPitch(cs, cd), cs, cd));
         }
         var fs = CoachAi.BestSystem(five, null, level); var fd = CoachAi.BestScheme(five, null, level);
         list.Add(Make("five", "Built on your starting five", $"Suits {string.Join(", ", five.Take(5).Select(p => p.LastName))}.", fs, fd));
