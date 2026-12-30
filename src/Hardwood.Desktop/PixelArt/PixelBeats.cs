@@ -161,6 +161,8 @@ public sealed class PixelBeats
 
     /// <summary>Visual run V27: he is going down, on the floor or getting up.</summary>
     public Beat? Low(int slot, double t) => Of(slot, t) is { Act: Act.Fall or Act.Dive } b ? b : null;
+    /// <summary>Visual run V27: he was in a box-out until just now, and doesn't take up another stance after it.</summary>
+    public bool Boxed(int slot, double t) { foreach (var b in _all) if (b.Act is Act.Box or Act.Crash && b.Slot == slot && t > b.To && t < b.To + 0.5) return true; return false; }
     /// <summary>Visual run V27: the dive for the ball that is loose at <paramref name="t"/>.</summary>
     public Beat? DivesFor(double t) { foreach (var b in _all) if (b.Act == Act.Dive && t < b.At && t > b.At - 0.5) return b; return null; }
 

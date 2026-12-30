@@ -44,7 +44,7 @@ public class VisualRun27Tests
     [Fact]
     public void Each_is_what_the_game_had()
     {
-        var n = new Dictionary<string, int>(); int fouls = 0, loose = 0; double slid = 0, up = 0;
+        var n = new Dictionary<string, int>(); int fouls = 0, loose = 0; double slid = 0, up = 0; int scored = 0;
         foreach (var c in Trips())
         {
             var beats = new PixelBeats(c); fouls += c.Moments.Count(m => m.E is { Kind: PlayKind.Foul, Zone: ShotZone.Rim, Other: not null }); for (int i = 1; i < c.Moments.Count; i++) if (c.Moments[i].E.Kind is PlayKind.DefensiveRebound or PlayKind.OffensiveRebound && c.Moments[i - 1].E.Blocked) loose++;
@@ -54,7 +54,7 @@ public class VisualRun27Tests
                 if (b.Act == Act.Fall)
                 {
                     // (The engine's own shooting foul at the rim, on him, by a man who got to him; and he does nothing with the ball until he is up.)
-                    Assert.Contains(c.Moments, m => m.E is { Kind: PlayKind.Foul, Zone: ShotZone.Rim } e && e.Other == c.Players[b.Slot] && e.Actor == c.Players[b.With] && b.From >= m.T - 0.6 && b.From < m.T + 0.6);
+                    Assert.Contains(c.Moments, m => m.E is { Kind: PlayKind.Foul, Zone: ShotZone.Rim } e && e.Other == c.Players[b.Slot] && e.Actor == c.Players[b.With] && b.From >= m.T - 1.3 && b.From < m.T + 0.1); if (c.Moments.Any(m => m.E is { Kind: PlayKind.Shot, Made: true } && m.E.Actor == c.Players[b.Slot] && m.T < b.From + 0.2 && m.T > b.From - 0.6)) scored++;
                     slid = Math.Max(slid, c.PositionOf(b.Slot, b.At).DistanceTo(c.PositionOf(b.Slot, b.End))); up = Math.Max(up, c.PositionOf(b.Slot, b.End).DistanceTo(c.PositionOf(b.Slot, b.To)));
                     Assert.DoesNotContain(c.Drawn!.Bounces, x => x.Holder == b.Slot && x.T > b.From && x.T < b.To);
                 }
@@ -72,7 +72,7 @@ public class VisualRun27Tests
                 }
             }
         }
-        _out.WriteLine($"{string.Join(", ", n.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"))}; of {fouls} shooting fouls at the rim and {loose} blocked shots somebody got, four games; a man sitting is carried at most {slid:0.0} ft, getting up {up:0.0}");
+        _out.WriteLine($"{string.Join(", ", n.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}"))}; of {fouls} shooting fouls at the rim and {loose} blocked shots somebody got, four games; a man sitting is carried at most {slid:0.0} ft, getting up {up:0.0}; {scored} of them scored"); Assert.True(scored > 0);
         foreach (var a in Mine) Assert.True(n.GetValueOrDefault(a.ToString().ToLowerInvariant()) > 2, a.ToString()); Assert.True(n["fall"] < fouls / 2.0 && n["dive"] < loose / 2.0);
     }
 
@@ -83,12 +83,12 @@ public class VisualRun27Tests
         int n = 0, made = 0, missed = 0, ins = 0, outs = 0;
         foreach (var c in Trips()) foreach (var s in c.Ball.Where(s => s.Mode == BallMode.Shot && s.Holder >= 0 && !s.FreeThrow))
         {
-            if (PixelBeats.ShotOf(c, s) is not { Blocked: false } x || x.Zone == ShotZone.Rim) continue; int at = c.Moments.FindIndex(m => ReferenceEquals(m.E, x)); var was = c.Moments[at]; var seen = new List<string>();
+            if (PixelBeats.ShotOf(c, s) is not { Blocked: false } x) continue; int at = c.Moments.FindIndex(m => ReferenceEquals(m.E, x)); var was = c.Moments[at]; var seen = new List<string>();
             foreach (bool goes in new[] { true, false })
             {
-                c.Moments[at] = (was.T, x with { Made = goes, Other = null }); seen.Add(string.Join(" ", new PixelBeats(c).All.Where(b => b.Act == Act.Box && b.From < s.T1 - 0.36 && b.From > s.T0).Select(b => $"{b.Slot}<{b.With} {b.From:0.00}").Order()));
+                c.Moments[at] = (was.T, x with { Made = goes, Other = null }); seen.Add(string.Join(" ", new PixelBeats(c).All.Where(b => b.Act == Act.Box && b.From < s.T1 && b.From > s.T0).Select(b => $"{b.Slot}<{b.With} {b.From:0.00}").Order()));
             }
-            c.Moments[at] = was; Assert.Equal(seen[0], seen[1]); bool any = seen[0] != ""; if (any) n++; if (x.Made) { ins++; if (any) made++; } else { outs++; if (any) missed++; }
+            c.Moments[at] = was; Assert.Equal(seen[0], seen[1]); bool any = seen[0] != ""; if (any) n++; if (x.Zone == ShotZone.Rim) { Assert.False(any); continue; } if (x.Made) { ins++; if (any) made++; } else { outs++; if (any) missed++; }
         }
         _out.WriteLine($"{n} shots with a box-out in the air, the same made and missed; {made} of {ins} that went in, {missed} of {outs} that didn't"); Assert.True(n > 60); Assert.InRange(made / (double)ins, missed / (double)outs - 0.15, missed / (double)outs + 0.15);
     }
@@ -114,7 +114,21 @@ public class VisualRun27Tests
             }
         }
         foreach (var (k, w) in worst) _out.WriteLine($"{k}: the ball moves at most {w.D:0.0} px in a sixtieth of a second, {w.At}"); _out.WriteLine($"{held} frames with the ball on the floor or a knee, {low} of them low; a hand within {off:0.0} px of it");
-        Assert.True(held > 60 && low > 20 && off < 7, $"{held} {low} {off}"); foreach (var (k, w) in worst) Assert.True(w.D < 13, $"{k} {w}");
+        Assert.True(held > 60 && low > 20 && off < 7, $"{held} {low} {off}"); foreach (var (k, w) in worst) Assert.True(w.D < 9, $"{k} {w}");
+    }
+
+    /// <summary>A box-out drawn again while paused is the same, and nobody's feet are moved for it.</summary>
+    [Fact]
+    public void A_box_out_holds_still_when_paused()
+    {
+        var m = Match(); m.Marks.Show = 0; int n = 0;
+        foreach (var c in Trips().Where(c => c.Input.Index % 5 == 0)) foreach (var b in new PixelBeats(c).All.Where(b => b.Act == Act.Box))
+            for (double t = Math.Max(0, b.From - 0.3), i = 0; t < Math.Min(c.Length, b.To + 0.3); t += 1 / 60.0)
+            {
+                var f = c.Sample(t); m.Draw(f); foreach (int k in new[] { b.Slot, b.With }) { Assert.Equal(PixelArena.Sx(f.Players[k].X), m.Feet[k].X, 6); Assert.Equal(PixelArena.Sy(f.Players[k].Y), m.Feet[k].Y, 6); }
+                if (i++ % 9 == 0) { var px = m.Frame.Px.ToArray(); m.Draw(c.Sample(t)); Assert.True(px.AsSpan().SequenceEqual(m.Frame.Px), $"{t - b.From:0.00} trip {c.Input.Index}"); n++; }
+            }
+        Assert.True(n > 60, $"{n}");
     }
 
     /// <summary>A body goes down and gets up without a jump: no joint moves further in a sixtieth of a second than a man moves in one.</summary>

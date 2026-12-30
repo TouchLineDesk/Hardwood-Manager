@@ -63,12 +63,12 @@ public static class PixelContact
         if (gap > Touches || !(Speed(c, i, hit) >= Runs || contest >= Hard || e.Actor.WeightKg >= e.Other.WeightKg + Heavier) || Lot(c, i, e, 25) >= Falls) return null;
         double lands = from + Drops, up = lands; var at = c.PositionOf(i, lands); while (up < lands + SitsMost && c.PositionOf(i, up + 0.02).DistanceTo(at) <= Slides) up += 0.02;
         double to = up + Rises; if (up < lands + SitsLeast || to > c.Length || c.PositionOf(i, up).DistanceTo(c.PositionOf(i, to)) > Steps) return null;
-        // (He has the ball all the while, or never; and does nothing with it before he is up.)
-        bool has = d.At(from).Holder == i; for (double x = from; x < to; x += 0.02) if (d.At(x).Holder == i != has) return null;
+        // (Once he has the ball he keeps it, and does nothing with it before he is up. After a basket it is tossed to him as he sits there.)
+        double got = 0; for (double x = from; x < to; x += 0.01) { bool has = d.At(x).Holder == i; if (got > 0 && !has) return null; if (has && got == 0) got = x; }
         foreach (var b in d.Bounces) if (b.Holder == i && b.T > from && b.T < to + 0.1) return null;
         foreach (var b in all) if (b.Slot == i && b.Act is Act.Pass or Act.Shoot or Act.Twirl or Act.Breathe && b.From < to && b.To > from) return null;
         var v = c.VelocityOf(i, from); double way = Math.Abs(v.X) > 3 ? v.X : c.PositionOf(by, hit).X - c.PositionOf(i, hit).X; double face = way < 0 ? -1 : 1;   // (sliding feet first the way he was going, or knocked back from the man who hit him)
-        return new(i, Act.Fall, from, to, lands, up, 0, With: by) { Faces = (face, 0), Off = (face, 0) };
+        return new(i, Act.Fall, from, to, lands, up, 0, With: by) { Faces = (face, 0), Off = (face, 0), Gathers = got };
     }
 
     /// <summary>A man on the floor for a loose ball: a blocked shot that came down, and that he ran to with somebody else near it. <see cref="PixelBeats.Beat.At"/> is when he has it, <see cref="PixelBeats.Beat.End"/> when he starts to get up from his knee,
@@ -100,7 +100,9 @@ public static class PixelContact
         foreach (var s in c.Ball.ToList())
         {
             if (s.Mode != BallMode.Shot || s.Holder < 0 || s.FreeThrow || PixelBeats.ShotOf(c, s) is not { Blocked: false } e) continue;
-            var rim = Rim(s.Holder); int off = s.Holder / 5 * 5, def = 5 - off; double from = s.T0 + After, end = s.T1; if (!e.Made) foreach (var b in all) if (b.Act is Act.Rebound or Act.Catch && b.At > s.T1 && b.At == b.End && b.At < s.T1 + 1.2) { end = b.At; break; }
+            var rim = Rim(s.Holder); int off = s.Holder / 5 * 5, def = 5 - off; double from = s.T0 + After, end = s.T1 + 1.2;
+            // (A shot at the rim is there before a man could turn: then it starts as the ball comes off, when everybody knows.)
+            if (s.T1 - from < Shortest) from = s.T1; if (e.Made) end = s.T1; else foreach (var b in all) if (b.Act is Act.Rebound or Act.Catch && b.At > s.T1 && b.At == b.End) end = Math.Min(end, b.At); if (end <= from || !e.Made && end > s.T1 + 1.19) end = s.T1;
             var taken = new HashSet<int>();
             for (int n = 0; n < 4; n++)
             {
@@ -109,7 +111,8 @@ public static class PixelContact
                 if (man < 0) break; taken.Add(man); taken.Add(by); double to = start; while (to < end + 0.1 && to < c.Length && Has(man, by, to)) to += 0.05;
                 // (It is over for him when one of them goes for the ball, or puts a hand up at the shooter.)
                 foreach (var b in all) if ((b.Slot == man || b.Slot == by) && b.Act is Act.Rebound or Act.Catch or Act.Contest or Act.Block && b.To > start) { if (b.From > start) to = Math.Min(to, b.From); else start = Math.Max(start, b.To); }
-                if (to - start < Shortest) continue;
+                // (One that starts with the ball in the air is there or not by what has happened before it is down.)
+                if ((start < s.T1 ? Math.Min(to, s.T1) : to) - start < Shortest) continue;
                 all.Add(new(by, Act.Box, start, to, start, to, 0, With: man)); all.Add(new(man, Act.Crash, start, to, start, to, 0, With: by));
             }
             bool Has(int m, int k, double t) { var (p, q) = (c.PositionOf(m, t), c.PositionOf(k, t)); double far = p.DistanceTo(rim); return far < Paint && far - q.DistanceTo(rim) > 0.8 && p.DistanceTo(q) < Back + (t > from ? 0.7 : 0) && Speed(c, m, t) < Holds && Speed(c, k, t) < Holds; }
@@ -153,5 +156,5 @@ public static class PixelContact
     }
 
     /// <summary>How much of the ball's place is his body's rather than a standing man's (0 to 1).</summary>
-    public static double Carries(PixelBeats.Beat b, double t) => (b.Act == Act.Dive ? 1 : Smooth((t - b.From) / 0.16)) * (1 - Smooth((t - b.End) / (b.To - b.End)));
+    public static double Carries(PixelBeats.Beat b, double t) => (b.Act == Act.Dive ? 1 : Smooth((t - Math.Max(b.From, b.Gathers)) / 0.16)) * (1 - Smooth((t - b.End) / (b.To - b.End)));
 }

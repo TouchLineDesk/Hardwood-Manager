@@ -243,7 +243,7 @@ public sealed partial class PixelMatch
         }
         else if (i == f.Holder) { act = _beats?.Dribbles(i, t) == true ? Act.Dribble : Act.Hold; when = (f.Ball.Y - at.Y) * PixelArena.FootY; }
         else if (f.HandsUp.Length > i && f.HandsUp[i]) act = Act.Contest;
-        else if (f.Holder < 0 && _beats?.Boxing(t) == true && speed < 7 && at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 15 && Nearest(f, i) < 5) act = Act.Seal;
+        else if (f.Holder < 0 && _beats?.Boxing(t) == true && !_beats.Boxed(i, t) && speed < 7 && at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 15 && Nearest(f, i) < 5) act = Act.Seal;
         else if (_beats?.AtTheLine(i, t) == true && speed < 2) act = at.DistanceTo(new Spot(f.HomeOffense ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)) < 17 ? Act.Ready : Breath(f, i);
         else
         {
@@ -265,7 +265,7 @@ public sealed partial class PixelMatch
         m.Gait.Step(PixelArena.Sx(at.X), PixelArena.Sy(at.Y), vx, vy, px, py, m.Fx, m.Fy, PixelMan.StandWide(act), act is Act.Guard or Act.Seal or Act.Post or Act.Call or Act.Box, air > 0, dt);
         return new Pose(act, when, air, 0, Math.Clamp(speed / 11, 0, 1), m.Fx, m.Fy, hands, m.Gait, Eyes: (m.Ex, m.Ey))
         {
-            Form = PixelShots.FormOf(beat?.Shot ?? ShotKind.Plain, m.Form), Shot = beat?.Shot ?? ShotKind.Plain, Pass = beat?.Pass ?? PassKind.Chest, Throws = beat is { Act: Act.Pass, With: >= 0 } thrown ? Towards(at, f.Players[thrown.With]) : beat is { Shot: ShotKind.Hook } ? (i < 5 ? 1 : -1, 0) : beat is { Act: Act.Hop } hop ? Unit(hop.Off.X * PixelArena.FootX, hop.Off.Y * PixelArena.FootY) : default, Sway = SwayOf(i, t), Block = beat?.Block ?? BlockKind.None, Chases = beat?.Chases == true, Low = beat is { Act: Act.Fall or Act.Dive } ? beat : null, Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
+            Form = PixelShots.FormOf(beat?.Shot ?? ShotKind.Plain, m.Form), Shot = beat?.Shot ?? ShotKind.Plain, Pass = beat?.Pass ?? PassKind.Chest, Throws = beat is { Act: Act.Pass, With: >= 0 } thrown ? Towards(at, f.Players[thrown.With]) : beat is { Shot: ShotKind.Hook } ? (i < 5 ? 1 : -1, 0) : beat is { Act: Act.Hop } hop ? Unit(hop.Off.X * PixelArena.FootX, hop.Off.Y * PixelArena.FootY) : default, Sway = SwayOf(i, t), Block = beat?.Block ?? BlockKind.None, Chases = beat?.Chases == true, Low = beat is { Act: Act.Fall or Act.Dive } ? beat : null, Into = beat is { Act: Act.Box or Act.Crash } leans ? PixelContact.Ease(leans, t) : 0, Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
             Points = beat is { Act: Act.Thank or Act.Five, With: >= 0 } to ? Towards(at, f.Players[to.With]) : act is Act.Idle or Act.Guard && _beats?.PointsAt(i, t) is >= 0 and var him ? Towards(at, f.Players[him]) : null,
         };
     }

@@ -42,6 +42,8 @@ public readonly record struct Pose(Act Act, double T, double Air, double Stride,
     public bool Chases { get; init; }
     /// <summary>Visual run V27: the fall or the dive he is in.</summary>
     public PixelBeats.Beat? Low { get; init; }
+    /// <summary>How far into a box-out he is (0 to 1).</summary>
+    public double Into { get; init; }
     /// <summary>Visual run V25: how far his body is over to one side of his feet (art pixels): the feet that are down stay, and one he lifts goes with him.</summary>
     public (double X, double Y) Sway { get; init; }
 }
@@ -206,7 +208,7 @@ public sealed partial class PixelMan
         var a = p.Act; double t = p.T; bool warm = p.Jacket > 0.35;
         bool stance = a is Act.Guard;
         var g = p.Gait;
-        double crouch = g != null ? air ? 0 : Math.Max(g.Bend, a is Act.Shoot && t < Release - 0.2 ? 2.4 * Math.Clamp((t - 0.02) / 0.12, 0, 1) : a is Act.Screen or Act.Catch or Act.Dribble ? 1 : a is Act.Scoop ? 3.6 : a is Act.Ready or Act.Seal or Act.Reach or Act.Post or Act.Call ? 2 : a is Act.Chin ? 1 : a is Act.Box ? 2.8 : a is Act.Euro ? 1.8 : p.Pass == PassKind.Bounce ? 1.6 : 0) : stance ? 2 : a is Act.Shoot && t < Release - 0.2 ? 2 * Math.Clamp((t - 0.05) / 0.12, 0, 1) : a == Act.Screen ? 1 : 0;
+        double crouch = g != null ? air ? 0 : Math.Max(g.Bend, a is Act.Shoot && t < Release - 0.2 ? 2.4 * Math.Clamp((t - 0.02) / 0.12, 0, 1) : a is Act.Screen or Act.Catch or Act.Dribble ? 1 : a is Act.Scoop ? 3.6 : a is Act.Ready or Act.Seal or Act.Reach or Act.Post or Act.Call ? 2 : a is Act.Chin ? 1 : a is Act.Box ? 2.8 * p.Into : a is Act.Euro ? 1.8 : p.Pass == PassKind.Bounce ? 1.6 : 0) : stance ? 2 : a is Act.Shoot && t < Release - 0.2 ? 2 * Math.Clamp((t - 0.05) / 0.12, 0, 1) : a == Act.Screen ? 1 : 0;
         if (p.Limps && g != null && !air) crouch += g.At(0).Down && !g.At(1).Down ? 1.8 : 0.6;
         double bob = air ? 0 : g != null ? -g.Bob : run > 0.25 ? -Math.Abs(Math.Sin(ph)) * 1.4 : 0;
         double breathe = a == Act.Breathe ? -Lungs(t) : run < 0.1 && !air && Math.Sin(clock * 2.6 + id) > 0.35 ? 1 : 0;
