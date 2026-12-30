@@ -125,7 +125,12 @@
           </Grid>
           <Button x:Name="PrFlip" Command="{Binding FlipCommand}" IsEnabled="{Binding CanFlip}" IsVisible="{Binding HasBoard}" Height="48" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                   CornerRadius="8" Background="#F2B632" ToolTip.Tip="The night's results arrive once its games are played" ToolTip.ShowOnDisabled="True">
-            <TextBlock Text="{Binding FlipText}" FontWeight="ExtraBold" FontSize="15" Foreground="#141007"/>
+            <TextBlock Text="{Binding FlipText}" FontWeight="ExtraBold" FontSize="15"/>
+            <!-- H965 (run 586): dark on gold; light on the grey it turns before the night's games are played. -->
+            <Button.Styles>
+              <Style Selector="Button TextBlock"><Setter Property="Foreground" Value="#141007"/></Style>
+              <Style Selector="Button:disabled TextBlock"><Setter Property="Foreground" Value="#D5DBE6"/></Style>
+            </Button.Styles>
           </Button>
           </StackPanel>
           </Decorator>

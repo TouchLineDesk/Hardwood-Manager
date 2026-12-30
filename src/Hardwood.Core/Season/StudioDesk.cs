@@ -326,16 +326,20 @@ public static class PostgameDesk
     /// <summary>The leading scorer, the same way as the halftime desk: points, then rebounds plus assists, then the line order.</summary>
     internal static PlayerLine? Top(TeamBox b) => b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(l => l.Rebounds + l.Assists).FirstOrDefault();
 
-    /// <summary>The player of the game: the best game score on the winning side (the best overall if the loser's was 6+ better).</summary>
+    /// <summary>The player of the game: the best rating on the winning side, the number the box score shows (H1002, run 586; it was the game score,
+    /// and a team-mate was rated higher in 48 games of 320). The loser's best man takes it when he is rated <see cref="LoserAhead"/> or more above him.</summary>
     public static (TeamBox Box, PlayerLine Line)? PlayerOfTheGame(GameResult r)
     {
-        static (TeamBox, PlayerLine)? Best(TeamBox b) => b.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.GameScore).ThenByDescending(l => l.Points)
+        static (TeamBox, PlayerLine)? Best(TeamBox b) => b.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.RawRating).ThenByDescending(l => l.Points)
             .Select(l => ((TeamBox, PlayerLine)?)(b, l)).FirstOrDefault();
         var w = Best(r.Winner); var l = Best(r.Loser);
         if (w == null) return l;
-        if (l != null && GameHighlights.GameScore(l.Value.Item2) >= GameHighlights.GameScore(w.Value.Item2) + 6) return l;
+        if (l != null && GameHighlights.RawRating(l.Value.Item2) >= GameHighlights.RawRating(w.Value.Item2) + LoserAhead) return l;
         return w;
     }
+
+    /// <summary>How far above the winners' best a beaten man must be rated (about the 6 points of game score it was).</summary>
+    public const double LoserAhead = 0.8;
 
     /// <summary>The most a side led by after halftime (run 224, as <see cref="Hardwood.Core.Presentation.GameCalls.Final"/>).</summary>
     public static int LateLead(GameResult r, bool home)

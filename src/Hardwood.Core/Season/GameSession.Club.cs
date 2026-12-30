@@ -602,12 +602,19 @@ public sealed partial class GameSession
         if (HumanTeam.Staff.Any(st => st.Salary > Generation.StaffGenerator.SalaryFor(st) * limit + 1000)) Budgets.ScaleStaff(HumanTeam, MySalaryScale);
     }
 
+    /// <summary>H999 (run 586): the staff a club's standing brings: about 9 at an ordinary one, as before, 7 at the foot and 13 at the top.</summary>
+    internal static double StaffStandard(double prestige) => Math.Clamp(9 + (prestige - 37.5) * 0.13, 7, 13);
+
     /// <summary>A club abroad without staff (the world doesn't give them any) gets a full team when you take over.</summary>
     private void EnsureStaff(Team t)
     {
         if (t.Staff.Count > 0) return;
-        var gen = new Generation.StaffGenerator(new Rng(_rng.NextULong()));
-        int quality = (int)Math.Round(Math.Clamp(_rng.NextGaussian(9, 2), 5, 14));
+        // H999 (run 586): the staff came from the career's stream alone, so Real Madrid, Duke and a fifth-tier club all opened with the same five
+        // people. They come from the club's own stream now, as good as the club's standing. The two old draws are still taken, so nothing after them moves.
+        _rng.NextULong(); _rng.NextGaussian(9, 2);
+        var rng = new Rng(Seed ^ 0x57AF_F586_0000_0001UL ^ ((ulong)(uint)t.Id * 0x9E3779B97F4A7C15UL) ^ ((ulong)(uint)League.Season << 40));
+        var gen = new Generation.StaffGenerator(rng);
+        int quality = (int)Math.Round(Math.Clamp(rng.NextGaussian(StaffStandard(JobPrestige(t)), 1.5), 5, 15));
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             var st = gen.Generate(League, role, Today, quality);

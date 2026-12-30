@@ -471,9 +471,29 @@ public sealed partial class GameSession
                     $"{Qualifying.TargetOf(w)} qualifiers", f.Group, null, null, null);
                 break;
             }
+            // H1001 (run 586): from the draw in April the summer's first game is known: the pages prepared for November until the day it opened.
+            if (DrawnFirstGame(code) is { } first && (game == null || first.Date < game.Date)) game = first;
             _natNextCache = (Today, code, job.Games.Count, InSummerTournament, game);
             return game;
         }
+    }
+
+    /// <summary>H1001 (run 586): your nation's first group game in a World Cup or continental championship that is drawn and not yet begun,
+    /// or null. The groups' first day pairs first with last and second with third (<see cref="Qualifying.Rounds"/>), as the tournaments play it.</summary>
+    private MyGame? DrawnFirstGame(string code)
+    {
+        if (InSummerTournament) return null;
+        foreach (var d in UpcomingDraws())
+        {
+            int g = d.Groups.FindIndex(x => x.Contains(code));
+            if (g < 0 || FibaCalendar.InYear(d.Year).FirstOrDefault(e => e.Name == d.Key) is not { } ev || ev.Start <= Today) continue;
+            var (home, away) = Qualifying.Rounds(d.Groups[g])[0].FirstOrDefault(x => x.Home == code || x.Away == code);
+            if (home == null || away == null) continue;   // a group of odd size: he sits the first day out
+            string other = home == code ? away : home;
+            if (NationalTeams.For(this, ev.Start).FirstOrDefault(t => t.Nation.Code == other) is not { } opp) continue;
+            return new MyGame(ev.Start, NationalGames.TeamOf(opp, NationalOpponentId), home == code, d.Short, WorldCup.GroupName(g), null, null, null) { Neutral = true };
+        }
+        return null;
     }
 
     /// <summary>N1b: the id of the opponent side built for the Tactics page's read (never in a league or a game).</summary>

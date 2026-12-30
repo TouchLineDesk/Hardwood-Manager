@@ -238,7 +238,7 @@ public sealed partial class GameSession
             Post($"On loan: {p.Name} to {borrower.FullName}", $"{p.Name} joins {borrower.FullName} ({ContextOf(borrower).Name}) on loan for the rest of the season.{money} He comes back when the season ends.", "Roster");
         else if (borrower == HumanTeam)
             Post($"On loan: {p.Name} joins you", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) joins you on loan from {parent.FullName} for the rest of the season, on {Budgets.Money(pays)} a year (your part of his wage).{(now > 0 ? $" The club pays {Budgets.Money(now)} for the games left." : "")} "
-                + $"You've promised him about {Loans.PromisedMinutes:0} minutes a game: {parent.FullName} check every {Loans.JudgeGames} games. He goes back when the season ends.", "Roster");
+                + $"You've promised him about {Loans.PromisedMinutes:0} minutes a game: {parent.FullName} check every {Loans.JudgeGames} games. He goes back when the season ends.{LoanMinutesHint}", "Roster");
     }
 
     /// <summary>He goes back to his club, on his full wage. A recall (<paramref name="recalled"/>) says why instead of the
@@ -287,6 +287,22 @@ public sealed partial class GameSession
     public (double minutes, int games) LoanMinutesSinceCheck(LoanDeal l, Player p) =>
         ((MyStats.GetValueOrDefault(p.Id)?.Minutes ?? 0) - l.MinutesAtJudge, LeagueGamesPlayed(HumanTeam) - l.JudgedAt);
 
+    /// <summary>H1005 (run 586): who sees to the promised minutes when the rotation isn't his: the automatic one goes by who is best.</summary>
+    private string LoanMinutesHint => HumanTeam.DepthChart == null ? " Your rotation is automatic and goes by who is best: set his minutes on the Rotation page to be sure of them." : "";
+
+    /// <summary>H1005 (run 586): the borrowed men fit to play who are short of the minutes you promised, before their club looks (from the third game of a block).</summary>
+    internal List<(LoanDeal Loan, Player Player, double Mpg, int Games)> LoansSlipping()
+    {
+        var list = new List<(LoanDeal, Player, double, int)>();
+        foreach (var l in ActiveLoans.Where(l => l.BorrowerId == HumanTeam.Id && l.PromisedMinutes > 0))
+        {
+            if (HumanTeam.Roster.FirstOrDefault(x => x.Id == l.PlayerId) is not { } p || !p.IsAvailable(Today)) continue;
+            var (minutes, games) = LoanMinutesSinceCheck(l, p);
+            if (games >= 3 && !Loans.Kept(minutes, games, l.PromisedMinutes)) list.Add((l, p, minutes / games, games));
+        }
+        return list;
+    }
+
     /// <summary>Every few of your games, the parent checks the minutes you promised a player you borrowed: a short block brings
     /// a warning and costs his morale; a second brings him home.</summary>
     private void JudgeLoanMinutes()
@@ -311,7 +327,7 @@ public sealed partial class GameSession
             {
                 l.Warned = true;
                 Post($"Loan warning: {p.Name}", $"{parent.FullName} lent you {p.Name} to play. You promised about {l.PromisedMinutes:0} minutes a game; "
-                    + $"he's had {mpg:0} over your last {games}. He's unhappy, and if the next {Loans.JudgeGames} games are the same, they'll take him back.", "Squad");
+                    + $"he's had {mpg:0} over your last {games}. He's unhappy, and if the next {Loans.JudgeGames} games are the same, they'll take him back.{LoanMinutesHint}", "Squad");
             }
             else
                 EndLoan(l, $"{parent.FullName} have recalled {p.Name}: he got {mpg:0} minutes a game over your last {games}, after their warning, against the {l.PromisedMinutes:0} you promised. "

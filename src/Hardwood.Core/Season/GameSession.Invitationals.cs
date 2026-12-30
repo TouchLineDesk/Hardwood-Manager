@@ -61,6 +61,9 @@ public sealed partial class GameSession
             var drawn = CollegeWorld.Catalog.Where(e => c.Field(e, season, day).Any(r => r.Mine && r.Status == BidStatus.Drawn)).Select(e => e.Name).ToList();
             var own = c.OwnEvent(season);
             if (own != null) mine.Insert(0, $"your own {own.Name}");
+            // H1003 (run 586): an event that invites its field by name (the Crown Jewel Classic) took no bid and no draw, and the letter said "in no invitational".
+            foreach (var e in CollegeWorld.Catalog.Where(e => e != own && !mine.Contains(e.Name) && !drawn.Contains(e.Name) && c.Field(e, season, day).Any(r => r is { Mine: true, Status: BidStatus.Accepted or BidStatus.Host })))
+                mine.Add(e.Name);
             Post("The holiday fields are set",
                 (mine.Count > 0 ? $"You're in: {string.Join(" and ", mine)}. " : "")
                 + (drawn.Count > 0 ? $"The conference office's draw put you in the {string.Join(" and the ", drawn)}. " : "")

@@ -132,7 +132,7 @@ public sealed partial class BubbleWatchViewModel : PageViewModel
         HasBoard = true;
         bool played = cw.Season.Games.Any(g => g.Date == b.Date && g.Played && CollegeWorld.IsBubbleGame(g));
         CanFlip = played;
-        FlipText = b.Results ? "Back to tip-off" : "Final scores in";
+        FlipText = b.Results ? "Back to tip-off" : played ? "Final scores in" : "Scores after the games";
         var nights = cw.BubbleNights();
         int at = nights.IndexOf(b.Date);
         _prev = at > 0 ? nights[at - 1] : null;

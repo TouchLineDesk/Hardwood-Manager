@@ -264,7 +264,7 @@ public sealed partial class CollegeWorld
     {
         var day = week.AddDays(6); // spend them as of Sunday of that week
         int senior = RecruitingClass(day);
-        var names = new List<string>(); var courted = new List<string>();
+        var names = new List<string>(); var courted = new List<string>(); string needs = "";
         foreach (int cls in new[] { senior })
         {
             if (day >= SigningDay(cls)) continue;
@@ -278,7 +278,8 @@ public sealed partial class CollegeWorld
             var withdrew = spring ? WithdrawLostCauses(t, cls, board) : new List<string>();
             if (withdrew.Count > 0) names.Add($"withdrew {(withdrew.Count == 1 ? "an offer" : $"{withdrew.Count} offers")} that won't be accepted ({string.Join("; ", withdrew)})");
             // Who he could realistically land: his appeal with a solid effort (60 interest) at least matches the best rival's.
-            var targets = Fits(t, cls, board, cls == senior ? open * 2 + 2 : 4, spring ? SpringEdge : -4);
+            var targets = FitsByNeed(t, cls, board, cls == senior ? open * 2 + 2 : 4, spring ? SpringEdge : -4, keepPlaces: day < new DateOnly(cls, 3, 15), out string why);
+            needs = why;
             foreach (var (p, r) in targets)
             {
                 if (TrailHours <= 0) break;
@@ -310,7 +311,65 @@ public sealed partial class CollegeWorld
         string text = $"{week:MMM d}: your assistant ";
         if (courted.Count > 0) text += $"courted {string.Join(", ", courted.Take(6))}{(courted.Count > 6 ? $" and {courted.Count - 6} more" : "")}";
         if (names.Count > 0) text += (courted.Count > 0 ? "; he " : "") + names[0];
-        return text + ".";
+        return text + "." + (courted.Count > 0 ? needs : "");
+    }
+
+    /// <summary>H989 (run 586): the assistant looks first where fewer than this many men are left next season,</summary>
+    public const int ThinPosition = 2;
+    /// <summary>and offers nobody at a position that would then have more than this many (men staying, signed, committed, and offers still out).</summary>
+    public const int FullPosition = 4;
+
+    /// <summary>
+    /// H989 (run 586): <see cref="Fits"/> as the assistant uses them, by need. He signed three centres for a team with four coming back
+    /// (Michigan State, seed 127), because only the prospect's own hopes of playing told one position from another. Now: thin positions
+    /// first, then those with fewer than three men, then the rest; nobody new where four would be there already. A man who already has the
+    /// offer (his or yours) keeps being courted. <paramref name="keepPlaces"/>: hold a scholarship for each position with nobody left. <paramref name="why"/> says it for the Staff page, or is empty.
+    /// </summary>
+    internal List<(Player p, Recruit r)> FitsByNeed(Team t, int cls, ClassBoard board, int want, double minEdge, bool keepPlaces, out string why)
+    {
+        why = "";
+        var all = Enum.GetValues<Position>();
+        var have = all.ToDictionary(x => x, x => board.AtPosition.GetValueOrDefault((t.Id, x)));
+        bool Offered(Recruit r) => r.CourtedBy == t.Id && r.Offered && r.CommittedTo == null;
+        var hoped = have.ToDictionary(x => x.Key, x => x.Value);   // with every offer still out
+        foreach (var p in ClassOf(cls)) if (Offered(Recruits[p.Id])) hoped[p.PrimaryPosition]++;
+        bool Room(Player p, Recruit r) => Offered(r) || hoped[p.PrimaryPosition] < FullPosition;
+        var thin = all.Where(x => have[x] < ThinPosition).ToHashSet();
+        // The likely men at the thin positions, however far down the class they are, then the likely men anywhere there is room.
+        var pool = thin.Count == 0 ? new List<(Player p, Recruit r)>()
+            : Fits(t, cls, board, want, minEdge, (p, r) => thin.Contains(p.PrimaryPosition) && Room(p, r));
+        pool.AddRange(Fits(t, cls, board, want, minEdge, Room));
+        pool = pool.DistinctBy(x => x.p.Id).OrderBy(x => x.r.Rank).ToList();
+
+        int empty = all.Count(x => have[x] == 0 && pool.Any(y => y.p.PrimaryPosition == x));
+        int elsewhere = ClassOf(cls).Count(p => Offered(Recruits[p.Id]) && board.AtPosition.GetValueOrDefault((t.Id, p.PrimaryPosition)) > 0);
+        var picked = new List<(Player p, Recruit r)>();
+        int Need(Position x) => have[x] < ThinPosition ? 0 : have[x] < FullPosition - 1 ? 1 : 2;
+        while (picked.Count < want && pool.Count > 0)
+        {
+            var next = pool.MinBy(x => Need(x.p.PrimaryPosition));   // the first of the least: the best ranked
+            pool.Remove(next);
+            var at = next.p.PrimaryPosition;
+            if (!Offered(next.r))
+            {
+                if (hoped[at] >= FullPosition) continue;
+                // Until mid-March a place is kept for each position that would have nobody: the others say yes sooner and took them all.
+                bool filled = board.AtPosition.GetValueOrDefault((t.Id, at)) > 0;
+                if (keepPlaces && filled && empty > 0 && elsewhere >= Math.Max(0, board.Open[t.Id] - empty)) continue;
+                hoped[at]++;
+                if (filled) elsewhere++;
+            }
+            have[at]++;
+            picked.Add(next);
+        }
+
+        var full = all.Where(x => board.AtPosition.GetValueOrDefault((t.Id, x)) >= FullPosition).ToList();
+        string Men(Position x) => board.AtPosition.GetValueOrDefault((t.Id, x)) is var n && n == 0 ? $"{x} (nobody next season)" : $"{x} ({n} next season)";
+        if (thin.Count > 0 && picked.Any(x => thin.Contains(x.p.PrimaryPosition))) why += $" He looks first for {Joined(all.Where(thin.Contains).Select(Men).ToList())}.";
+        if (full.Count > 0) why += $" He passes on {Joined(full.Select(Men).ToList())}.";
+        return picked;
+
+        static string Joined(IReadOnlyList<string> items) => items.Count <= 1 ? string.Join("", items) : string.Join(", ", items.Take(items.Count - 1)) + " and " + items[^1];
     }
 
     /// <summary>How far ahead of the best rival (appeal points, with a solid effort) a spring target must be: he leans our way or nearly.</summary>
@@ -356,7 +415,8 @@ public sealed partial class CollegeWorld
     /// Uncommitted prospects in a class a program could realistically land, best first: with a solid effort (60 interest,
     /// or more if it already has it) its appeal comes within 4 of the best rival's. Assumes it is the coached program.
     /// </summary>
-    public List<(Player p, Recruit r)> Fits(Team t, int cls, ClassBoard? board = null, int want = 40, double minEdge = -4)
+    public List<(Player p, Recruit r)> Fits(Team t, int cls, ClassBoard? board = null, int want = 40, double minEdge = -4,
+        Func<Player, Recruit, bool>? only = null)
     {
         board ??= BoardFor(cls);
         var targets = new List<(Player p, Recruit r)>();
@@ -367,7 +427,7 @@ public sealed partial class CollegeWorld
         foreach (var p in ClassOf(cls).OrderBy(p => Recruits[p.Id].Rank))
         {
             var r = Recruits[p.Id];
-            if (r.CommittedTo != null) continue;
+            if (r.CommittedTo != null || only?.Invoke(p, r) == false) continue;
             double mine = InterestIn(r, t);
             double ours = Appeal(t, p, r, board, null, ranks) - CourtingEdge(r, t.Id, mine) + CourtingEdge(r, t.Id, Math.Max(60, mine));
             // H465 (run 426): the pitch he'd hear, if it's at least half true here (the assistant sells nothing false).
