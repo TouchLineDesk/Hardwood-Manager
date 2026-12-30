@@ -47,7 +47,8 @@
           <!-- The numbers. -->
           <Border x:Name="TapePanel" Width="820" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,386,0,0" Background="#10131A" CornerRadius="12" Padding="30,18">
             <StackPanel Spacing="12">
-              <TextBlock Text="TALE OF THE TAPE" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="TapeTitleText" Text="{Binding TapeTitle}" FontSize="17" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="LastMetText" Text="{Binding LastMet}" FontSize="18" FontWeight="SemiBold" Foreground="#E6EAF2" TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding HasLastMet}"/>
               <ItemsControl x:Name="TapeRows" ItemsSource="{Binding Rows}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:TapeLine">
@@ -117,7 +118,7 @@
                       <StackPanel Grid.Row="6" Spacing="3">
                         <TextBlock Text="{Binding Line}" FontSize="18" FontWeight="Bold" TextWrapping="Wrap"
                                    Foreground="{Binding Ink}"/>
-                        <TextBlock Text="{Binding Bio}" FontSize="16" Opacity="0.8"
+                        <TextBlock Text="{Binding Bio}" FontSize="16" Opacity="0.8" TextWrapping="Wrap"
                                    Foreground="{Binding Ink}"/>
                       </StackPanel>
                     </Grid>

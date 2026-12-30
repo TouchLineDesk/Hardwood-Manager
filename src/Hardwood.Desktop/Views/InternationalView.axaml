@@ -160,6 +160,7 @@
                           <c:FlagMark Grid.Column="1" Nation="{Binding Code}" Width="24" Height="18" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                           <StackPanel Grid.Column="2" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Opponent}" FontSize="14" FontWeight="Bold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Met}" Classes="muted" FontSize="11" TextWrapping="Wrap" Margin="0,0,8,0" IsVisible="{Binding Met, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                             <TextBlock Text="{Binding Club, StringFormat='Same day: {0}'}" Foreground="#F0C56A" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding Clash}"/>
                           </StackPanel>
                           <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" IsVisible="{Binding Clash}">
@@ -186,6 +187,7 @@
             <c:FlagMark Nation="{Binding SummerNextCode}" Width="24" Height="18" VerticalAlignment="Center" IsVisible="{Binding SummerNextCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             <TextBlock Text="{Binding SummerNext}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </StackPanel>
+          <TextBlock x:Name="SummerMetText" Text="{Binding SummerMet}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding SummerMet, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <WrapPanel>
             <StackPanel Spacing="2" Margin="0,0,28,6" IsVisible="{Binding SummerGroup, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
               <TextBlock Text="{Binding SummerGroup}" Classes="muted" FontSize="11"/>
@@ -779,6 +781,28 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
             <TextBlock x:Name="HistoryCyclesText" Text="{Binding HistoryCycles}" Classes="muted" FontSize="11.5" TextWrapping="Wrap" IsVisible="{Binding HistoryCycles, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          </StackPanel>
+        </Border>
+        <Border x:Name="HistoryOpponentsCard" Classes="recruitCard" Padding="16,12" IsVisible="{Binding HasHistoryOpponents}">
+          <StackPanel Spacing="4">
+            <TextBlock Text="Rivals and opponents" Classes="h2" Margin="0" ToolTip.Tip="Wins and losses in senior games in this career. A rival not met yet shows their last real meeting at a World Cup or an Olympics."/>
+            <ItemsControl x:Name="HistoryOpponentsList" ItemsSource="{Binding HistoryOpponents}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HistoryOpponentRow">
+                  <Grid ColumnDefinitions="34,*,Auto" Margin="0,3">
+                    <c:FlagMark Nation="{Binding Code}" Width="24" Height="18" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,1,0,0"/>
+                    <StackPanel Grid.Column="1" Spacing="1" Margin="0,0,10,0">
+                      <WrapPanel>
+                        <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="12.5" Margin="0,0,8,0"/>
+                        <TextBlock Text="RIVAL" Foreground="#E2C172" FontSize="10" FontWeight="Bold" VerticalAlignment="Center" IsVisible="{Binding Rival}"/>
+                      </WrapPanel>
+                      <TextBlock Text="{Binding Last}" Classes="muted" FontSize="11.5" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Record}" Foreground="{Binding RecordBrush}" FontWeight="ExtraBold" FontSize="14" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
         <ItemsControl x:Name="HistoryLeaderCards" Margin="0,0,-10,-10">

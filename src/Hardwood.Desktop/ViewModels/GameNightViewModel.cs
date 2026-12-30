@@ -5,6 +5,7 @@ using Hardwood.Core.Engine;
 using Hardwood.Core.Model;
 using Hardwood.Core.Presentation;
 using Hardwood.Core.Season;
+using Hardwood.Core.World;
 
 namespace Hardwood.Desktop.ViewModels;
 
@@ -75,6 +76,11 @@ public sealed partial class GameNightViewModel : ObservableObject
     /// <summary>The kicker over the tape ("TALE OF THE TAPE · HSN TIP-OFF").</summary>
     public string ShowName { get; init; } = "HSN";
 
+    /// <summary>N2 (run 585): the tape's title, and under it the last time two nations met ("" for clubs).</summary>
+    public string TapeTitle { get; init; } = "TALE OF THE TAPE";
+    public string LastMet { get; init; } = "";
+    public bool HasLastMet => LastMet.Length > 0;
+
     // The final.
     public bool IsFinal { get; private init; }
     public int HomeScore { get; init; }
@@ -136,9 +142,12 @@ public sealed partial class GameNightViewModel : ObservableObject
         IReadOnlyDictionary<Player, int> numbers)
     {
         Team home = r.Home.Team, away = r.Away.Team;
+        // N2 (run 585): two nations: their own tape, and each man's club beside his name.
+        bool nations = s.LiveNational != null;
+        var met = s.LiveNationRecord;
         StudioShow? show = null;
-        try { show = us == null ? null : s.BuildStudioShow(home, away, s.Today); } catch (Exception) { /* the board stands without the desk's numbers */ }
-        var tape = show?.Tape ?? (us == null ? s.WatchTape(home, away) : new List<TapeRow>());   // W1 (run 583): a game that isn't yours has the tape without the desk
+        try { show = us == null || nations ? null : s.BuildStudioShow(home, away, s.Today); } catch (Exception) { /* the board stands without the desk's numbers */ }
+        var tape = nations ? s.NationTape(home, away) : show?.Tape ?? (us == null ? s.WatchTape(home, away) : new List<TapeRow>());   // W1 (run 583): a game that isn't yours has the tape without the desk
         string Rec(bool h) => show == null ? (tape.FirstOrDefault(t => t.Label == "Record") is { } rec ? (h ? rec.Home : rec.Away) : "") : h ? show.HomeRecord : show.AwayRecord;
         string Form(bool h)
         {
@@ -150,12 +159,13 @@ public sealed partial class GameNightViewModel : ObservableObject
         {
             var (fill, ink, accent, card) = Colours(t, h ? null : home);
             string place = h ? "HOME" : "AWAY";
-            if (show?.Neutral == true || r.Neutral) place = "NEUTRAL";
+            if (nations && s.LiveTournamentTitle != null) place = s.LiveNational!.Group.ToUpperInvariant();
+            else if (show?.Neutral == true || r.Neutral) place = "NEUTRAL";
             return new NightSide(t, Upper(t, h ? away : home), Rec(h) is { Length: > 0 } rec ? $"{place} · {rec}" : place, Form(h), fill, ink, accent, card)
             {
                 Coach = t == us ? "Coach: you" : t.CoachName.Length > 0 ? $"Coach: {t.CoachName}" : "",
-                Key = KeyFor(s, t, five),
-                Five = five.Select(p => Starter(s, t, p, numbers) with { Card = card, Ink = ink, Accent = accent }).ToList(),
+                Key = nations ? NationKey(s, five) : KeyFor(s, t, five),
+                Five = five.Select(p => (nations ? NationStarter(s, p, numbers) : Starter(s, t, p, numbers)) with { Card = card, Ink = ink, Accent = accent }).ToList(),
             };
         }
         return new GameNightViewModel
@@ -163,6 +173,8 @@ public sealed partial class GameNightViewModel : ObservableObject
             Home = Side(home, true, homeFive), Away = Side(away, false, awayFive),
             Rows = tape.Where(t => t.Label != "Last 10" && t.Label != "Streak").Take(6).Select(Line).ToList(),
             ShowName = show?.ShowName.ToUpperInvariant() ?? "HSN",
+            TapeTitle = s.LiveNational is { } nat && Hardwood.Core.International.NationRivals.Are(nat.Home, nat.Away) ? "TALE OF THE TAPE · RIVALS" : "TALE OF THE TAPE",
+            LastMet = met == null ? "" : s.LastMetLine(met),
             Beat = Tape,
         };
     }
@@ -379,15 +391,43 @@ public sealed partial class GameNightViewModel : ObservableObject
 
     public static string PositionWord(Position p) => p switch { Position.PG or Position.SG => "GUARD", Position.SF or Position.PF => "FORWARD", _ => "CENTER" };
 
-    private static StarterCard Starter(GameSession s, Team t, Player p, IReadOnlyDictionary<Player, int> numbers)
+    private static StarterCard Starter(GameSession s, Team t, Player p, IReadOnlyDictionary<Player, int> numbers, (int G, double Pts, double Reb, double Ast)? season = null)
     {
-        var st = SeasonLine(s, p, t);
+        var st = season ?? SeasonLine(s, p, t);
         string line = st is var (g, pts, reb, ast)
             ? p.PrimaryPosition is Position.PG or Position.SG ? $"{pts:F1} pts · {ast:F1} ast" : $"{pts:F1} pts · {reb:F1} reb"
             : "First game of his season";
         int inches = (int)Math.Round(p.HeightCm / 2.54);
         string bio = (p.HeightCm > 0 ? $"{inches / 12}'{inches % 12}\" · " : "") + $"age {p.Age(s.Today)}";
         return new StarterCard(p, PositionWord(p.PrimaryPosition), numbers.TryGetValue(p, out var n) ? n.ToString() : "", p.FirstName, p.LastName.ToUpperInvariant(), line, bio);
+    }
+
+    /// <summary>N2 (run 585): a nation's starter: his club, and his club season (the national side has none of its own).</summary>
+    private static StarterCard NationStarter(GameSession s, Player p, IReadOnlyDictionary<Player, int> numbers)
+    {
+        var club = p.TeamId is { } id ? s.FindTeam(id) : null;
+        var season = ClubSeason(s, p);
+        var card = Starter(s, club ?? s.HumanTeam, p, numbers, season);
+        string where = club == null ? "No club" : ClubNames.Call(club, null);
+        return card with { Line = season != null ? card.Line : where, Bio = season != null ? $"{where} · {card.Bio}" : card.Bio };
+    }
+
+    /// <summary>His season so far (in the summer, the one just played) in the competition he played most, whatever club he is at now and whichever career you have: a
+    /// nation's men come from the NBA, the leagues abroad and college.</summary>
+    private static (int G, double Pts, double Reb, double Ast)? ClubSeason(GameSession s, Player p)
+    {
+        (int G, double Pts, double Reb, double Ast)? best = null;
+        void Try(int g, double pts, double reb, double ast) { if (g > 0 && (best == null || g > best.Value.G)) best = (g, pts / g, reb / g, ast / g); }
+        if (s.Stats.TryGetValue(p.Id, out var x)) Try(x.Games, x.Ppg * x.Games, x.Rpg * x.Games, x.Apg * x.Games);
+        foreach (var source in s.World.Playing.Select(c => c.Season.Stats).Concat(s.World.College is { } college ? new[] { college.Season.Stats } : Array.Empty<Dictionary<int, StatLine>>()))
+            if (source.TryGetValue(p.Id, out var l)) Try(l.G, l.Pts, l.Reb, l.Ast);
+        return best;
+    }
+
+    private static string NationKey(GameSession s, IReadOnlyList<Player> five)
+    {
+        var best = five.Select(p => (p, st: ClubSeason(s, p))).Where(x => x.st is { G: >= 3 }).OrderByDescending(x => x.st!.Value.Pts).FirstOrDefault();
+        return best.p == null ? "" : $"{best.p.Name}: {best.st!.Value.Pts:F1} points a night";
     }
 
     /// <summary>The man to watch: the starter (or anyone dressed) with the most points a night this season for this club.</summary>
