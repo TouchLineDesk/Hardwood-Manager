@@ -137,6 +137,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         long spent = s.TransferLog.Where(t => t.ToTeamId == s.HumanTeam.Id && t.Date >= s.Today.AddDays(-120)).Sum(t => t.Fee);
         long committed = s.MyCommittedWages, budget = s.MySummerBudget, room = s.MyWageRoom, kept = budget - committed - room;
         int n = s.HumanTeam.Roster.Count, max = s.MyRosterMax, shortBy = s.MyRosterShort;
+        int ups = s.HumanTeam.Roster.Count(p => s.MyExpiring.Contains(p));   // H1012 (bug run B1): "13 / 15 · 1 short of the minimum" with three deals up
         Tiles = new[]
         {
             new TxTile("TRANSFER BUDGET · FEES", Budgets.Money(left), 100.0 * left / Math.Max(1, m.TransferBudget + s.ContenderFund + spent), Drawn.GreenBar,
@@ -145,7 +146,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
             new TxTile("WAGE ROOM", room >= 0 ? Budgets.Money(room) : $"{Budgets.Money(-room)} over", Math.Clamp(100.0 * committed / Math.Max(1, budget), 0, 100), room > 0 ? Drawn.GreenBar : Drawn.RedBar,
                 $"{Budgets.Money(committed)} of the {Budgets.Money(budget)} wage budget used" + (kept > 0 ? $" · {Budgets.Money(kept)} kept back" : ""), room > 0 ? Drawn.Green : Drawn.Red,
                 s.MyBudgetLine + (kept > 0 ? $" · {Budgets.Money(kept)} of the rest is kept for committed seniors and the minimum deals your roster still needs" : "")),
-            new TxTile("ROSTER", $"{n} / {max}", 100.0 * n / Math.Max(1, max), Drawn.AmberBar, shortBy > 0 ? $"{shortBy} short of the minimum" : n >= max ? "Full: release or sell first" : $"{Drawn.Plural(max - n, "spot")} open",
+            new TxTile("ROSTER", $"{n} / {max}", 100.0 * n / Math.Max(1, max), Drawn.AmberBar, shortBy > 0 ? ups > 0 ? $"{n - ups} signed · {ups} up · need {s.MyRosterMin}" : $"{shortBy} short of the minimum" : n >= max ? "Full: release or sell first" : $"{Drawn.Plural(max - n, "spot")} open",
                 shortBy > 0 || n >= max ? Drawn.Amber : Drawn.Green, s.RosterFullReason ?? $"The league wants {s.MyRosterMin} to {max} players."),
             WindowTile(s),
         };

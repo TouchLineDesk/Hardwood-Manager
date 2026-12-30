@@ -20,7 +20,7 @@ public partial class YearView : UserControl
             if (this.FindControl<ScrollViewer>("YearTimelineScroll") is not { } sv) return;
             double room = sv.Viewport.Width, extent = sv.Extent.Width;
             if (extent <= room + 1) { sv.Offset = new Vector(0, sv.Offset.Y); return; }
-            double x = 110 + vm.TodayX - room / 2;
+            double x = vm.OpensAt(vm.TodayX - room / 2, vm.TodayX - room + 40);
             sv.Offset = new Vector(Math.Clamp(x, 0, extent - room), sv.Offset.Y);
         }, DispatcherPriority.Background);
     }

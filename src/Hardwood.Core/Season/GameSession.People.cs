@@ -60,12 +60,23 @@ public sealed partial class GameSession
             // fall, so a minutes complaint isn't posted (a graduating senior "still wants a word" a month after the last
             // game). Text only: the mood itself moves as before.
             if (InCollege && e.Kind == People.PeopleEventKind.WantsTalk && World.College?.Season.ChampionId != null) continue;
+            if (TooLateToTell(e)) continue;
             // H836 (run 550): nor the monthly word from a dressing room with no game left to play.
             if (InCollege && e.Kind == People.PeopleEventKind.DressingRoom && MyGamesDone) continue;
             if (InCollege && e.Kind == People.PeopleEventKind.WantsTalk) (title, body) = OneComplaintThread(e.Player, title, body);
             Post(title, body, "Squad");
         }
         WeeklyMedia();
+    }
+
+    /// <summary>H1009 (bug run B1): for a pro, a word about his minutes with no game left to play, or the news that he settles when his complaint
+    /// was never told. The mood itself moves as before.</summary>
+    internal bool TooLateToTell(People.PeopleEvent e)
+    {
+        if (InCollege || !MyGamesDone) return false;
+        if (e.Kind == People.PeopleEventKind.WantsTalk) return e.Text.Contains("Wants more minutes", StringComparison.Ordinal);
+        return e.Kind == People.PeopleEventKind.Settled && !Inbox.Any(m => m.Category == "Squad" && Today.DayNumber - m.Date.DayNumber < 300
+            && (m.Title == $"{e.Player.Name} wants a word" || m.Title == $"{e.Player.Name} asks to leave"));
     }
 
     /// <summary>

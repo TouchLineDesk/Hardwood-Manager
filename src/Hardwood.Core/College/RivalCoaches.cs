@@ -125,31 +125,108 @@ public static class RivalCoaches
         };
     }
 
-    /// <summary>What a rival coach says after beating you, or losing to you, in a rivalry game (in his style's voice).</summary>
-    public static string RivalryQuote(BenchCoach c, bool heWon, string usCity, string rivalryLabel, int day = 0)
+    /// <summary>A win by this many or more can be told as a rout; by this many or fewer, as one possession.</summary>
+    public const int Rout = 15, Close = 3;
+
+    /// <summary>What a rival coach says after beating you, or losing to you, in a rivalry game (in his style's voice). H1011 (bug run B1): the line fits
+    /// the <paramref name="margin"/> ("We ran them out of the gym" after 77-74). H996: a line you haven't been told yet comes first, then the one told
+    /// longest ago (<paramref name="told"/>: your messages, newest first).</summary>
+    public static string RivalryQuote(BenchCoach c, bool heWon, string usCity, string rivalryLabel, int day = 0, int margin = 10, IReadOnlyList<string>? told = null)
     {
+        var lines = (heWon ? WonLines(c.Style, rivalryLabel) : LostLines(c.Style, usCity, rivalryLabel))
+            .Where(x => margin >= x.From && margin <= x.To).Select(x => $"\"{x.Text}\"").ToList();
+        int Ago(string line)
+        {
+            for (int i = 0; told != null && i < told.Count; i++) if (told[i].Contains(line, StringComparison.Ordinal)) return i;
+            return int.MaxValue;
+        }
+        int oldest = lines.Max(Ago);
+        var fresh = lines.Where(l => Ago(l) == oldest).ToList();
         // H610 (run 444): the game's day picks the line too, so one season's meetings don't all draw the same quote.
-        int pick = (int)(Hash(c.Name + usCity + c.Wins + "|" + day) % 2);   // review: hashed, not day parity
-        string[] won = c.Style switch
-        {
-            CoachStyle.Recruiter => new[] { $"\"Kids watch these games. They saw who owns this rivalry tonight.\"", $"\"Every recruit in the state was watching. Good night for us.\"" },
-            CoachStyle.Tactician => new[] { $"\"We had a plan for their sets and the guys ran it for forty minutes.\"", $"\"It came down to a couple of adjustments at the half. We made ours.\"" },
-            CoachStyle.DefensiveMind => new[] { $"\"We guarded. That's what wins {rivalryLabel}, and it always will.\"", $"\"Make them take tough shots, and keep them off the glass. We did both.\"" },
-            CoachStyle.Developer => new[] { $"\"Our young guys grew up tonight. That's the whole job.\"", $"\"You saw what three years in this program does for a player.\"" },
-            CoachStyle.Motivator => new[] { $"\"Our guys wanted it more. You could feel it from the tip.\"", $"\"I told them this one's for the fans. They played like it.\"" },
-            _ => new[] { $"\"We ran them out of the gym. That's how we play.\"", $"\"Push, push, push. They couldn't keep up in the second half.\"" },
-        };
-        string[] lost = c.Style switch
-        {
-            CoachStyle.Recruiter => new[] { $"\"They've got good players. So do we, and we'll have more of them next year.\"", $"\"Credit to {usCity}. We'll see them on the trail this summer.\"" },
-            CoachStyle.Tactician => new[] { $"\"They beat our coverage a few times too many. We'll look at the film.\"", $"\"We lost the chess match tonight. It won't happen twice.\"" },
-            CoachStyle.DefensiveMind => new[] { $"\"We didn't guard. Simple as that.\"", $"\"You give up that many points in {rivalryLabel}, you lose.\"" },
-            CoachStyle.Developer => new[] { $"\"We're young. Nights like this are how you learn.\"", $"\"I'll take our group in two years. Tonight was theirs.\"" },
-            CoachStyle.Motivator => new[] { $"\"That one stings, and it should. We'll remember it.\"", $"\"Our locker room is hurting. Good. Use it.\"" },
-            _ => new[] { $"\"They slowed it down and we let them. That's on me.\"", $"\"We never found our pace. Credit to {usCity}.\"" },
-        };
-        return (heWon ? won : lost)[pick];
+        return fresh[(int)(Hash(c.Name + usCity + c.Wins + "|" + day) % (ulong)fresh.Count)];   // review: hashed, not day parity
     }
+
+    private const int Any = 999;
+
+    private static (string Text, int From, int To)[] WonLines(CoachStyle style, string rivalry) => style switch
+    {
+        CoachStyle.Recruiter => new[]
+        {
+            ("Kids watch these games. They saw who owns this rivalry tonight.", 0, Any), ("Every recruit in the state was watching. Good night for us.", 0, Any),
+            ("This is why they come here. For nights like this one.", 0, Any), ("I've got calls to make tomorrow, and they'll be easy ones.", 0, Any),
+            ("That margin does some recruiting for me.", Rout, Any), ("One or two plays. That's what good players give you.", 0, Close),
+        },
+        CoachStyle.Tactician => new[]
+        {
+            ("We had a plan for their sets and the guys ran it for forty minutes.", 0, Any), ("It came down to a couple of adjustments at the half. We made ours.", 0, Rout - 1),
+            ("We knew what was coming, and we were standing there when it came.", 0, Any), ("I liked our preparation all week. Tonight it showed.", 0, Any),
+            ("The plan worked early, so we never had to open the second page.", Rout, Any), ("The last possession was drawn up on Tuesday.", 0, Close),
+        },
+        CoachStyle.DefensiveMind => new[]
+        {
+            ($"We guarded. That's what wins {rivalry}, and it always will.", 0, Any), ("Make them take tough shots, and keep them off the glass. We did both.", 0, Any),
+            ("Nothing easy. I said it all week, and they lived it.", 0, Any), ("You can have an off night shooting. You can't have one guarding.", 0, Any),
+            ("They stopped wanting to drive on us. That's when I knew.", Rout, Any), ("We needed one stop, and we got it.", 0, Close),
+        },
+        CoachStyle.Developer => new[]
+        {
+            ("Our young guys grew up tonight. That's the whole job.", 0, Any), ("You saw what three years in this program does for a player.", 0, Any),
+            ("Some of them couldn't have played this game a year ago.", 0, Any), ("We work on those plays in August so we have them now.", 0, Any),
+            ("Everybody on the bench got to feel that one. It matters.", Rout, Any), ("A year ago we lose that game in the last minute.", 0, Close),
+        },
+        CoachStyle.Motivator => new[]
+        {
+            ("Our guys wanted it more. You could feel it from the tip.", 0, Any), ("I told them this one's for the fans. They played like it.", 0, Any),
+            ("I didn't have to say a word before the game. Not for this one.", 0, Any), ("They played for each other tonight. That's all I ever ask.", 0, Any),
+            ("They never let up, and I never asked them to.", Rout, Any), ("They looked tired in that last huddle. Then they looked at each other.", 0, Close),
+        },
+        _ => new[]
+        {
+            ("We ran them out of the gym. That's how we play.", Rout, Any), ("Push, push, push. They couldn't keep up in the second half.", 8, Any),
+            ("We want every game played at our speed. This one was.", 0, Any), ("Get it, go, and make them turn and run. That's us.", 0, Any),
+            ("We kept running even when it got tight. I'm proud of that.", 0, Close), ("Tired legs miss shots. We made sure they had them.", 0, Any),
+        },
+    };
+
+    private static (string Text, int From, int To)[] LostLines(CoachStyle style, string usCity, string rivalry) => style switch
+    {
+        CoachStyle.Recruiter => new[]
+        {
+            ("They've got good players. So do we, and we'll have more of them next year.", 0, Any), ($"Credit to {usCity}. We'll see them on the trail this summer.", 0, Any),
+            ("I'll be back on the road by the weekend. That's how you answer this.", 0, Any), ("I'd take our guys again tomorrow.", 0, Any),
+            ("We need more players. That's on me, and I'm on it.", Rout, Any), ("Nobody we're recruiting saw a team that can't win this game.", 0, Close),
+        },
+        CoachStyle.Tactician => new[]
+        {
+            ("They beat our coverage a few times too many. We'll look at the film.", 0, Any), ("We lost the chess match tonight. It won't happen twice.", 0, Any),
+            ("They took away our first option, and we were slow to the second.", 0, Any), ($"{usCity} had a good plan. I'll give them that.", 0, Any),
+            ("I've got a long night of film ahead, and I won't enjoy it.", Rout, Any), ("There's one call I'd like back. I'll keep it to myself.", 0, Close),
+        },
+        CoachStyle.DefensiveMind => new[]
+        {
+            ("We didn't guard. Simple as that.", 0, Any), ($"You give up that many easy looks in {rivalry}, you lose.", 0, Any),
+            ("We were a step late all night.", 0, Any), ("We'll be back on closeouts tomorrow. All of them.", 0, Any),
+            ("That isn't what we are on defence. It's what we were tonight.", Rout, Any), ("One stop. We were one stop short.", 0, Close),
+        },
+        CoachStyle.Developer => new[]
+        {
+            ("We're young. Nights like this are how you learn.", 0, Any), ("I'll take our group in two years. Tonight was theirs.", 0, Any),
+            ("They'll remember how this felt. I want them to.", 0, Any), ("I saw things out there we can build on.", 0, Any),
+            ("Some of our guys found out tonight how far there is to go.", Rout, Any), ("We'll win that game before these kids leave here.", 0, Close),
+        },
+        CoachStyle.Motivator => new[]
+        {
+            ("That one stings, and it should. We'll remember it.", 0, Any), ("Our locker room is hurting. Good. Use it.", 0, Any),
+            ("Nobody in there is hanging his head.", 0, Any), ("I told them to look at the scoreboard before they left the floor.", 0, Any),
+            ("We got what we deserved. Practice will be loud.", Rout, Any), ("I couldn't ask for more fight than that.", 0, Close),
+        },
+        _ => new[]
+        {
+            ("They slowed it down and we let them. That's on me.", 0, Any), ($"We never found our pace. Credit to {usCity}.", 0, Any),
+            ("You can't run if you don't rebound.", 0, Any), ("We'll play faster next time. Count on it.", 0, Any),
+            ("They beat us down the floor. Nobody does that to us.", Rout, Any), ("Two more trips and we're having a different talk.", 0, Close),
+        },
+    };
 
     /// <summary>What a rival coach's staff tells a recruit you lost to him (the "picks" message).</summary>
     public static string RecruitLine(BenchCoach c) => c.Style switch

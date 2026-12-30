@@ -51,11 +51,14 @@ public static class ThemeService
         if (Sat(a) <= Monochrome && Sat(b) <= Monochrome) return DefaultAccent;
         var pick = new[] { a, b }.OrderByDescending(c => (Sat(c) > 0.25 ? 1 : 0) + Math.Min(Luminance(c), 0.5)).First();
         for (int i = 0; i < 10 && Luminance(pick) < 0.18; i++) pick = Lighten(pick, 0.15);
-        return pick;
+        // H1008 (bug run B1): the colour it ends up with decides. A navy lightened until it can be seen is a grey, and white is no accent either.
+        return Sat(pick) <= Muted ? DefaultAccent : pick;
     }
 
     /// <summary>Saturation at or below which a team colour counts as grey (silver #C4CED4 is 0.08).</summary>
     public const double Monochrome = 0.15;
+    /// <summary>The same for the finished accent.</summary>
+    public const double Muted = 0.25;
 
     public static void Apply(Team? team) => Set(team == null ? DefaultAccent : AccentFor(team));
 

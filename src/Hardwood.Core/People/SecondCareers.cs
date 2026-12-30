@@ -89,7 +89,8 @@ public static class SecondCareers
     public static string CareerOf(Player p, CareerTotals c, Func<int, string?> teamName)
     {
         if (!IsReal(p)) return Lineage.CareerLine(c, teamName);
-        var bits = new List<string> { $"{c.Seasons} season{(c.Seasons == 1 ? "" : "s")}" };
+        var bits = new List<string>();
+        if (RealWorld.RealCareers.SeasonsText(p.Name, c) is { Length: > 0 } seasons) bits.Add(seasons);   // H1006
         if (c.Mvps > 0) bits.Add($"{c.Mvps} MVP{(c.Mvps == 1 ? "" : "s")}");
         if (RealWorld.RealCareers.PpgKnown(p.Name, c)) bits.Add($"{c.Ppg:F1} ppg");   // H782 (run 540)
         return string.Join(", ", bits);
@@ -193,9 +194,14 @@ public static class SecondCareers
     public const int StarCoachWait = 5, StarCoachShare = 20;
 
     /// <summary>"Marcus Bell (9 seasons, 12.4 ppg, mostly with the Boston Celtics; he played his last season for you)".</summary>
-    public static string Who(SecondCareer sc) => $"{sc.Name} ({sc.Career}{(sc.IsYours ? "; " + sc.Yours : "")})";
+    public static string Who(SecondCareer sc) => string.Join("; ", new[] { CareerWords(sc), sc.IsYours ? sc.Yours : "" }.Where(x => x.Length > 0)) is { Length: > 0 } past ? $"{sc.Name} ({past})" : sc.Name;
+
+    /// <summary>His career as kept, without the seasons and the average of a real man whose earlier years aren't on record (H1006, bug run B1: a save
+    /// made before then keeps "3 seasons, 8.8 ppg" for Luke Kennard).</summary>
+    public static string CareerWords(SecondCareer sc) => !RealWorld.RealCareers.Unrecorded(sc.Name) ? sc.Career
+        : string.Join(", ", sc.Career.Split(", ").Where(x => x.Length > 0 && !x.EndsWith(" season") && !x.EndsWith(" seasons") && !x.EndsWith(" ppg")));
 
     /// <summary>The short line on a staff card: "Former player · 9 seasons" or "Former player · played for you".</summary>
     public static string CardLine(SecondCareer sc) =>
-        "Former player · " + (sc.IsYours ? sc.Yours.StartsWith("he played") ? "played for you" : sc.Yours : sc.Career.Split(',')[0]);
+        "Former player" + ((sc.IsYours ? sc.Yours.StartsWith("he played") ? "played for you" : sc.Yours : CareerWords(sc).Split(',')[0]) is { Length: > 0 } past ? " · " + past : "");
 }

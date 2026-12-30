@@ -35,6 +35,7 @@ public sealed partial class GameSession
         foreach (var p in t.Roster.Where(p => !p.IsHurt(Today)).OrderBy(p => p.Id))
         {
             var career = League.Careers.GetValueOrDefault(p.Id);
+            if (!RealWorld.RealCareers.Counted(p.Name, career)) continue;   // H1006
             var s = Stats.GetValueOrDefault(p.Id);
             int games = (career?.Games ?? 0) + (s?.Games ?? 0);
             if (games == 0) continue;

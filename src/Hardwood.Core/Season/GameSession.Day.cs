@@ -221,6 +221,7 @@ public sealed partial class GameSession
             }
             var totals = new Dictionary<string, (int, int)> { ["points"] = (pts, pts + l.Points), ["rebounds"] = (reb, reb + l.Rebounds), ["assists"] = (ast, ast + l.Assists) };
             if (career == null || RealWorld.RealCareers.GamesKnown(l.Player.Name, career)) totals["games"] = (gp, gp + 1);   // H971 (run 578): no "500 games" on a guess
+            if (!RealWorld.RealCareers.Counted(l.Player.Name, career)) totals.Clear();   // H1006: nor a mark on the part played here
             var passed = League.Records.CheckMilestones(l.Player, box.Team, Today, League.Season, totals);
             // Yours arrive on their own; other clubs' big ones wait for the fortnightly digest (dial-in item 5: inbox volume).
             // Since real careers carry in (R2 part 2b), veterans pass round numbers often: your players' smaller steps go
@@ -488,6 +489,7 @@ public sealed partial class GameSession
             });
             Post($"{series.Round}: {(weWon ? "won" : "lost")} {ours}-{theirs} {(weWon ? "against" : "to")} {opp.Abbreviation}",
                 (SeriesTurn(series.Games.Select(g => g.Winner.Team == HumanTeam), series.WinsNeeded) is { Length: > 0 } turn ? turn + "\n\n" : "")   // K82 (run 554)
+                + (SeriesDecided(Nights(series)) is { Length: > 0 } decided ? decided + "\n\n" : "")   // K114 (bug run B1)
                 + string.Join("\n", lines) + "\n\nBox scores are on the Schedule & Results page.", "Game");
         }
         foreach (var (p, inj) in r.Injuries.Where(x => x.player.TeamId == HumanTeam.Id))

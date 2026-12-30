@@ -450,6 +450,9 @@ public sealed partial class GameSession
         (wage <= MyMinimumOffer && MyRosterShort > 0)
         || MyCommittedWages + MyReservedWages + MyRosterFillReserve + wage <= MySummerBudget + MyStretchFor(p) + ContenderStretchFor(p);   // H665 (run 483)
 
+    /// <summary>H1010 (bug run B1): ", $10K over" when the two figures print the same ("$16.1M against a $16.1M budget").</summary>
+    internal static string OverBy(long wages, long budget) => wages > budget && $"{wages / 1e6:F1}" == $"{budget / 1e6:F1}" ? $", {Budgets.Money(Math.Max(1_000, wages - budget))} over" : "";
+
     /// <summary>
     /// Make an offer. The player accepts (and signs at once), counters, or ends the talks.
     /// The owner won't let you go over the wage budget; that doesn't cost you a round.
@@ -471,7 +474,7 @@ public sealed partial class GameSession
         long fill = fillsRoster ? 0 : MyRosterFillReserve;
         if (!OwnerAllows(p, wage))
             return new TalkReply(false, false, demand,
-                $"The owner won't sanction it: that would take wages to ${(MyCommittedWages + reserved + fill + wage) / 1e6:F1}M against a ${budget / 1e6:F1}M budget"
+                $"The owner won't sanction it: that would take wages to ${(MyCommittedWages + reserved + fill + wage) / 1e6:F1}M against a ${budget / 1e6:F1}M budget{OverBy(MyCommittedWages + reserved + fill + wage, budget)}"
                 + (stretch > 0 ? (MyStretchFor(p) == 0 ? $" (stretched by {Budgets.Money(stretch)}: the owner's push for the run-in)"
                     : InNabl ? $" (the most the club's finances can carry to keep {p.Name})" : $" (stretched by {Budgets.Money(stretch)} to keep {p.Name})") : "")
                 + (reserved > 0 ? $", counting ${reserved / 1e6:F1}M for your committed college seniors" : "")

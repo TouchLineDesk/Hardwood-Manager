@@ -82,6 +82,7 @@ public sealed partial class GameSession
             : x.Round == GameWorld.PlayInLow && won ? "One more play-in game, for the last place in the quarter-finals."
             : won ? "You're through to the next round." : $"You're out of the {comp.Profile.Name}{(x.RoundIndex < 0 ? "" : " playoffs")}.";
         if (SeriesTurn(games.Select(f => f.WinnerId == us), x.WinsNeeded) is { Length: > 0 } turn) after += " " + turn;   // K82 (run 554): a final lost from 3-0 up
+        if (SeriesDecided(Nights(comp, x)) is { Length: > 0 } decided) after += " " + decided;   // K114 (bug run B1)
         // K98 (run 554): the night you reach the league above is a message of its own (Home's card reads it), not "Promotion playoff: won 2-1".
         if (promotion && won && !InNabl)
         {

@@ -351,7 +351,8 @@ public sealed partial class WorldViewModel : PageViewModel
         var s = Session;
         var key = StatKey(Category);
         int k = 0;
-        foreach (var x in Qualified(b, stats, Category).OrderByDescending(key).Take(50))
+        // H1007 (bug run B1): level men in League Leaders' own order (fewer games first, then the older id), so the pages name one leader.
+        foreach (var x in Qualified(b, stats, Category).OrderByDescending(key).ThenBy(x => x.G).ThenBy(x => x.PlayerId).Take(50))
         {
             var p = FindPlayer(x.PlayerId);
             Leaders.Add(new WorldLeaderRow
@@ -365,7 +366,7 @@ public sealed partial class WorldViewModel : PageViewModel
         {
             var ck = StatKey(cat);
             int rank = 0;
-            var entries = Qualified(b, stats, cat).Where(x => ck(x) > 0).OrderByDescending(ck).Take(LeaderCards.PerCard).Select(x =>
+            var entries = Qualified(b, stats, cat).Where(x => ck(x) > 0).OrderByDescending(ck).ThenBy(x => x.G).ThenBy(x => x.PlayerId).Take(LeaderCards.PerCard).Select(x =>
             {
                 var p = FindPlayer(x.PlayerId);
                 return new LeaderEntry

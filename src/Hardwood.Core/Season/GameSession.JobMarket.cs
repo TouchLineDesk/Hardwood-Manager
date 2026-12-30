@@ -279,6 +279,7 @@ public sealed partial class GameSession
     /// <summary>While you're out of work: clubs answer applications, unanswered jobs get filled, and new jobs open now and then.</summary>
     private void DailyJobMarket()
     {
+        var refused = new List<Team>();
         foreach (var v in Job.Vacancies.ToList())
         {
             if (FindTeam(v.TeamId) is not { } t) { v.Status = "filled"; continue; }
@@ -301,7 +302,7 @@ public sealed partial class GameSession
                     v.Status = "rejected";
                     t.CoachName = FreshCoachName(new Rng(_rng.NextULong()), t);
                     NoteNewCoach(t);
-                    Post($"{t.FullName} went another way", $"{t.FullName} have hired {t.CoachName} instead.", "Board");
+                    refused.Add(t);
                 }
             }
             else if (v.Status == "offered" && v.DecideOn <= Today) DeclineOffer(v.TeamId);
@@ -314,6 +315,7 @@ public sealed partial class GameSession
                 PostWorld($"{t.Abbreviation} hire a coach", $"{t.FullName} have filled their opening with {t.CoachName}.", college: IsCollegeProgram(t));
             }
         }
+        TellRefusals(refused);
         // Keep the market moving: struggling clubs sometimes change coach mid-season.
         if (Phase == SessionPhase.RegularSeason && Today.DayOfWeek == DayOfWeek.Monday && !Job.Vacancies.Any(v => v.Status is "open" or "applied" or "offered"))
         {

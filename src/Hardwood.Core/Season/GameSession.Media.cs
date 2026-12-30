@@ -228,8 +228,8 @@ public sealed partial class GameSession
         int rank = table.FindIndex(r => r.Team == HumanTeam) + 1;
         int variant = Media.Decisions.Count(d => d.TeamId == HumanTeam.Id && d.Topic is "winning-streak" or "losing-streak");   // rotates the wording
         if (streak <= -4 && StreakIsNews("losing-streak"))
-            return Press("losing-streak", $"{-streak} straight defeats",
-                StreakQuestion(streak, rank, table.Count, variant), 0, new()
+            return Press("losing-streak", SeriesPress()?.Title ?? $"{-streak} straight defeats",   // K114 (bug run B1): behind in a series, it's the series they ask about
+                SeriesPress()?.Question ?? StreakQuestion(streak, rank, table.Count, variant), 0, new()
                 {
                     O("Back the players", "Squad morale up a little; the board would like more urgency"),
                     O("Demand more", "Professionals respond, thin-skinned players sulk; the board approves"),
