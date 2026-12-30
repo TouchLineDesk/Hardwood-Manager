@@ -82,34 +82,40 @@ public class VisualRun25Tests
     [Fact]
     public void A_step_never_tells_the_result()
     {
-        int n = 0, dunkers = 0;
+        int n = 0, dunkers = 0, sorts = 0;
         foreach (var c in Trips()) foreach (var s in c.Ball.Where(s => s.Mode == BallMode.Shot && s.Holder >= 0 && !s.FreeThrow))
         {
             if (PixelBeats.ShotOf(c, s) is not { } x) continue; int at = c.Moments.FindIndex(m => ReferenceEquals(m.E, x)); var was = c.Moments[at]; var seen = new List<PixelBeats.Beat?>();
             foreach (var e in new[] { x with { Made = true, Other = null }, x with { Made = false, Other = null }, x with { Made = false, Other = c.Players[s.Holder < 5 ? 7 : 2] } }) { c.Moments[at] = (was.T, e); seen.Add(new PixelBeats(c).All.Where(b => b.Act is Act.Euro or Act.Hop && b.Slot == s.Holder && b.To <= s.T0 && b.To > s.T0 - 0.6).Select(b => (PixelBeats.Beat?)b).FirstOrDefault()); }
+            // (And all of a hook or an up-and-under, not only its name.)
+            var whole = new List<PixelBeats.Beat>(); foreach (var e in new[] { x with { Made = true, Other = null }, x with { Made = false, Other = null }, x with { Made = false, Other = c.Players[s.Holder < 5 ? 7 : 2] } }) { c.Moments[at] = (was.T, e); whole.Add(new PixelBeats(c).All.Single(b => Shot(b) && b.Slot == s.Holder && b.At == s.T0)); }
+            if (whole.Any(b => b.Shot is ShotKind.Hook or ShotKind.UpUnder)) { Assert.Single(whole.Distinct()); sorts++; }
             c.Moments[at] = was; Assert.Single(seen.Distinct()); if (seen[0] is { } step) { n++; if (step.Act == Act.Euro && c.Players[s.Holder].Attributes[Attr.Dunk] >= Choreography.DunkRating) dunkers++; }
         }
-        _out.WriteLine($"{n} steps the same made, missed and blocked, {dunkers} by men who dunk"); Assert.True(n > 20);
+        _out.WriteLine($"{n} steps the same made, missed and blocked, {dunkers} by men who dunk; {sorts} hooks and up-and-unders"); Assert.True(n > 20 && sorts > 10);
     }
 
     /// <summary>Nobody is moved for any of it, his body stays within a foot of his feet, and the ball doesn't jump from before the step to the rim.</summary>
     [Fact]
     public void Nobody_is_moved_and_the_ball_does_not_jump()
     {
-        var m = Match(); m.Marks.Show = 0; var seen = new Dictionary<string, int>(); var worst = new Dictionary<string, (double D, string At)>(); double far = 0;
+        var m = Match(); m.Marks.Show = 0; var seen = new Dictionary<string, int>(); var worst = new Dictionary<string, (double D, string At)>(); double far = 0; var jerk = new Dictionary<string, (double D, string At)>();
         foreach (var c in Trips()) foreach (var (kind, b, step) in Of(new PixelBeats(c), c))
         {
-            if ((seen[kind] = seen.GetValueOrDefault(kind) + 1) > 12) continue; (double X, double Y)? was = null; int i = 0;
+            seen[kind] = seen.GetValueOrDefault(kind) + 1; (double X, double Y)? was = null, went = null; int i = 0; double calm = c.Drawn!.Bounces.Where(x => x.T < b.At).Select(x => x.T).DefaultIfEmpty(0).Max() + 0.1; for (double q = calm; q < b.At; q += 0.02) if (c.Drawn.At(q).Holder != b.Slot) calm = q + 0.04;
             for (double t = Math.Max(0, b.At - 1); t < Math.Min(c.Length, b.End - 0.01); t += 1 / 60.0)
             {
                 var f = c.Sample(t); m.Draw(f); Assert.Equal(PixelArena.Sx(f.Players[b.Slot].X), m.Feet[b.Slot].X, 6); Assert.Equal(PixelArena.Sy(f.Players[b.Slot].Y), m.Feet[b.Slot].Y, 6);
                 var sway = m.Poses[b.Slot].Sway; double off = Math.Sqrt(Math.Pow(sway.X / PixelArena.FootX, 2) + Math.Pow(sway.Y / PixelArena.FootY, 2)); far = Math.Max(far, off); if (t >= b.At) Assert.Equal(0, off, 6);
-                if (was is { } w && Math.Sqrt(Math.Pow(m.BallAt.X - w.X, 2) + Math.Pow(m.BallAt.Y - w.Y, 2)) is var d && d > worst.GetValueOrDefault(kind).D) worst[kind] = (d, $"{t - b.At:0.00}"); was = m.BallAt;
-                if (i++ % 9 == 0) { var px = m.Frame.Px.ToArray(); m.Draw(c.Sample(t)); Assert.True(px.AsSpan().SequenceEqual(m.Frame.Px), $"{kind} {t - b.At:0.00}"); }
+                if (was is { } w && Math.Sqrt(Math.Pow(m.BallAt.X - w.X, 2) + Math.Pow(m.BallAt.Y - w.Y, 2)) is var d && d > worst.GetValueOrDefault(kind).D) worst[kind] = (d, $"{t - b.At:0.00}");
+                // (Nor does it jerk: once it is off the floor and in his hands, its speed changes little from one frame to the next. A pose handing over to another with the ball elsewhere shows here first.)
+                (double X, double Y)? go = was is { } o ? (m.BallAt.X - o.X, m.BallAt.Y - o.Y) : null; if (t > calm && t < b.At - 0.03 && go is { } g && went is { } h && Math.Sqrt(Math.Pow(g.X - h.X, 2) + Math.Pow(g.Y - h.Y, 2)) is var j && j > jerk.GetValueOrDefault(kind).D) jerk[kind] = (j, $"{t - b.At:0.00} slot {b.Slot}"); went = go; was = m.BallAt;
+                // (Up to the release: a defender's glance after it can differ in a second drawing, which is older than these.)
+                if (i++ % 9 == 0 && t < b.At + 0.1) { var px = m.Frame.Px.ToArray(); m.Draw(c.Sample(t)); Assert.True(px.AsSpan().SequenceEqual(m.Frame.Px), $"{kind} {t - b.At:0.00}"); }
             }
         }
-        foreach (var (k, w) in worst) _out.WriteLine($"{k} ({seen[k]}): the most in a sixtieth of a second {w.D:0.0} px, {w.At} s from it"); _out.WriteLine($"his body at most {far:0.00} ft from over his feet");
-        Assert.InRange(far, 0.5, 1); foreach (var (k, w) in worst) Assert.True(w.D < 8, $"{k} {w}");
+        foreach (var (k, w) in worst) _out.WriteLine($"{k} ({seen[k]}): the most in a sixtieth of a second {w.D:0.0} px, {w.At} s from it"); _out.WriteLine($"his body at most {far:0.00} ft from over his feet"); foreach (var (k, w) in jerk) _out.WriteLine($"{k}: its speed changes at most {w.D:0.0} px a frame, {w.At}");
+        Assert.InRange(far, 0.5, 1); foreach (var (k, w) in worst) Assert.True(w.D < 5.5, $"{k} {w}"); foreach (var (k, w) in jerk) Assert.True(w.D < 2.5, $"{k} {w}");
     }
 
     [Fact]

@@ -321,7 +321,7 @@ public sealed partial class PixelMatch
             }
             if (_beats?.Of(f.Holder, t) is { Act: Act.Dunk } up) { var (sx, sy) = PixelDunk.Swing(up.Style, (t - up.From) / (up.At - up.From)); x += sx * (f.Holder < 5 ? 1 : -1); h += sy; }
             // Visual run V23: his own way up to the release, and the ball flipped up at the line.
-            if (_beats?.Of(f.Holder, t) is { Act: Act.Shoot } shot) { var (on, more) = PixelForms.Shift(PixelShots.FormOf(shot.Shot, m.Form), shot, t, m.Art.ReachAt + 2 - m.Art.WaistAt); x += on * RimSide(f.Holder, at); h += more; }
+            if (_beats?.Rising(f.Holder, t) is { } shot) { var (on, more) = PixelForms.Shift(PixelShots.FormOf(shot.Shot, m.Form), shot, t, m.Art.ReachAt + 2 - m.Art.WaistAt); x += on * RimSide(f.Holder, at); h += more; }
             else if (_beats?.Of(f.Holder, t) is { Act: Act.Twirl } flip) h += PixelForms.Tossed(flip, t);
             // Visual run V24: a shot of another sort, a pass that isn't from his chest.
             bool behind = false; if (_beats?.Of(f.Holder, t) is { } now && now.Shot != ShotKind.Plain) { var (on, more) = PixelShots.Shift(now, t); x += on * (f.Holder < 5 ? 1 : -1); h += more; }

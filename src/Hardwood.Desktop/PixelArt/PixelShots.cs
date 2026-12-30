@@ -52,7 +52,7 @@ public static class PixelShots
         for (int k = 0; k < 5; k++) { int o = s.Holder < 5 ? 5 + k : k; var q = c.PositionOf(o, s.T0); double d = q.DistanceTo(at); near = Math.Min(near, d); big |= d < 9 && c.Players[o].HeightCm >= Math.Max(Big, p.HeightCm + 1) && (d < Close || q.DistanceTo(rim) < at.DistanceTo(rim)); }
         if (e.Zone == ShotZone.ShortMid && came >= Goes && big && p.HeightCm < TooBig) return ShotKind.Floater;
         // Visual run V25: a big man near the rim who isn't running at it, with a man on him: over his shoulder with one hand.
-        if (e.Zone == ShotZone.ShortMid && came < Goes && near < On && p.HeightCm >= Tall && a[Attr.PostMoves] >= Hooks && at.DistanceTo(rim) < Post && lot < (posted ? 0.8 : 0.6)) return ShotKind.Hook;
+        if (e.Zone == ShotZone.ShortMid && came < Goes && near < On && p.HeightCm >= Tall && a[Attr.PostMoves] >= Hooks && c.Drawn is { } had && s.T0 > 1 && had.At(s.T0 - Sweeps - 0.05).Holder == s.Holder && at.DistanceTo(rim) < Post && lot < (posted ? 0.8 : 0.6)) return ShotKind.Hook;
         return near < Close && (a[Attr.ShotCreation] + Math.Max(a[Attr.MidRange], a[Attr.PostMoves])) / 2.0 >= Fades && lot < (posted ? 0.7 : 0.45) ? ShotKind.Fade : ShotKind.Plain;
     }
 

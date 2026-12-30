@@ -15,7 +15,7 @@ public static class PixelSteps
     public const double InFront = 7, Runs = 7, Handles = 13;
     /// <summary>He is still going back or across this fast (ft/s) for a step back, with a man this near as he starts it (ft), and the least he needs for it (Ball Handling and Shot Creation).</summary>
     public const double Goes = 3.5, Guarded = 6, Creates = 13;
-    /// <summary>When a euro step starts, when the second step is down, and when it is a shot like any other again (s before the release).</summary>
+    /// <summary>When his body starts over to the first side (he may still have a hand on his last dribble), when the second step is down, and when it is a shot like any other again (s before the release).</summary>
     public const double First = 0.64, Second = 0.26, Up = 0.3;
     /// <summary>How long a hop takes, and when he must be down again to shoot (s before the release); how long before it he squares up.</summary>
     public const double Hops = 0.26, Down = 0.27, Squares = 0.32;
@@ -48,7 +48,7 @@ public static class PixelSteps
         // He lands when he has all but stopped, or when he must.
         double Speed(double t) { var v = c.VelocityOf(i, t); return Math.Sqrt(v.X * v.X + v.Y * v.Y); }
         double down = at - Down; while (down > at - 0.45 && Speed(down) < 1.5) down -= 0.02;
-        double go = down - Hops; var w = c.VelocityOf(i, go + Hops * 0.4); double pace = Math.Sqrt(w.X * w.X + w.Y * w.Y); if (pace < Goes || last > go + 0.06) return null;
+        double go = down - Hops; var w = c.VelocityOf(i, go + Hops * 0.4); double pace = Math.Sqrt(w.X * w.X + w.Y * w.Y); if (pace < Goes || last > go - 0.02) return null;
         var spot = c.PositionOf(i, go); double r = Math.Max(1, spot.DistanceTo(rim)), way = ((spot.X - rim.X) * w.X + (spot.Y - rim.Y) * w.Y) / r / pace;
         if (way < -0.35) return null;   // (going in at the rim: a pull-up)
         double guard = 99; for (int k = 0; k < 5; k++) guard = Math.Min(guard, c.PositionOf(i < 5 ? 5 + k : k, go).DistanceTo(spot)); if (guard > Guarded) return null;

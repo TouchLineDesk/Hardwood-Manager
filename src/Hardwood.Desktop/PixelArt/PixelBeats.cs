@@ -103,12 +103,25 @@ public sealed class PixelBeats
         for (int i = _all.Count - 1; i >= 0; i--)
         {
             var b = _all[i]; if (b.Act is not (Act.Shoot or Act.Layup or Act.Dunk) || b.Floor) continue;
-            if (b.Shot == ShotKind.UpUnder) { double from = PixelShots.Shows(Script, b.Slot, b.At); _all[i] = b = b with { From = from, Gathers = from }; }
+            if (b.Shot == ShotKind.UpUnder)
+            {
+                // (Not before he is down with a rebound. With no time left for it, it is a layup like any other.)
+                double from = PixelShots.Shows(Script, b.Slot, b.At); foreach (var x in _all) if (x.Slot == b.Slot && x.Act is Act.Rebound or Act.Scoop && x.At < b.At) from = Math.Max(from, x.To);
+                _all[i] = b = b.At - from < PixelShots.Shortest - 1e-9 ? b with { Shot = ShotKind.Plain } : b with { From = from, Gathers = from }; Trim(b.Slot, b.From, b.At);
+            }
             if (Script.Ball.FirstOrDefault(s => s.Mode == BallMode.Shot && s.Holder == b.Slot && s.T0 == b.At) is not { } s || ShotOf(Script, s) is not { } e || PixelSteps.Of(Script, b, e) is not { } step) continue;
-            _all[i] = b with { From = Math.Max(b.From, step.To) }; _all.Add(step); _steps.Add(step);
+            _all[i] = b with { From = Math.Max(b.From, step.To) }; _all.Add(step); _steps.Add(step); Trim(b.Slot, step.From, b.At);
         }
+        // (He has the ball back on its own side of him before he starts.)
+        void Trim(int slot, double from, double at) { for (int k = 0; k < _all.Count; k++) if (_all[k] is { Act: Act.Post } p && p.Slot == slot && p.From < at && p.To > from) _all[k] = p with { To = Math.Max(p.From, from) }; }
     }
     private readonly List<Beat> _steps = new();
+    /// <summary>Visual run V25: the jump shot he is bringing the ball up for: the one he is taking, or the one at the end of the hop he is in.</summary>
+    public Beat? Rising(int slot, double t)
+    {
+        var now = Of(slot, t); if (now is not { Act: Act.Hop } hop) return now is { Act: Act.Shoot } ? now : null;
+        foreach (var b in _all) if (b.Slot == slot && b.Act == Act.Shoot && b.At > hop.End && b.At < hop.End + 0.6) return b; return null;
+    }
     /// <summary>Visual run V25: the euro step he is in at <paramref name="t"/>, until the ball is gone.</summary>
     public Beat? Euro(int slot, double t) { foreach (var b in _steps) if (b.Slot == slot && b.Act == Act.Euro && t > b.At - PixelSteps.First && t < b.At) return b; return null; }
 

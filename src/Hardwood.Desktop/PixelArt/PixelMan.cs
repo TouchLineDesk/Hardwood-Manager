@@ -37,7 +37,7 @@ public readonly record struct Pose(Act Act, double T, double Air, double Stride,
     public ShotKind Shot { get; init; }
     public PassKind Pass { get; init; }
     public (double X, double Y) Throws { get; init; }
-    /// <summary>Visual run V25: how far his body is over to one side of his feet (art pixels): the feet that are down stay.</summary>
+    /// <summary>Visual run V25: how far his body is over to one side of his feet (art pixels): the feet that are down stay, and one he lifts goes with him.</summary>
     public (double X, double Y) Sway { get; init; }
 }
 
@@ -234,9 +234,9 @@ public sealed partial class PixelMan
             else if (g != null)
             {
                 // A planted foot is where he put it; his knee bends to reach it.
-                var ft = g.At(i); fx = ft.X + _sub.X - _limb / 2.0 + 0.5; fy = Math.Min(3, ft.Y + _sub.Y) - ft.Lift; if (ft.Down) fy -= p.Sway.Y;
+                var ft = g.At(i); fx = ft.X + _sub.X - _limb / 2.0 + 0.5; fy = Math.Min(3, ft.Y + _sub.Y) - ft.Lift; double stays = ft.Down ? 1 : 1 - Math.Clamp(ft.Lift / 2.5, 0, 1); fy -= p.Sway.Y * stays;
                 if (!side) { double hug = i == 1 ? 1 : -_limb; hx = hug; fx = ft.X + _sub.X + (i == 1 ? 1 : -_limb) - (i == 1 ? 1 : -1) * Math.Min(1, StandWide(a)); }
-                if (ft.Down) fx -= p.Sway.X;
+                fx -= p.Sway.X * stays;
                 double gone = Math.Sqrt((fx - hx) * (fx - hx) + (hip - fy) * (hip - fy)), knee = Math.Sqrt(Math.Max(0, _leg * _leg - gone * gone)) / 2;
                 kx = (hx + fx) / 2 + (side ? dir * Math.Min(3.2, 0.3 + knee) : (i == 1 ? 1 : -1) * Math.Min(1.2, knee * 0.5));
             }
