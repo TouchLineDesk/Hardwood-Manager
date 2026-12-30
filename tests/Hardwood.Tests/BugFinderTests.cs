@@ -124,7 +124,7 @@ public class BugFinderTests
             _ => throw new ArgumentException(career),
         };
         var path = Path.Combine(Path.GetTempPath(), $"hw-bug-{career}-{Guid.NewGuid():N}.hwsave");
-        var session = GameSession.NewGame(seed, teamId, path, outOfWork: career == "out-of-work");
+        var session = GameSession.NewGame(seed, teamId, path, outOfWork: career == "out-of-work", assistantRuns: seed % 2 == 1);   // run 582: odd seeds start as a new career ships, even ones with the coach's own bench
         vm.AttachSession(session);
         bf.Settle();
         L($"{career}: {(session.Employed ? $"{session.HumanTeam.FullName} ({session.HumanLeagueName})" : $"no club, looked at {session.HumanTeam.FullName}")}, seed {seed}, {session.Today:MMM d yyyy}");

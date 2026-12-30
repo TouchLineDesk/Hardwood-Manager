@@ -527,6 +527,7 @@ public class LayoutCheckTests
             Settle(window);
             foreach (var p in LayoutCheck.Scan(window)) problems.Add($"start | {p}");
             start.SelectedTeam = start.Teams[1];
+            start.AssistantRuns = true;   // run 582: as a new career ships; the gate above keeps the coach's own bench
             start.NewGame();
             var session = vm.Session!;
             Assert.True(session.InCollege);

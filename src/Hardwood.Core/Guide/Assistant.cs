@@ -547,7 +547,8 @@ public static class Assistant
         bool firstWeek = FirstWeek.Owns(s, progress);
         if (s.Phase == SessionPhase.Preseason && !firstWeek && !underWay)
             yield return new($"preseason-{today.Year}", 20, "Get ready for opening night",
-                "Set the rotation (who starts, who plays how long) and the tactics. The automatic choices are sensible if you'd rather play first.", "Rotation");
+                team.AssistantRunsGames ? "Your assistant sets the lineup and the tactics. Have a look, or press Continue."   // run 582
+                    : "Set the rotation (who starts, who plays how long) and the tactics. The automatic choices are sensible if you'd rather play first.", "Rotation");
 
         // ---- first steps: every page, once
         if (stage == GuideStage.Beginner)
@@ -639,8 +640,9 @@ public static class Assistant
             $"{Names(playing)} {(playing.Count == 1 ? "is" : "are")} {words} for {when}'s game" + (b2b ? ", the second night running" : ""),
             "Tired legs shoot and defend a little worse, come off sooner and get hurt a little more. "
             + (resting.Count > 0 ? $"I'm resting {Names(resting)}. " : "")
-            + $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page; "
-            + "two days off clears most of it.", "Rotation");
+            + (team.AssistantRunsGames ? $"I set the minutes; change {(playing.Count == 1 ? "his" : "theirs")} on the Rotation page if you want to. "   // run 582
+                : $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page. ")
+            + "Two days off clears most of it.", "Rotation");
     }
 
     /// <summary>K101 (run 554): how much better than a starter a returning man must be, how few minutes he must have, and for how many days

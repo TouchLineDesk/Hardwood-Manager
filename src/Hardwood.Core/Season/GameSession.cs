@@ -193,9 +193,10 @@ public sealed partial class GameSession
     }
 
     /// <summary>Start a new career (out of work when <paramref name="outOfWork"/>: run 460; without the leagues in <paramref name="leftOut"/>: run 461). Every career is a real-world one since v0.74.0 (D61 B, #478): the NBA's real teams,
-    /// players and history and the real Division I on top of the generated lower tiers, clubs abroad and college players.</summary>
+    /// players and history and the real Division I on top of the generated lower tiers, clubs abroad and college players.
+    /// <paramref name="assistantRuns"/>: your assistant runs the games from day one (run 582; the start screen asks for it), at your first club when you start out of work.</summary>
     public static GameSession NewGame(ulong seed, int humanTeamId, string? savePath, int season = 2026, IEnumerable<string>? fullSim = null, Jobs.Coach? coach = null,
-        Names.NamePack? names = null, bool outOfWork = false, IEnumerable<string>? leftOut = null)
+        Names.NamePack? names = null, bool outOfWork = false, IEnumerable<string>? leftOut = null, bool assistantRuns = false)
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed, season, fullSim ?? DefaultFullSim);
         // Run 460's out-of-work start gives the club its own (real) coach back: read it before the draw below fills empty benches.
@@ -227,6 +228,7 @@ public sealed partial class GameSession
         {
             // Run 460: a career that starts without a team. The team picked is only where the world was looked at from.
             session.StartOutOfWork(realCoach);
+            session.Delegated.Games = assistantRuns;   // run 582: he takes them at the club that hires you
             // Review: written after the hand-back, so it doesn't explain the anchor's league as "yours".
             if (!session.InCollege) session.Post("About this world", session.ProWorldNoteBody(), "Board");
             else if (session.LeftOutLine() is { } gone) session.Post("About this world", gone, "Board");   // run 461 (review)
@@ -236,6 +238,7 @@ public sealed partial class GameSession
         // H195 (run 182): the inbox lists the newest first, so the hand-back's news goes in before the goal and the Welcome,
         // and the Welcome leads ("1 recruit has reopened his recruitment" sat on top of it).
         session.HandBackOnHire();
+        if (assistantRuns) session.HandOverGames();   // run 582: before the Welcome, which says so
         // K45 (run 224): the pro Welcome is short (the goal, the first opponent, the champions); where the data comes from
         // has its own message underneath it.
         if (!session.InCollege) session.Post("About this world", session.ProWorldNoteBody(), "Board");

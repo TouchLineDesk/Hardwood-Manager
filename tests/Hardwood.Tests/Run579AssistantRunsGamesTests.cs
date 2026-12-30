@@ -47,7 +47,7 @@ public class Run579AssistantRunsGamesTests
     public void One_press_hands_everything_over_and_one_takes_it_back()
     {
         var s = GameSession.NewGame(579, 5, null); var team = s.HumanTeam; var t = team.Tactic;
-        Assert.False(s.AssistantRunsGames);                       // off in a new career
+        Assert.False(s.AssistantRunsGames);                       // off unless the start asks for it (run 582: the start screen does)
         Assert.DoesNotContain("AssistantRuns\"", SaveFile.ToJson(t));
         SetOwn(s);
         string mine = Everything(team);
@@ -180,7 +180,7 @@ public class Run579AssistantRunsGamesTests
             Assert.Equal(runs, s.AssistantRunsGames);
             Assert.False(old.Tactic.AssistantRuns || old.Tactic.AssistantPlans); Assert.True(old.Tactic.Auto); Assert.Null(old.Tactic.Own);
             var welcome = s.Inbox.Last(m => m.Title == $"Welcome to {bigger.TheFullName}");
-            Assert.Equal(runs, welcome.Body.Contains("Your assistant runs the games here too"));
+            Assert.Equal(runs, welcome.Body.Contains("Your assistant runs the games here"));
         }
     }
 
