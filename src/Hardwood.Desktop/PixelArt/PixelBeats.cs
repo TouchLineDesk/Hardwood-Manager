@@ -90,7 +90,7 @@ public sealed class PixelBeats
         foreach (var s in c.Ball) if (s.FreeThrow) _line.Add((s.T0, s.Holder));
         foreach (var a in c.Actions) if (a.Tag == "screen" && a.Slot >= 0) _all.Add(new(a.Slot, Act.Screen, a.T - 0.1, a.T + 0.7, a.T, a.T, 0));
         // Visual run V11: the rest of a man's trade.
-        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all); Sorts(); AtTheRim(); Steps();
+        _all.AddRange(PixelMoves.Of(c, _all)); foreach (var b in _all) if (b.Act == Act.Inbound) ThrowIn = b; _caller = PixelMoves.Caller(c); _pointers = PixelMoves.Pointers(c); PixelGestures.Add(c, _all); PixelForms.Routines(c, _all); Sorts(); AtTheRim(); Steps(); PixelContact.Add(c, _all);
     }
 
     /// <summary>Visual run V24: which sort of shot and pass each is. (Last, when it is known who posted up and which pass is a throw-in.)</summary>
@@ -159,6 +159,13 @@ public sealed class PixelBeats
     /// <summary>Visual run V25: the euro step he is in at <paramref name="t"/>, until the ball is gone.</summary>
     public Beat? Euro(int slot, double t) { foreach (var b in _steps) if (b.Slot == slot && b.Act == Act.Euro && t > b.At - PixelSteps.First && t < b.At) return b; return null; }
 
+    /// <summary>Visual run V27: he is going down, on the floor or getting up.</summary>
+    public Beat? Low(int slot, double t) => Of(slot, t) is { Act: Act.Fall or Act.Dive } b ? b : null;
+    /// <summary>Visual run V27: he was in a box-out until just now, and doesn't take up another stance after it.</summary>
+    public bool Boxed(int slot, double t) { foreach (var b in _all) if (b.Act is Act.Box or Act.Crash && b.Slot == slot && t > b.To && t < b.To + 0.5) return true; return false; }
+    /// <summary>Visual run V27: the dive for the ball that is loose at <paramref name="t"/>.</summary>
+    public Beat? DivesFor(double t) { foreach (var b in _all) if (b.Act == Act.Dive && t < b.At && t > b.At - 0.5) return b; return null; }
+
     /// <summary>The pass in the air at <paramref name="t"/>, when nobody has the ball. (Its release is known to a fiftieth of a second.)</summary>
     public Beat? Flying(double t) { foreach (var b in _all) if (b.Act == Act.Pass && t > b.At - 0.03 && t < b.End) return b; return null; }
 
@@ -187,7 +194,7 @@ public sealed class PixelBeats
         foreach (var b in _all)
         {
             if (b.Slot != slot || t < b.From || t > b.To) continue;
-            int r = b.Act switch { Act.Euro or Act.Hop => -1, Act.Shoot or Act.Dunk or Act.Layup => 0, Act.Block => 1, Act.Reach => 2, Act.Rebound => 3, Act.Contest => 4, Act.Inbound => 5, Act.Pass => 6, Act.Scoop => 7, Act.Catch => 8, Act.Cheer => 9, Act.Post or Act.Call or Act.Chin => 10, _ => 11 };
+            int r = b.Act switch { Act.Fall or Act.Dive => -2, Act.Euro or Act.Hop => -1, Act.Shoot or Act.Dunk or Act.Layup => 0, Act.Block => 1, Act.Reach => 2, Act.Rebound => 3, Act.Contest => 4, Act.Inbound => 5, Act.Pass => 6, Act.Scoop => 7, Act.Catch => 8, Act.Cheer => 9, Act.Post or Act.Call or Act.Chin or Act.Box or Act.Crash => 10, _ => 11 };
             if (r < rank) (best, rank) = (b, r);
         }
         return best;

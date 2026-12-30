@@ -5,7 +5,7 @@ public sealed partial class PixelMan
 {
     /// <summary>How far his shoulders go back as he fades away (art pixels).</summary>
     public const double FadesBack = 5;
-    private static double Tilt(in Pose p, int dir) => p is { Act: Act.Shoot, Shot: ShotKind.Fade } ? -dir * FadesBack * PixelShots.Back(p.T - Release) : 0;
+    private static double Tilt(in Pose p, int dir) => p is { Act: Act.Shoot, Shot: ShotKind.Fade } ? -dir * FadesBack * PixelShots.Back(p.T - Release) : p.Act == Act.Box ? dir * 2.4 * p.Into : p.Act == Act.Crash ? dir * 1.8 * p.Into : 0;
 
     /// <summary>His legs in the air for one of these shots, if it has its own.</summary>
     private static bool Kicks(in Pose p, bool side, int dir, int i, double hx, ref double fx, ref double fy, ref double kx)
