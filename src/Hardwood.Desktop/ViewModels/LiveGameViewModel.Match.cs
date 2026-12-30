@@ -176,6 +176,12 @@ public sealed partial class LiveGameViewModel
             _pops.Watch = watch;   // run 514: and its pop-up under the bug
             _tipNotes.AddRange(watch.Take(2).Select(Hardwood.Core.Season.CareerWatch.TipLine));
         }
+        // N2 (run 585): two nations' past before the tip, and a knockout's stakes in the second half and with five minutes left.
+        if (IsNationalGame)
+        {
+            _tipNotes.AddRange(Session.NationTip());
+            _oneGame = Session.NationKnockout(); _seriesLateSaid = false;
+        }
         ReadEnergy();
         MatchFrame = TipFrame();
         InitShouts();
@@ -290,7 +296,8 @@ public sealed partial class LiveGameViewModel
         if (IsNationalGame)
         {
             var (line, crown) = Session.LiveNationalResult(homeWon, Short(HomeTeam), Short(AwayTeam), _live?.HomeScore, _live?.AwayScore);
-            return line == null && crown == null ? null : new GameCalls.Occasion(Cup: line, Crown: crown);
+            string? after = Session.NationAfter(homeWon);   // N2 (run 585)
+            return line == null && crown == null && after == null ? null : new GameCalls.Occasion(Cup: line, Crown: crown, Meeting: after);
         }
         // K82 (run 502): a series game's result says where the series stands (or who took it).
         if (_seriesTip is { } st)
@@ -414,6 +421,10 @@ public sealed partial class LiveGameViewModel
         // K82 (run 562): a one-game knockout's second half, before a derby's: a season is bigger than the bragging rights.
         if (!_secondHalfSaid && _oneGame is { } og && events.FirstOrDefault() is { Period: 3 } && r.Periods == 4)
         { notes.Insert(0, Hardwood.Core.Season.GameSession.OneGameSecondHalfLine(og, Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore)); _secondHalfSaid = true; }
+        // N2 (run 585): a named rivalry between two nations, in a group or in qualifying.
+        if (!_secondHalfSaid && IsNationalGame && events.FirstOrDefault() is { Period: 3 } && r.Periods == 4
+            && Session.NationSecondHalf(Short(HomeTeam), Short(AwayTeam), homeBefore, awayBefore) is { } nationHalf)
+        { notes.Insert(0, nationHalf); _secondHalfSaid = true; }
         // L2 (run 475): a derby's second half opens with the score and what's at stake.
         if (!_secondHalfSaid && !CollegeGameNow && !IsNationalGame && events.FirstOrDefault() is { Period: 3 } && r.Periods == 4
             && Session.DerbySecondHalf(HomeTeam, AwayTeam, homeBefore, awayBefore) is { } derbyHalf)

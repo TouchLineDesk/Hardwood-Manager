@@ -45,10 +45,13 @@ public sealed partial class LiveGameViewModel
     /// <summary>The boards are on for this game: a club game with the shows on.</summary>
     private bool NightBoards => !IsNationalGame && AppSettings.Current.StudioShow;
 
+    /// <summary>N2 (run 585): a national game opens with the tape and the fives too (it still has no studio, half or final board).</summary>
+    private static bool PregameBoards => AppSettings.Current.StudioShow;
+
     /// <summary>Before the tip: the tale of the tape, then the two fives as the engine will start them.</summary>
     private void OpenPregame()
     {
-        if (!NightBoards || _live.Period != 0) return;
+        if (!PregameBoards || _live.Period != 0) return;
         try
         {
             GameNight = GameNightViewModel.Pregame(Session, _live.Result, Watching ? null : Us, _live.HomeOnCourt, _live.AwayOnCourt, Numbers ?? new Dictionary<Hardwood.Core.Model.Player, int>());
