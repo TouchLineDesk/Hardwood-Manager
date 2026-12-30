@@ -229,6 +229,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
     {
         var s = Session; var us = s.HumanTeam;
         ShowEvent = s.InCollege;
+        FillWatch(s);
         // Run 346: a college coach's Schedule has two views, the year (first) and this one.
         HasViewTabs = s is { Employed: true, InCollege: true } && s.World.College != null;
         ViewTabs = HasViewTabs ? ViewTab.Schedule(Shell, year: false) : Array.Empty<ViewTab>();

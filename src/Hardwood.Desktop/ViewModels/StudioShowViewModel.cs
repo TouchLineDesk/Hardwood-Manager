@@ -54,6 +54,7 @@ public sealed partial class StudioShowViewModel : PageViewModel
         Reel.StopAutorun(); Reel.Silence();
         if (_live == null) { Shell.GoBack(); return; }
         _live.Finish();
+        if (Shell.OpenWatch(_live, _played)) return;   // W1 (run 583)
         Session.FinishLiveDay(_live, _played);
         Shell.AfterTick();
         Shell.ShowBoxScore(_live.Result);

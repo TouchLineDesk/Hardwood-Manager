@@ -71,7 +71,7 @@ public partial class ScheduleView : UserControl
         reflow.Stacking += stacked =>
         {
             Side.Width = stacked ? double.NaN : 300;
-            Scores.MaxHeight = stacked ? 130 : 300;
+            Scores.MaxHeight = stacked ? 130 : 300; WatchScroll.MaxHeight = stacked ? 130 : 236;
             // Run 72: in the playoffs the series list stays short too, and the results keep their height
             // (the series cards had squeezed the table to nothing).
             SeriesList.MaxHeight = stacked ? 170 : 440;

@@ -65,7 +65,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>Run 541: your players' energy as the possession on screen began, for their rims on the court. The engine is a
     /// possession ahead, so this is read before it steps: the same moment the panel's bars show.</summary>
     [ObservableProperty] private IReadOnlyDictionary<Player, double>? _courtEnergy;
-    private void ReadEnergy() => CourtEnergy = Us.Roster.ToDictionary(p => p, _live.EnergyOf);
+    private void ReadEnergy() => CourtEnergy = (Watching ? HomeTeam.Roster.Concat(AwayTeam.Roster).Distinct() : Us.Roster).ToDictionary(p => p, _live.EnergyOf);
     /// <summary>How the floor is dressed: the home side's colours and names, or the event's floor (every game, M1).</summary>
     public Hardwood.Core.College.ArenaDress FloorDress { get; private set; } = null!;
     public CourtMarkings Markings { get; private set; }
@@ -201,7 +201,7 @@ public sealed partial class LiveGameViewModel
         if (s.LiveNational is { } nat)
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, "FIBA", cup: "FIBA Qualifiers")
                 with { Sideline = $"{home.City.ToUpperInvariant()} · {nat.Group.ToUpperInvariant()}" };
-        if (s.InCollege) return Hardwood.Core.College.ArenaDress.For(home, game, away, s.World.College);
+        if (s.InCollege && !s.Watching) return Hardwood.Core.College.ArenaDress.For(home, game, away, s.World.College);
         // Run 223: a cup knockout game: the cup's floor, both clubs' fans; Las Vegas for the semi-finals and final.
         if (s.LiveCup is { } tie)
             return Hardwood.Core.College.ArenaDress.ForPro(home, away, Hardwood.Core.Names.Brand.TopShort, cup: Hardwood.Core.Season.NbaCup.Name)
@@ -633,7 +633,7 @@ public sealed partial class LiveGameViewModel
             if (on && !was) notes.Add($"{Short(t)} go to their clutch plan, {t.Tactic.LateGamePreset}");
             else if (!on && was && !_live.Complete) notes.Add($"{Short(t)} go back to their base plan");
             was = on;
-            if (t == Us) ClutchChip = on ? $"Clutch plan on: {t.Tactic.LateGamePreset}. Roles, matchups and plays count now; other changes wait for your main plan, which comes back if the game opens up." : "";
+            if (t == Us && !Watching) ClutchChip = on ? $"Clutch plan on: {t.Tactic.LateGamePreset}. Roles, matchups and plays count now; other changes wait for your main plan, which comes back if the game opens up." : "";
         }
         return notes;
     }

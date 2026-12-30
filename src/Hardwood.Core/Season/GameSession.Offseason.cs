@@ -258,7 +258,7 @@ public sealed partial class GameSession
         // Clubs answer your summer applications at each step (#651), in work or out of it (H75, run 97).
         // N3a (run 326): while your nation's summer tournament holds the summer, the clubs' summer business is done.
         if (Offseason.Phase != OffseasonPhase.Complete) { if (Employed) CareerMarketStep(); else SummerJobMarket(); }
-        DeniedMovesDay();   // K100 (run 558)
+        if (!StoppedToWatch) DeniedMovesDay();   // K100 (run 558); W1: once for the summer's last step
         switch (Offseason.Phase)
         {
             case OffseasonPhase.ReSigning:
@@ -331,18 +331,20 @@ public sealed partial class GameSession
                 CloseSummerOpenings();
                 _summerLeagueBefore = (levelBefore, leagueBefore);
                 _summerMoneyBefore = moneyBefore;
-                if (NationalJobState.Code != null)
+                if (NationalJobState.Code != null || StopToWatch && TournamentOf(Today.Year) != null)   // W1 (run 583): the summer may stand here a while
                 {
                     NationalJobState.SummerLevelBefore = levelBefore; NationalJobState.SummerLeagueBefore = leagueBefore;
                     NationalJobState.SummerRevenueBefore = moneyBefore?.Revenue; NationalJobState.SummerBudgetBefore = moneyBefore?.Budget;
                 }
                 if (BeforeJumpCallUpStep()) break; // run 420: the Olympic qualifiers' or U23 Nations Cup's twelve first
                 if (TournamentStep()) break; // N3a (run 326): your nation's summer tournament first
+                if (WatchStop()) return; // W1 (run 583): and not saved: a save draws, and the career would play on differently
                 FinishSummer();
                 break;
             case OffseasonPhase.Complete:
                 if (BeforeJumpCallUpStep()) break; // run 420
                 if (TournamentStep()) break; // N3a: your nation's next game day
+                if (WatchStop()) return; // W1
                 FinishSummer();
                 break;
         }

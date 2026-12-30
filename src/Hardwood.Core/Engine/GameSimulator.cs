@@ -147,11 +147,15 @@ public sealed class GameSimulator
     /// <summary>The config this simulator plays with (H616, run 464: the coasting rule reads it).</summary>
     public EngineConfig Config => _cfg;
 
+    /// <summary>W1 (run 583): told of each game about to be simulated (its sides, rules, seed and day), so a replay can stop at one. Null but in a replay.</summary>
+    internal Action<Team, Team, Rules, ulong, DateOnly?>? BeforeGame { get; set; }
+
     /// <param name="tiredOn">S3 part 3 (run 506): for an undated game (a national window or tournament game), the day it is
     /// played for tiredness only: the men start with the tiredness they carry and leave tonight's minutes, but no injury is
     /// rolled and no rest night or injury list reads it. Ignored when <paramref name="date"/> is given (a dated game does both).</param>
     public GameResult Simulate(Team home, Team away, Rules rules, ulong seed, bool keepLog = false, DateOnly? date = null, DateOnly? tiredOn = null)
     {
+        BeforeGame?.Invoke(home, away, rules, seed, date ?? tiredOn);
         // H453 review: the benches key on the go-to man this simulator's config makes (unscaled, as the pages read it).
         var bench = _cfg.ForBench(rules.Periods == 2, rules.GameMinutes < 48); CoachAi.Prepare(home, away, date, rules.OneAndOne, bench); CoachAi.Prepare(away, home, date, rules.OneAndOne, bench); CoachAi.Remember(home); CoachAi.Remember(away);
         var rng = new Rng(seed);

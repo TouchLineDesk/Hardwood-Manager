@@ -206,8 +206,9 @@ public sealed class Postseason
     /// <summary>Play one day: one game in every active series; build the next stage when a stage finishes.</summary>
     public List<GameResult> PlayDay(GameSimulator sim, Rng rng, DateOnly date) => PlayDayExcept(sim, rng, date, null);
 
-    /// <summary>Play every active series except the one involving <paramref name="skip"/> (played live by the caller).</summary>
-    public List<GameResult> PlayDayExcept(GameSimulator sim, Rng rng, DateOnly date, Team? skip)
+    /// <summary>Play every active series except the one involving <paramref name="skip"/> (played live by the caller). W1 (run 583): a game
+    /// <paramref name="watch"/> says yes to (its series, sides, seed and place among the results) is held back by the caller too.</summary>
+    public List<GameResult> PlayDayExcept(GameSimulator sim, Rng rng, DateOnly date, Team? skip, Func<Series, Team, Team, ulong, int, bool>? watch = null)
     {
         var results = new List<GameResult>();
         if (Complete) return results;
@@ -217,7 +218,9 @@ public sealed class Postseason
         {
             if (skip != null && (s.Higher == skip || s.Lower == skip)) continue;
             var (home, away) = NextMatchup(s);
-            var r = sim.Simulate(home, away, _league.Rules, rng.NextULong(), date: date);
+            ulong seed = rng.NextULong();
+            if (watch?.Invoke(s, home, away, seed, results.Count) == true) continue;
+            var r = sim.Simulate(home, away, _league.Rules, seed, date: date);
             RecordGame(s, r);
             results.Add(r);
         }

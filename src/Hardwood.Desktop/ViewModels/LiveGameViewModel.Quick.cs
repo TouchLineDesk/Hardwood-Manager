@@ -54,6 +54,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>The trip on screen is the game's last: nothing asked for now can come. Says so.</summary>
     private bool LastTrip()
     {
+        if (Watching) return true;   // W1 (run 583): nobody asks you for anything, and you ask for nothing
         if (!_live.Complete) return false;
         if (!Complete) Status = "Too late: the game is over after this trip.";
         CloseQuick();

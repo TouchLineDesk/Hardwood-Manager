@@ -70,7 +70,7 @@ public sealed partial class LiveGameViewModel
 
     private void Change(string what, string said, Action<Tactic> set, bool follow = true)
     {
-        if (Complete) return;
+        if (Complete || Watching) return;
         _changed.Add(what);
         if (what is "system" or "scheme") { DropTip(); _planAt = _possIndex; }   // run 545: his line lets it play
         DropShoutsOn(what);
@@ -105,7 +105,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>Puts <paramref name="d"/> on <paramref name="them"/> and gives his man to whoever had him.</summary>
     private bool GuardWith(Player them, Player d)
     {
-        if (Complete) return false;
+        if (Complete || Watching) return false;
         var (us, theirs, star) = Floor();
         if (!us.Contains(d) || !theirs.Contains(them)) { Status = "Too late: somebody has gone off."; BuildPlan(); return false; }
         var t = Us.Tactic;
