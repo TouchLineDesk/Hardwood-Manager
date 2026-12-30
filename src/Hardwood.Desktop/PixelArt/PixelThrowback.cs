@@ -24,7 +24,9 @@ public static class PixelThrowback
         public double Caught => Crossed + Flies;
         /// <summary>When it leaves his hands and is down again; not known before the next trip.</summary>
         public double Leaves { get; init; } = double.MaxValue;
-        public double Lands => Leaves + Returns;
+        /// <summary>How long it is in the air on its way back.</summary>
+        public double Takes { get; init; } = Returns;
+        public double Lands => Leaves + Takes;
     }
 
     /// <summary>The ball this trip ends with in somebody's hands in the stands, or null.</summary>
@@ -43,7 +45,9 @@ public static class PixelThrowback
     public static Toss Next(Toss was, double length, Choreography c)
     {
         double crossed = was.Crossed - length, soonest = Math.Max(0.35, crossed + Flies + Keeps); double leaves = c.HuddleAt == null && c.InboundFrom != null && c.Ball.Count > 1 && c.Ball[0] is { Mode: BallMode.Loose, Holder: < 0 } ? c.Ball[0].T1 : soonest;
-        return was with { Crossed = crossed, Leaves = Math.Max(soonest, leaves) };
+        // (A man who is at the line already has it sooner: he throws it at once, and harder.)
+        leaves = Math.Max(soonest, leaves); double has = double.MaxValue; foreach (var s in c.Ball) if (s.Mode == BallMode.Held) { has = s.T0; break; }
+        double lands = Math.Min(leaves + Returns, has); leaves = Math.Min(leaves, Math.Max(lands - Returns, crossed + Flies + 0.05)); return was with { Crossed = crossed, Leaves = leaves, Takes = Math.Max(0.05, lands - leaves) };
     }
 
     /// <summary>How far out of his row he is.</summary>

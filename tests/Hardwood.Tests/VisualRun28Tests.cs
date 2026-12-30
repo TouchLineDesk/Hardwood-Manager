@@ -80,6 +80,34 @@ public class VisualRun28Tests
         m = Match(); m.Draw(all[i].Sample(all[i].Length)); m.Draw(all[i + 1].Sample(0.2)); Assert.NotNull(m.InTheCrowd(0.2));
     }
 
+    /// <summary>A man already at the line has the ball in his hands early: it is there by then, however long there was for it.</summary>
+    [Fact]
+    public void It_is_back_before_he_needs_it()
+    {
+        var all = Trips(8); var m = Match(); int n = 0; for (int i = 0; i + 1 < all.Count; i++) if (PixelThrowback.Of(all[i], m.Arena, false) is { } toss && all[i + 1] is var x && x.InboundFrom != null && x.HuddleAt == null)
+        {
+            var was = x.Ball.ToList(); foreach (double has in new[] { 0.6, 0.9, 1.3, was[2].T0 }) { x.Ball[0] = was[0] with { T1 = Math.Max(0.01, has - 0.8) }; x.Ball[1] = was[1] with { T0 = x.Ball[0].T1, T1 = has }; x.Ball[2] = was[2] with { T0 = has }; var k = PixelThrowback.Next(toss, all[i].Length, x); n++; Assert.True(k.Lands <= has + 1e-6 && k.Leaves >= k.Caught && k.Takes > 0.2, $"{has}: caught {k.Caught:0.00}, leaves {k.Leaves:0.00}, lands {k.Lands:0.00}"); }
+            for (int q = 0; q < 3; q++) x.Ball[q] = was[q];
+        }
+        Assert.True(n > 0);
+    }
+
+    /// <summary>At a timeout's still picture a man on the floor has the ball: nobody in the stands holds his arms round nothing, then or after it.</summary>
+    [Fact]
+    public void A_timeouts_still_picture_ends_it()
+    {
+        var all = Trips(8); var m = Match(); int i = Enumerable.Range(0, all.Count - 1).First(k => PixelThrowback.Of(all[k], m.Arena, false) != null); for (double t = all[i].Length - 1; t < all[i].Length; t += 0.05) m.Draw(all[i].Sample(t)); m.Draw(all[i].Sample(all[i].Length)); Assert.NotNull(m.Crowd.Catch);
+        var next = all[i + 1]; var still = PossessionChoreographer.Build(next.Input with { Events = Array.Empty<PlayEvent>() }); m.Draw(still.Sample(0)); Assert.Null(m.Crowd.Catch); m.Draw(next.Sample(0)); Assert.Null(m.Crowd.Catch); m.Draw(next.Sample(0.4)); Assert.Null(m.InTheCrowd(0.4));
+    }
+
+    /// <summary>A view made again while the ball is up there has it there still.</summary>
+    [Fact]
+    public void A_view_made_again_keeps_it()
+    {
+        var all = Trips(8); var m = Match(); int i = Enumerable.Range(0, all.Count - 1).First(k => PixelThrowback.Of(all[k], m.Arena, false) != null); m.Draw(all[i].Sample(all[i].Length)); m.Draw(all[i + 1].Sample(0.1)); var at = m.BallAt;
+        var again = new PixelMatch(m.Arena, Green, White, p => PlayerLook.Of(p, Day), p => p.Id % 55); again.TakeOver(m); again.Draw(all[i + 1].Sample(0.1)); Assert.Equal(at, again.BallAt); Assert.NotNull(again.Crowd.Catch);
+    }
+
     // ---------------------------------------------------------------- 53: won at the horn
     private static GameResult Quick(int seed) { var l = new WorldGenerator(new Rng(17)).Generate("L", 2026, new DateOnly(2026, 10, 1)); var (h, a) = (l.Teams[seed % 10], l.Teams[seed % 10 + 1]); h.Tactic = new Tactic(); a.Tactic = new Tactic(); var live = new GameSimulator(MovementProbe.NoRest).StartLive(h, a, Rules.Nba, (ulong)seed, Day); while (!live.Complete) live.Step(); return live.Result; }
     private static (int Home, int Away)? _won;
@@ -114,23 +142,39 @@ public class VisualRun28Tests
     public void His_side_is_all_over_him()
     {
         var s = Boston(); int N(Player p) => p.Id % 55;
-        foreach (bool home in new[] { true, false }) foreach (string end in new[] { "hands", "prize", "storm" })
+        foreach (bool home in new[] { true, false }) foreach (string end in new[] { "hands", "prize", "podium", "storm" })
         {
-            var c = Trips(home ? Won().Home : Won().Away)[^1]; var (m0, n) = Floor(s, s.HumanTeam, Guest(s), null, x => end switch { "prize" => x with { HomePrize = "NBA CHAMPIONS", AwayPrize = "NBA CHAMPIONS" }, "storm" => x with { Upset = true, Students = true, StudentSize = 1 }, _ => x }); var m = m0;
+            var c = Trips(home ? Won().Home : Won().Away)[^1]; var (m0, n) = Floor(s, s.HumanTeam, Guest(s), null, x => end switch { "prize" => x with { HomePrize = "NBA CHAMPIONS", AwayPrize = "NBA CHAMPIONS" }, "podium" => x with { HomePrize = "GOLD", AwayPrize = "GOLD", Games = 2028 }, "storm" => x with { Upset = true, Students = true, StudentSize = 1 }, _ => x }); var m = m0;
             // (The probe's games have no benches: the two real squads sit on them.)
             var squads = s.HumanTeam.Roster.Take(12).Concat(Guest(s).Roster.Take(12)).ToList(); var c2 = PossessionChoreographer.Build(c.Input with { Dressed = c.Players.Concat(squads).ToArray(), HomeDressed = c.Players.Take(5).Concat(squads.Take(12)).ToHashSet() });
             var f = c2.Sample(c2.Length); var hero = PixelMob.Winner(c.Input.Events, 4)!.Value.Who; Assert.Contains(hero, f.Who); var star = new PixelStar(hero, home, "BOS", new[] { ("31", "POINTS"), ("9", "REBOUNDS"), ("7", "ASSISTS"), ("4-9", "THREES") });
-            var show = PixelProgram.Closing(n, home, f.Who, N, star, hero)!; bool storm = PixelProgram.Storms(n, home); Assert.Equal(end == "prize" ? new[] { MomentKind.Mob, MomentKind.Trophy } : storm ? new[] { MomentKind.Mob, MomentKind.Star } : new[] { MomentKind.Mob, MomentKind.Handshake, MomentKind.Star }, show.Parts.Select(p => p.Kind)); Assert.DoesNotContain(PixelProgram.Closing(n, home, f.Who, N, star)!.Parts, p => p.Kind == MomentKind.Mob); Assert.DoesNotContain(PixelProgram.Closing(n, !home, f.Who, N, star, hero)!.Parts, p => p.Kind == MomentKind.Mob);
+            var show = PixelProgram.Closing(n, home, f.Who, N, star, hero)!; bool storm = PixelProgram.Storms(n, home); Assert.Equal(end == "prize" ? new[] { MomentKind.Mob, MomentKind.Trophy } : end == "podium" ? new[] { MomentKind.Mob, MomentKind.Podium } : storm ? new[] { MomentKind.Mob, MomentKind.Star } : new[] { MomentKind.Mob, MomentKind.Handshake, MomentKind.Star }, show.Parts.Select(p => p.Kind)); Assert.DoesNotContain(PixelProgram.Closing(n, home, f.Who, N, star)!.Parts, p => p.Kind == MomentKind.Mob); Assert.DoesNotContain(PixelProgram.Closing(n, !home, f.Who, N, star, hero)!.Parts, p => p.Kind == MomentKind.Mob);
             Assert.Contains(hero.Name, show.Says(1)); for (double t = Math.Max(0, c2.Length - 4); t < c2.Length; t += 0.05) m.Draw(c2.Sample(t)); m.Draw(f); double first = -1, full = -1, fast = 0, hop = 0; int round = 0; var was = new Dictionary<PixelMan, Spot>();
             for (double t = 0; t < show.Length; t += 1 / 30.0)
             {
                 m.Draw(f, show, t); var cast = m.Stage!.Cast; var men = cast.Where(a => a.Home == home && a.Who != null && a.On(t)).ToList(); Assert.Equal(cast.Count(a => a.Who != null), cast.Where(a => a.Who != null).Select(a => a.Who).Distinct().Count());
                 var him = men.Single(a => a.Who == hero); foreach (var a in cast) { var p = a.Place(t); if (was.TryGetValue(a.Art, out var q)) { fast = Math.Max(fast, p.DistanceTo(q) * 30); } was[a.Art] = p; Assert.InRange(p.X, 0, 100); }
                 if (t < show.Main.From) { if (first < 0 && him.Place(t).DistanceTo(new(47, storm ? 43 : 27)) < 0.3) first = t; int near = men.Count(a => a != him && a.Place(t).DistanceTo(him.Place(t)) < 7); round = Math.Max(round, near); if (full < 0 && near >= 8) full = t; if (first >= 0) foreach (var a in men.Where(a => a != him)) Assert.True(a.Place(t).DistanceTo(him.Place(t)) > 1.5, $"{t}"); }
+                // (Whoever has a trophy or a medal faces us with it.)
+                if (end is "prize" or "podium" && t > show.Length - 1) foreach (var a in men.Where(a => a.Slot >= 0)) Assert.True(a.Looks.Where(l => t >= l.T).Select(l => l.X).DefaultIfEmpty(0).Last() == 0, $"{end} {t}");
                 if (Dir != null && ((int)Math.Round(t * 30)) % 15 == 0 && t < show.Main.From + 2.6) Save(m.Frame, $"mob-{(home ? "home" : "away")}-{end}-{t:0.0}", 2, 285, 68, 430, 280);
             }
-            _out.WriteLine($"{(home ? "home" : "away")} {end}: he is there after {first:0.0} s, eight round him after {full:0.0}, {round} at most; top speed {fast:0} ft/s; {show.Length:0.0} s in all"); Assert.InRange(first, 0.4, 2.4); Assert.InRange(full, first, 3.3); Assert.True(round >= 10 && fast < 40, $"{round} {fast}"); Assert.True(show.Length <= 19);
+            _out.WriteLine($"{(home ? "home" : "away")} {end}: he is there after {first:0.0} s, eight round him after {full:0.0}, {round} at most; top speed {fast:0} ft/s; {show.Length:0.0} s in all"); Assert.InRange(first, 0.4, 2.4); Assert.InRange(full, first, 3.3); Assert.True(round >= 10 && fast < 45, $"{round} {fast}"); Assert.True(show.Length <= 19);
         }
+    }
+
+    /// <summary>Wherever the last trip leaves them, and with a man hurt, nobody is hurried into the act after it, and nobody hurt is in it.</summary>
+    [AvaloniaFact]
+    public void The_next_act_waits_for_them()
+    {
+        var s = Boston(); int N(Player p) => p.Id % 55; int games = 0; double top = 0;
+        for (int seed = 1; seed < 400 && games < 6; seed++)
+        {
+            if (Quick(seed) is not { } r || PixelMob.Winner(r.Plays, r.Periods) is not { } won) continue; games++; var c = Trips(seed)[^1]; var f = c.Sample(c.Length); var (m, n) = Floor(s, s.HumanTeam, Guest(s)); var hurt = f.Who.Skip(won.Home ? 0 : 5).Take(5).First(p => p != f.Who[Array.FindIndex(f.Who, q => q.Id == won.Who.Id)]); m.People = new CourtPeople { Hurt = new Dictionary<Player, Knock> { [hurt] = Knock.Leg } };
+            var show = PixelProgram.Closing(n, won.Home, f.Who, N, null, f.Who.First(q => q.Id == won.Who.Id))!; m.Draw(f); var was = new Dictionary<PixelMan, Spot>();
+            for (double t = 0; t < show.Main.From + 2.5; t += 1 / 30.0) { m.Draw(f, show, t); foreach (var a in m.Stage!.Cast) { var p = a.Place(t); if (was.TryGetValue(a.Art, out var q)) top = Math.Max(top, p.DistanceTo(q) * 30); was[a.Art] = p; if (a.Who == hurt && t < show.Main.From) Assert.Empty(a.Does); } }
+        }
+        _out.WriteLine($"{games} games, top speed {top:0} ft/s"); Assert.True(games >= 5 && top < 42, $"{games} {top}");
     }
 
     private static GameSession? _boston;

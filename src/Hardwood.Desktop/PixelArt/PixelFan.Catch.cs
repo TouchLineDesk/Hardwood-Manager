@@ -29,6 +29,8 @@ public sealed partial class PixelCrowd
 {
     /// <summary>He who is up for the ball or has it; whether it has gone back; whether he has just caught it.</summary>
     public (PixelFan Who, bool Done, bool Just)? Catch { get; set; }
+    /// <summary>The students' banner is over the left end in this trip, or may be.</summary>
+    public bool Covers(int trip) => Hangs > 0 || _banner != null && trip <= BannerTrips;
     /// <summary>He is off his chair with it: he is drawn by himself.</summary>
     private bool Away(PixelFan f) => Catch is { Done: false } k && ReferenceEquals(f, k.Who);
     private FanMood? Catches(PixelFan f) => Catch is not { } k ? null : ReferenceEquals(f, k.Who) ? FanMood.Clap : k.Just && !f.Works && f.From == Seat.Side && f.Dir == k.Who.Dir && Math.Abs(f.X - k.Who.X) < 30 && Math.Abs(f.Y - k.Who.Y) < 34 && !Band(f) ? FanMood.Cheer : null;

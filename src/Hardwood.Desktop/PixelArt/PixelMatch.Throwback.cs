@@ -14,9 +14,9 @@ public sealed partial class PixelMatch
     private void Toss(ChoreoFrame f)
     {
         // (A view made again in the middle of a trip has them already.)
-        if (_tossOf != null && ReferenceEquals(_tossOf, f.Script)) return; var was = _toss; (_toss, _tossed, _tossOf) = (null, null, f.Script); if (f.Script is not { } s) return;
+        if (_tossOf != null && ReferenceEquals(_tossOf, f.Script)) return; var was = _toss; (_toss, _tossed, _tossOf) = (null, null, f.Script); if (f.Script is not { Input.Events.Count: > 0 } s) return;   // (a still at a timeout has the ball in a man's hands: it is back)
         if (was != null && _beats?.Script is { } last && s.Input.Index == last.Input.Index + 1 && s.Input.Seed == last.Input.Seed && _last > last.Length - 0.3) _tossed = PixelThrowback.Next(was, last.Length, s);
-        _toss = PixelThrowback.Of(s, _arena, Crowd.Hangs > 0);
+        _toss = PixelThrowback.Of(s, _arena, Crowd.Covers(s.Input.Index));
     }
 
     /// <summary>Beyond the painted floor: the stands have no shadow of it.</summary>
@@ -26,7 +26,7 @@ public sealed partial class PixelMatch
     private ((double X, double Y) At, double High) InTheStands(ChoreoFrame f, (double X, double Y) at, double high)
     {
         double t = f.Time; if (InTheCrowd(t) is not { } k || t >= k.Lands) return (at, high);
-        var (on, up) = PixelThrowback.Hands(k, Math.Clamp(t, k.Caught, k.Leaves)); double x = k.Who.X + (PixelThrowback.Out + on) * k.Who.Dir, y = k.Who.Y, u = t < k.Caught ? (t - k.Crossed) / PixelThrowback.Flies : t < k.Leaves ? 1 : 1 - (t - k.Leaves) / PixelThrowback.Returns, arc = t < k.Caught ? PixelThrowback.Up : t < k.Leaves ? 0 : PixelThrowback.Over;
+        var (on, up) = PixelThrowback.Hands(k, Math.Clamp(t, k.Caught, k.Leaves)); double x = k.Who.X + (PixelThrowback.Out + on) * k.Who.Dir, y = k.Who.Y, u = t < k.Caught ? (t - k.Crossed) / PixelThrowback.Flies : t < k.Leaves ? 1 : 1 - (t - k.Leaves) / k.Takes, arc = t < k.Caught ? PixelThrowback.Up : t < k.Leaves ? 0 : PixelThrowback.Over;
         return ((at.X + (x - at.X) * u, at.Y + (y - at.Y) * u), high + (up - high) * u + 4 * arc * u * (1 - u));
     }
 
