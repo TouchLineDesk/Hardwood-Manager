@@ -96,11 +96,22 @@ public class LoanPart2Tests
             // Then blocks where he doesn't play (as if benched: his minutes in the block don't count).
             double morale = p.Morale;
             g = 0;
-            while (!l.Warned && g++ < 90) { l.MinutesAtJudge = s.MyStats.GetValueOrDefault(p.Id)?.Minutes ?? 0; s.AdvanceDay(); }
+            Hardwood.Core.Guide.GuideTask? card = null;
+            while (!l.Warned && g++ < 90)
+            {
+                l.MinutesAtJudge = s.MyStats.GetValueOrDefault(p.Id)?.Minutes ?? 0; s.AdvanceDay();
+                // H1005 (run 586): the assistant names it before his club does.
+                if (!l.Warned && s.LoansSlipping().Any(x => x.Player == p))
+                    card ??= Hardwood.Core.Guide.Assistant.Advise(s, "Home", Hardwood.Core.Guide.GuideLevel.Experienced, new()).Tasks.FirstOrDefault(x => x.Key.StartsWith($"loan-{p.Id}-"));
+            }
+            Assert.NotNull(card);
+            _out.WriteLine($"{card!.Title}: {card.Detail}");
+            Assert.Contains("look every few games", card.Detail);
             Assert.True(l.Warned);
             var warn = s.Inbox.Last(m => m.Title == $"Loan warning: {p.Name}");
             _out.WriteLine($"{warn.Date}: {warn.Body}");
             Assert.Contains("they'll take him back", warn.Body);
+            Assert.Contains("set his minutes on the Rotation page", warn.Body);
             Assert.True(p.Morale < morale);
 
             // The warning survives a reload.

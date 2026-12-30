@@ -201,7 +201,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         // K82 (run 562): after a one-game knockout, what it did stands where the other side's best man would.
         if (s.OneGameTonight(home, away) is { } one)
             notes.Add(new("WHAT IT MEANS", ClubNames.Call(us ?? r.Winner.Team, (us ?? r.Winner.Team) == home ? away : home) + ": " + GameSession.OneGameWord(one, us == null || r.Winner.Team == us).ToLowerInvariant(), $"{one.Event} {one.Round}"));
-        else if (other.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.GameScore).ThenByDescending(l => l.Points).FirstOrDefault() is { } best)
+        else if (other.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.RawRating).ThenByDescending(l => l.Points).FirstOrDefault() is { } best)
             notes.Add(new($"BEST FOR {other.Team.Abbreviation}", best.Player.Name, StatWords(best)));
         if (us != null && s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
             notes.Add(new("NEXT", $"{next.Versus(ClubNames.Call(next.Opponent, us))}", $"{next.Date:ddd, MMM d}"));

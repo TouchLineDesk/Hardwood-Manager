@@ -253,16 +253,8 @@ public sealed partial class BoxScoreViewModel
         AwayQuarters = ac; HomeQuarters = hc;
     }
 
-    /// <summary>
-    /// Run 352: a 1–10 match rating from the stat line (Hollinger's game score against what his minutes would give an
-    /// average player, plus a little of his +/-). About 6 is an ordinary night, 8+ a big one, under 5 a bad one.
-    /// </summary>
-    public static double MatchRating(PlayerLine l)
-    {
-        if (l.Seconds <= 0) return 0;
-        double r = 6.0 + (GameHighlights.GameScore(l) - 0.25 * l.Minutes) / 7.0 + l.PlusMinus / 25.0;
-        return Math.Round(Math.Clamp(r, 1.0, 10.0), 1);
-    }
+    /// <summary>Run 352: a man's 1–10 rating for the night (<see cref="GameHighlights.MatchRating"/>).</summary>
+    public static double MatchRating(PlayerLine l) => GameHighlights.MatchRating(l);
 
     private static (IBrush Bg, IBrush Fg) RatingColours(double r) => r >= 8 ? (new SolidColorBrush(Color.Parse("#1E3A2A")), Green)
         : r >= 7 ? (new SolidColorBrush(Color.Parse("#1B2E24")), new SolidColorBrush(Color.Parse("#A9E3BF")))

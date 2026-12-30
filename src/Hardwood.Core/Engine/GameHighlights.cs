@@ -16,6 +16,16 @@ public static class GameHighlights
     public static double GameScore(PlayerLine l) =>
         l.Points + 0.4 * l.FGM - 0.7 * l.FGA - 0.4 * (l.FTA - l.FTM) + 0.7 * l.OReb + 0.3 * l.DReb + l.Steals + 0.7 * l.Assists + 0.7 * l.Blocks - 0.4 * l.Fouls - l.Turnovers;
 
+    /// <summary>
+    /// Run 352: a 1–10 match rating from the stat line (the game score against what his minutes would give an average player, plus a
+    /// little of his +/-). About 6 is an ordinary night, 8+ a big one, under 5 a bad one. Here since run 586 (H1002), so the player of
+    /// the game goes by the number the box score shows.
+    /// </summary>
+    public static double MatchRating(PlayerLine l) => l.Seconds <= 0 ? 0 : Math.Round(Math.Clamp(RawRating(l), 1.0, 10.0), 1);
+
+    /// <summary>The rating before it is rounded and held to 1–10: tells two men on the same shown number apart.</summary>
+    public static double RawRating(PlayerLine l) => 6.0 + (GameScore(l) - 0.25 * l.Minutes) / 7.0 + l.PlusMinus / 25.0;
+
     public static string StatLine(PlayerLine l)
     {
         var parts = new List<string> { Presentation.GameCalls.Pts(l.Points) };
@@ -43,7 +53,9 @@ public static class GameHighlights
         if (lines.Count == 0) return cards;
 
         // Player of the game.
-        var best = lines.OrderByDescending(x => GameScore(x.Line)).ThenByDescending(x => x.Line.Points).First();
+        // H1002 (run 586): the same man as the final board and the box score name.
+        var best = final && r.Home.Points != r.Away.Points && Season.PostgameDesk.PlayerOfTheGame(r) is var (potgBox, potgLine) ? (Line: potgLine, Box: potgBox)
+            : lines.OrderByDescending(x => RawRating(x.Line)).ThenByDescending(x => x.Line.Points).Select(x => (x.Line, x.Box)).First();
         cards.Add(new("star", final ? "Player of the game" : "Best so far", StatLine(best.Line), $"{best.Line.Player.Name} ({best.Box.Team.Abbreviation})", "team", best.Line.Player, best.Box.Team));
 
         if (r.Flow.Count > 0)

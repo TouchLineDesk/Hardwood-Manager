@@ -479,6 +479,12 @@ public static class Assistant
                 + (team.AssistantRunsGames ? "I pick the five, and I go by who is best: start him yourself on the Rotation page." : "Start him on the Rotation page."), "Rotation");
         }
 
+        // H1005 (run 586): so are the minutes you promised a man on loan: the rotation broke your word for you, and the first you heard was his club's warning.
+        foreach (var (l, p, mpg, games) in s.LoansSlipping())
+            yield return new($"loan-{p.Id}-{l.JudgedAt}", HurtStarterPriority, $"You promised {p.Name} about {l.PromisedMinutes:0} minutes a game",
+                $"He's on loan, and he's had {mpg:0} over the last {games} games. {s.FindTeam(l.ParentId)?.FullName ?? "His club"} {(l.Warned ? "have warned you once: after another short run they'll take him back" : "look every few games: the first short run brings a warning, the second takes him back")}. "
+                + (team.AssistantRunsGames ? "I pick the men, and I go by who is best: set his minutes yourself on the Rotation page." : "Set his minutes on the Rotation page."), "Rotation");
+
         // ---- the board
         // H654 (run 486): a club certain to go down isn't "all clear" while it waits for the review: the review judges the
         // relegation, and a coach who has gone down can lose the job (a second relegation, a final warning).

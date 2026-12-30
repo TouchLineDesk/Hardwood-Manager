@@ -69,7 +69,8 @@
             </Button>
             <ToggleButton Classes="nav" IsChecked="{Binding Guide.On}" Padding="8,3" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip.Tip="Turn your assistant on or off">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <c:Icon Kind="Lightbulb" Width="15" Height="15" Foreground="{DynamicResource HwAccentBrush}"/>
+                <!-- H966 (run 586): white, not the club's colour: a blue club's bulb couldn't be seen on the blue button. -->
+                <c:Icon x:Name="AssistantBulb" Kind="Lightbulb" Width="15" Height="15" Foreground="White"/>
                 <TextBlock x:Name="AssistantLabel" Text="Assistant" FontSize="12" FontWeight="SemiBold"/>
               </StackPanel>
             </ToggleButton>

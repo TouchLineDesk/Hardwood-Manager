@@ -70,6 +70,9 @@ public sealed partial class GameSession
             Add(w.Fixture.Day, w.Fixture.Home, w.Fixture.Away, null, null, $"{WindowTarget(w.Fixture.Key, w.Fixture.Day)} qualifiers", w.Fixture.Group, false);
         if (InSummerTournament && MyTournamentNext is { Next: { } n } p)
             Add(n.Day, n.Home, n.Away, null, null, TitleShort(p.Title), n.Group, true);
+        // H1001 (run 586): or, once it is drawn, its first game, as Tactics and Squad have it.
+        else if (DrawnFirstGame(code) is { } opener)
+            Add(opener.Date, code, opener.Opponent.Abbreviation, null, null, opener.Competition, opener.Stage, true);
 
         var games = list.OrderBy(g => g.Date).ToList();
         _nationalGamesCache = (Today, code, job.Games.Count, h.Windows.Count, games);

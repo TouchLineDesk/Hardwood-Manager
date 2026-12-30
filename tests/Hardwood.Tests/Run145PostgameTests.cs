@@ -73,7 +73,7 @@ public class Run145PostgameTests
         Assert.Equal("FINAL", fin.Rows[0].Label);
         Assert.Equal("66", fin.Rows[0].Away); Assert.Equal("74", fin.Rows[0].Home);
         Assert.StartsWith("Miami Hurricanes beat North Carolina Tar Heels 74-66, and they were down 12", fin.Line!.Text);
-        // The player of the game: the best game score on the winning side.
+        // The player of the game: the best rating on the winning side (H1002, run 586).
         Assert.Equal("A Star", beats[1].Title);
         Assert.Equal("31", beats[1].Rows.Single(x => x.Label == "Points").Home);
         Assert.Contains("31 points", beats[1].Line!.Text);
