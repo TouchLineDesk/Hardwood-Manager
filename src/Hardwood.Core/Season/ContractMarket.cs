@@ -147,6 +147,17 @@ public static class ContractMarket
     /// <summary>Run 338: a free agent the top league must sign before the summer ends (<see cref="PrimeLine"/>, <see cref="PrimeAge"/>).</summary>
     public static bool IsPrime(Player p, DateOnly on) => p.CurrentAbility >= PrimeLine && p.Age(on) <= PrimeAge;
 
+    /// <summary>H1025 (run 590): from this ability a man past <see cref="PrimeAge"/> is still a star, one who would start for
+    /// nearly every top-league club. Just above <see cref="Offseason.SettleMinimumCap"/>, up to which a veteran takes a small deal to stay.</summary>
+    public const int StarVeteranLine = Offseason.SettleMinimumCap + 1;
+    /// <summary>
+    /// H1025 (run 590): a star past his prime whom the top league signs before the summer ends as well, for one season, until
+    /// <see cref="Offseason.SettleOldestAge"/>. Before, Luka Dončić (172 at 31) signed for Joventut for $5.0M and Giannis (156 at
+    /// 32) for Valencia: too old for <see cref="IsPrime"/>, and too good to be offered the minimum.
+    /// </summary>
+    public static bool IsStarVeteran(Player p, DateOnly on) =>
+        p.CurrentAbility >= StarVeteranLine && p.Age(on) is > PrimeAge and <= Offseason.SettleOldestAge;
+
     /// <summary>How far above the top league's mean ability (CA) a free agent is one its clubs would sign (about its top 40%).</summary>
     public const double TopLeagueMargin = 10;
 

@@ -768,11 +768,12 @@ public sealed class Offseason
     /// cover it. If no club's means reach that, the club with the most to spare signs him at that share anyway: an owner
     /// doesn't let a prime player of that level go to a lower league. Never a club going down this summer (whose new deals
     /// carry no release clause, H404). Draws one random number per player who signs.
+    /// H1025 (run 590): a star past his prime (<see cref="ContractMarket.IsStarVeteran"/>) is signed the same way, for one season.
     /// </summary>
     private void SettlePrime(int? humanTeamId)
     {
         var fin = _league.Finance;
-        var prime = _league.FreeAgents.Where(p => ContractMarket.IsPrime(p, Date) && p.DraftRightsTeamId == null)
+        var prime = _league.FreeAgents.Where(p => (ContractMarket.IsPrime(p, Date) || ContractMarket.IsStarVeteran(p, Date)) && p.DraftRightsTeamId == null)
             .OrderByDescending(p => ContractMarket.Value(p, Date)).ThenBy(p => p.Id).ToList();
         foreach (var p in prime)
         {
@@ -796,7 +797,7 @@ public sealed class Offseason
                 Waive(team, cut);
             }
             ContractRules.OwnerCovers(team, ContractMarket.Payroll(team) + wage, Season + 1);
-            if (!SignFreeAgent(team, p, p.Age(Date) >= 28 ? 2 : 3, wage)) continue;
+            if (!SignFreeAgent(team, p, p.Age(Date) > ContractMarket.PrimeAge ? 1 : p.Age(Date) >= 28 ? 2 : 3, wage)) continue;
             Report.Settled.Add((p, team, wage));
         }
     }
