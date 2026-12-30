@@ -75,14 +75,14 @@ public sealed partial class LiveGameViewModel
     /// <summary>The page is too narrow for both side panels: the one opened last is shown, the other waits as its tab.</summary>
     public bool Cramped { get => _cramped; set { if (_cramped == value) return; _cramped = value; RaiseLayout(); } }
     private bool _cramped, _railLast;
-    public bool RailShown => Layout.Shouts && (!Cramped || !Layout.Panel || _railLast);
-    public bool PanelShown => Layout.Panel && (!Cramped || !Layout.Shouts || !_railLast);
+    public bool RailShown => Coaching && Layout.Shouts && (!Cramped || !Layout.Panel || _railLast);
+    public bool PanelShown => Layout.Panel && (Watching || !Cramped || !Layout.Shouts || !_railLast);
     public bool ControlsShown => Layout.Controls;
-    public bool BenchShown => Layout.Controls && Layout.BenchOn(Narrow);
+    public bool BenchShown => Coaching && Layout.Controls && Layout.BenchOn(Narrow);
     /// <summary>The page is too narrow for the bench row to come without being asked for (the view says).</summary>
     public bool Narrow { get => _narrow; set { if (_narrow == value) return; _narrow = value; foreach (var f in Filters) f.On = Shows(f.Mark); RaiseLayout(); } }
     private bool _narrow;
-    public bool RailFolded => !RailShown;
+    public bool RailFolded => Coaching && !RailShown;
     public bool PanelFolded => !PanelShown;
     public bool ControlsFolded => !ControlsShown;
     public CourtMarks Marks => (CourtMarks)Layout.Marks;
@@ -90,6 +90,7 @@ public sealed partial class LiveGameViewModel
     [RelayCommand]
     public void Fold(string which)
     {
+        if (Watching && which == "shouts") return;
         switch (which)
         {
             case "shouts":
@@ -122,7 +123,7 @@ public sealed partial class LiveGameViewModel
     }
     /// <summary>V: the next view.</summary>
     [RelayCommand]
-    public void NextView() => SetView(IsFullCourt ? "coach" : IsCoach ? "tv" : IsBroadcast && AppSettings.Current.MyMatchLayout is { } my && my != FullCourtView && my != CoachView && my != BroadcastView ? "mine" : "court");
+    public void NextView() => SetView(Watching ? (IsFullCourt ? "tv" : "court") : IsFullCourt ? "coach" : IsCoach ? "tv" : IsBroadcast && AppSettings.Current.MyMatchLayout is { } my && my != FullCourtView && my != CoachView && my != BroadcastView ? "mine" : "court");
     [RelayCommand]
     public void SaveView()
     {
@@ -137,14 +138,14 @@ public sealed partial class LiveGameViewModel
     {
         (CourtMarks.Names, "Names", "A surname by each player."),
         (CourtMarks.Ball, "Ball handler", "A white ring round the man with the ball."),
-        (CourtMarks.Tired, "Tiredness", "Your players' rims empty as they tire: amber, then red. In pixels, a bar at their feet."),
+        (CourtMarks.Tired, "Tiredness", Watching ? "The players' rims empty as they tire: amber, then red. In pixels, a bar at their feet." : "Your players' rims empty as they tire: amber, then red. In pixels, a bar at their feet."),
         (CourtMarks.Flashes, "Shots, blocks and steals", "A flash when one happens."),
         (CourtMarks.Trails, "Sprint trails", "A streak behind a man at a full run."),
         (CourtMarks.Matchups, "Matchups", "A line from each defender to his man. None in a zone."),
         (CourtMarks.Lanes, "Passing lanes", "From the ball: white is open, red has a defender in it."),
         (CourtMarks.Shots, "Shots on the floor", "Where each shot you watched was taken: a dot went in, a cross missed."),
         (CourtMarks.None, "Bench row", "Under the court: your bench, and your assistant's tip. Full court and big text leave it out, for a bigger court."),
-    }.Select(x => new CourtFilterRow { Mark = x.M, Label = x.L, What = x.W, Set = SetMark, On = Shows(x.M) }).ToList();
+    }.Where(x => Coaching || x.M != CourtMarks.None).Select(x => new CourtFilterRow { Mark = x.M, Label = x.L, What = x.W, Set = SetMark, On = Shows(x.M) }).ToList();
 
     private bool Shows(CourtMarks m) => m == CourtMarks.None ? Layout.BenchOn(Narrow) : Marks.HasFlag(m);
     private void SetMark(CourtMarks m, bool on)

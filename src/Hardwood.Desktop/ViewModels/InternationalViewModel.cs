@@ -254,6 +254,7 @@ public sealed partial class InternationalViewModel : PageViewModel
 
         FillJob();
         FillSummer();
+        FillWatch();   // W1 (run 583)
 
         Calendar.Clear();
         foreach (var e in FibaCalendar.From(s.Today, 3)) Calendar.Add(new FibaEventRow { Event = e });

@@ -69,7 +69,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     private int _logShown;
 
     public override string Title => "Live game";
-    public Team Us => _us ??= Session.LiveNational is { } n
+    public Team Us => _us ??= Watching ? _live.Result.Home.Team : Session.LiveNational is { } n
         ? (_live.Result.Home.Team.Abbreviation == Session.NationalJobState.Code ? _live.Result.Home.Team : _live.Result.Away.Team)
         : Session.HumanTeam;
     private Team? _us;
@@ -77,7 +77,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public bool IsNationalGame => _national ??= Session.LiveNational != null;
     private bool? _national;
     /// <summary>A college game: the college presentation (the arena, the band, the broadcast names). Never a national game.</summary>
-    private bool CollegeGameNow => Session.InCollege && !IsNationalGame;
+    private bool CollegeGameNow => Session.InCollege && !IsNationalGame && !Watching;
     public Team Them => _live.Result.Home.Team == Us ? _live.Result.Away.Team : _live.Result.Home.Team;
     // The college Top 25 rank travels with the team (#528).
     public string Headline => $"{Hardwood.Desktop.Controls.CollegeRank.Prefix(_live.Result.Away.Team, _live.Result.Away.Team.FullName)} at {Hardwood.Desktop.Controls.CollegeRank.Prefix(_live.Result.Home.Team, _live.Result.Home.Team.FullName)}";
@@ -177,7 +177,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(DeskName), nameof(DeskButton), nameof(DeskButtonTip), nameof(CardTip))]
     private bool _postgameDesk;
     public string DeskName => HalftimeReel?.ShowName ?? (PostgameDesk ? "POSTGAME SHOW" : "HALFTIME REPORT");
-    public string DeskButton => PostgameDesk ? "Postgame show" : "Halftime desk";
+    public string DeskButton => Watching ? "Highlights" : PostgameDesk ? "Postgame show" : "Halftime desk";
     public string DeskButtonTip => PostgameDesk ? "Back to the postgame show: the final, the player of the game, how it was won and what it means"
         : "Back to the desk: the half's story, the stat that decided it and the pick";
     public string CardTip => PostgameDesk ? "The final's numbers and highlights" : "The numbers and the assistant's halftime read";
@@ -281,9 +281,10 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public bool DoubleStar { get => Us.Tactic.DoubleStar; set { Us.Tactic.DoubleStar = value; OnPropertyChanged(); NotifyRail(); } }
 
 
-    public LiveGameViewModel(MainViewModel shell, GameSimulator.LiveGame live, List<GameResult> played) : base(shell)
+    public LiveGameViewModel(MainViewModel shell, GameSimulator.LiveGame live, List<GameResult> played, bool watch = false, GameSimulator.LiveGame? own = null, CompetitionBrand? ownBrand = null) : base(shell)
     {
-        _live = live; _played = played;
+        _live = live; _played = played; Watching = watch; _own = own; _ownBrand = ownBrand;
+        if (watch) _panelTab = SubsTab;
         SpeedIndex = Math.Clamp(AppSettings.Current.LiveSpeed, 0, Speeds.Length - 1);   // run 353: as picked on the Pre-game page
         PauseAtBreaks = AppSettings.Current.LiveStops;
         _ = Us; _ = IsNationalGame; // I6b: fixed now, before the day is recorded
@@ -303,12 +304,12 @@ public sealed partial class LiveGameViewModel : PageViewModel
         }
         // K10 (run 136): the assistant's panel reads this game while it's on.
         // K32 (run 186): the period and clock the score bug shows (before the tip: the first period at its full clock).
-        Shell.Guide.SetLive(() => Hardwood.Core.Guide.Assistant.LiveRead(_live.Result, Us,
+        Shell.Guide.SetLive(() => Watching ? WatchRead() : Hardwood.Core.Guide.Assistant.LiveRead(_live.Result, Us,
             _live.Period == 0 ? (_live.Result.Periods == 2 ? "H1" : "Q1") : _live.PeriodText,
             string.IsNullOrEmpty(BarClock) ? _live.ClockText : BarClock, _live.Complete));
         InitMatch();
         Refresh();
-        Status = "Press Play to tip off. Pause any time to make changes.";
+        Status = Watching ? "Press Play to tip off." : "Press Play to tip off. Pause any time to make changes.";
         OpenPregame();   // run 513: the tale of the tape and the fives before the tip
     }
 
@@ -433,7 +434,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         {
             _timer.Stop(); Running = false; Complete = true;
             RestoreRead();
-            Status = $"Final: {AwayName} {AwayScore}, {HomeName} {HomeScore}. Continue to record the result and move on.";
+            Status = $"Final: {AwayName} {AwayScore}, {HomeName} {HomeScore}. Continue to {(Watching ? "leave the game" : "record the result and move on")}.";
             if (OpenTrophy()) return;   // visual run V10: the boards come up after it
             ShowBreakCard(final: true);
             OpenFinal();   // run 513
@@ -443,7 +444,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
             // Match day part 3: the broadcast stops at the break for a recap card; press Play to go on.
             _timer.Stop(); Running = false;
             ShowBreakCard(final: false);
-            Status = "Break in play. Make changes now, or press Play for the next period.";
+            Status = Watching ? "Break in play. Press Play for the next period." : "Break in play. Make changes now, or press Play for the next period.";
         }
     }
 
@@ -479,7 +480,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (!final) chips.Add(new("Win chance", WinChance, "heading into the next period", "info"));   // H71 (review): not on the final card
         bool halftime = !final && period * 2 == r.Periods;
         ReadSuggestion = null;
-        if (!final && _live.HalftimeRead(Us) is var (cs, cd))
+        if (!final && !Watching && _live.HalftimeRead(Us) is var (cs, cd))
         {
             // The in-game read (#268): what the other bench is really running, and the assistant's counter, worked out
             // exactly as Continue does at halftime (the players still able to play).
@@ -499,14 +500,14 @@ public sealed partial class LiveGameViewModel : PageViewModel
         // B4a: at halftime the studio desk comes on first, unless the shows are skipped. B4b (run 145): so does the postgame
         // show at the final.
         PostgameDesk = final;
-        if (halftime && AppSettings.Current.StudioShow && !IsNationalGame)
+        if (halftime && AppSettings.Current.StudioShow && !IsNationalGame && !Watching)   // W1 (run 583): the desk talks about your club
         {
             var wp = Hardwood.Core.Engine.GameFlow.WinProbability(r);
             double home = wp.Count == 0 ? 0.5 : wp[^1].Percent / 100.0;
             HalftimeReel = new DeskReelViewModel(Session.StudioHalftime(r, home, t => _live.HalftimeRead(t), _played), r.Away.Team, r.Home.Team, "Halftime", Hardwood.Desktop.Audio.StudioSpeech.ForShows());
             DeskShown = true;
         }
-        else if (final && AppSettings.Current.StudioShow && !IsNationalGame)
+        else if (final && AppSettings.Current.StudioShow && !IsNationalGame && !Watching)
         {
             HalftimeReel = new DeskReelViewModel(Session.StudioPostgame(r, _played), r.Away.Team, r.Home.Team, "Postgame", Hardwood.Desktop.Audio.StudioSpeech.ForShows());
             DeskShown = true;
@@ -514,7 +515,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
         else { HalftimeReel = null; DeskShown = false; }
         // K65 (run 354): the assistant's read goes on as it does on Continue (after the desk, which talks about the first
         // half's plans); Undo takes it off. With a plan you changed yourself, or the read off in Tactics, it's only offered.
-        if (halftime) _live.TakeHalftimeRead(Us);
+        if (halftime && !Watching) _live.TakeHalftimeRead(Us);   // (the engine takes both benches' as the half opens)
         ClearPop();   // review: no pop-up beside a break card
         if (halftime) OpenHalf();   // run 514: the halftime comparison over the desk, which waits quietly behind it
         SyncRead();
@@ -670,6 +671,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
         Shell.Guide.LiveTick();
         var r = _live.Result;
         PeriodLine = PeriodLineFor(AwayName, r.Away.PointsByPeriod, HomeName, r.Home.PointsByPeriod, r.Periods);
+        if (Watching) Shell.NextGameText = WatchLine(breakText == "HALFTIME" ? "Halftime" : _live.Period == 0 ? "Q1" : _live.PeriodText);
+        else
         Shell.NextGameText = TopBarLine(r.Home.Team == Us || r.Neutral, (r.Home.Team == Us ? r.Away : r.Home).Team.Abbreviation, breakText == "HALFTIME" ? "Halftime" : _live.Period == 0 ? (r.Periods == 2 ? "H1" : "Q1") : _live.PeriodText, _live.Complete,
             r.Home.Team == Us ? HomeScore : AwayScore, r.Home.Team == Us ? AwayScore : HomeScore);
         // H106 (run 112): with FINAL on screen the bar said "1-0 · Final: L 123-129"; the record counts this game already.
@@ -763,7 +766,7 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void PlayPause()
     {
         if (Complete) return;
-        if (Running) { _timer.Stop(); Running = false; Status = "Paused. Change your lineup or tactics, then press Play."; }
+        if (Running) { _timer.Stop(); Running = false; Status = Watching ? "Paused." : "Paused. Change your lineup or tactics, then press Play."; }
         else { ClosePregame(); _sw.Restart(); _lastFrame = TimeSpan.Zero; _timer.Start(); Running = true; Status = ""; EndBreakCard(); if (LeaveTimeout() is { Length: > 0 } said) Status = said; }
     }
 
@@ -820,11 +823,13 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public void Continue()
     {
         _timer.Stop(); PassIntro(); Moment = null;
+        if (Watching) { ContinueWatching(); return; }
         while (_shouts.Count > 0 && !_live.Complete) { WearOffShouts(simmed: true); if (!_live.Step()) break; }
         if (!_live.Complete) _live.Finish();
         RestoreRead();
         ClearShouts();   // M3: shouts are for this game only
         ReleaseAudio();  // M6: the crowd goes home
+        if (Shell.OpenWatch(_live, _played, Brand)) return;   // W1 (run 583): the other game you asked for, then the day closes
         Session.FinishLiveDay(_live, _played);
         Shell.AfterTick();
         Shell.ShowBoxScore(_live.Result, Brand);

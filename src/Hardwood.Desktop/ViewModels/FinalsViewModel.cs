@@ -125,12 +125,16 @@ public sealed partial class FinalsViewModel : PageViewModel
             if (g.Result is { Overtimes: > 0 }) note = note.Length > 0 ? $"{note} · OT" : "OT";
             // Without box scores (an older save) there is nothing to open.
             bool box = g.Result is { } r && r.Home.Lines.Count > 0;
+            // W1 (run 583): tonight's game, when it isn't yours, opens to watch.
+            var tonight = g == show.Next && g.On == Session.Today ? Session.GamesToWatch.FirstOrDefault(x => x.Home == g.Host && (x.Away == show.East.Team || x.Away == show.West.Team)) : null;
+            if (tonight != null) note = Session.WatchAsked is { } w && w.Home == tonight.Home && w.Away == tonight.Away ? "PICKED" : "WATCH";
             return new FinalsTile($"GAME {g.Number}", $"at {g.Host.Abbreviation}", g.On is { } d ? Day(d, "ddd, MMM d") : "",
                 $"{ea} {(g.Result != null ? g.EastPts : "–")}", $"{wa} {(g.Result != null ? g.WestPts : "–")}",
                 g.EastWon ? Won : Brushes.White, g.Result != null && !g.EastWon ? Won : Brushes.White, g.Played ? Tile : Ahead,
                 g.Clinched ? Gold : Brushes.Transparent, g.NotNeeded ? 0.45 : 1, note,
-                new RelayCommand(() => { if (box) Shell.ShowBoxScore(g.Result!); }), box,
-                g.NoRecord ? $"Game {g.Number} was played before this save kept playoff scores."
+                new RelayCommand(() => { if (box) Shell.ShowBoxScore(g.Result!); else if (tonight != null) _ = Shell.WatchTonight(tonight); }), box || tonight != null,
+                tonight != null ? $"Watch Game {g.Number} at {g.Host.FullName}, tonight." + (Session.HumanPlaysToday ? " It comes after your game; press again to leave it." : "")
+                : g.NoRecord ? $"Game {g.Number} was played before this save kept playoff scores."
                 : g.Played ? $"Game {g.Number} at {g.Host.FullName}: {score}." + (box ? " Open the box score." : "")
                 : g.NotNeeded ? $"The series ended before Game {g.Number}."
                 : $"Game {g.Number} at {g.Host.FullName}" + (g.IfNeeded ? ", if the series gets that far." : "."));

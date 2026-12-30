@@ -48,6 +48,7 @@ public sealed partial class GameSession
             return ntie.Round >= NationalCup.NbaRound ? CupBroadcast(Today, NationalCup.Rounds[ntie.Round], NationalCup.Name) : Regional(home);
         if (_liveSeries is { } se) return TopNight(home, away, Today, se.Round);
         if (_liveWorld is { } w) return WorldNight(w.comp, home, away, Today, w.fixture.Stage);
+        if (Watching) return TopNight(home, away, Today, ScheduleFilter.Regular);   // W1 (run 583)
         var opp = home == HumanTeam ? away : home;
         if ((home == HumanTeam || away == HumanTeam) && MyGames().FirstOrDefault(g => g.Date == Today && g.Opponent == opp && g.Home == (home == HumanTeam)) is { } mine) return BroadcastFor(mine);
         return InCollege ? CollegeNight(home, Today, null, "", false) : Regional(home);

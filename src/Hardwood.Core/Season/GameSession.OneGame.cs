@@ -23,7 +23,7 @@ public sealed partial class GameSession
     /// which have their own voice).</summary>
     public OneGameAtTip? OneGameTonight(Team home, Team away)
     {
-        if (InCollege) return null;
+        if (InCollege && !Watching) return null;
         bool Pair(int a, int b) => a == home.Id && b == away.Id || a == away.Id && b == home.Id;
         if (_liveCup is { } cup && Pair(cup.HomeId, cup.AwayId))
             return CupGame(NbaCup.Name, cup.Round.ToLowerInvariant(), cup.Round == NbaCup.Final ? null : cup.Round == NbaCup.SemiFinal ? "final" : "semi-final");

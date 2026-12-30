@@ -17,7 +17,10 @@ public sealed record LiveFloorRow(Player Player, string Name, int Cond, IBrush C
     public string? Tip { get; init; }
 }
 /// <summary>Run 355: a player on the bench: press to send him in for the most tired man on the floor.</summary>
-public sealed record LiveBenchRow(Player Player, string Name, string Line, string Action, IBrush ActionFg, bool Enabled, string Tip, IRelayCommand Pick);
+public sealed record LiveBenchRow(Player Player, string Name, string Line, string Action, IBrush ActionFg, bool Enabled, string Tip, IRelayCommand Pick)
+{
+    public bool HasAction => Action.Length > 0;
+}
 /// <summary>Run 355: one line of the Stats tab, your side on the left: green when you lead it, red when they do.</summary>
 public sealed record LiveStatRow(string Us, string Label, string Them, Avalonia.Controls.GridLength UsShare, Avalonia.Controls.GridLength ThemShare, IBrush UsFg);
 /// <summary>Run 355: one line of the play-by-play: the clock, the side's colour, the words and the score after a basket.</summary>
@@ -76,7 +79,9 @@ public sealed partial class LiveGameViewModel
     [RelayCommand]
     public void Open(string view)
     {
+        if (Watching && view is ("calls" or "matchups")) return;   // W1 (run 583)
         if (view is not ("box" or "shots" or "flow")) ShowPanel();   // run 542: a folded panel opens for its tab
+        
         switch (view)
         {
             case "calls": PanelTab = CallsTab; break;
@@ -119,23 +124,24 @@ public sealed partial class LiveGameViewModel
     private CallNames CallsTonight => _callsTonight ??= CallNames.For(HomeTeam.Roster.Concat(AwayTeam.Roster));
 
     /// <summary>What each side runs, yours first like the lines above it (review: home first read as yours to an away coach).</summary>
-    public string OurTag => UsHome ? OffenceTagHome : OffenceTagAway;
-    public string TheirTag => "THEM " + (UsHome ? OffenceTagAway : OffenceTagHome);
+    public string OurTag => (Watching ? Us.Abbreviation + " " : "") + (UsHome ? OffenceTagHome : OffenceTagAway);
+    public string TheirTag => (Watching ? Them.Abbreviation + " " : "THEM ") + (UsHome ? OffenceTagAway : OffenceTagHome);
 
     private int OurFouls => UsHome ? _live.HomeTeamFouls : _live.AwayTeamFouls;
     private int TheirFouls => UsHome ? _live.AwayTeamFouls : _live.HomeTeamFouls;
     /// <summary>"Team fouls 3 · them 5": the fouls each side has committed this period.</summary>
-    public string FoulsLine => $"Team fouls {OurFouls} · them {TheirFouls}";
+    public string FoulsLine => Watching ? $"Team fouls {Us.Abbreviation} {OurFouls} · {Them.Abbreviation} {TheirFouls}" : $"Team fouls {OurFouls} · them {TheirFouls}";
     /// <summary>Who shoots free throws on a common foul ("YOU'RE IN THE BONUS"), or "".</summary>
-    public string BonusLine => BonusWords(UsHome ? HomeBonus : AwayBonus, UsHome ? AwayBonus : HomeBonus);
+    public string BonusLine => Watching ? WatchBonus(UsHome ? HomeBonus : AwayBonus, UsHome ? AwayBonus : HomeBonus) : BonusWords(UsHome ? HomeBonus : AwayBonus, UsHome ? AwayBonus : HomeBonus);
     public static string BonusWords(string ours, string theirs)
     {
         static string B(string b) => b == "DBL BONUS" ? "DOUBLE BONUS" : "BONUS";
         return ours.Length > 0 && theirs.Length > 0 ? (ours == theirs ? $"BOTH IN THE {B(ours)}" : $"YOU: {B(ours)} · THEM: {B(theirs)}")
             : ours.Length > 0 ? $"YOU'RE IN THE {B(ours)}" : theirs.Length > 0 ? $"THEY'RE IN THE {B(theirs)}" : "";
     }
-    public IBrush BonusFg => (UsHome ? HomeBonus : AwayBonus).Length > 0 ? LvAmberText : LvRedText;
-    public string TimeoutsText => $"{OurTimeouts} left · them {_live.TimeoutsLeft(!UsHome)}";
+    private string WatchBonus(string us, string them) => us.Length > 0 && them.Length > 0 ? BonusWords(us, us) : us.Length > 0 ? $"{Us.Abbreviation} IN THE BONUS" : them.Length > 0 ? $"{Them.Abbreviation} IN THE BONUS" : "";
+    public IBrush BonusFg => Watching || (UsHome ? HomeBonus : AwayBonus).Length > 0 ? LvAmberText : LvRedText;
+    public string TimeoutsText => Watching ? $"{Us.Abbreviation} {OurTimeouts} · {Them.Abbreviation} {_live.TimeoutsLeft(!UsHome)}" : $"{OurTimeouts} left · them {_live.TimeoutsLeft(!UsHome)}";
     private TimeoutRules Timeouts => _live.Result.Periods == 2 ? TimeoutRules.College : _live.MinutesPerPeriod == 10 ? TimeoutRules.Fiba : TimeoutRules.Nba;
     /// <summary>The period being played, or the one just ended at a break (the engine has already moved on).</summary>
     private int PeriodNow => BetweenPeriods ? _live.Period - 1 : _live.Period;
@@ -222,7 +228,7 @@ public sealed partial class LiveGameViewModel
         return new LiveFloorRow(p, Nm(p), (int)Math.Round(100 * e), e >= Hardwood.Desktop.Controls.MatchCourt.TiredBelow ? LvGreen : e >= _live.SubOutEnergy ? LvAmber : LvRed,
             $"{l.Fouls}F", l.Fouls >= 4 ? LvRedText : l.Fouls >= 3 ? LvAmberText : LvMuted, Hardwood.Core.Presentation.GameCalls.Pts(l.Points))
         {
-            Tip = box.Team == Us ? $"{p.Name}: {100 * e:0}% energy. His disc's rim on the court empties with it: amber under {100 * Hardwood.Desktop.Controls.MatchCourt.TiredBelow:0}%, red under {100 * Hardwood.Desktop.Controls.MatchCourt.WornBelow:0}%." : null,
+            Tip = box.Team == Us || Watching ? $"{p.Name}: {100 * e:0}% energy. His disc's rim on the court empties with it: amber under {100 * Hardwood.Desktop.Controls.MatchCourt.TiredBelow:0}%, red under {100 * Hardwood.Desktop.Controls.MatchCourt.WornBelow:0}%." : null,
         };
     }
 
@@ -288,9 +294,9 @@ public sealed partial class LiveGameViewModel
             bool waiting = next.Contains(p);
             string line = !l.Played ? "Not played" : $"{l.Points} pts · {l.Fouls}F · {100 * l.Energy:0}%";
             if (Session.ShowsTired(p, Session.Today)) line += " · tired legs";   // S3 part 2 (run 505): he came in tired (his energy tops out lower)
-            string action = l.FouledOut ? "Fouled out" : waiting ? "Going in" : "Sub in";
-            bool on = !Complete && !l.FouledOut && !waiting && tired != null;
-            string tip = l.FouledOut ? $"{Nm(p)} has fouled out" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"
+            string action = l.FouledOut ? "Fouled out" : Watching ? "" : waiting ? "Going in" : "Sub in";
+            bool on = !Watching && !Complete && !l.FouledOut && !waiting && tired != null;
+            string tip = l.FouledOut ? $"{Nm(p)} has fouled out" : Watching ? "" : waiting ? "He goes in at the next dead ball" : Complete ? "The game is over"
                 : tired == null ? "All five are already coming off" : $"In for {Nm(tired)} ({100 * LineShown(ours, tired).Energy:0}%), the most tired of the five";
             return new LiveBenchRow(p, Nm(p), line, action, l.FouledOut ? LvRedText : waiting ? LvGreenText : LvGoldText, on, tip, new RelayCommand(() => SubIn(p)));
         }).ToList();
@@ -407,7 +413,7 @@ public sealed partial class LiveGameViewModel
         // H649 (run 468): "4 min: UIC +4" still read as a lead while UIC trailed 28-34: give both sides' points of the spell.
         RunText = run != null ? $"{run.Team} {run.Score} run" : Momentum.Swing == 0 ? "4 min: level"
             : $"{(Momentum.Swing > 0 ? HomeTeam : AwayTeam).Abbreviation} {Momentum.For}-{Momentum.Against}, 4 min";
-        RunFg = lead.Length == 0 ? LvMuted : lead == Us.Abbreviation ? LvGreenText : LvRedText;
+        RunFg = lead.Length == 0 ? LvMuted : Watching ? LvGoldText : lead == Us.Abbreviation ? LvGreenText : LvRedText;
     }
 
     /// <summary>The open tab's numbers (the others wait until they're opened).</summary>

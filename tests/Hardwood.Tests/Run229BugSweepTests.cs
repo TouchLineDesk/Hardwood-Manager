@@ -123,6 +123,8 @@ public class Run229BugSweepTests
             Assert.Null(s.SeasonStartHold());
             var before = s.HumanTeam.Roster.Select(p => p.Id).ToHashSet();
             vm.ContinueCommand.Execute(null);
+            Assert.True(s.StoppedToWatch);   // run 583: the summer stops once, at the 2027 World Cup, before the season
+            vm.ContinueCommand.Execute(null);
             Assert.NotEqual(SessionPhase.Offseason, s.Phase);
             var joined = s.HumanTeam.Roster.Where(p => !before.Contains(p.Id)).ToList();
             _out.WriteLine($"{s.HumanTeam.FullName} in {s.HumanLeagueName}: roster {s.HumanTeam.Roster.Count}, wages {s.MyCommittedWages}, budget {s.HumanTeam.Money.WageBudget}");

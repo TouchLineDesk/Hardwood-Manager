@@ -197,7 +197,7 @@ public partial class LiveGameView : UserControl
         // Run 357: on a small court his card is the question and the two buttons (the why is on Do it's tooltip).
         if (CallWhy.IsVisible == stacked) CallHead.IsVisible = CallWhy.IsVisible = !stacked;
         double panel = tight ? TightPanelWidth : PanelWidth;
-        if (_vm != null) { _vm.Cramped = w - RailWidth - panel < LeastCourt; _vm.Narrow = w < SliderFrom; }
+        if (_vm != null) { _vm.Cramped = !_vm.Watching && w - RailWidth - panel < LeastCourt; _vm.Narrow = w < SliderFrom; }
         bool rail = _vm?.RailShown == true, side = _vm?.PanelShown != false;
         double court = w - (rail ? RailWidth : 0) - (side ? panel : 0);
         if (BenchPanel.Width != panel) BenchPanel.Width = panel;
@@ -242,8 +242,8 @@ public partial class LiveGameView : UserControl
         // The controls keep to one row, so the court keeps its height: on a narrower page the sheets' buttons step aside (they are
         // on the Stats tab and on B, H and G); only a tight page has the status line over them.
         bool oneRow = !tight;
-        Show(DockSheets, w >= DockSheetsFrom);
-        Show(DockFlow, w >= DockFlowFrom);
+        Show(DockSheets, w >= DockSheetsFrom || _vm?.Watching == true);   // W1 (run 583): with no coach's buttons they have the room
+        Show(DockFlow, w >= DockFlowFrom || _vm?.Watching == true);
         Show(SoundSlider, w >= SliderFrom);   // M and the button still mute it
         // On a narrow page a sub or a timeout waiting takes room: Cancel sub stands in for Sub (a click on a player still opens it).
         bool sub = _vm?.SubWaiting == true, waits = w < SliderFrom && (sub || _vm?.TimeoutWaiting == true);
@@ -251,7 +251,7 @@ public partial class LiveGameView : UserControl
         // Run 547: Call a play took the room the status line's longest words need there; the tick box's tooltip has the rest of its name.
         // The buttons also sit closer together, so they fit and the line keeps about the width it had.
         bool close = w < SliderFrom;
-        if (DockCalls.Classes.Contains("close") != close) { DockCalls.Classes.Set("close", close); DockCalls.Spacing = close ? 2 : 4; }
+        if (DockCalls.Classes.Contains("close") != close) { DockCalls.Classes.Set("close", close); DockCalls.Spacing = DockCoach.Spacing = close ? 2 : 4; }
         string breaks = w < SliderFrom ? "Breaks" : "Stop at breaks";
         if (!Equals(BreaksBox.Content, breaks)) BreaksBox.Content = breaks;
         // Run 545: as many of the bench as leave the assistant's line its room.

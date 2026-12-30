@@ -7,7 +7,7 @@ namespace Hardwood.Desktop.ViewModels;
 public sealed partial class LiveGameViewModel
 {
     /// <summary>Your assistant runs this side's games: the row says so, and he offers you no changes to press.</summary>
-    public bool AssistantRuns => Us.AssistantRunsGames;
+    public bool AssistantRuns => !Watching && Us.AssistantRunsGames;
 
     /// <summary>The bench row has no room on a narrow screen (or is hidden): then the Tactics tab carries the button.</summary>
     public bool TakeOverInPanel => AssistantRuns && !BenchShown && !Complete;

@@ -44,7 +44,7 @@ public sealed partial class LiveGameViewModel
     private bool StopsForBoard(int before)
     {
         var all = _live.Result.Timeouts;
-        if (!(Running || _stepping) || all.Count <= before || all[^1] is not { } t || t.Home != UsHome) return false;
+        if (!(Running || _stepping) || all.Count <= before || all[^1] is not { } t || t.Home != UsHome || Watching) return false;
         return t.Reason == TimeoutReason.Coach || t.Reason is TimeoutReason.LastPlay or TimeoutReason.LatePlay && PauseAtBreaks && ControlsShown;
     }
 

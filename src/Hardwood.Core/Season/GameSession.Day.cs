@@ -37,7 +37,9 @@ public sealed partial class GameSession
     /// Start today with the human game held back as a <see cref="GameSimulator.LiveGame"/>. Everyone else's games are played.
     /// Call <see cref="FinishLiveDay"/> once the live game is complete. Returns a null live game when the human team is idle.
     /// </summary>
-    public (GameSimulator.LiveGame? live, List<GameResult> played) BeginLiveDay() => BeginDay(liveHumanGame: true);
+    public (GameSimulator.LiveGame? live, List<GameResult> played) BeginLiveDay() => BeginDay(liveHumanGame: true, watch: true);
+    /// <summary>W1 (run 583): as <see cref="BeginLiveDay"/>, for the game you asked to watch only: your own, if you play, is your assistant's.</summary>
+    public List<GameResult> BeginWatchDay() => BeginDay(liveHumanGame: false, watch: true).played;
 
     private Series? _liveSeries;
     /// <summary>The playoff series the live game belongs to, or null (M4, run 151: the floor's dressing reads it).</summary>
@@ -55,12 +57,15 @@ public sealed partial class GameSession
         if (InCollege && World.College is { } pollWorld && pollWorld.Season.PollRelease.Count > 0) pollWorld.ReleasePoll(Today);
     }
 
-    private (GameSimulator.LiveGame? live, List<GameResult> played) BeginDay(bool liveHumanGame)
+    private (GameSimulator.LiveGame? live, List<GameResult> played) BeginDay(bool liveHumanGame, bool watch = false)
     {
         var played = new List<GameResult>();
         GameSimulator.LiveGame? live = null;
         _liveSeries = null; _liveScheduled = null; _liveWorld = null; _liveCup = null; _liveNationalCup = null; _nationalTieLiveDone = false;
         LeaveLiveGame();
+        EndSummerGame();
+        var want = watch ? WatchAsked : null;   // W1 (run 583)
+        (_watchAsked, _held, _ownNight, Watching) = (null, null, null, false);
         SyncTreeLeans();   // career ties step 6: a bench changed hands since yesterday (the carousel, a hire) leans as its coach does
         World.SyncFitLevels();   // H517 (run 410): a club that changed leagues measures its fits against its new league's
         if (Phase == SessionPhase.Offseason) return (null, played);
@@ -86,17 +91,29 @@ public sealed partial class GameSession
                     live = _sim.StartLive(g.Home, g.Away, League.Rules, _rng.NextULong(), Today);
                     continue;
                 }
-                var r = _sim.Simulate(g.Home, g.Away, League.Rules, _rng.NextULong(), keepLog: human, date: Today);
-                RecordRegularSeasonGame(g, r);
+                ulong seed = _rng.NextULong();
+                if (Asked(want, g.Home, g.Away))
+                {
+                    _held = new HeldGame { Live = _sim.StartLive(g.Home, g.Away, League.Rules, seed, Today), At = played.Count, Record = x => RecordRegularSeasonGame(g, x) };
+                    continue;
+                }
+                var r = _sim.Simulate(g.Home, g.Away, League.Rules, seed, keepLog: human, date: Today);
+                if (_held is { } first) first.After.Add(() => RecordRegularSeasonGame(g, r)); else RecordRegularSeasonGame(g, r);   // W1: in the day's own order
                 played.Add(r);
             }
-            live = PlayCupTies(clubLive, played) ?? live; // run 223: the cup's knockout nights
+            live = PlayCupTies(clubLive, played, want) ?? live; // run 223: the cup's knockout nights
         }
         else if (Phase == SessionPhase.Postseason && Postseason != null)
         {
             var mine = clubLive ? Postseason.PlayingOn(Today).FirstOrDefault(se => se.Higher == HumanTeam || se.Lower == HumanTeam) : null;   // S1: only on its game day
             _stageBefore = Postseason.Stage;
-            played = Postseason.PlayDayExcept(_sim, _rng, Today, mine != null ? HumanTeam : null);
+            played = Postseason.PlayDayExcept(_sim, _rng, Today, mine != null ? HumanTeam : null,
+                watch: want == null ? null : (se, home, away, seed, at) =>
+                {
+                    if (!Asked(want, home, away)) return false;
+                    _held = new HeldGame { Live = _sim.StartLive(home, away, League.Rules, seed, Today), At = at, Record = x => Postseason.RecordGame(se, x), Series = se };
+                    return true;
+                });
             foreach (var r in played) if (r.Home.Team == HumanTeam || r.Away.Team == HumanTeam) ReportGame(r, HumanSeries);
             if (mine != null)
             {
@@ -124,6 +141,7 @@ public sealed partial class GameSession
         if (live != null && !live.Complete) live.Finish();
         live?.EndReads();
         LeaveLiveGame();
+        RecordHeld(played);   // W1 (run 583): the game you watched, before yours, as the day has it
         // N3b (run 327): a summer tournament game played live is the summer's step, not a season day.
         if (live != null && FinishTournamentGame(live)) return played;
         if (live != null)

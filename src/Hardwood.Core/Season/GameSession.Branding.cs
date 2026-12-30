@@ -30,8 +30,8 @@ public sealed partial class GameSession
         if (_liveSeries is { } se) return LeagueBrand(Names.Brand.TopShort, Names.Brand.TopShort, se.Round, true);
         if (_liveWorld is { } w) return ProfileBrand(w.comp.Profile, w.fixture.Stage);
         var opp = home == HumanTeam ? away : home;
-        if (MyGames().FirstOrDefault(g => g.Date == Today && g.Opponent == opp) is { } mine) return BrandFor(mine);
-        return InCollege ? CompetitionBrand.Ncaa() : LeagueBrand(Names.Brand.TopShort, Names.Brand.TopShort, ScheduleFilter.Regular, true);
+        if (!Watching && MyGames().FirstOrDefault(g => g.Date == Today && g.Opponent == opp) is { } mine) return BrandFor(mine);
+        return InCollege && !Watching ? CompetitionBrand.Ncaa() : LeagueBrand(Names.Brand.TopShort, Names.Brand.TopShort, ScheduleFilter.Regular, true);
     }
 
     private static CompetitionBrand LeagueBrand(string name, string sh, string stage, bool top) =>

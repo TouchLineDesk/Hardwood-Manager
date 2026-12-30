@@ -132,14 +132,14 @@ public sealed partial class GameNightViewModel : ObservableObject
 
     /// <summary>The pregame boards for tonight's game (<paramref name="homeFive"/> and <paramref name="awayFive"/> as the engine
     /// will start them).</summary>
-    public static GameNightViewModel Pregame(GameSession s, GameResult r, Team us, IReadOnlyList<Player> homeFive, IReadOnlyList<Player> awayFive,
+    public static GameNightViewModel Pregame(GameSession s, GameResult r, Team? us, IReadOnlyList<Player> homeFive, IReadOnlyList<Player> awayFive,
         IReadOnlyDictionary<Player, int> numbers)
     {
         Team home = r.Home.Team, away = r.Away.Team;
         StudioShow? show = null;
-        try { show = s.BuildStudioShow(home, away, s.Today); } catch (Exception) { /* the board stands without the desk's numbers */ }
-        var tape = show?.Tape ?? new List<TapeRow>();
-        string Rec(bool h) => show == null ? "" : h ? show.HomeRecord : show.AwayRecord;
+        try { show = us == null ? null : s.BuildStudioShow(home, away, s.Today); } catch (Exception) { /* the board stands without the desk's numbers */ }
+        var tape = show?.Tape ?? (us == null ? s.WatchTape(home, away) : new List<TapeRow>());   // W1 (run 583): a game that isn't yours has the tape without the desk
+        string Rec(bool h) => show == null ? (tape.FirstOrDefault(t => t.Label == "Record") is { } rec ? (h ? rec.Home : rec.Away) : "") : h ? show.HomeRecord : show.AwayRecord;
         string Form(bool h)
         {
             string last = tape.FirstOrDefault(t => t.Label == "Last 10") is { } l ? $"last 10: {(h ? l.Home : l.Away)}" : "";
@@ -150,7 +150,7 @@ public sealed partial class GameNightViewModel : ObservableObject
         {
             var (fill, ink, accent, card) = Colours(t, h ? null : home);
             string place = h ? "HOME" : "AWAY";
-            if (show?.Neutral == true) place = "NEUTRAL";
+            if (show?.Neutral == true || r.Neutral) place = "NEUTRAL";
             return new NightSide(t, Upper(t, h ? away : home), Rec(h) is { Length: > 0 } rec ? $"{place} · {rec}" : place, Form(h), fill, ink, accent, card)
             {
                 Coach = t == us ? "Coach: you" : t.CoachName.Length > 0 ? $"Coach: {t.CoachName}" : "",
@@ -172,7 +172,7 @@ public sealed partial class GameNightViewModel : ObservableObject
 
     /// <summary>The final: the score, the player of the game, the stretch that decided it, the other side's best and what's
     /// next for you.</summary>
-    public static GameNightViewModel FinalBoard(GameSession s, GameResult r, Team us, IReadOnlyDictionary<Player, int> numbers, Hardwood.Core.Presentation.BroadcastNight? night = null)
+    public static GameNightViewModel FinalBoard(GameSession s, GameResult r, Team? us, IReadOnlyDictionary<Player, int> numbers, Hardwood.Core.Presentation.BroadcastNight? night = null)
     {
         Team home = r.Home.Team, away = r.Away.Team;
         bool homeWon = r.Home.Points > r.Away.Points;
@@ -188,10 +188,10 @@ public sealed partial class GameNightViewModel : ObservableObject
         var other = potg is var (pb, _) ? (pb == r.Home ? r.Away : r.Home) : r.Loser;
         // K82 (run 562): after a one-game knockout, what it did stands where the other side's best man would.
         if (s.OneGameTonight(home, away) is { } one)
-            notes.Add(new("WHAT IT MEANS", ClubNames.Call(us, us == home ? away : home) + ": " + GameSession.OneGameWord(one, r.Winner.Team == us).ToLowerInvariant(), $"{one.Event} {one.Round}"));
+            notes.Add(new("WHAT IT MEANS", ClubNames.Call(us ?? r.Winner.Team, (us ?? r.Winner.Team) == home ? away : home) + ": " + GameSession.OneGameWord(one, us == null || r.Winner.Team == us).ToLowerInvariant(), $"{one.Event} {one.Round}"));
         else if (other.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.GameScore).ThenByDescending(l => l.Points).FirstOrDefault() is { } best)
             notes.Add(new($"BEST FOR {other.Team.Abbreviation}", best.Player.Name, StatWords(best)));
-        if (s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
+        if (us != null && s.MyGames().Where(g => !g.Played && g.Date > s.Today).OrderBy(g => g.Date).FirstOrDefault() is { } next)
             notes.Add(new("NEXT", $"{next.Versus(ClubNames.Call(next.Opponent, us))}", $"{next.Date:ddd, MMM d}"));
         Player? pp = null; Team? pt = null; string pn = "", psub = "", pnum = ""; IBrush pfill = Dark, pink = Plain, paccent = Gold;
         var pstats = new List<NightStat>();

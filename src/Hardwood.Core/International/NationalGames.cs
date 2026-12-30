@@ -38,7 +38,7 @@ public sealed class CoachedPlay
     public string Title { get; set; } = "";
     /// <summary>N3b (run 327): the tournament as far as the replay got when it stopped at your next game (its draw, its groups and
     /// every game played before; games later in the same day's order are missing). Null unless the replay stopped.</summary>
-    public WorldCupRecord? SoFar { get; private set; }
+    public WorldCupRecord? SoFar { get; internal set; }
 
     public bool Involves(string home, string away) => home == Code || away == Code;
 
