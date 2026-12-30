@@ -56,7 +56,7 @@ public class Run588BestFiveTests
     }
 
     [Fact]
-    public void The_only_centre_and_the_only_guard_keep_their_places()
+    public void A_weak_centre_or_guard_stays_when_nobody_else_could_play_there()
     {
         // No forward can play centre, and no forward can bring the ball up: the weak men stay.
         var noBig = Lineups.Starters(null, Lineups.BestFirst(new[] { Man(1, Position.PG, null, 140), Man(2, Position.SG, null, 135), Man(3, Position.SF, null, 130),
@@ -76,9 +76,40 @@ public class Run588BestFiveTests
     }
 
     [Fact]
+    public void A_stand_in_for_a_hurt_starter_suits_the_place_he_leaves_and_has_minutes()
+    {
+        // Review: a 120 shooting guard was started, and drawn, at centre for a hurt centre, with a 95 centre on the bench.
+        var t = Side(Man(1, Position.PG, null, 140), Man(2, Position.SG, null, 135), Man(3, Position.SF, null, 130), Man(4, Position.PF, null, 130), Man(5, Position.C, null, 125),
+            Man(6, Position.C, null, 95), Man(7, Position.SG, null, 120), Man(8, Position.PF, null, 118), Man(9, Position.SF, null, 90), Man(10, Position.PG, null, 88));
+        var day = new DateOnly(2026, 11, 3);
+        t.Roster[4].Injury = new Injury { Name = "Sprained ankle", Occurred = day.AddDays(-2), ReturnDate = day.AddDays(20) };
+        t.DepthChart = new DepthChart { Starters = new() { 1, 2, 3, 4, 5 } };
+        // The power forward can play centre, the guard can't, and nobody else moves.
+        Assert.Equal(new[] { 1, 2, 3, 4, 8 }, Lineups.StartingFive(t, day).Select(p => p.Id));
+        // A man the coach gave no minutes doesn't start over one who has some.
+        t.DepthChart.MinutesTargets = new() { [1] = 36, [2] = 36, [3] = 34, [4] = 34, [5] = 30, [6] = 30, [7] = 40 };
+        Assert.Equal(new[] { 1, 2, 3, 4, 6 }, Lineups.StartingFive(t, day).Select(p => p.Id));
+    }
+
+    [Fact]
+    public void A_centre_you_look_at_would_start_over_a_forward_filling_in_there()
+    {
+        // The five has no centre but a 71 on the bench: a 130 centre starts as soon as he signs, and the finder says so.
+        var t = Side(Man(1, Position.PG, null, 156), Man(2, Position.SG, null, 153), Man(3, Position.SF, null, 132), Man(4, Position.PF, null, 138), Man(5, Position.SG, null, 138),
+            Man(6, Position.C, null, 71), Man(7, Position.SF, null, 80), Man(8, Position.PG, null, 75), Man(9, Position.PF, null, 70), Man(10, Position.SG, null, 70));
+        Assert.DoesNotContain(Lineups.StartingFive(t, null), p => p.Id == 6);
+        var target = Man(20, Position.C, null, 130);
+        var fit = new Hardwood.Core.Season.TransferFit(t, 15, new DateOnly(2026, 11, 3)).For(target);
+        Assert.Equal("Would start at C", fit.Text);
+        t.Roster.Add(target);
+        Assert.Contains(Lineups.StartingFive(t, null), p => p.Id == 20);
+    }
+
+    [Fact]
     public void Real_clubs_start_nobody_much_worse_than_a_man_on_the_bench_who_could_play()
     {
-        // Critic #46's check: one to three guards or wings out at every NBA club, four cases a club. Before: 38 of 128 (seed 31) sat a man 25 better.
+        // Critic #46's check: one to three guards or wings out at every NBA club, four cases a club. Before: 38 of 128 with
+        // the critic's draw, 18 of 128 with this one, sat a man 25 better.
         var (league, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026);
         var rng = new Rng(588);
         int cases = 0; var bad = new List<string>();
@@ -101,7 +132,7 @@ public class Run588BestFiveTests
     [Fact]
     public void A_clubs_best_man_plays_most_of_the_night()
     {
-        // Hunt 128's count: at 7 of 469 pro clubs (seed 128) the best man played under half of six games.
+        // Hunt 128's kind of count (its own fixtures: 7 of 469 pro clubs, seed 128). With these fixtures the old order gave 4 of 531.
         var (nba, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(128, 2026);
         var sim = new GameSimulator();
         int clubs = 0; var sits = new List<string>();
@@ -129,7 +160,7 @@ public class Run588BestFiveTests
         foreach (var c in world.Competitions.Where(c => c.Plays && c.Clubs.Count >= 4)) League(c.Clubs.ToList(), c.Profile.Rules);
         _out.WriteLine($"{sits.Count} of {clubs}: {string.Join("; ", sits)}");
         Assert.True(clubs > 400);
-        Assert.True(sits.Count < 5, string.Join("; ", sits));
+        Assert.Empty(sits);
     }
 
     [Fact]

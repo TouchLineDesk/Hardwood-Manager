@@ -12,7 +12,6 @@ public sealed partial class RotationRow : ObservableObject
     public RotationViewModel Owner { get; init; } = null!;
     public string Name => Player.Name;
     public string Pos => Player.PrimaryPosition + (Player.SecondaryPosition is { } s ? "/" + s : "");
-    public double Ovr => Math.Round(Player.Overall, 1);
     /// <summary>H135 (run 385): the page shows ability as every other page does (CA), not the attribute average over ten ("OVR").</summary>
     public int Ca => Player.CurrentAbility;
     public string Health { get; init; } = "";
@@ -366,7 +365,7 @@ public sealed partial class RotationViewModel : PageViewModel
         foreach (var slot in Starters) slot.Row = slot.Selected == null ? null : Rows.FirstOrDefault(r => r.Player == slot.Selected);
         foreach (var r in Rows) r.SpotLabel = Starters.FirstOrDefault(x => x.Row == r)?.Label ?? "";
         Bench.Clear();
-        foreach (var r in Rows.Where(r => !r.IsStarter).OrderByDescending(r => r.Healthy).ThenByDescending(r => r.Minutes).ThenByDescending(r => r.Ovr)) Bench.Add(r);
+        foreach (var r in Rows.Where(r => !r.IsStarter).OrderByDescending(r => r.Healthy).ThenByDescending(r => r.Minutes).ThenByDescending(r => r.Player.CurrentAbility).ThenByDescending(r => r.Player.Overall)) Bench.Add(r);
         MinuteRows.Clear();
         foreach (var slot in Starters) if (slot.Row != null) MinuteRows.Add(slot.Row);
         foreach (var r in Bench) MinuteRows.Add(r);
@@ -444,7 +443,7 @@ public sealed partial class RotationViewModel : PageViewModel
          : side.Id == Hardwood.Core.Season.GameSession.U23SideId ? s.U23CupStart   // run 421 review: the U23s play the cup, not the senior qualifier
          : s.MyNationalNextGame?.Date) ?? s.Today;
 
-    /// <summary>A sensible default rotation: best healthy player per position starts; minutes by quality.</summary>
+    /// <summary>A sensible default rotation: the five the engine would start; minutes by ability.</summary>
     public static DepthChart Suggest(Team team, DateOnly? on = null)
     {
         var chart = new DepthChart();

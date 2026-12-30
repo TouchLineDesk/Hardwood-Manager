@@ -6,7 +6,7 @@ namespace Hardwood.Core.Engine;
 /// H397/H398 (run 336): the one rule for "who starts". The engine dresses and starts a side with it, and the Tactics court,
 /// the matchup board and the Rotation page's suggestion read the same rule, so every page shows the five that will take the
 /// floor: the depth chart's starters who are fit, with any gap (no chart, or a hurt starter) filled one per position by
-/// quality, then by the best left. <see cref="BySlot"/> only orders a five for drawing (PG to C); it never changes who starts.
+/// ability, then by the best left, and no weak man kept for his position alone (<see cref="StarterGap"/>). <see cref="BySlot"/> only orders a five for drawing (PG to C); it never changes who starts.
 /// </summary>
 public static class Lineups
 {
@@ -181,19 +181,25 @@ public static class Lineups
 
     /// <summary>K113 (run 588): nobody starts only because of his position while a much better man (more than <see cref="StarterGap"/>)
     /// sits, as long as the five still covers the floor (<see cref="Covers"/>): a third-string guard makes way for a forward who can
-    /// slide over, and the only centre stays when just guards are left. The chart's own starters never move.</summary>
+    /// slide over, and a weak centre stays when nobody else could play there. The chart's own starters never move, a man who stands in for one of them
+    /// must suit the place he leaves (nobody else slides), and a man the coach gave no minutes doesn't start over one who has some.</summary>
     private static void LiftWeak(List<Player> five, DepthChart? chart, IReadOnlyList<Player> available)
     {
         if (five.Count != 5) return;
+        if (chart is { Starters.Count: not 5 }) chart = null;   // as Starters reads it: a chart short of five names picks nobody
+        var open = Enumerable.Range(0, 5).Where(i => chart == null || five.All(p => p.Id != chart.Starters[i])).ToList();
+        bool Stays(Player p) => chart?.Starters.Contains(p.Id) == true;
+        double Minutes(Player p) => chart?.MinutesTargets.GetValueOrDefault(p.Id) ?? 0;
         bool Swap()
         {
-            var weakest = five.Where(p => chart?.Starters.Contains(p.Id) != true).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
+            var weakest = five.Where(p => !Stays(p)).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).ToList();
             foreach (var better in BestFirst(available.Where(p => !five.Contains(p))))
                 foreach (var weak in weakest)
                 {
                     if (better.CurrentAbility - weak.CurrentAbility <= StarterGap) break;
+                    if (Minutes(better) <= 0 && Minutes(weak) > 0) continue;
                     var with = five.Select(p => p == weak ? better : p).ToList();
-                    if (!Covers(with, five)) continue;
+                    if (!Covers(with.Where(p => !Stays(p)).ToList(), five.Where(p => !Stays(p)).ToList(), open)) continue;
                     five[five.IndexOf(weak)] = better;
                     return true;
                 }
@@ -202,28 +208,29 @@ public static class Lineups
         while (Swap()) { }   // each swap makes the five better, so it ends
     }
 
-    /// <summary>K113 (run 588): whether <paramref name="five"/> covers the floor: every man at his own position, his second or the one
-    /// beside it (<see cref="Cover"/> 1 or more). When <paramref name="before"/> didn't either, it must be no worse and
+    /// <summary>K113 (run 588): whether <paramref name="men"/> cover the <paramref name="open"/> places: every man at his own position, his
+    /// second or the one beside it (<see cref="Cover"/> 1 or more). When <paramref name="before"/> didn't either, they must be no worse and
     /// keep a guard and a big man if there was one.</summary>
-    private static bool Covers(IReadOnlyList<Player> five, IReadOnlyList<Player> before)
+    private static bool Covers(IReadOnlyList<Player> men, IReadOnlyList<Player> before, IReadOnlyList<int> open)
     {
-        int now = Cover(five);
+        int now = Cover(men, open);
         if (now >= 1) return true;
         static bool Guard(Player p) => p.PrimaryPosition is Position.PG or Position.SG || p.SecondaryPosition is Position.PG or Position.SG;
         static bool Big(Player p) => p.PrimaryPosition is Position.PF or Position.C || p.SecondaryPosition is Position.PF or Position.C;
-        return now >= Cover(before) && (five.Any(Guard) || !before.Any(Guard)) && (five.Any(Big) || !before.Any(Big));
+        return now >= Cover(before, open) && (men.Any(Guard) || !before.Any(Guard)) && (men.Any(Big) || !before.Any(Big));
     }
 
-    /// <summary>K113 (run 588): the worst <see cref="SlotFit"/> in a five, in the arrangement where that is best.</summary>
-    internal static int Cover(IReadOnlyList<Player> five)
+    /// <summary>K113 (run 588): the worst <see cref="SlotFit"/> among <paramref name="men"/> in the <paramref name="open"/> places (as many of each),
+    /// in the arrangement where that is best.</summary>
+    internal static int Cover(IReadOnlyList<Player> men, IReadOnlyList<int> open)
     {
         int best = int.MinValue;
-        void Walk(int slot, int used, int worst)
+        void Walk(int at, int used, int worst)
         {
             if (worst <= best) return;
-            if (slot == 5) { best = worst; return; }
-            for (int i = 0; i < 5; i++)
-                if ((used & (1 << i)) == 0) Walk(slot + 1, used | (1 << i), Math.Min(worst, SlotFit(five[i], (Position)slot)));
+            if (at == open.Count) { best = worst; return; }
+            for (int i = 0; i < men.Count; i++)
+                if ((used & (1 << i)) == 0) Walk(at + 1, used | (1 << i), Math.Min(worst, SlotFit(men[i], (Position)open[at])));
         }
         Walk(0, 0, int.MaxValue);
         return best;
