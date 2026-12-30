@@ -75,6 +75,7 @@ public sealed partial class GameSession
         foreach (var p in t.Roster.OrderBy(p => p.Id))
         {
             var c = League.Careers.GetValueOrDefault(p.Id);
+            if (!RealWorld.RealCareers.Counted(p.Name, c)) continue;   // H1006
             // The summer has already added the season to every career (run 361).
             var s = Phase == SessionPhase.Offseason ? null : Stats.GetValueOrDefault(p.Id);
             foreach (var (stat, steps) in RecordBook.MilestoneSteps)

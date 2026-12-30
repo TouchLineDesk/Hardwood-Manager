@@ -59,7 +59,7 @@ public sealed partial class GameSession
 
     /// <summary>H456 (run 372): one message when a playoff series of yours outside the NBA's bracket ends (a league's abroad or in the
     /// pyramid, the EuroLeague's, a promotion playoff), as the NBA's do. A final came as "This week: 0-1".</summary>
-    private void ReportWorldSeries(WorldCompetition comp, SeriesState x)
+    internal void ReportWorldSeries(WorldCompetition comp, SeriesState x)
     {
         int us = HumanTeam.Id;
         if (!Employed || x.HighId != us && x.LowId != us || World.FixtureTeam(x.HighId == us ? x.LowId : x.HighId) is not { } opp) return;
@@ -81,7 +81,11 @@ public sealed partial class GameSession
             : x.Round == GameWorld.PlayInHigh && !won ? "One more play-in game, for the last place in the quarter-finals."
             : x.Round == GameWorld.PlayInLow && won ? "One more play-in game, for the last place in the quarter-finals."
             : won ? "You're through to the next round." : $"You're out of the {comp.Profile.Name}{(x.RoundIndex < 0 ? "" : " playoffs")}.";
-        if (SeriesTurn(games.Select(f => f.WinnerId == us), x.WinsNeeded) is { Length: > 0 } turn) after += " " + turn;   // K82 (run 554): a final lost from 3-0 up
+        // A paragraph of its own: a title is known by the first line (TitleWon).
+        var decided = new List<string>();
+        if (SeriesTurn(games.Select(f => f.WinnerId == us), x.WinsNeeded) is { Length: > 0 } turn) decided.Add(turn);   // K82 (run 554): a final lost from 3-0 up
+        if (SeriesDecided(Nights(comp, x)) is { Length: > 0 } why) decided.Add(why);   // K114 (bug run B1)
+        if (decided.Count > 0) after += "\n\n" + string.Join(" ", decided);
         // K98 (run 554): the night you reach the league above is a message of its own (Home's card reads it), not "Promotion playoff: won 2-1".
         if (promotion && won && !InNabl)
         {

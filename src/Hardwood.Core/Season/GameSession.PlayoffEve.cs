@@ -41,9 +41,16 @@ public sealed partial class GameSession
     public string OutWords(Player p) => p.Injury is not { } i ? ""
         : i.ReturnDate >= new DateOnly(League.Season + 1, 7, 1) ? "out for the rest of the season" : $"out until {i.ReturnDate.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}";
 
+    /// <summary>K114 (bug run B1): every man of the rotation who misses the first game is named, the stars first (six were out, and the letter named one).</summary>
+    private List<Player> EveHurt(DateOnly day)
+    {
+        var stars = StarsHurt(day);
+        return stars.Concat(HumanTeam.Roster.Where(p => p.IsHurt(day) && InRotation(p) && !stars.Contains(p)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id)).ToList();
+    }
+
     /// <summary>The eve story's line for them ("You start without Stephon Castle (sprained ankle, out until May 15)."), or nothing.</summary>
-    private string StarsOutEve(DateOnly? first) => first is { } day && StarsHurt(day) is { Count: > 0 } hurt
-        ? $"\n\nYou start without {string.Join(" and ", hurt.Select(p => $"{p.Name} ({p.Injury!.InWords}, {OutWords(p)})"))}." : "";
+    private string StarsOutEve(DateOnly? first) => first is { } day && EveHurt(day) is { Count: > 0 } hurt
+        ? $"\n\nYou start without {NameList(hurt.Select(p => $"{p.Name} ({p.Injury!.InWords}, {OutWords(p)})").ToList())}." : "";
 
     // ---- H845 (run 552): every other league's playoffs
 

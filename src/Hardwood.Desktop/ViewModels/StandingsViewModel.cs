@@ -312,7 +312,7 @@ public sealed partial class LeadersViewModel : PageViewModel
         var s = Session;
         var key = LineKey(Category);
         int rank = 1;
-        foreach (var x in _qualified.Where(q => key(q) > 0).OrderByDescending(key).Take(40))
+        foreach (var x in _qualified.Where(q => key(q) > 0).OrderByDescending(key).ThenBy(q => q.Games).ThenBy(q => q.Player.Id).Take(40))
         {
             Rows.Add(new LeaderRow
             {

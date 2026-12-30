@@ -569,7 +569,8 @@ public sealed partial class GameSession
         if (cw.BenchOf(them) is { } coach)
             // H610 (run 444): "the Bradley Braves' head coach", not "Bradley Braves's"; the quote varies by the game's date.
             body += $"\n\n{coach.Name}, the {Possessive(opp.FullName)} head coach {coach.SeasonText}: "
-                + College.RivalCoaches.RivalryQuote(coach, !won, HumanTeam.City, rv.Label, g.Date.DayNumber);
+                + College.RivalCoaches.RivalryQuote(coach, !won, HumanTeam.City, rv.Label, g.Date.DayNumber, Math.Abs(ours - theirs),
+                    Inbox.Where(m => m.Category == "League" && m.Body.Contains(" head coach ", StringComparison.Ordinal)).OrderByDescending(m => m.Id).Select(m => m.Body).ToList());
         Post(title, body, "League");
     }
 

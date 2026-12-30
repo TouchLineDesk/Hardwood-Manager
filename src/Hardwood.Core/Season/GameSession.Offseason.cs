@@ -26,8 +26,9 @@ public sealed partial class GameSession
             // H961 (run 576): the book doesn't know the clubs of every real season before the career (Miles Bridges' 550 games were all in
             // Charlotte): "more than for anyone else" only when no club could have had more of them.
             bool longest = c.GamesByTeam.Values.Max() == here, most = c.SurelyMost(HumanTeam.Id) && (c.RealHonours || !People.SecondCareers.IsReal(p));   // a real man the career book has nothing on had a past too
-            lines.Add($"{p.Name} leaves the game after {c.Seasons} season{(c.Seasons == 1 ? "" : "s")}, {here:N0} {(RealWorld.RealCareers.GamesKnown(p.Name, c) ? $"of his {c.Games:N0} games" : "games")} {(most ? "in your colours, more than for anyone else" : "in your colours")}. "
-                + $"Career: {c.Points:N0} points, {c.Rebounds:N0} rebounds, {c.Assists:N0} assists."
+            bool counted = !RealWorld.RealCareers.Unrecorded(p.Name);   // H1006: "3 seasons" was only the part played here
+            lines.Add($"{p.Name} leaves the game{(counted ? $" after {RealWorld.RealCareers.SeasonsText(p.Name, c)}, " : " after ")}{here:N0} {(RealWorld.RealCareers.GamesKnown(p.Name, c) ? $"of his {c.Games:N0} games" : "games")} {(most ? "in your colours, more than for anyone else" : "in your colours")}. "
+                + $"{(counted ? "Career" : "In the seasons played here")}: {c.Points:N0} points, {c.Rebounds:N0} rebounds, {c.Assists:N0} assists."
                 + (c.Titles > 0 ? $" {c.Titles} title{(c.Titles == 1 ? "" : "s")}." : "")
                 + (longest && !InCollege && PyramidLevelOf(HumanTeam) == 1 ? " If he makes the Hall of Fame, his number goes up in your rafters." : ""));
         }
@@ -235,6 +236,8 @@ public sealed partial class GameSession
     public static string HallOfFameLine(Player h, CareerTotals c)
     {
         static string N(int n, string one, string many) => $"{n} {(n == 1 ? one : many)}";
+        if (RealWorld.RealCareers.Unrecorded(h.Name))   // H1006
+            return $"Hall of Fame: {h.Name} is inducted. In the seasons played here: {c.Points:N0} points, {N(c.Mvps, "MVP", "MVPs")}, {N(c.Titles, "title", "titles")}, {N(c.AllStars, "All-Star selection", "All-Star selections")}.";
         var line = $"Hall of Fame: {h.Name}, inducted after {Hardwood.Core.Presentation.Articles.With(c.Seasons)}-season career: {c.Points:N0} points, {N(c.Mvps, "MVP", "MVPs")}";
         // H496 (run 372): a career started since v0.359.0 counts his real titles and All-Star games too.
         if (c.RealHonours || !RealWorld.RealCareers.Players.ContainsKey(h.Name))

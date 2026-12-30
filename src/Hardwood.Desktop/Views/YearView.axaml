@@ -29,10 +29,25 @@
 
       <!-- The timeline: August to July, one lane per mechanic; scrolls sideways when the window is narrow. -->
       <Border x:Name="YearTimeline" Classes="recruitCard" Padding="12" IsVisible="{Binding IsOpen}" SizeChanged="OnTimelineSize">
-        <ScrollViewer x:Name="YearTimelineScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <!-- H764 (bug run B1): the lanes' names and the key stand still; only the months scroll. -->
+        <StackPanel Spacing="6">
+        <Grid ColumnDefinitions="110,*">
+        <StackPanel Spacing="6">
+          <Border Height="16"/>
+          <ItemsControl x:Name="YearLaneNames" ItemsSource="{Binding LaneRows}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:YearLane">
+                <StackPanel Orientation="Horizontal" Spacing="6" Height="{Binding Height}" Margin="0,0,0,6">
+                  <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Colour}" VerticalAlignment="Center"/>
+                  <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="ExtraBold" FontSize="12" VerticalAlignment="Center"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+        <ScrollViewer x:Name="YearTimelineScroll" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
           <StackPanel Spacing="6" Margin="0,0,0,14">
-            <Grid ColumnDefinitions="110,Auto">
-              <Canvas Grid.Column="1" Width="{Binding TimelineWidth}" Height="16">
+              <Canvas HorizontalAlignment="Left" Width="{Binding TimelineWidth}" Height="16">
                 <ItemsControl ItemsSource="{Binding Months}">
                   <ItemsControl.ItemsPanel><ItemsPanelTemplate><Canvas Width="{Binding TimelineWidth}" Height="16"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   <ItemsControl.Styles>
@@ -49,16 +64,10 @@
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
               </Canvas>
-            </Grid>
             <ItemsControl x:Name="YearLanes" ItemsSource="{Binding LaneRows}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:YearLane">
-                  <Grid ColumnDefinitions="110,Auto" Margin="0,0,0,6">
-                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                      <Border Width="8" Height="8" CornerRadius="2" Background="{Binding Colour}" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontWeight="ExtraBold" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <Border Grid.Column="1" Width="{Binding TimelineWidth}" Height="{Binding Height}" Background="#13161D" CornerRadius="6" ClipToBounds="True">
+                    <Border Margin="0,0,0,6" HorizontalAlignment="Left" Width="{Binding TimelineWidth}" Height="{Binding Height}" Background="#13161D" CornerRadius="6" ClipToBounds="True">
                       <Panel>
                         <!-- The past, shaded; the gold line for today. -->
                         <Border Width="{Binding TodayX}" HorizontalAlignment="Left" Background="#06FFFFFF"/>
@@ -72,10 +81,13 @@
                           </ItemsControl.Styles>
                           <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:YearChip">
-                              <Button Classes="yearChip" Command="{Binding Pick}" Width="{Binding Width}" Height="{x:Static vm:YearViewModel.ChipHeight}" Padding="6,0"
+                              <Button Classes="yearChip" Command="{Binding Pick}" Width="{Binding Width}" Height="{x:Static vm:YearViewModel.ChipHeight}" Padding="0"
                                       CornerRadius="5" BorderThickness="1" Background="{Binding Bg}" BorderBrush="{Binding Border}" Opacity="{Binding Faded}"
-                                      HorizontalContentAlignment="Left" ToolTip.Tip="{Binding Tip}">
-                                <TextBlock Text="{Binding Label}" Foreground="{Binding Fg}" FontSize="10" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}">
+                                <Panel>
+                                <Border Width="{Binding BarWidth}" HorizontalAlignment="{Binding BarSide}" Margin="0,4" CornerRadius="3" Background="{Binding Bar}"/>
+                                <TextBlock Margin="{Binding LabelAt}" Text="{Binding Label}" Foreground="{Binding Fg}" FontSize="10" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                                </Panel>
                               </Button>
                             </DataTemplate>
                           </ItemsControl.ItemTemplate>
@@ -85,15 +97,14 @@
                         </Canvas>
                       </Panel>
                     </Border>
-                  </Grid>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Grid ColumnDefinitions="110,*">
-              <TextBlock Grid.Column="1" Text="{Binding Legend}" Classes="muted" FontSize="11" TextWrapping="Wrap" MaxWidth="{Binding TimelineWidth}" HorizontalAlignment="Left"/>
-            </Grid>
           </StackPanel>
         </ScrollViewer>
+        </Grid>
+        <TextBlock x:Name="YearLegend" Margin="110,0,0,0" Text="{Binding Legend}" Classes="muted" FontSize="11" TextWrapping="Wrap"/>
+        </StackPanel>
       </Border>
 
       <c:CardGrid x:Name="YearColumns" MinItemWidth="360" MaxColumns="2" IsVisible="{Binding IsOpen}">

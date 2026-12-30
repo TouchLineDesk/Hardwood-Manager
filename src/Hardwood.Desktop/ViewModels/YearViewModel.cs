@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Layout;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -8,7 +10,8 @@ using Hardwood.Core.Season;
 namespace Hardwood.Desktop.ViewModels;
 
 /// <summary>Run 346: an event on the year's timeline, placed in pixels on its lane (row by row, so labels never collide).</summary>
-public sealed record YearChip(string Id, string Label, double X, double Width, double Top, IBrush Bg, IBrush Fg, IBrush Border, double Faded, string Tip, IRelayCommand Pick);
+public sealed record YearChip(string Id, string Label, double X, double Width, double Top, IBrush Bg, IBrush Fg, IBrush Border, double Faded, string Tip, IRelayCommand Pick,
+                              double BarWidth, IBrush Bar, HorizontalAlignment BarSide, Thickness LabelAt);
 
 /// <summary>Run 346: one lane of the timeline (a game mechanic) with its colour and its events.</summary>
 public sealed record YearLane(string Label, IBrush Colour, IBrush Fg, double Height, IReadOnlyList<YearChip> Chips, double TodayX, bool TodayShown, double TimelineWidth);
@@ -59,7 +62,7 @@ public sealed partial class YearViewModel : PageViewModel
 
     /// <summary>The timeline's widest and narrowest widths in pixels (the months share it). The page fits it to the panel;
     /// below the narrowest the panel scrolls sideways.</summary>
-    public const double MaxTimelineWidth = 1200, MinTimelineWidth = 720;
+    public const double MaxTimelineWidth = 1200, MinTimelineWidth = 300;   // H764 (bug run B1): was 720, which scrolled at large text and cut names
     /// <summary>The timeline's width now (the view sets it from the panel's width).</summary>
     [ObservableProperty] private double _timelineWidth = 960;
 
@@ -67,10 +70,28 @@ public sealed partial class YearViewModel : PageViewModel
     public void FitTo(double available)
     {
         double w = Math.Clamp(Math.Floor(available), MinTimelineWidth, MaxTimelineWidth);
-        if (Math.Abs(w - TimelineWidth) < 8) return;   // review: no redraw for every pixel of a drag
+        bool scrolls = available < MinTimelineWidth;
+        if (scrolls != _scrolls) { _scrolls = scrolls; if (IsOpen) Legend = LegendText(Session.Today); }
+        if (w >= TimelineWidth && w - TimelineWidth < 8) return;   // review: no redraw for every pixel of a drag
         TimelineWidth = w;
         if (IsOpen && Events.Count > 0) Draw();
     }
+    /// <summary>H764 (bug run B1): the panel is narrower than the year, so the key says that the months scroll.</summary>
+    private bool _scrolls;
+    private string LegendText(DateOnly today) => (_scrolls ? "Scroll sideways for the rest of the year. " : "")
+        + $"Gold line: today ({today:MMM d}). Faded: done. Amber outline: you have a choice to make. Click any event.";
+
+    /// <summary>H764: where the scrolled year opens, as near <paramref name="wanted"/> as it can with today in view and no further than it scrolls (<paramref name="most"/>): the start of a
+    /// month or of an event that cuts the fewest names on the left (none, for most of the year).</summary>
+    public double OpensAt(double wanted, double least, double most)
+    {
+        var chips = LaneRows.SelectMany(l => l.Chips).ToList();
+        return Months.Select(m => m.X).Concat(chips.Select(c => c.X)).Where(x => x <= Math.Min(TodayX - 10, most) && x >= Math.Min(least, most))
+            .DefaultIfEmpty(Math.Clamp(wanted, 0, most)).MinBy(x => (chips.Count(c => c.X < x - 0.5 && c.X + c.Width > x + 0.5), Math.Abs(x - wanted)));
+    }
+
+    /// <summary>The bar of an event of one day.</summary>
+    public const double PointWidth = 8;
     public const double ChipHeight = 24, RowStep = 28;
     public const int UpcomingCount = 7;
 
@@ -278,7 +299,7 @@ public sealed partial class YearViewModel : PageViewModel
         {
             var a = From.AddMonths(i); var b = From.AddMonths(i + 1);
             bool now = today >= a && today < b;
-            months.Add(new YearMonth(mon[i], Pct(a) * TimelineWidth, (Pct(b) - Pct(a)) * TimelineWidth, now ? SquadHeaderModel.SoftAmber : SquadHeaderModel.Muted));
+            months.Add(new YearMonth(TimelineWidth < 12 * 34 ? mon[i][..1] : mon[i], Pct(a) * TimelineWidth, (Pct(b) - Pct(a)) * TimelineWidth, now ? SquadHeaderModel.SoftAmber : SquadHeaderModel.Muted));
         }
         Months = months;
 
@@ -290,20 +311,26 @@ public sealed partial class YearViewModel : PageViewModel
             foreach (var e in Events.Where(e => e.Lane == key).OrderBy(e => e.Start))
             {
                 double x = Pct(e.Start) * TimelineWidth;
-                double w = Math.Max(LabelWidth(e.Name), e.End is { } end ? (Pct(end) - Pct(e.Start)) * TimelineWidth : 0);
-                x = Math.Min(x, TimelineWidth - w);
+                // H764 (bug run B1): the bar is as long as the event, a point for one day; a name that doesn't fit in it stands beside it,
+                // before it at the end of the year (Selection Sunday ran from March into May).
+                double bar = Math.Max(PointWidth, e.End is { } end ? (Pct(end) - Pct(e.Start)) * TimelineWidth : 0), name = LabelWidth(e.Name);
+                bool inside = bar >= name; double w = inside ? bar : bar + name;
+                bool before = x + w > TimelineWidth;
+                if (before) x = Math.Max(0, Math.Min(x + bar, TimelineWidth) - w);
                 int row = rows.FindIndex(r => r + 4 <= x);
                 if (row < 0) { rows.Add(0); row = rows.Count - 1; }
                 rows[row] = x + w;
                 bool picked = e.Id == SelectedId, past = e.Past(today), wait = Waiting(s, e);
                 string id = e.Id;
-                chips.Add(new YearChip(e.Id, e.Name, x, w, 4 + row * RowStep, picked ? col : bg, picked ? B("#0F1218") : fg,
-                    wait ? ChooseLine : picked ? col : ChipLine, past ? 0.45 : 1, $"{e.Name} · {When(e)}", new RelayCommand(() => Pick(id))));
+                chips.Add(new YearChip(e.Id, e.Name, x, w, 4 + row * RowStep, picked && inside ? col : inside ? bg : Brushes.Transparent, picked && inside ? B("#0F1218") : fg,
+                    wait ? ChooseLine : picked ? col : inside ? ChipLine : Brushes.Transparent, past ? 0.45 : 1, $"{e.Name} · {When(e)}", new RelayCommand(() => Pick(id)),
+                    inside ? 0 : bar - 2, col, before ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+                    new Thickness(inside || before ? 6 : bar + 4, 0, 0, 0)));
             }
             lanes.Add(new YearLane(label, col, fg, Math.Max(3, rows.Count) * RowStep + 8, chips, TodayX, TodayShown, TimelineWidth));
         }
         LaneRows = lanes;
-        Legend = $"Gold line: today ({today:MMM d}). Faded: done. Amber outline: you have a choice to make. Click any event.";
+        Legend = LegendText(today);
 
         // Coming up: the next seven events (one under way counts), soonest first.
         var ups = Events.Where(e => !e.Past(today)).OrderBy(e => e.Start < today ? today : e.Start).ThenBy(e => e.Start).Take(UpcomingCount).ToList();
