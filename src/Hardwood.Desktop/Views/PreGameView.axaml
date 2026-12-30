@@ -129,11 +129,11 @@
                   <DataTemplate x:DataType="vm:PreFormRow">
                     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,4">
                       <TextBlock Text="{Binding Team}" MinWidth="38" FontWeight="Bold" Foreground="#C8CDD6" VerticalAlignment="Center"/>
-                      <TextBlock Text="{Binding None}" IsVisible="{Binding HasNone}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center"/>
                       <ItemsControl ItemsSource="{Binding Games}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:PreFormBlock"><Border Width="20" Height="20" CornerRadius="4" Background="{Binding Bg}"><TextBlock Text="{Binding R}" Foreground="{Binding Fg}" FontSize="11" FontWeight="ExtraBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border></DataTemplate></ItemsControl.ItemTemplate>
                       </ItemsControl>
+                      <TextBlock Text="{Binding None}" IsVisible="{Binding HasNone}" Foreground="#9AA3B2" FontSize="12" VerticalAlignment="Center"/>
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

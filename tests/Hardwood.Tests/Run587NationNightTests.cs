@@ -70,7 +70,7 @@ public class Run587NationNightTests
     }
 
     /// <summary>A qualifier has the page too, on a day the club is idle; on a clash day only when you chose the nation.</summary>
-    [Fact]
+    [AvaloniaFact]
     public void A_qualifier_has_the_page_when_it_is_yours()
     {
         var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026, GameSession.DefaultFullSim);
@@ -99,7 +99,9 @@ public class Run587NationNightTests
                 _out.WriteLine($"{f.Day} {g.Game.Competition} | {g.Stakes} | {g.Us.FullName} v {g.Them.FullName} | {g.OurRecord} v {g.TheirRecord} | {g.Venue} {g.Chance:P0}");
                 if (seen == 3)
                 {
-                    // Simulated by a coach who chose the nation: the letter doesn't say he was with the club, or tell him to turn on what is on.
+                    LookAtTheQualifier(s);
+                    _out.WriteLine($"club plays the same day: {s.ClubPlaysToday}");
+                    // Simulated: the letter doesn't tell him to turn on what is on. (His club is idle that day on this seed: the clash wording isn't covered here.)
                     s.AdvanceDay();
                     var letter = s.Inbox.First(m => m.Body.Contains($"{f.Group} qualifier"));
                     _out.WriteLine(letter.Body);
@@ -119,6 +121,42 @@ public class Run587NationNightTests
             else s.AdvanceDay();
         }
         Assert.True(seen >= 2);
+    }
+
+    /// <summary>The window's third day: the longest words the page has for a qualifier (results to come beside the blocks).</summary>
+    private static void LookAtTheQualifier(GameSession s)
+    {
+        var (old, oldPath) = (AppSettings.Current, AppSettings.FilePath);
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        MainWindow? w = null;
+        try
+        {
+            var vm = new MainViewModel();
+            w = new MainWindow { DataContext = vm, Width = 1480, Height = 900 };
+            w.Show(); vm.AttachSession(s); vm.LiveGames = true;
+            vm.OpenPreGame();
+            Assert.True(Assert.IsType<PreGameViewModel>(vm.CurrentPage).ForNation);
+            Assert.Contains("results to come", ((PreGameViewModel)vm.CurrentPage).Form[1].None);
+            foreach (var (width, scale) in new[] { (1480, 1.0), (1280, 1.0), (1280, 1.3) })
+            {
+                w.Width = width; w.ApplyScale(scale);
+                for (int i = 0; i < 12; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); }
+                if (Dir is { } dir)
+                {
+                    Directory.CreateDirectory(dir); w.CaptureRenderedFrame()?.Dispose();
+                    using var shot = w.CaptureRenderedFrame(); shot?.Save(Path.Combine(dir, $"run587-qualifier-{width}-{scale * 100:0}.png"));
+                }
+                var bad = LayoutCheck.Scan(w);
+                Assert.True(bad.Count == 0, $"qualifier {width}/{scale}: " + string.Join("; ", bad.Take(5)));
+            }
+        }
+        finally
+        {
+            w?.Close();
+            try { File.Delete(AppSettings.FilePath); } catch { }
+            AppSettings.Use(old); AppSettings.FilePath = oldPath;
+        }
     }
 
     [AvaloniaFact]
