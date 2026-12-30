@@ -8,7 +8,7 @@ namespace Hardwood.Desktop.PixelArt;
 
 /// <summary>
 /// Visual run V1 (`claude/danny-pixel-match-view-dec25.md`): the match in pixels. It takes the same <see cref="ChoreoFrame"/> the disc view does and draws it as people: everybody is where
-/// the frame says, and the picture adds poses only (the one exception: a dunker in the air leans up to 8 pixels, 1.3 feet, to an arm's length from the rim). It reads the game and never writes to it or draws from its random
+/// the frame says, and the picture adds poses only (the one exception: a dunker in the air leans up to 8 pixels, 1.3 feet, to an arm's length from the rim; in a euro step a man's body goes up to a foot to the side over feet that stay: <see cref="PixelSteps"/>). It reads the game and never writes to it or draws from its random
 /// streams. No UI types: <see cref="Frame"/> is a plain picture for a control to show.
 /// </summary>
 public sealed partial class PixelMatch
@@ -143,9 +143,10 @@ public sealed partial class PixelMatch
                 double lean = Lean(f, what, poses[what].Act, poses[what].Air);
                 bool behind = what == f.Holder && order < 0;
                 if (behind) Leather(to, ball.X, ball.Y - bz, t);
-                men[what].Art.Draw(to, Feet[what].X + lean, Feet[what].Y, poses[what], Clock);
-                men[what].Art.Reflect(to, Feet[what].X + lean, Feet[what].Y, poses[what].Air, OnFloor);
-                Marks.Bar(to, f, what, Feet[what].X, Feet[what].Y); _drawn[what] = (Feet[what].X + lean, Feet[what].Y, poses[what].Air, men[what].Art.Tall);
+                var over = poses[what].Sway; double mx = Feet[what].X + lean + over.X, my = Feet[what].Y + over.Y;
+                men[what].Art.Draw(to, mx, my, poses[what], Clock);
+                men[what].Art.Reflect(to, mx, my, poses[what].Air, OnFloor);
+                Marks.Bar(to, f, what, Feet[what].X, Feet[what].Y); _drawn[what] = (mx, my, poses[what].Air, men[what].Art.Tall);
                 if (what == f.Holder && !behind) Leather(to, ball.X, ball.Y - bz, poses[what].Act == Act.Twirl ? t * 3 : t);
             }
             else if (what == 20) { Hoop(to, false, f); Hoop(to, true, f); }
@@ -202,7 +203,8 @@ public sealed partial class PixelMatch
         m.Watches = speed < (m.Watches ? 4.5 : 3);
         if (i != f.Holder && i < 5 == f.HomeOffense && m.Watches && at.DistanceTo(f.Ball) > 1.5) (wx, wy) = toBall;
         // A shooter looks at the rim; a man throwing it, at the man he throws it to.
-        if (shoots) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = beat!.Value is { Act: Act.Shoot, Shot: ShotKind.Plain } ? rim : ((rim.X < 0 ? -1 : 1) * (beat.Value is { Act: Act.Dunk, Style: DunkStyle.Reverse } or { Shot: ShotKind.Reverse } && t > beat.Value.At - 0.24 ? -1 : 1), 0); }   // (a reverse: his back to the rim)
+        if (shoots) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = beat!.Value is { Act: Act.Shoot, Shot: ShotKind.Plain } ? rim : beat.Value.Shot == ShotKind.Hook ? (0.3 * Math.Sign(rim.X), 1) /* (his shoulder to it) */ : ((rim.X < 0 ? -1 : 1) * (beat.Value is { Act: Act.Dunk, Style: DunkStyle.Reverse } or { Shot: ShotKind.Reverse } && t > beat.Value.At - 0.24 ? -1 : 1), 0); }   // (a reverse: his back to the rim)
+        else if (beat is { Act: Act.Hop }) (wx, wy) = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25));   // (visual run V25: square to the rim)
         else if (beat is { Act: Act.Post }) { var rim = Towards(at, new Spot(i < 5 ? PossessionChoreographer.RimRight : PossessionChoreographer.RimLeft, 25)); (wx, wy) = (-rim.X, -rim.Y); }   // his back to the rim
         else if (beat is { Act: Act.Pass, Pass: PassKind.NoLook or PassKind.Behind } sly) (wx, wy) = sly.Faces;   // (visual run V24)
         else if (beat is { Act: Act.Pass or Act.Inbound, With: >= 0 } p) (wx, wy) = Towards(at, f.Players[p.With]);
@@ -231,6 +233,7 @@ public sealed partial class PixelMatch
             (act, when, air) = (b.Act, b.Act is Act.Shoot or Act.Dunk or Act.Layup ? PixelMan.Release + t - b.At : t - b.At, PixelBeats.Air(b, t));
             if (act is Act.Catch or Act.Reach or Act.Scoop && ball == null) { double x = (f.Ball.X - at.X) * PixelArena.FootX, y = (f.Ball.Y - at.Y) * PixelArena.FootY; hands = (x, act == Act.Scoop ? y - Lift(f.BallZ, m.Art.WaistAt, m.Art.ReachAt + 2) : y); }
             else if (act == Act.Dunk) hands = AtTheRim(f, i, b, ball, air);
+            else if (act == Act.Hop && when < 0) (act, when) = (_beats!.Dribbles(i, t) ? Act.Dribble : Act.Hold, (f.Ball.Y - at.Y) * PixelArena.FootY);
         }
         else if (i == f.Holder) { act = _beats?.Dribbles(i, t) == true ? Act.Dribble : Act.Hold; when = (f.Ball.Y - at.Y) * PixelArena.FootY; }
         else if (f.HandsUp.Length > i && f.HandsUp[i]) act = Act.Contest;
@@ -256,10 +259,13 @@ public sealed partial class PixelMatch
         m.Gait.Step(PixelArena.Sx(at.X), PixelArena.Sy(at.Y), vx, vy, px, py, m.Fx, m.Fy, PixelMan.StandWide(act), act is Act.Guard or Act.Seal or Act.Post or Act.Call, air > 0, dt);
         return new Pose(act, when, air, 0, Math.Clamp(speed / 11, 0, 1), m.Fx, m.Fy, hands, m.Gait, Eyes: (m.Ex, m.Ey))
         {
-            Form = PixelShots.FormOf(beat?.Shot ?? ShotKind.Plain, m.Form), Shot = beat?.Shot ?? ShotKind.Plain, Pass = beat?.Pass ?? PassKind.Chest, Throws = beat is { Act: Act.Pass, With: >= 0 } thrown ? Towards(at, f.Players[thrown.With]) : default, Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
+            Form = PixelShots.FormOf(beat?.Shot ?? ShotKind.Plain, m.Form), Shot = beat?.Shot ?? ShotKind.Plain, Pass = beat?.Pass ?? PassKind.Chest, Throws = beat is { Act: Act.Pass, With: >= 0 } thrown ? Towards(at, f.Players[thrown.With]) : beat is { Shot: ShotKind.Hook } ? (i < 5 ? 1 : -1, 0) : beat is { Act: Act.Hop } hop ? Unit(hop.Off.X * PixelArena.FootX, hop.Off.Y * PixelArena.FootY) : default, Sway = SwayOf(i, t), Raise = i == f.Holder && act is Act.Dribble or Act.Hold && _beats?.Calls(i, t) == true,
             Points = beat is { Act: Act.Thank or Act.Five, With: >= 0 } to ? Towards(at, f.Players[to.With]) : act is Act.Idle or Act.Guard && _beats?.PointsAt(i, t) is >= 0 and var him ? Towards(at, f.Players[him]) : null,
         };
     }
+
+    /// <summary>Visual run V25: how far his body is over to a side of his feet in a euro step (art pixels).</summary>
+    private (double X, double Y) SwayOf(int slot, double t) => _beats?.Euro(slot, t) is { } e ? PixelSteps.Sway(e, t) : default;
 
     private static double Nearest(ChoreoFrame f, int i) { double near = 99; for (int k = 0; k < 5; k++) near = Math.Min(near, f.Players[i < 5 ? 5 + k : k].DistanceTo(f.Players[i])); return near; }
 
@@ -320,6 +326,8 @@ public sealed partial class PixelMatch
             // Visual run V24: a shot of another sort, a pass that isn't from his chest.
             bool behind = false; if (_beats?.Of(f.Holder, t) is { } now && now.Shot != ShotKind.Plain) { var (on, more) = PixelShots.Shift(now, t); x += on * (f.Holder < 5 ? 1 : -1); h += more; }
             else if (_beats?.Of(f.Holder, t) is { Act: Act.Pass } sent) { var (dx, dy, over) = PixelPasses.Carry(sent, t); x += dx; y += dy; h += (m.Art.ReachAt + 1 - h) * over; behind = sent.Pass == PassKind.Behind && t > sent.At - 0.12; }
+            // Visual run V25: a euro step: with his body, and from hip to hip.
+            if (_beats?.Euro(f.Holder, t) is { } round) { var (sx, sy) = PixelSteps.Sway(round, t); var (ox, oy) = PixelSteps.Sweep(round, t); x += sx + ox; y += sy + oy; fx += sx; fy += sy; }
             poses[f.Holder] = Strike(f, f.Holder, m, _dt, (x - fx, y - fy - h + air));
             if (behind) return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 ? 1 : -1);
             return ((x, y), h, !PixelMan.IsSide(poses[f.Holder].FaceX, poses[f.Holder].FaceY) && poses[f.Holder].FaceY < 0 && y < fy + 1.5 ? -1 : 1);   // (his back to us: the ball is in front of him, so behind him in the picture)
