@@ -132,13 +132,11 @@ public sealed class Offseason
     public const double NewcomerSpend = 0.85;
     /// <summary>H804: the record a free agent reads into a club going up, against <see cref="LastWinPct"/> for the rest: one of the league's weakest.</summary>
     public const double NewcomerAppeal = 0.30;
-    /// <summary>H804: a computer club's wages grow by this when it goes up (<see cref="World.UsaPyramid.PromotionRaise"/>), so its new
-    /// top-league deals are written at that part of the wage, as a drafted graduate's is (<see cref="MakePick"/>). Your own club's don't grow.</summary>
-    private double RaiseOf(Team t) => t.Id != HumanTeamId && IsGoingUp(t) ? World.UsaPyramid.PromotionRaise : 1;
     /// <summary>The men a club has for next season (your own club going up still holds those whose deals are up).</summary>
     private int Men(Team t) => IsGoingUp(t) ? t.Roster.Count(p => p.Contract is { Years: > 0 }) : t.Roster.Count;
-    /// <summary>The club's wage bill in the top league.</summary>
-    private long Bill(Team t) => IsGoingUp(t) ? (long)(t.Roster.Where(p => p.Contract is { Years: > 0 }).Sum(p => p.Contract!.Salary) * RaiseOf(t)) : ContractMarket.Payroll(t);
+    /// <summary>The club's wage bill in the top league: a computer club going up raises the deals it brings with it (<see cref="World.UsaPyramid.WageAfterPromotion"/>).</summary>
+    private long Bill(Team t) => !IsGoingUp(t) ? ContractMarket.Payroll(t)
+        : t.Roster.Where(p => p.Contract is { Years: > 0 }).Sum(p => t.Id == HumanTeamId ? p.Contract!.Salary : World.UsaPyramid.WageAfterPromotion(p.Contract!, World.Competitions.Get(World.UsaPyramid.Tier2).SalaryScale));
     /// <summary>H804: whether the club has a place for him: a free one, or, at a computer club going up, a bench man's (<see cref="BenchToWaive"/>):
     /// it comes up with the thirteen men it had below, so two signings filled it.</summary>
     private bool HasPlace(Team t, Player p) => Men(t) < _league.Finance.RosterMax || t.Id != HumanTeamId && IsGoingUp(t) && BenchToWaive(t, p) != null;
@@ -553,14 +551,11 @@ public sealed class Offseason
         if (fin.OpenMarket)
         {
             // D40: a drafted graduate signs at his market wage for three years (the club holds an option on the last). A tier-2
-            // club drafts as next season's NBA club: its promotion clause doubles the deal when it goes up (#357), so the deal
-            // starts at half.
+            // club drafts as next season's NBA club, so this is a top-league deal: no buyout, and going up doesn't raise it. H804 (run 597):
+            // it was written at half for the raise (#357) to make whole, but your own club gets no raise, so your pick stayed at half.
             long salary = Math.Max(fin.MinSalary, ContractMarket.MarketSalary(prospect.CurrentAbility, prospect.Age(Date), fin));
-            bool below = !_league.Teams.Contains(team);
-            if (below) salary = Math.Max(fin.MinSalary / 2, salary / 2);
-            // Run 358: outside the NBA every deal has a buyout clause; this one used to get it only from a reload, and without
-            // one an NBA club could take the pick for nothing in free agency.
-            prospect.Contract = new Contract { Years = 3, Salary = salary, StartSeason = Season + 1, TeamOption = true, Buyout = below ? World.GameWorld.BuyoutFor(prospect, salary, 3, Date) : 0 };
+            // Run 358: without a buyout an NBA club could take a tier-2 club's pick for nothing; WorldMarket.Terms now refuses that itself.
+            prospect.Contract = new Contract { Years = 3, Salary = salary, StartSeason = Season + 1, TeamOption = true };
             prospect.TeamId = team.Id;
             team.Roster.Add(prospect);
             FundPick(team, salary);
@@ -661,7 +656,7 @@ public sealed class Offseason
         if (route == SigningRoute.None) return false;
         if (route == SigningRoute.MidLevel) MidLevelUsed.Add(team.Id);
 
-        p.Contract = new Contract { Years = years ?? ContractMarket.ContractLength(p, Date, _rng), Salary = (long)(salary / RaiseOf(team)), StartSeason = Season + 1,
+        p.Contract = new Contract { Years = years ?? ContractMarket.ContractLength(p, Date, _rng), Salary = salary, StartSeason = Season + 1,
             RelegationRelease = ReleaseClause(team, p) };   // K1 (run 111)
         p.TeamId = team.Id;
         p.DraftRightsTeamId = null;
@@ -704,7 +699,7 @@ public sealed class Offseason
         {
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
             var choice = Shoppers(humanTeamId)
-                .Where(t => HasPlace(t, p) && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum
+                .Where(t => HasPlace(t, p) && (p.DraftRightsTeamId is not { } held || held == t.Id || !IsGoingUp(t)) && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum
                             && !(ContractMarket.IsPrime(p, Date) && IsGoingDown(t)) && !RefusesToGoDown(t, p, line))   // run 338: a prime player doesn't join a club going down
                 .OrderByDescending(t => LastWinPct(t) + _rng.NextDouble() * 0.35 + PositionNeed(t, p) * 0.05 + Pull(t, p))
                 .FirstOrDefault();

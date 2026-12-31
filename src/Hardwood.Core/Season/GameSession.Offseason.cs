@@ -119,7 +119,9 @@ public sealed partial class GameSession
             var waiting = MyExpiring;
             Post("Summer: contract decisions", (waiting.Count == 0 ? "No contracts expire this summer." :
                     $"{waiting.Count} contract{(waiting.Count == 1 ? " is" : "s are")} up: {string.Join(", ", waiting.Select(p => $"{p.Name} (asks {Budgets.Wage(DemandOf(p).Wage)})"))}. Talk to {(waiting.Count == 1 ? "him" : "them")} on the Offseason page, or let {(waiting.Count == 1 ? "him" : "them")} go.")
-                + $"\n\nFree agents can be signed all summer within your budget ({MyBudgetLine}). Anyone you haven't renewed leaves when the summer ends, and the season can't start with fewer than {MyRosterMin}"
+                + (GoingUpToTop ? $"\n\nNext season you play in the {Hardwood.Core.Names.Brand.Top}, so its free agents will talk to you once free agency opens, after the draft. Your budget is next season's ({MyBudgetLine})."
+                    : $"\n\nFree agents can be signed all summer within your budget ({MyBudgetLine}).")   // H804 (run 597)
+                + $" Anyone you haven't renewed leaves when the summer ends, and the season can't start with fewer than {MyRosterMin}"
                 + (Delegated.Signings ? " (your sporting director makes up the numbers if you leave it short)." : ": sign them yourself, or hand the summer signings to your sporting director (Staff page, Delegate).") , "Roster");
             return;
         }

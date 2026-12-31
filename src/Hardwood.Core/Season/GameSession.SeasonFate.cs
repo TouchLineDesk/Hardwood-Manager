@@ -289,7 +289,7 @@ public sealed partial class GameSession
     private (string? Key, double Scale)? _down;
 
     /// <summary>H804: a computer club that goes up into the top league at the end of this summer.</summary>
-    public bool SummerGoingUp(Team t) => Phase == SessionPhase.Offseason && t != HumanTeam && Offseason?.IsGoingUp(t) == true;
+    public bool SummerGoingUp(Team t) => Phase == SessionPhase.Offseason && t.Id != ControlledTeamId && Offseason?.IsGoingUp(t) == true;
 
     /// <summary>
     /// H414 (run 446): next season's wage budget in a summer your club goes up, as <see cref="Budgets.Rescale"/> will set it at

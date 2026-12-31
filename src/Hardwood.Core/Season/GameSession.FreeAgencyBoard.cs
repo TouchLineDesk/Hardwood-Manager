@@ -36,7 +36,7 @@ public sealed partial class GameSession
         foreach (var p in League.Teams.SelectMany(t => t.Roster).Concat(World.Players)) if (ids.Contains(p.Id)) found.TryAdd(p.Id, p);
         Team? ClubOf(Player p) => free.Contains(p.Id) || p.TeamId is not { } id ? null : FindTeam(id);
         return FreeAgencyTracker.Read(c, o.Date, id => found.TryGetValue(id, out var p) ? p : AnyPlayer(id), ClubOf, p => retired.Contains(p.Id),
-            Employed && !InCollege ? HumanTeam : null, closed: o.Phase == OffseasonPhase.Complete);
+            Employed && !InCollege ? HumanTeam : null, closed: o.Phase == OffseasonPhase.Complete, comingUp: o.IsGoingUp);
     }
 
     /// <summary>The tracker's money line: your wage room this summer (empty outside a pro club in work).</summary>

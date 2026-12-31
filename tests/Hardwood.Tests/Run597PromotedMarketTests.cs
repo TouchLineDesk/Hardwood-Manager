@@ -43,6 +43,7 @@ public class Run597PromotedMarketTests
         var s = Promoted();
         var club = s.HumanTeam;
         Assert.False(s.InNabl);
+        Assert.Contains(s.Inbox, m => m.Title == "Summer: contract decisions" && m.Body.Contains("its free agents will talk to you once free agency opens"));
         // Before free agency opens it waits like every other club of next season's league (or it would pick first).
         var early = s.League.FreeAgents.OrderByDescending(p => p.CurrentAbility).First();
         Assert.Equal(GameSession.FreeAgencyShut, s.CannotTalkWithRoom(early));
@@ -111,9 +112,17 @@ public class Run597PromotedMarketTests
         Assert.NotEmpty(up);
         Assert.All(up, t => Assert.True(s.SummerGoingUp(t) && !s.League.Teams.Contains(t) && s.ScaleOf(t) == 1));
         var signed = o.Report.FreeAgentSignings.Where(x => up.Contains(x.team)).ToList();
-        foreach (var x in signed) _out.WriteLine($"{x.team.FullName}: {x.player.Name} {x.player.CurrentAbility}, {x.salary / 1e6:F2}M x{x.years}, written at {x.player.Contract!.Salary / 1e6:F2}M");
+        foreach (var x in signed) _out.WriteLine($"{x.team.FullName}: {x.player.Name} {x.player.CurrentAbility}, {x.salary / 1e6:F2}M x{x.years}, on the books at {x.player.Contract!.Salary / 1e6:F2}M");
         Assert.NotEmpty(signed);
-        Assert.All(signed, x => Assert.InRange(x.player.Contract!.Salary * UsaPyramid.PromotionRaise, x.salary - 2, x.salary));
+        Assert.All(signed, x => Assert.Equal(x.salary, x.player.Contract!.Salary));   // the real wage on every page all summer (review of #729)
+        // The tracker shows the wage he signed for and names the club that comes up in full (review of #729).
+        var board = s.FreeAgencyBoard()!;
+        foreach (var row in board.Rows.Where(r => signed.Any(x => x.player == r.Player)))
+        {
+            var deal = signed.First(x => x.player == row.Player);
+            Assert.Equal(deal.salary, row.Salary);
+            Assert.StartsWith(deal.team.FullName, row.Line);
+        }
         // Nobody buys him out of a "contract abroad" for nothing, or at a tenth of his price.
         var man = signed.OrderByDescending(x => x.player.CurrentAbility).First();
         Assert.False(WorldMarket.Terms(s.World, o, s.HumanTeam, man.player).Possible);
@@ -124,7 +133,7 @@ public class Run597PromotedMarketTests
         int guard = 0;
         while (s.Phase == SessionPhase.Offseason && guard++ < 200) s.AdvanceOffseason();
         Assert.All(up, t => Assert.Contains(t, s.League.Teams));
-        // The raise on going up makes each deal the one he signed, with no buyout left in it.
+        // Going up raises the deals the club had below, not these.
         var kept = up.SelectMany(t => t.Roster).Where(p => wages.ContainsKey(p.Id)).ToList();
         Assert.NotEmpty(kept);
         Assert.All(kept, p => { Assert.InRange(p.Contract!.Salary, wages[p.Id] - 1000, wages[p.Id] + 1000); Assert.Equal(0, p.Contract.Buyout); });

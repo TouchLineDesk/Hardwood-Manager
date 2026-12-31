@@ -178,8 +178,16 @@ public sealed partial class OffseasonViewModel
             else
             {
                 if (draft && mine.Count > 0) { steps.Add(Step(-1, "Draft lottery", drew)); steps.Add(Step(at == 0 ? 1 : S(1), "Draft night", night)); }
-                steps.Add(Step(at < 3 ? 0 : -1, "Free agents and renewals", "Open all summer."));
-                steps.Add(Step(at < 3 ? 0 : -1, "The NBA's summer", "The best free agents wait for its offers."));
+                if (s.GoingUpToTop)   // H804 (run 597): next season's NBA club shops when the NBA does
+                {
+                    steps.Add(Step(at < 3 ? 0 : -1, "Renewals", "Open all summer."));
+                    steps.Add(Step(S(2), "Free agency", "NBA players will talk to you."));
+                }
+                else
+                {
+                    steps.Add(Step(at < 3 ? 0 : -1, "Free agents and renewals", "Open all summer."));
+                    steps.Add(Step(at < 3 ? 0 : -1, "The NBA's summer", "The best free agents wait for its offers."));
+                }
                 steps.Add(Stop(at == 2 ? 0 : at > 2 ? -1 : 1));
             }
         }

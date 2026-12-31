@@ -455,15 +455,11 @@ public sealed partial class GameSession
             ? $"{p.Name} won't sign for a club on its way down to the {Competitions.Get(UsaPyramid.Tier2).Name}: a club staying in the {Hardwood.Core.Names.Brand.Top} will have him." : null;
 
     /// <summary>A new deal with your club or a computer club, as the league it plays in next season writes it. H804 (run 597): a club going
-    /// up into the top league signs top-league deals (no buyout, a star's relegation release); a computer club's is written at the part
-    /// of the wage its promotion raise makes whole (<see cref="UsaPyramid.PromotionRaise"/>).</summary>
-    private Contract NewDeal(Player p, Team to, long wage, int years, DateOnly on)
-    {
-        bool up = SummerGoingUp(to);
-        return League.Teams.Contains(to) || up || to == HumanTeam && GoingUpToTop
-            ? new Contract { Years = years, Salary = up ? (long)(wage / UsaPyramid.PromotionRaise) : wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
+    /// up into the top league signs top-league deals: no buyout, a star's relegation release.</summary>
+    private Contract NewDeal(Player p, Team to, long wage, int years, DateOnly on) =>
+        League.Teams.Contains(to) || SummerGoingUp(to) || to == HumanTeam && GoingUpToTop
+            ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
             : GameWorld.ContractAt(p, wage, years, on, ContractStart);
-    }
 
     /// <summary>
     /// The owner's wage rule for one offer (run 321's review: one function for <see cref="Offer"/> and

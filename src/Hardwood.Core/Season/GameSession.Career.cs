@@ -447,14 +447,7 @@ public sealed partial class GameSession
     /// <summary>The world and the summer know which club is yours (none while you're out of work).</summary>
     private void SyncManagedIds()
     {
-        int? was = World.ManagedClubId;
         World.ManagedClubId = Employed && Abroad && !InCollege ? HumanTeam.Id : null;
-        // H804 (run 597): a club on its way up into the top league changes hands. A computer club's wages grow when it goes up and yours
-        // don't, so its deals are put on the other footing: each man is paid in October what he signed for.
-        if (was != World.ManagedClubId && Offseason is { } summer)
-            foreach (var t in summer.Newcomers.Where(t => summer.IsGoingUp(t) && (t.Id == was || t.Id == World.ManagedClubId)))
-                foreach (var p in t.Roster)
-                    if (p.Contract is { } c) c.Salary = (long)(t.Id == was ? c.Salary / UsaPyramid.PromotionRaise : c.Salary * UsaPyramid.PromotionRaise);
         World.BarredFromManaged = BarredFromYou;   // H338 (run 407)
         if (World.College is { } cw) cw.ManagedProgramId = Employed && InCollege ? HumanTeam.Id : null;
         if (Offseason != null) { Offseason.HumanTeamId = ControlledTeamId; Offseason.BarredFromHuman = BarredFromYou; }
