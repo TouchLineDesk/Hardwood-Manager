@@ -33,6 +33,9 @@ public partial class InboxView : UserControl
         InboxPanels.ColumnDefinitions = side ? new ColumnDefinitions("2*,3*") : new ColumnDefinitions("*");
         InboxPanels.RowDefinitions = side ? new RowDefinitions("*") : new RowDefinitions("2*,3*");
         ListPanel.Margin = side ? new Thickness(0, 0, 12, 0) : new Thickness(0, 0, 0, 12);
+        // H1067 (bug run B11): the headline goes under the title; between it and the buttons it was split into "hing / wait / ing" at 1100 px and 130%.
+        Grid.SetRow(InboxHeadline, side ? 0 : 1); Grid.SetColumn(InboxHeadline, side ? 1 : 0); Grid.SetColumnSpan(InboxHeadline, side ? 1 : 3);
+        InboxHeadline.Margin = side ? new Thickness(12, 0) : new Thickness(0, 4, 0, 0);
         Grid.SetColumn(ReaderPanel, side ? 1 : 0); Grid.SetRow(ReaderPanel, side ? 0 : 1);
     }
 }
