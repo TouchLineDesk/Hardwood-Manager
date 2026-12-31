@@ -158,7 +158,7 @@ public class BugRun6Tests
                 int lists = win.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Count(b => b.IsEffectivelyVisible && b.Orientation == Avalonia.Layout.Orientation.Vertical && b.Maximum > b.Minimum + 0.5 && b.TemplatedParent != shell && shell.IsVisualAncestorOf(b));
                 _out.WriteLine($"{kind} {w}-{k * 100:0} {page}: {vm.CurrentPage!.GetType().Name} shell {shell.Extent.Height:0} of {shell.Viewport.Height:0}, {lists} list bars");
                 Shot(win, $"all-{kind}-{page.Replace(' ', '-')}-{w}-{k * 100:0}");
-                if (moves && lists > 0 && page is not ("Inbox" or "Schedule & Results")) twice.Add($"{kind} {page} {w}-{k * 100:0}");   // a list over its detail, each with a bar of its own, needs the shell's height at large text
+                if (moves && lists > 0) twice.Add($"{kind} {page} {w}-{k * 100:0}");   // the Inbox and the Schedule too since bug run B11
             }
         }, w, h, k);
         Assert.True(twice.Count == 0, string.Join("; ", twice));

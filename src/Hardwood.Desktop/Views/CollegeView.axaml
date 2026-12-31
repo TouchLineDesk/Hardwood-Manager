@@ -280,7 +280,6 @@
                 <Button x:Name="MarchPreGame" Classes="primary" Content="Go to the pre-game" Command="{Binding GoToPreGameCommand}" IsEnabled="{Binding CanOpenPreGame}" c:Greyed.Reason="{Binding PreGameReason}" Margin="0,0,0,6"/>
               </WrapPanel>
             </Border>
-            <c:StatStrip ItemsSource="{Binding MadnessChips}" Accent="{DynamicResource HwAccent}" IsVisible="{Binding ShowMadnessChips}"/>
             <!-- Run 190 (the bracket redesign): the views as tabs (the whole field, each region, the reveal, the weekend), not a drop-down. -->
             <ListBox x:Name="BracketTabs" ItemsSource="{Binding BracketViews}" SelectedItem="{Binding BracketView}" IsVisible="{Binding FieldPicked}"
                      Background="Transparent" SelectionMode="AlwaysSelected">
@@ -571,6 +570,8 @@
                 <c:MadnessBracketView Field="{Binding MadnessField}"/>
               </Viewbox>
             </Border>
+            <!-- H738, H718 (bug run B11): the tournament at a glance goes under the board: above it, the first card was below the fold. -->
+            <c:StatStrip x:Name="MarchStrip" ItemsSource="{Binding MadnessChips}" Accent="{DynamicResource HwAccent}" IsVisible="{Binding ShowMadnessChips}"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>

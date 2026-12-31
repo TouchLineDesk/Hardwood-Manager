@@ -12,9 +12,9 @@
               HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
         <Panel>
           <Path Data="M1,0 L91,0 L91,128 L46,149 L1,128 Z" Fill="{Binding Fill}" Stroke="{Binding Accent}" StrokeThickness="1"/>
-          <StackPanel Margin="6,14,6,0" Spacing="4" VerticalAlignment="Top">
-            <TextBlock Text="{Binding Number}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" Foreground="{Binding Accent}" HorizontalAlignment="Center"/>
-            <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"><TextBlock Text="{Binding Name}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding Ink}"/></Viewbox>
+          <!-- H788 (bug run B11): the number alone; a long name shrank to about 5 px. The name is in the tip, and on the banner once picked. -->
+          <StackPanel Margin="6,22,6,0" VerticalAlignment="Top">
+            <TextBlock Text="{Binding Number}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="54" Foreground="{Binding Accent}" HorizontalAlignment="Center"/>
           </StackPanel>
         </Panel>
       </Button>

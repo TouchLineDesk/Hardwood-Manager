@@ -77,6 +77,8 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private string _growTag = "";
     [ObservableProperty] private IBrush _growBg = Drawn.AmberBg;
     [ObservableProperty] private IBrush _growFg = Drawn.Amber;
+    /// <summary>H953 (bug run B11): the title follows the switch.</summary>
+    public string PlannerTitle => DelegateTraining ? "Your development coach plans training" : "You plan training";
     public string PlannerText => DelegateTraining ? "He sets the week's load and each player's focus every Monday. The calendar is greyed out until you take it back." : "You plan the week and each player's focus yourself.";
     public IBrush PlannerEdge => DelegateTraining ? Drawn.GreenBar : Drawn.Line;
     public double PlanOpacity => DelegateTraining ? 0.55 : 1;

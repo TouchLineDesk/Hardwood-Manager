@@ -350,6 +350,8 @@ public sealed partial class GameNightViewModel : ObservableObject
         }
         int margin = w.Points - l.Points;
         string by = $"{ClubNames.Call(w.Team, l.Team)} won it by {margin}";
+        // K62 (bug run B11): a game level after the last quarter was won in overtime, not by a quarter the loser made up.
+        if (r.Overtimes > 0) best = Math.Min(w.PointsByPeriod.Length, l.PointsByPeriod.Length) - 1;
         if (best < 0) return new("THE DIFFERENCE", "No single period decided it", by);
         return new("THE DIFFERENCE", $"A {w.PointsByPeriod[best]}-{l.PointsByPeriod[best]} {PeriodWords(r, best + 1)} for {w.Team.Abbreviation}", by);
     }

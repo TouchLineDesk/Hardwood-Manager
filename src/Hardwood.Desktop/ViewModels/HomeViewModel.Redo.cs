@@ -386,7 +386,8 @@ public sealed partial class HomeViewModel
 
     private void BuildNext(GameSession s)
     {
-        var next = s.NextMyGame;
+        // K54 (bug run B11): an NBA playoff game comes from its series, so the card was missing for the whole playoffs.
+        var next = s.NextClubGame;
         ShowNext = next != null;
         if (next == null) { NextTitle = ""; return; }
         var team = s.HumanTeam; var opp = next.Opponent;

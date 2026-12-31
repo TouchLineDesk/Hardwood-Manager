@@ -320,8 +320,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
                 s.Delegated.Recruiting ? "Your assistant spends what you leave" : "Unspent hours are lost on Monday",
                 hours > 8 ? SquadHeaderModel.Green : hours > 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Red,
                 $"Hours for calls, visits and offers this week; they refill to {CollegeWorld.WeeklyHours} each Monday (study hall holds some back)."),
-            new("SCHOLARSHIPS", $"{open} open", open == 0 ? SquadHeaderModel.SoftAmber : Grey, $"{roster} on the roster · {seniors} senior{(seniors == 1 ? "" : "s")} leave",
-                open == 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Line, $"Places left in the Class of {Year} after returning players and commitments."),
+            new("SCHOLARSHIPS", $"{open} open", open == 0 ? SquadHeaderModel.SoftAmber : Grey, // H566 (bug run B11): the limit the number comes from ("3 open · 15 on the roster · 4 seniors leave" didn't add up).
+                open == 0 ? $"All {CollegeWorld.Scholarships} are taken" : $"of {CollegeWorld.Scholarships} · {seniors} senior{(seniors == 1 ? "" : "s")} leave",
+                open == 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Line, $"Places left in the Class of {Year}: {CollegeWorld.Scholarships} scholarships, less the players who stay on one and the commitments. Walk-ons don't count. {roster} on the roster today."),
             // H667 (run 492): with no place left the offers out are held, not live ("1 of 0 · 1 leaning elsewhere" sat beside a
             // card reading "leaning to you"): the tile says so, as the trail's chip does (H83).
             open <= 0 && outNow > 0

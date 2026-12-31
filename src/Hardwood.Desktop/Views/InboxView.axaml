@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.InboxView"
              x:DataType="vm:InboxViewModel">
   <!-- Run 343: the Inbox as drawn (Danny's mock-up, Dec 5): a one-line headline, Mark all read / Clear read / a gear,
@@ -84,7 +86,7 @@
       <Border x:Name="ReaderPanel" Grid.Column="1" Classes="panel" Padding="18">
         <!-- Review (run 343's finder): with nothing selected the pane is empty, not a question's controls with no data. -->
         <ScrollViewer IsVisible="{Binding Selected, Converter={x:Static ObjectConverters.IsNotNull}}">
-          <StackPanel x:Name="ReadingPane" Spacing="12" DataContext="{Binding Selected}">
+          <StackPanel x:Name="ReadingPane" Spacing="12" Margin="0,0,14,0" DataContext="{Binding Selected}">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto">
               <Border Background="{Binding TagBg}" CornerRadius="4" Padding="8,3" VerticalAlignment="Center">
                 <TextBlock Text="{Binding Tag}" FontSize="10" FontWeight="ExtraBold" Foreground="{Binding TagFg}"/>

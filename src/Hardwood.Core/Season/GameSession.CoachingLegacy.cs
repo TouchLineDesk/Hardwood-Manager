@@ -57,6 +57,13 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>H606 (bug run B11): the field is picked, and the champion settled, after your program's last game is recorded, so "Your first NCAA
+    /// tournament" waited for its next game and "Your first national title" for the review.</summary>
+    private void MarchFirstsDay()
+    {
+        if (CoachingThisCollegeSeason && World.College is { Season.Selected: true } cw && cw.Season.Seeds.ContainsKey(HumanTeam.Id)) ReportMilestones();
+    }
+
     /// <summary>Your assistant who takes a computer program's head job this spring, if one is ready (see
     /// <see cref="CoachingLegacy.AssistantReady"/>): never a bigger job than yours, and never a name already on a bench.</summary>
     private Staff? TreeHire(CollegeWorld cw, Team job, int year, HashSet<string> benches)
