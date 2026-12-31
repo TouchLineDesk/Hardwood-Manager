@@ -31,6 +31,8 @@ public static class FreeAgencyTracker
     /// <summary>A row of the board.</summary>
     public sealed record Row(int Rank, Player Player, int Age, string LastClub, Status Status, Team? Club, long Salary, int Years, bool LeftYou)
     {
+        /// <summary>H804 (run 597): the club comes up from the league below, so it is named in full ("South Bay Lakers", not "Lakers").</summary>
+        public bool ComingUp { get; init; }
         /// <summary>The deal is new this summer (a wage and years to show).</summary>
         public bool HasDeal => Salary > 0 && Years > 0;
         public string Chip => Status switch
@@ -46,7 +48,7 @@ public static class FreeAgencyTracker
         {
             Status.Market => LastClub.Length > 0 ? $"Last with {LastClub}" : "No club",
             Status.Retired => "Retired this summer",
-            _ => ShortName(Club) + (HasDeal ? $" · {DealText(Salary, Years)}" : ""),
+            _ => (ComingUp ? Club!.FullName : ShortName(Club)) + (HasDeal ? $" · {DealText(Salary, Years)}" : ""),
         };
     }
 
@@ -67,7 +69,7 @@ public static class FreeAgencyTracker
     /// Reads the class as it stands. <paramref name="find"/> finds a player anywhere; <paramref name="clubOf"/> a player's club
     /// now (null on the market); <paramref name="retired"/> says he has retired; <paramref name="me"/> is your club.
     /// </summary>
-    public static Board Read(FreeAgencyClass c, DateOnly today, Func<int, Player?> find, Func<Player, Team?> clubOf, Func<Player, bool> retired, Team? me, bool closed)
+    public static Board Read(FreeAgencyClass c, DateOnly today, Func<int, Player?> find, Func<Player, Team?> clubOf, Func<Player, bool> retired, Team? me, bool closed, Func<Team, bool>? comingUp = null)
     {
         var rows = new List<Row>();
         foreach (var e in c.Entries)
@@ -81,7 +83,7 @@ public static class FreeAgencyTracker
             // A deal is shown only when it started this summer (a new contract for the coming season).
             bool fresh = p.Contract is { } kc && kc.StartSeason == SeasonOf(c) && kc.Years > 0;
             var status = me != null && club.Id == me.Id ? Status.Yours : club.Id == e.LastClubId ? Status.ReSigned : Status.Signed;
-            rows.Add(new Row(rows.Count + 1, p, age, e.LastClub, status, club, fresh ? p.Contract!.Salary : 0, fresh ? p.Contract!.Years : 0, leftYou));
+            rows.Add(new Row(rows.Count + 1, p, age, e.LastClub, status, club, fresh ? p.Contract!.Salary : 0, fresh ? p.Contract!.Years : 0, leftYou) { ComingUp = comingUp?.Invoke(club) == true });
         }
         var dealt = rows.Where(r => r.Status is Status.Signed or Status.ReSigned or Status.Yours && r.HasDeal).ToList();
         var agreed = dealt.Where(r => r.Status == Status.Yours).OrderByDescending(r => r.Salary).FirstOrDefault()

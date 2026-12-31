@@ -394,6 +394,10 @@ public sealed partial class OffseasonViewModel : PageViewModel
         Instructions = SummerClosed ? "The clubs' summer business is done. Continue plays your nation's tournament; the new season follows."
             : o.Phase == OffseasonPhase.Draft && o.CollegeDraftOn
             ? "The college draft: one round, in the lottery's order. When you're on the clock, pick a graduate on the Draft tab; press Continue and your scouts pick for you. Free agency opens when the draft ends."
+            // H804 (run 597): a club going up into the NBA waits for its free agency, as every NBA club does.
+            : s.GoingUpToTop && s.FreeAgencyToCome
+                ? (s.MyExpiring.Count > 0 ? "Contract decisions: talk to each player whose deal is up (offer a wage and years; he accepts, counters or walks). " : "No contract decisions are left. ")
+                    + $"Next season you play in the {Hardwood.Core.Names.Brand.Top}, so its free agents will talk to you once free agency opens, after the draft."
             // H95 (run 109): by phase, not by league: a club outside the NBA (a lower tier or abroad) renews and signs free agents at
             // once, so while its contracts are up in the re-signing step it reads both, the contract decisions first.
             : !s.InNabl && o.Phase == OffseasonPhase.ReSigning && s.MyExpiring.Count > 0

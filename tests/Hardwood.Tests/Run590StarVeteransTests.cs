@@ -19,6 +19,7 @@ public class Run590StarVeteransTests
         Assert.Equal(OffseasonPhase.FreeAgency, s.Offseason!.Phase);
         s.League.FreeAgents.Clear();
         foreach (var t in s.League.Teams) t.Money.WageBudget = ContractMarket.Payroll(t);
+        s.Offseason!.NewcomerBudget = _ => 0;   // run 597 (H804): the clubs going up shop too, so they have no room either
         return s;
     }
 

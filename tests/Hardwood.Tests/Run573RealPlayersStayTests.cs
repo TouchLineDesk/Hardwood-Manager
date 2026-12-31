@@ -90,8 +90,11 @@ public class Run573RealPlayersStayTests
                     Assert.All(left, p => Assert.True(p.CurrentAbility >= x.Bar + GameSession.RelegationStarMargin, $"{p.Name} {p.CurrentAbility}, bar {x.Bar}"));
             }
             // Nobody sure of a place up there signed a new deal with a club going down.
+            // (A man bought from a league below or abroad steps up all the same: Pablo Cortes, 122, from Baskonia to Indiana, run 597. Not one from a club coming up.)
+            bool SteppedUp(Player p) => s.TransferLog.LastOrDefault(r => r.PlayerId == p.Id && r.Date.Year == s.Today.Year && r.Date.Month >= 6) is { } r
+                && s.FindTeam(r.FromTeamId) is { } from && !s.League.Teams.Contains(from) && !s.SummerGoingUp(from);
             double sure = s.RelegationKept.Select(x => x.Bar).FirstOrDefault(double.MaxValue) + 25;
-            Assert.DoesNotContain(s.RelegationKept.SelectMany(x => x.Club.Roster), p => p.CurrentAbility >= sure && p.Contract?.StartSeason == s.League.Season + 1);
+            Assert.DoesNotContain(s.RelegationKept.SelectMany(x => x.Club.Roster), p => p.CurrentAbility >= sure && p.Contract?.StartSeason == s.League.Season + 1 && !SteppedUp(p));
             if (k == summers) break;
             int year = s.League.Season, guard = 0;
             while ((s.League.Season == year || s.Offseason?.Phase != OffseasonPhase.FreeAgency) && guard++ < 1500)

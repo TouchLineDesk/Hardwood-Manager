@@ -58,7 +58,7 @@ public sealed partial class TransactionsViewModel
         foreach (var c in s.World.Competitions.Where(c => c.Profile.Kind != Hardwood.Core.World.CompetitionKind.Continental))
         {
             leagues.Add(c.Profile.Name);
-            foreach (var t in c.Clubs.Where(t => t != s.HumanTeam)) rows.AddRange(t.Roster.Select(p => Row(p, t, c.Profile.Name, c.Profile.SalaryScale)));
+            foreach (var t in c.Clubs.Where(t => t != s.HumanTeam)) rows.AddRange(t.Roster.Select(p => Row(p, t, c.Profile.Name, s.SummerGoingUp(t) ? 1 : c.Profile.SalaryScale)));   // H804: a club going up asks top-league prices
         }
         rows.AddRange(s.League.FreeAgents.DistinctBy(p => p.Id).Select(p => Row(p, null, "", 1)));
         _all = rows.OrderByDescending(r => r.Player.CurrentAbility).ThenByDescending(r => r.Player.PotentialAbility).ThenBy(r => r.Player.Id).ToList();

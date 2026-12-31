@@ -34,6 +34,10 @@ public static class WorldMarket
         var down = off.Phase != OffseasonPhase.Complete && world.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2) is { } t2
             ? UsaPyramid.TopLeagueDown(off.League, t2).Down.Select(x => x.Id).ToHashSet() : new HashSet<int>();
         off.GoingDown = t => off.Phase != OffseasonPhase.Complete && down.Contains(t.Id);
+        // H804 (run 597): and who comes up: they sign for next season in this league's free agency, on the budget they will have in it.
+        off.Newcomers = off.Phase != OffseasonPhase.Complete && off.League.Finance.OpenMarket ? UsaPyramid.TopLeagueUp(world, off.League) : new List<Team>();
+        double arena = off.Newcomers.Count == 0 ? 0 : off.League.Teams.Average(t => (double)t.ArenaCapacity), below = Competitions.Get(UsaPyramid.Tier2).SalaryScale;
+        off.NewcomerBudget = t => t.Id == off.HumanTeamId && off.HumanBudgetCap is long mine ? mine : Budgets.ProjectedWageBudget(t, 1, arena, below, 0);
         // Career ties step 5 (D88 A): a free agent leans to a club where he grew up. His roots are read once a summer (they
         // don't change while he's unsigned); no random number is read.
         var roots = new Dictionary<int, People.Roots>();
@@ -66,6 +70,7 @@ public static class WorldMarket
         long playerPays = buyout - teamPays;
         bool hePays = playerPays <= 0 || playerPays <= nablSalary * PlayerShareLimit && nablSalary >= (p.Contract?.Salary ?? 0) * 1.5;
         if (ClubOf(world, p) == null) return new(false, 0, 0, 0, nablSalary, "He isn't under contract overseas.", "Not abroad");
+        if (off.IsGoingUp(ClubOf(world, p)!)) return new(false, buyout, teamPays, playerPays, nablSalary, $"{ClubOf(world, p)!.FullName} are coming up to the {Names.Brand.Top}, so he can't be bought out like a player abroad: bid for him on the Transactions page.", "Going up", hePays);   // H804 (run 597)
         if (p.DraftRightsTeamId is { } r && r != team.Id) return new(false, buyout, teamPays, playerPays, nablSalary, "Another team holds his draft rights.", "Rights held", hePays);
         if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, fin.OpenMarket ? $"His {Budgets.Money(nablSalary)} a year doesn't fit your wage budget." : $"His {Budgets.Money(nablSalary)} a year doesn't fit: you have no cap room, and no exception or minimum deal covers it." /* H286 (run 498) */, fin.OpenMarket ? "No wage room" : "No cap room", hePays);
         if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full. Release someone on Your roster first.", "Roster full", hePays);
