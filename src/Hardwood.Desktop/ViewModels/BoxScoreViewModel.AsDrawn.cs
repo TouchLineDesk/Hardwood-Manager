@@ -186,7 +186,8 @@ public sealed partial class BoxScoreViewModel
                 var same = mine.Where(g => g.Competition == _myGame.Competition && g.Group == _myGame.Group && (g.Stage == _myGame.Stage || g.Group == ScheduleFilter.Regular && !s.InCollege)).ToList();
                 int n = same.FindIndex(g => g.Date == _myGame.Date && g.Opponent == _myGame.Opponent) + 1;
                 bool season = _myGame.Group == ScheduleFilter.Regular || s.InCollege;
-                StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season && !s.InCollege ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
+                StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season && !(s.InCollege && _myGame.Group == ScheduleFilter.NonConference) ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
+                // H442 (bug run B8): a college's non-conference games are added as the brackets are drawn, so "game 1 of 9" wasn't the whole of them.
                 // H895 (run 560): "SOCON TOURNAMENT · Regular season" over a knockout game.
                 if (s.InCollege && _myGame.Stage == "Regular season" && s.World.College is { } cw
                     && cw.GamesOf(s.HumanTeam.Id).FirstOrDefault(g => g.Date == _myGame.Date && g.Event != null && (g.HomeId == _myGame.Opponent.Id || g.AwayId == _myGame.Opponent.Id)) is { } eg
