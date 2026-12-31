@@ -319,7 +319,7 @@ public sealed partial class HomeViewModel : PageViewModel
             Opponent = opp;
             bool third = Hardwood.Core.Season.Postseason.IsThirdPlace(hs.Round);
             NextGame = $"{hs.Round}: vs {opp.FullName}";
-            GameTag = SeriesTag(s, team, withScore: false) ?? "";   // review: NextDetail already starts "Series 1-0"
+            GameTag = SeriesTag(s, team) ?? "";   // K54 (bug run B11): on the card now; NextDetail is its tip
             NextDetail = $"Series {hs.ScoreFor(team)}"
                 + (third ? $" · the {Hardwood.Core.Season.Postseason.ThirdPlaceName.ToLowerInvariant()}: each division's third-placed club plays for a trophy, prize money and an extra draft pick" : "")
                 + (s.NextClubGame is { } pg && pg.Date > s.Today ? $". Next game {pg.Date:ddd, MMM d}." : ". Continue plays the next game.");   // S1 (run 469): a day off between games

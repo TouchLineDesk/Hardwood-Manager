@@ -87,12 +87,12 @@ public partial class MainWindow : Window
     private bool PageScrollsItself => Page is { Content: ScrollViewer { VerticalScrollBarVisibility: not Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } };
     private UserControl? Page => PageHost.Child is ContentControl { Presenter.Child: UserControl page } ? page : null;
 
-    private void FitPage()
+    internal void FitPage()
     {
         double seen = PageScroll.Bounds.Height;
         var narrow = _full || Page is not { } page ? ShortWindow.Shell : PageScrollsItself ? ShortWindow.Fit : PageFit.GetShort(page);
         bool grow = narrow == ShortWindow.Grow && seen < GrowBelow;
-        double least = _full ? LivePageMinHeight : narrow == ShortWindow.Shell ? MinPageHeight : 0;
+        double least = _full ? LivePageMinHeight : narrow == ShortWindow.Shell ? MinPageHeight : Page is { } fits && PageFit.GetLeast(fits) is var need and > 0 ? need + PageHost.Padding.Top + PageHost.Padding.Bottom : 0;
         double h = grow ? double.NaN : Math.Max(seen, least), min = grow ? seen : 0;
         if (Math.Abs(PageHost.MinHeight - min) > 0.5) PageHost.MinHeight = min;
         if (double.IsNaN(h) != double.IsNaN(PageHost.Height) || Math.Abs(PageHost.Height - h) > 0.5) PageHost.Height = h;

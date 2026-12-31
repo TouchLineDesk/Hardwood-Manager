@@ -184,7 +184,7 @@ public sealed partial class StaffViewModel : PageViewModel
     partial void OnSelectedOursChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }
     partial void OnDelegateTrainingChanged(bool value)
     {
-        OnPropertyChanged(nameof(TrainingManual)); OnPropertyChanged(nameof(PlannerText)); OnPropertyChanged(nameof(PlannerEdge)); OnPropertyChanged(nameof(PlanOpacity));
+        OnPropertyChanged(nameof(TrainingManual)); OnPropertyChanged(nameof(PlannerTitle)); OnPropertyChanged(nameof(PlannerText)); OnPropertyChanged(nameof(PlannerEdge)); OnPropertyChanged(nameof(PlanOpacity));
         if (_loading) return;
         Session.Delegated.Training = value;
         if (value) { Session.DelegateTrainingNow(); Refresh(); }

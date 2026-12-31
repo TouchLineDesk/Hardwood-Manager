@@ -128,7 +128,7 @@ public class Run371BugBatchTests
         try
         {
             var scroll = w.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.Name == "PageScroll");
-            vm.Navigate("Inbox"); Settle(w);
+            vm.Navigate("Roster"); Settle(w);   // a page the shell scrolls; the Inbox fits the window since bug run B11 (H512)
             scroll.Offset = new Avalonia.Vector(0, 90); Settle(w);
             Assert.True(scroll.Offset.Y > 0);
             vm.Navigate("Awards"); Settle(w);

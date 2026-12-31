@@ -19,6 +19,11 @@ public enum ShortWindow
 public static class PageFit
 {
     public static readonly AttachedProperty<ShortWindow> ShortProperty = AvaloniaProperty.RegisterAttached<UserControl, ShortWindow>("Short", typeof(PageFit));
+    /// <summary>The least height a <see cref="ShortWindow.Fit"/> page can be read at (B11): in a window shorter still the shell scrolls it, so nothing is out of reach.</summary>
+    public static readonly AttachedProperty<double> LeastProperty = AvaloniaProperty.RegisterAttached<UserControl, double>("Least", typeof(PageFit));
+    static PageFit() => LeastProperty.Changed.AddClassHandler<UserControl>((page, _) => (TopLevel.GetTopLevel(page) as MainWindow)?.FitPage());
+    public static double GetLeast(UserControl page) => page.GetValue(LeastProperty);
+    public static void SetLeast(UserControl page, double value) => page.SetValue(LeastProperty, value);
     public static ShortWindow GetShort(UserControl page) => page.GetValue(ShortProperty);
     public static void SetShort(UserControl page, ShortWindow value) => page.SetValue(ShortProperty, value);
 }
