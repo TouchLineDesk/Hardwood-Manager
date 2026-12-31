@@ -83,12 +83,13 @@ public sealed partial class TalkViewModel
 
         // Read against the ask he has told you, so the bar never gives away how far he would really come down.
         double share = ask.Wage <= 0 ? 1 : wage / (double)ask.Wage;
-        bool yearsOk = Math.Abs(years - ask.Years) <= 1 && years >= ask.LeastYears;
+        bool yearsOk = Math.Abs(years - ask.Years) <= 1;
         bool atAsk = wage >= ask.Wage;
         (AcceptText, AcceptFill, AcceptFg) =
-            !yearsOk ? ($"No: he wants about {Drawn.Plural(ask.Years, "year")}", 15, Drawn.Red)
+            years < ask.LeastYears ? ($"No: he wants at least {Drawn.Plural(ask.LeastYears, "year")}", 15, Drawn.Red)   // H1043 (run L2)
+            : !yearsOk ? ($"No: he wants about {Drawn.Plural(ask.Years, "year")}", 15, Drawn.Red)
             : atAsk ? ("Yes: it's what he asks", 100, Drawn.Green)
-            : ask.HeldByDeal && share < 0.98 ? ("No: he's on that money now", 12, Drawn.Red)   // H1043 (run L2)
+            : wage < ask.Least ? ("No: less than he'd move for", 12, Drawn.Red)
             : share >= 0.9 ? ("Maybe: he may counter", 65, Drawn.Amber)
             : share >= 0.8 ? ("Unlikely: he'll counter", 35, Drawn.Amber)
             : ("Too low: he may walk away", 12, Drawn.Red);

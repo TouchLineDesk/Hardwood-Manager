@@ -235,11 +235,12 @@ public sealed partial class GameSession
     /// deal doesn't set his ask.</summary>
     public string? PresentDealNote(Player p)
     {
-        if (!PeekDemand(p).HeldByDeal || p.Contract is not { } c || FindTeam(p.TeamId ?? 0) is not { } club || PresentDealOf(p, HumanTeam) is not { } deal) return null;
+        if (PeekDemand(p) is not { HeldByDeal: true } ask || p.Contract is not { } c || FindTeam(p.TeamId ?? 0) is not { } club || PresentDealOf(p, HumanTeam) is not { } deal) return null;
         string left = $"{deal.Years} year{(deal.Years == 1 ? "" : "s")} left";
         string on = $"{p.Name} is on {Budgets.Money(c.Salary)} a year at {club.TheFullName}, with {left}";
         string cut = SummerGoingDown(club) ? $" (about {Budgets.Money(UsaPyramid.KeptFromTheTop(c.Salary))} once they go down)" : "";
-        return TransferMarket.Unsettled(p) ? $"{on}{cut}. He wants to leave, so he'd take a little less."
+        // Read from the ask itself, which stands for the length of the talks whatever his mood does.
+        return ask.Wage < PayNow(p, club) ? $"{on}{cut}. {(p.TradeRequested ? "He has asked to leave" : "He isn't happy there")}, so he'd take a little less."
             : $"{on}{cut}, and he won't take less to move.";
     }
 
@@ -261,7 +262,7 @@ public sealed partial class GameSession
         if (with >= without) return line[..line.IndexOf(':')] + ", but the least he takes in your league already sets his ask. He'll still be glad to join.";
         // Review (PR #510): the floor or the minimum can take back part of the cut; say what he really gives.
         int full = (int)Math.Round(share * 100), real = (int)Math.Round((without - with) * 100.0 / without);
-        return real >= full ? line : line.Replace($"he asks {full}% less of you", $"he asks {Math.Max(1, real)}% less of you (the least he takes in your league holds the rest)");
+        return real >= full ? line : line.Replace($"he asks {full}% less of you", $"he asks {Math.Max(1, real)}% less of you ({(tied.HeldByDeal ? "what he earns now" : "the least he takes in your league")} holds the rest)");
     }
 
     /// <summary>K1 (run 111): in the top league, a star's deal includes a relegation release clause; the talks say so.</summary>

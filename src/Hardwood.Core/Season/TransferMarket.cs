@@ -136,6 +136,22 @@ public static class TransferMarket
     /// <summary>Unhappy in the Mood column's sense (below 50), or he's asked to leave.</summary>
     public static bool Unsettled(Player p) => p.TradeRequested || p.Morale < 50;
 
+    /// <summary>H1043 (run L2): the pay a man under contract holds out for when he moves: what he is on, or <see cref="WantsOutShare"/> of it
+    /// when he is <see cref="Unsettled"/> (to the $10K, never more than he is on).</summary>
+    public static long PayHeHolds(Player p, long pay) =>
+        Unsettled(p) ? Math.Min(pay, (long)Math.Ceiling(pay * WantsOutShare / 10_000) * 10_000) : pay;
+
+    /// <summary>H1043: the share of his present pay an unhappy man, or one who has asked to leave, holds out for.</summary>
+    public const double WantsOutShare = 0.9;
+
+    /// <summary>H1043: how far over its own offer a computer club goes for a man's running deal.</summary>
+    public const double MostOverpaid = 1.25;
+
+    /// <summary>H1043: is a man's running deal, at <paramref name="pay"/>, one a computer club would take on? Judged against its
+    /// <paramref name="offer"/> to a man like him, and for one under 23 against his price without the rookie discount.</summary>
+    public static bool FairPay(Player p, long pay, long offer, DateOnly on, double scale, Finance fin) =>
+        pay <= Math.Max(offer, ContractMarket.MarketSalary(p.CurrentAbility, Math.Max(23, p.Age(on)), fin) * scale) * MostOverpaid;
+
     /// <summary>
     /// The selling club's stance (roadmap 2b), from the same factors as <see cref="Ask"/>, so the label never disagrees
     /// with the price: a player who wants out, or a club in debt, means they want him gone; a key player signed for two

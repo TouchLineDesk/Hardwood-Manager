@@ -39,12 +39,12 @@ public class LogicL2KeepsHisPayTests
         var held = Ask(p, t, new PresentDeal(48_900_000, 3));
         Assert.Equal((48_900_000L, 3), (held.Wage, held.Years));
         Assert.True(held.HeldByDeal);
-        Assert.True(ContractTalks.LowestAccepted(held) >= 48_900_000 * 0.97);
+        Assert.Equal(48_900_000, ContractTalks.LowestAccepted(held));
 
         int round = 0;
         for (int i = 0; i < 2; i++)
         {
-            var no = ContractTalks.Respond(p, held, 43_000_000, 3, ref round);
+            var no = ContractTalks.Respond(p, held, 48_500_000, 3, ref round);   // not even the usual 2% short
             Assert.False(no.Accepted);
             Assert.Equal(48_900_000, no.Ask.Wage);
             Assert.True(no.Ask.HeldByDeal);   // the counter still says why
@@ -67,7 +67,7 @@ public class LogicL2KeepsHisPayTests
         Assert.Equal((free.Wage, 5), (near.Wage, near.Years));
         int round = 2;
         Assert.False(ContractTalks.Respond(p, near, (long)(free.Wage * 0.9), 5, ref round).Accepted);
-        Assert.True(ContractTalks.LowestAccepted(near) >= (free.Wage - 200_000) * 0.97);
+        Assert.True(ContractTalks.LowestAccepted(near) >= free.Wage - 200_000);
     }
 
     [Fact]
@@ -95,7 +95,9 @@ public class LogicL2KeepsHisPayTests
         long pay = sour.Contract!.Salary;
         sour.Morale = 40;
         Assert.InRange(s.PeekDemand(sour).Wage, (long)(pay * 0.9), (long)(pay * 0.9) + 10_000);
-        Assert.Contains("wants to leave", s.PresentDealNote(sour));
+        Assert.Contains("isn't happy there", s.PresentDealNote(sour));
+        sour.TradeRequested = true;
+        Assert.Contains("has asked to leave", s.PresentDealNote(sour));
         _out.WriteLine(s.PresentDealNote(sour));
 
         // Your own man and a free agent have no deal elsewhere to give up.
@@ -125,5 +127,68 @@ public class LogicL2KeepsHisPayTests
             Assert.True(p.Contract.Years >= years);
         }
         Assert.True(sold > 0);
+    }
+
+    [Fact]
+    public void An_unhappy_man_never_holds_out_for_more_than_he_is_on()
+    {
+        var (p, _) = Make(60, 27);
+        Assert.Equal(18_000, TransferMarket.PayHeHolds(p, 18_000));
+        p.Morale = 40;
+        Assert.Equal(18_000, TransferMarket.PayHeHolds(p, 18_000));   // the lowest tier: 90% rounds up past his pay
+        Assert.Equal(9_000_000, TransferMarket.PayHeHolds(p, 10_000_000));
+    }
+
+    [Fact]
+    public void A_computer_club_leaves_a_badly_overpaid_man_alone()
+    {
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(130, 2026);
+        var s = GameSession.NewGame(130, probe.Teams.OrderBy(x => x.Id).First().Id, null);
+        while (s.Today.Month != 1) s.AdvanceDay();
+        var buyer = s.League.Teams.First(t => t != s.HumanTeam);
+        var man = s.HumanTeam.Roster.First(p => p.Age(s.Today) is >= 24 and <= 30 && p.CurrentAbility >= 100);
+        man.Morale = 60; man.TradeRequested = false;
+        long market = ContractTalks.Demand(man, buyer, s.Today, 1, s.League.Finance, renewal: false).Wage;
+        buyer.Money.WageBudget = 1_000_000_000;
+
+        man.Contract = new Contract { Years = 3, Salary = market / 2 };
+        Assert.True(s.WorthHisPay(man, buyer));
+        man.Contract.Salary = (long)(market * 1.2);
+        Assert.True(s.WorthHisPay(man, buyer));
+        man.Contract.Salary = market * 2;
+        Assert.False(s.WorthHisPay(man, buyer));
+        man.Contract.Years = 1;   // the last months of a big deal: worth it for the run-in, if there is room
+        Assert.True(s.WorthHisPay(man, buyer));
+        buyer.Money.WageBudget = ContractMarket.Payroll(buyer) + market;
+        Assert.False(s.WorthHisPay(man, buyer));
+        man.Contract.Salary = market;   // at the market's price nothing changed: the room is asked about elsewhere
+        Assert.True(s.WorthHisPay(man, buyer));
+    }
+
+    [Fact]
+    public void The_summer_buyout_keeps_his_pay_too()
+    {
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(4, 2026);
+        var s = GameSession.NewGame(4, probe.Teams.OrderByDescending(t => QuickSim.Strength(t)).First().Id, null);
+        for (int i = 0; i < 400 && s.Phase != SessionPhase.Offseason; i++) s.AdvanceDay();
+        for (int i = 0; i < 12 && s.Offseason!.Phase != OffseasonPhase.FreeAgency; i++) { foreach (var x in s.MyExpiring.ToList()) s.ReleaseExpiring(x); s.AdvanceOffseason(); }
+        var o = s.Offseason!;
+        var me = s.HumanTeam;
+        while (me.Roster.Count > 11) o.Waive(me, me.Roster.OrderBy(p => p.CurrentAbility).First());
+        me.Money.WageBudget = 1_000_000_000;
+
+        // A man who went down on a top-league wage: no buyout clause, two years left.
+        var man = s.World[UsaPyramid.Tier2].Clubs.Where(t => !o.IsGoingUp(t)).SelectMany(t => t.Roster)
+            .Where(p => p.DraftRightsTeamId == null && p.Contract is { Years: >= 1 }).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).First();
+        long market = ContractMarket.MarketSalary(man.CurrentAbility, man.Age(o.Date), s.League.Finance), pay = market * 2;
+        man.Morale = 60;
+        man.Contract = new Contract { Years = 2, Salary = pay, StartSeason = s.League.Season };
+        var terms = WorldMarket.Terms(s.World, o, me, man);
+        Assert.True(terms.Possible, terms.Note);
+        Assert.True(terms.Held);
+        Assert.Contains("sets his wage", terms.Note);
+        Assert.Null(s.BuyOut(man));
+        Assert.Equal((pay, 2), (man.Contract!.Salary, man.Contract.Years));
+        Assert.Contains(man, me.Roster);
     }
 }

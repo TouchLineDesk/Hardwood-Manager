@@ -89,7 +89,7 @@ public static class ContractTalks
         long ask = Math.Max(Round(demand.Wage * give), demand.Least);
         var counter = demand with { Wage = ask };
         bool yearsOk = Math.Abs(years - demand.Years) <= 1 && years >= demand.LeastYears;
-        if (wage >= ask * 0.98 && yearsOk)
+        if (wage >= Math.Max(ask * 0.98, demand.Least) && yearsOk)   // H1043: never under the deal he is on
         {
             round = 0;
             return new TalkReply(true, false, counter, $"{p.Name} accepts: {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}.");
@@ -112,7 +112,7 @@ public static class ContractTalks
     /// </summary>
     public static long LowestAccepted(ContractDemand demand)
     {
-        double least = Math.Max(Round(demand.Wage * (1 - 0.04 * 3)), demand.Least) * 0.98;
+        double least = Math.Max(Round(demand.Wage * (1 - 0.04 * 3)) * 0.98, demand.Least);
         return (long)Math.Ceiling(least / 10_000) * 10_000;
     }
 
