@@ -163,7 +163,7 @@ public sealed partial class GameSession
             : p.AutoBids.ContainsKey(id) ? c.AtLargeHope(p, id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
                 : "We lead the conference, but the committee is unlikely to take us without the title: win the tournament, and the automatic bid is ours."
             : p.In(id) ? $"Bracketology has us in as a No. {seed} seed: a win makes sure of it, and an early loss would make for a nervous Sunday."   // H947 (run 576)
-            : $"Our only way into March Madness is the automatic bid: win {Words(toWin)} games in {Words(toWin)} days.";
+            : $"It will take the title, or something close to it, to reach March Madness: win {Words(toWin)} games in {Words(toWin)} days and the automatic bid is ours.";
     }
 
     private void ChampionshipWeek(CollegeWorld c)

@@ -114,11 +114,14 @@ public sealed partial class LiveGameViewModel
     /// <summary>The slot line over the score ("HSN SATURDAY NIGHT BASKETBALL", "BAY STATE SPORTS · CELTICS LIVE").</summary>
     // K61 C (run 440): a rivalry is named over the score ("ESPN · BACKYARD BRAWL").
     public string SlotLine => _bigNight != null && !IsNationalGame && Session.World.College?.RivalryOf(HomeTeam.Id, AwayTeam.Id) is { } rv
-        ? $"{Night.Slot} · {rv.Title.ToUpperInvariant()}"
-        : !IsNationalGame && !CollegeGameNow && Session.DerbyTitle(HomeTeam, AwayTeam) is { } derby ? $"{Night.Slot} · {derby.ToUpperInvariant()}"   // L2 (run 475)
-        : !IsNationalGame && !CollegeGameNow && Session.TableChip(HomeTeam, AwayTeam) is { Length: > 0 } chip ? $"{Night.Slot} · {chip}"   // L10 (run 494): your place in the division
-        : IsNationalGame && NationStakes.Length > 0 && !(Complete && Hardwood.Core.Season.GameSession.IsRecordChip(NationStakes)) ? $"{Night.Slot} · {NationStakes}"   // N2 (run 585): what a national game is for
-        : Night.Slot;
+        ? $"{SlotNow} · {rv.Title.ToUpperInvariant()}"
+        : !IsNationalGame && !CollegeGameNow && Session.DerbyTitle(HomeTeam, AwayTeam) is { } derby ? $"{SlotNow} · {derby.ToUpperInvariant()}"   // L2 (run 475)
+        : !IsNationalGame && !CollegeGameNow && Session.TableChip(HomeTeam, AwayTeam) is { Length: > 0 } chip ? $"{SlotNow} · {chip}"   // L10 (run 494): your place in the division
+        : IsNationalGame && NationStakes.Length > 0 && !(Complete && Hardwood.Core.Season.GameSession.IsRecordChip(NationStakes)) ? $"{SlotNow} · {NationStakes}"   // N2 (run 585): what a national game is for
+        : SlotNow;
+    /// <summary>K82 (bug run B9): once a series game is over the bug has the series as it now stands: it read "SET LEAD 1-0" under a final that took
+    /// the series 2-0.</summary>
+    private string SlotNow => Complete && _seriesTip is { } st ? Hardwood.Core.Season.GameSession.SlotAfter(Night.Slot, st, HomeTeam, AwayTeam, _live.HomeScore > _live.AwayScore) : Night.Slot;
     /// <summary>N2 (run 585): read once: the finished game is in the record before the page closes.</summary>
     private string NationStakes => _nationStakes ??= Session.NationChip();
     private string? _nationStakes;

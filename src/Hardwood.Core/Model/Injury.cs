@@ -20,9 +20,11 @@ public sealed class Injury
     public bool IsOut(DateOnly today) => today < ReturnDate;
 
     /// <summary>H1035 (bug run B7): the day he is back, with its year when it is most of a year off: an Achilles on May 3 2027, "out approximately
-    /// 375 days (expected return May 12)", read as nine days.</summary>
-    public string BackOn(DateOnly today) => DaysOut(today) >= YearFrom ? $"{ReturnDate:MMM d, yyyy}" : $"{ReturnDate:MMM d}";
-    private const int YearFrom = 300;
+    /// 375 days (expected return May 12)", read as nine days. H1042 (bug run B9): next year's date has it from half a year off, when the same day this
+    /// year is the nearer one: "back Jan 3" on Apr 5 read as three months ago.</summary>
+    public string BackOn(DateOnly today) => DaysOut(today) >= YearFrom || DaysOut(today) > HalfYear && ReturnDate.Year != today.Year
+        ? $"{ReturnDate:MMM d, yyyy}" : $"{ReturnDate:MMM d}";
+    private const int YearFrom = 300, HalfYear = 182;
 
     public override string ToString() => $"{Name} ({Severity})";
 }

@@ -142,6 +142,16 @@ public class Run530YearReviewTests
                     Assert.Contains("$12.4", hurt.Line);
                     Assert.Matches(@"^He scored \d+ against you on ", hurt.Small);
                     s.TransferLog.RemoveAt(s.TransferLog.Count - 1);
+                    // H1046 (bug run B9): sold to a club you never met again, the page crashed: "Sequence contains no elements".
+                    var far = s.World.Competitions.First(c => c.Profile.Country == "Spain").Clubs[0];
+                    Assert.DoesNotContain(games, g => g.Opponent == far);
+                    s.TransferLog.Add(new TransferRecord(gone.Date.AddDays(-10), him.Player.Id, him.Player.Name, s.HumanTeam.Id, s.HumanTeam.FullName, far.Id, far.FullName, 12_400_000, 2, 1));
+                    hurt = YearReview.Build(s)![YearReview.Kind.Hurt]!;
+                    _out.WriteLine($"{hurt.Big} | {hurt.Line} | {hurt.Small}");
+                    Assert.Contains($"Sold to {far.TheFullName} on ", hurt.Line);
+                    Assert.Matches(@"^He was your .+\.$", hurt.Small);
+                    Assert.True(Open().HasYear);   // and the page opens on it
+                    s.TransferLog.RemoveAt(s.TransferLog.Count - 1);
                     break;
                 case "tier":
                     // Review: a man bought late doesn't bring his old club's numbers; the card's line is his box scores for you.

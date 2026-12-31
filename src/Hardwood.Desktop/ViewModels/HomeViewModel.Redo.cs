@@ -249,6 +249,7 @@ public sealed partial class HomeViewModel
         var mine = rows.FirstOrDefault(r => r.team == s.HumanTeam);
         if (mine.team == null) return ((s.MyRank, $"the {s.MyTableName}"), ("", null));
         var (inf, brush, word, _) = ZoneLook(mine.zone, s, mine.team, _open);
+        if (_open && mine.zone == "Relegation" && s.RelegatedTo() != null) word = "relegated";   // H1043 (bug run B9): settled weeks before the last game
         return ((mine.pos, mine.group.Length > 0 ? $"the {mine.group}" : $"the {s.MyTableName}"), (word, brush));
     }
 

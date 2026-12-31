@@ -240,7 +240,7 @@ public class Run576LettersTests
         Assert.StartsWith("Bracketology has us as a No. 5 seed", GameSession.MarchStakes(c, p, 3, 4));
         Assert.Equal("Bracketology has us among the last four in, with nothing left to play.", GameSession.MarchStakes(c, p, 2, 4, plays: false));
         Assert.Equal("Bracketology has us in as a No. 5 seed, with nothing left to play.", GameSession.MarchStakes(c, p, 3, 4, plays: false));
-        Assert.StartsWith("Our only way into March Madness is the automatic bid: win four games in four days.", GameSession.MarchStakes(c, p, 5, 4));
+        Assert.StartsWith("It will take the title, or something close to it, to reach March Madness: win four games in four days and the automatic bid is ours.", GameSession.MarchStakes(c, p, 5, 4));
     }
 
     // ---- H949
