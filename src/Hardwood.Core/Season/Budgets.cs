@@ -245,6 +245,12 @@ public static class Budgets
     public static long CoverExtensions(Team t, double salaryScale, bool fillRoster, (long wages, int count) owed) =>
         OwnerFunds(t, CommittedFloor(t, salaryScale, fillRoster, owed, p => p.Contract is { Years: > 0 }));
 
+    /// <summary>The share of his wage a relegation clause leaves a player: the new league's scale over the old one's, never below half.</summary>
+    public static double RelegationKeep(double newScale, double oldScale) => oldScale > newScale ? Math.Max(0.5, newScale / oldScale) : 1;
+
+    /// <summary>A wage after the relegation clause's cut (<see cref="RelegationKeep"/>), to the thousand.</summary>
+    public static long AfterRelegation(long wage, double keep) => (long)Math.Round(wage * keep / 1000) * 1000;
+
     /// <summary>
     /// A club that changed league (promotion or relegation): revenue and budgets for its new league straight away.
     /// Its balance and fan base carry over. Going down (critic review, Nov 10): every contract has a relegation
@@ -260,10 +266,10 @@ public static class Budgets
         m.Revenue = Revenue(t, LeagueRevenue(salaryScale), typicalArena, 0.5);
         if (oldScale > salaryScale)
         {
-            double ratio = salaryScale / oldScale;
+            double keep = RelegationKeep(salaryScale, oldScale);
             foreach (var p in t.Roster)
                 if (p.Contract is { } c)
-                    c.Salary = (long)Math.Round(Math.Max(c.Salary * 0.5, c.Salary * ratio) / 1000) * 1000;
+                    c.Salary = AfterRelegation(c.Salary, keep);
             // K1 (run 111, Danny's Nov 17 decision): EPL-style parachutes, shares of the media money of the league the club left
             // (55%, 45%, 20% over three seasons; a club that spent only one season up gets the first two). A second drop while a
             // parachute is still being paid (#363) keeps the old one, from a richer league, on its schedule (a club that fell

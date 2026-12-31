@@ -373,9 +373,9 @@ public sealed partial class GameSession
         };
         if (below == null) return null;
         double oldScale = InNabl ? 1 : Competitions.Get(from).SalaryScale, newScale = Competitions.Get(below).SalaryScale;
-        double keep = oldScale > newScale ? Math.Max(0.5, newScale / oldScale) : 1;
+        double keep = Budgets.RelegationKeep(newScale, oldScale);
         long after = HumanTeam.Roster.Where(p => !MyExpiring.Contains(p))
-            .Sum(p => p.Contract is { } c ? (long)Math.Round(c.Salary * keep / 1000) * 1000 : 0);
+            .Sum(p => p.Contract is { } c ? Budgets.AfterRelegation(c.Salary, keep) : 0);
         var clubs = World.Competitions.FirstOrDefault(c => c.Key == below)?.Clubs;
         double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
         long budgetAfter = Budgets.ProjectedWageBudget(HumanTeam, newScale, arena, oldScale, after, UsaPyramid.TightMoney(below));

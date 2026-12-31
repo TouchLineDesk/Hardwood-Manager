@@ -1370,14 +1370,31 @@ public static class UsaPyramid
     /// rule-based, with no dice, so asking twice gives the same answer. (It replaced a hidden 60% roll for every young player
     /// 22+ CA above the new level, which wasn't a contract term.)
     /// </summary>
-    public static (bool Leaves, string Why) ReleaseChoice(Player p, double bar, DateOnly date)
+    /// <remarks>
+    /// H1042 (run L1): and only if the money is near what he'd keep. <paramref name="kept"/> is his wage here after the relegation
+    /// cut; what he can expect elsewhere is his market wage. Below <see cref="LeastToLeave"/> he stays: Tyrese Haliburton (116, two
+    /// years left at $48.9M) used his clause and signed for $1.2M. 0 leaves the money out of it.
+    /// </remarks>
+    public static (bool Leaves, string Why) ReleaseChoice(Player p, double bar, DateOnly date, long kept = 0)
     {
         int age = p.Age(date);
-        if (p.Morale < ReleaseMorale) return (true, "unhappy, he won't go down with the club");
-        if (p.CurrentAbility >= bar - ReleaseMargin && age < ReleaseMaxAge) return (true, "good enough to stay at this level");
-        return (false, age >= ReleaseMaxAge ? $"at {age} he stays" : "not sure of a place at this level, he stays");
+        bool unhappy = p.Morale < ReleaseMorale;
+        if (!unhappy && age >= ReleaseMaxAge) return (false, $"at {age} he stays");
+        if (!unhappy && p.CurrentAbility < bar - ReleaseMargin) return (false, "not sure of a place at this level, he stays");
+        long market = Season.ContractMarket.MarketSalary(p.CurrentAbility, age, Finance.HardCapDefault);
+        if (market < LeastToLeave(p, kept))
+            return (false, $"{(unhappy ? "unhappy, but he" : "he")} stays for the money: {Season.Budgets.Money(kept)} a year here after the cut, about {Season.Budgets.Money(market)} elsewhere");
+        return (true, unhappy ? "unhappy, he won't go down with the club" : "good enough to stay at this level");
     }
 
+    /// <summary>H1042 (run L1): the least a year for which a man under contract at a club going down leaves it, as a share of what he'd
+    /// keep there: <see cref="LeaveShare"/>, or <see cref="LeaveShareUnhappy"/> when he is unhappy.</summary>
+    public static long LeastToLeave(Player p, long kept) => (long)(kept * (p.Morale < ReleaseMorale ? LeaveShareUnhappy : LeaveShare));
+
+    /// <summary>What a wage in the top league comes to after its relegation clause's cut.</summary>
+    public static long KeptFromTheTop(long wage) => Season.Budgets.AfterRelegation(wage, Season.Budgets.RelegationKeep(Competitions.Get(Tier2).SalaryScale, 1));
+
+    public const double LeaveShare = 0.75, LeaveShareUnhappy = 0.5;
     public const double ReleaseMargin = 10;
     public const int ReleaseMaxAge = 33;
     public const double ReleaseMorale = 30;
@@ -1408,7 +1425,7 @@ public static class UsaPyramid
             var gone = new List<Player>();
             foreach (var p in t.Roster.Where(p => p.Contract is { RelegationRelease: true }).ToList())
             {
-                var (leaves, why) = ReleaseChoice(p, bar, date);
+                var (leaves, why) = ReleaseChoice(p, bar, date, KeptFromTheTop(p.Contract!.Salary));
                 if (t.Id == managedId) mine.Add((p, leaves, why));
                 // Review (run 111): he has made his choice. Staying spends the clause, so the end-of-summer step (a lower
                 // rotation bar, a later date, a summer's morale) can't release him after the top league's free agency.
@@ -1438,7 +1455,7 @@ public static class UsaPyramid
     {
         var gone = new List<Player>();
         foreach (var p in t.Roster.Where(p => p.Contract is { RelegationRelease: true }).ToList())
-            if (ReleaseChoice(p, bar, date).Leaves) { Release(nabl, t, p); gone.Add(p); }
+            if (ReleaseChoice(p, bar, date, p.Contract!.Salary).Leaves) { Release(nabl, t, p); gone.Add(p); }   // his wage is already cut (Budgets.Rescale)
         if (gone.Count > 0)
             yield return ($"{t.FullName}: relegation release clauses", $"{Names.Words.And(gone.Select(p => p.Name))} used the relegation release in {(gone.Count == 1 ? "his contract" : "their contracts")} and left on a free. {(gone.Count == 1 ? "His wage is" : "Their wages are")} off the books.");
     }

@@ -115,7 +115,7 @@ public sealed partial class GameSession
     /// (<see cref="UsaPyramid.ReleaseMargin"/> under the rotation bar, at any age) leaves on a free if a top-league club has a
     /// place in its ten for him. Best first over all the clubs, each to the club he helps most of those that can pay his wage. A man who
     /// signed a new deal there this summer stays. He keeps his wage and years; if
-    /// nobody can carry the wage he takes less, down to <see cref="Season.Offseason.SettleShare"/> of his ask. A full club waives a
+    /// nobody can carry the wage he takes less, down to <see cref="Season.Offseason.SettleShare"/> of his ask, but never much under what he'd keep by staying (H1042, <see cref="UsaPyramid.LeastToLeave"/>). A full club waives a
     /// bench man for him, as it does for a prime free agent. Nobody wants him: he stays. No random number is read.
     /// The club keeps a core (<see cref="RelegationStarMargin"/>). Without that, relegated clubs won 13 to 20 of 50 games below
     /// (Dallas 4-46) and went down again; before this run they won 32 to 35 (Miami 45-5) with Randle (CA 154), Ingram (140) and
@@ -137,6 +137,8 @@ public sealed partial class GameSession
             if (p.CurrentAbility < bar + RelegationStarMargin && (from.Roster.Count <= RelegationSellerFloor || BestEight(from, without: p) < level)) continue;
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(o.Date), fin);
             long own = p.Contract!.Salary, least = Math.Min(own, Math.Max(fin.MinSalary, (long)Math.Round(ask * Season.Offseason.SettleShare / 10_000) * 10_000));
+            // H1042 (run L1): nor for much less than he'd keep by staying.
+            least = Math.Min(own, Math.Max(least, UsaPyramid.LeastToLeave(p, UsaPyramid.KeptFromTheTop(own)) / 10_000 * 10_000));
             long Spare(Team t) => Math.Max(o.AiPayrollLimit(t, star: false), ContractRules.NbaMeans(t)) - ContractMarket.Payroll(t);
             var to = League.Teams
                 .Where(t => t.Id != ControlledTeamId && !o.IsGoingDown(t) && t.Money.Ready && !SoldLately(p, t)
