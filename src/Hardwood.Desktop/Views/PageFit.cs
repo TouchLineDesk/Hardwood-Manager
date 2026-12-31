@@ -8,10 +8,10 @@ public enum ShortWindow
 {
     /// <summary>The page keeps the shell's minimum height, and the shell scrolls it.</summary>
     Shell,
-    /// <summary>The page takes the window's height: its own list is the one scroll area (Leagues, College, The summer).</summary>
+    /// <summary>The page takes the window's height: its own list is the one scroll area (Leagues, College, Standings, The summer and more).</summary>
     Fit,
     /// <summary>As <see cref="Fit"/>, but under <see cref="MainWindow.GrowBelow"/> the page is as tall as what is on it: its lists show in full, and the shell
-    /// scrolls the whole page (the Squad tabs, whose tiles leave a list little room).</summary>
+    /// scrolls the whole page (the Squad tabs and the Team page, whose tiles leave a list little room).</summary>
     Grow,
 }
 

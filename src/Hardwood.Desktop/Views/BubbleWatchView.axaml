@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:g="using:Hardwood.Desktop.Graphics"
+             xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.BubbleWatchView"
              x:DataType="vm:BubbleWatchViewModel">
   <!-- Run 518 (broadcast package item 5; Danny's canvas board "Bubble watch"): the HSN bubble board, 1280×720 scaled to the page (800 wide, columns two by two, on a narrow page: H705, run 524):

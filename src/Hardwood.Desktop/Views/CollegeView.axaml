@@ -583,7 +583,7 @@
                     <StackPanel VerticalAlignment="Center" Margin="8,4">
                       <c:PlayerLink Player="{Binding Player}" Text="{Binding Name}"/>
                       <TextBlock Classes="muted under" Text="{Binding Program}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Program}"/>
-                      <TextBlock Classes="muted under" Text="{Binding Line}" FontSize="11.5" TextWrapping="Wrap"/>
+                      <TextBlock Classes="muted under" Text="{Binding UnderLine}" FontSize="11.5" TextWrapping="Wrap"/>
                       <Panel IsVisible="{Binding Stays}"><TextBlock Classes="muted stay" Text="{Binding Turns}" FontSize="11.5"/></Panel>
                     </StackPanel>
                   </DataTemplate>

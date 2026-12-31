@@ -80,6 +80,8 @@ public sealed class ProspectListRow
     /// <summary>Summers until he turns pro (he graduates the summer he is 22, D80 A).</summary>
     public int YearsLeft { get; init; }
     public string Turns => YearsLeft <= 1 ? "Turns pro next summer" : $"Pro in {YearsLeft} years";
+    /// <summary>His season so far under his name ("No games yet" where the column shows a dash).</summary>
+    public string UnderLine => Line.Length > 1 ? Line : "No games yet";
     /// <summary>He has more than this season to play: said under his name when the last column has no room (H868, run B6).</summary>
     public bool Stays => YearsLeft > 1;
 }

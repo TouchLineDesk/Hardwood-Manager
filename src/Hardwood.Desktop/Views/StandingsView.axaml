@@ -3,6 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.StandingsView"
              x:DataType="vm:StandingsViewModel">
   <!-- Run 363 (queue item 12, `danny-pro-standings-mockup-dec5`): the pros' table as drawn. A college coach who follows a link here

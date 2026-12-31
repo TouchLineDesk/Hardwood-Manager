@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:g="using:Hardwood.Desktop.Graphics"
+             xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.SeasonPreviewView"
              x:DataType="vm:SeasonPreviewViewModel">
   <!-- Run 534 (broadcast package item 6; Danny's canvas board "Season preview"): one club's card on an HSN board, 1280 wide scaled to

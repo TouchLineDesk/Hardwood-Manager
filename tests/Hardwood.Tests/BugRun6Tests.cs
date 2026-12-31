@@ -135,6 +135,36 @@ public class BugRun6Tests
         }, w, h, k);
     }
 
+    /// <summary>H512, every page the menu opens and every page under Standings, in every kind of job: never a list's bar beside the shell's.</summary>
+    [AvaloniaTheory]
+    [InlineData("nba")]
+    [InlineData("college")]
+    [InlineData("abroad")]
+    public void No_page_scrolls_twice(string kind)
+    {
+        var s = kind == "nba" ? Nba(31, "BOS") : kind == "college" ? College(77, "Providence")
+            : GameSession.NewGame(6, RealWorldData.NewWorld(6).Item2.Competitions.SelectMany(c => c.Clubs).First(t => t.FullName == "Real Madrid").Id, savePath: null);
+        while (s.Today < new DateOnly(2026, 12, 14)) { Answer(s); s.AdvanceDay(); }
+        var twice = new List<string>();
+        foreach (var (w, h, k) in Sizes) WithWindow(s, (win, vm) =>
+        {
+            var pages = vm.Nav.Where(n => n.IsVisible).Select(n => n.Name).Concat(new[] { MainViewModel.LeadersPage, MainViewModel.AwardsRacePage, MainViewModel.PlayoffRacePage, MainViewModel.PowerRankingsPage, MainViewModel.SeasonPreviewPage,
+                MainViewModel.MilestonesPage, MainViewModel.BubbleWatchPage, MainViewModel.CollegeStandingsPage, MainViewModel.YearPage, "Rotation", "Squad" }).Append("Team").Distinct().Where(n => !vm.IsClosed(n)).ToList();
+            foreach (var page in pages)
+            {
+                if (page == "Team") vm.ShowTeam(s.HumanTeam); else vm.Navigate(page);
+                Settle(win);
+                var shell = win.FindControl<ScrollViewer>("PageScroll")!;
+                bool moves = shell.Extent.Height > shell.Viewport.Height + 0.5;
+                int lists = win.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Count(b => b.IsEffectivelyVisible && b.Orientation == Avalonia.Layout.Orientation.Vertical && b.Maximum > b.Minimum + 0.5 && b.TemplatedParent != shell && shell.IsVisualAncestorOf(b));
+                _out.WriteLine($"{kind} {w}-{k * 100:0} {page}: {vm.CurrentPage!.GetType().Name} shell {shell.Extent.Height:0} of {shell.Viewport.Height:0}, {lists} list bars");
+                Shot(win, $"all-{kind}-{page.Replace(' ', '-')}-{w}-{k * 100:0}");
+                if (moves && lists > 0 && page is not ("Inbox" or "Schedule & Results")) twice.Add($"{kind} {page} {w}-{k * 100:0}");   // a list over its detail, each with a bar of its own, needs the shell's height at large text
+            }
+        }, w, h, k);
+        Assert.True(twice.Count == 0, string.Join("; ", twice));
+    }
+
     [AvaloniaFact]
     public void One_scroll_bar_in_the_summer()
     {
