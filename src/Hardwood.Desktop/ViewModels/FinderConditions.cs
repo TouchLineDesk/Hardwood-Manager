@@ -37,7 +37,7 @@ public sealed partial class TargetRow : ObservableObject
             if (_asked) return _wont;
             _asked = true;
             return _wont = Club == null ? Session.CannotTalkWithRoom(Player)
-                : Session.TalksAreOver(Player) ? $"{Player.Name}'s agent won't talk to you again this window." : TransferMarket.WontJoin(Player, Scale, Session.MySalaryScale, Session.Today) ?? Session.AimsHigher(Player);
+                : Session.WontCome(Player, Club);
         }
     }
     private bool? _wages;

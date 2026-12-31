@@ -260,6 +260,40 @@ public sealed partial class GameSession
     /// </summary>
     public double MyTalksScale => MyPromotion() is { } up ? up.Scale : MySalaryScale;
 
+    /// <summary>H804 (run 597): a summer your club goes up into the top league. Its deals are top-league deals already, and the players weigh it as a top-league club.</summary>
+    public bool GoingUpToTop => MyPromotion() is { Key: null };
+
+    /// <summary>
+    /// H804 (run 597): the league your club plays in next season, up or down, by key (null for the top league) and wage scale; the one
+    /// it is in when it stays or in season. A player asked in the summer signs for that league: the promoted Spokane were told "waiting
+    /// for the NBA's offers" all July, and the relegated Kings could talk to every star. Kept for the day and the summer's step.
+    /// </summary>
+    public (string? Key, double Scale) MyNextLeague()
+    {
+        var now = (HumanLeague?.Key, MySalaryScale);
+        if (Phase != SessionPhase.Offseason || !Employed || InCollege) return now;
+        if (MyPromotion() is { } up) return up;
+        var key = (Today, Offseason?.Phase, HumanTeam.Id);
+        if (_downKey != key)
+        {
+            _downKey = key;
+            string? below = !GoingDown() ? null : InNabl ? UsaPyramid.Tier2 : HumanLeague?.Key switch
+            {
+                UsaPyramid.Tier2 => UsaPyramid.Tier3, UsaPyramid.Tier3 => UsaPyramid.Tier4, UsaPyramid.Tier4 => UsaPyramid.Tier5, _ => null,
+            };
+            _down = below == null ? null : (below, Competitions.Get(below).SalaryScale);
+        }
+        return _down ?? now;
+    }
+    private (DateOnly, OffseasonPhase?, int)? _downKey;
+    private (string? Key, double Scale)? _down;
+
+    /// <summary>H804: a computer club that goes up into the top league at the end of this summer.</summary>
+    public bool SummerGoingUp(Team t) => Phase == SessionPhase.Offseason && t.Id != ControlledTeamId && Offseason?.IsGoingUp(t) == true;
+
+    /// <summary>H804 (review of #729): the wage budget a club's page sets its wages against: next season's for a computer club going up, whose new deals are the top league's.</summary>
+    public long WageBudgetOf(Team t) => SummerGoingUp(t) && Offseason!.NewcomerBudget is { } next ? Math.Max(t.Money.WageBudget, next(t)) : t.Money.WageBudget;
+
     /// <summary>
     /// H414 (run 446): next season's wage budget in a summer your club goes up, as <see cref="Budgets.Rescale"/> will set it at
     /// the summer's end (the league above's revenue at the owner's share, never below this budget or the deals carried up for a

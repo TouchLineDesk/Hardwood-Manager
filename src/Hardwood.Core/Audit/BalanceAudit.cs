@@ -121,6 +121,9 @@ public static class BalanceAudit
         var worldPts = new Dictionary<string, List<double>>(); var worldCa = new Dictionary<string, List<double>>();
         var college = new MadnessTally();
         var giants = report.Giants; // K53 (run 445)
+        // H804 (run 597): the clubs that came up last summer: their wage bill against the league's middle club, their wins, how many stay.
+        var upWages = new List<double>(); var upWins = new List<double>(); var upLow = new List<double>(); var upStay = new List<double>();
+        HashSet<int>? lastTop = null; var cameUp = new List<Team>();
         // CP1 (run 130): the college pipeline. Every player who reaches 21 in college is a college product; follow each one's
         // best ability through 27 and how many of the NBA's top 10 are college products.
         var pipe = new Dictionary<int, Pipeline>();
@@ -131,6 +134,17 @@ public static class BalanceAudit
             int year = league.Season;
             var start = new DateOnly(year, 10, 1);
             var players = league.AllActivePlayers.ToList();
+            if (cameUp.Count > 0) upStay.Add(cameUp.Count(league.Teams.Contains) / (double)cameUp.Count);
+            cameUp = lastTop == null ? new() : league.Teams.Where(t => !lastTop.Contains(t.Id)).ToList();
+            lastTop = league.Teams.Select(t => t.Id).ToHashSet();
+            if (cameUp.Count > 0)
+            {
+                var bills = league.Teams.Except(cameUp).Select(t => (double)ContractMarket.Payroll(t)).OrderBy(x => x).ToList();
+                double BestEight(Team t) => t.Roster.Select(p => (double)p.CurrentAbility).OrderByDescending(x => x).Take(8).DefaultIfEmpty(0).Average();
+                upWages.Add(cameUp.Average(t => ContractMarket.Payroll(t)) / Math.Max(1, bills[bills.Count / 2]));
+                report.Notes.Add($"{year} promoted: " + string.Join(", ", cameUp.Select(t => $"{t.Abbreviation} ${ContractMarket.Payroll(t) / 1e6:0}M of ${t.Money.WageBudget / 1e6:0}M, best eight {BestEight(t):0}"))
+                    + $"; the rest ${bills[bills.Count / 2] / 1e6:0}M (middle), best eight {league.Teams.Except(cameUp).Average(BestEight):0}");
+            }
             meanCa.Add(players.Average(p => p.CurrentAbility));
             // Review #12, Top fix 3 (run 43): the same number of players from every club every season. A new real career opens
             // with the real 15-man rosters (two-way and end-of-bench players around CA 90), and the summers keep about 13.5 a
@@ -310,6 +324,11 @@ public static class BalanceAudit
             best.Add(table.Max(r => r.Wins)); worst.Add(table.Min(r => r.Wins));
             wins70.Add(table.Count(r => r.Wins >= 70)); // H616 (run 464)
             double mw = table.Average(r => r.Wins);
+            if (table.Where(r => cameUp.Contains(r.Team)).Select(r => (double)r.Wins).ToList() is { Count: > 0 } theirs)
+            {
+                upWins.Add(theirs.Average()); upLow.Add(theirs.Count(w => w <= 20) / (double)theirs.Count);
+                report.Notes.Add($"{year} promoted, wins: " + string.Join(", ", table.Where(r => cameUp.Contains(r.Team)).Select(r => $"{r.Team.Abbreviation} {r.Wins}")));
+            }
             spread.Add(Math.Sqrt(table.Average(r => (r.Wins - mw) * (r.Wins - mw))));
             leader.Add(played.Stats.Values.Where(x => x.Games >= 58).Select(x => x.Ppg).DefaultIfEmpty(0).Max());
             threesLeader.Add(played.Stats.Values.Select(x => (double)x.ThreePM).DefaultIfEmpty(0).Max());
@@ -376,6 +395,11 @@ public static class BalanceAudit
         m.Add(new("NABL competitive balance", "Players at 33+ points a game (50+ games)", "0.00", at33, 0, 1, "NBA 2015-25: 0-1"));
         m.Add(new("NABL competitive balance", "Best big's points a game (PF/C, 50+ games)", "0.0", bigTop, 24, 34, "NBA 2015-25: about 26-33"));
         m.Add(new("NABL competitive balance", "Clubs at 70+ wins", "0.00", wins70, 0, 0.25, "NBA 2015-25: once in ten seasons"));
+        // H804 (run 597): information, not a gate (the audit plays no promotion playoffs, so eight clubs go up every summer).
+        m.Add(new("NABL competitive balance", "Promoted clubs: wage bill against the league's middle club", "0%", upWages, null, null, "H804: at least half"));
+        m.Add(new("NABL competitive balance", "Promoted clubs: wins in the first season up", "0.0", upWins, null, null, ""));
+        m.Add(new("NABL competitive balance", "Promoted clubs: share with 20 wins or fewer", "0%", upLow, null, null, ""));
+        m.Add(new("NABL competitive balance", "Promoted clubs: share still up a season later", "0%", upStay, null, null, ""));
         // Gated since run 19 (#255): the leader averaged 424-514 before the engine's three-point volume was tuned
         // (seasons up to 618). NBA leaders 2015-25 made about 240-400 threes (record 402). Run 20 (#259, Danny's D15 B):
         // a little looser, so the record falls now and then; the gate is 250-425.

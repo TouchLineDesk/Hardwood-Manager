@@ -117,6 +117,40 @@ public sealed class Offseason
     [System.Text.Json.Serialization.JsonIgnore] public Func<Team, bool>? GoingDown { get; set; }
     /// <summary>Run 338: this club goes down from the top league at the end of the summer.</summary>
     public bool IsGoingDown(Team t) => GoingDown?.Invoke(t) == true;
+    /// <summary>
+    /// H804 (run 597, Danny's yes on Dec 31): the clubs that go up into the top league at the end of this summer
+    /// (<see cref="World.WorldMarket.Attach"/>). They still play below it until then, so the league's free agency passed them by: 18
+    /// of them on three seeds opened on $17M to $48M of a $132M to $187M budget. Now they sign from the same pool, at the top
+    /// league's wages, on next season's budget. Empty without a world. Your own club is here only when your sporting director signs.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore] public IReadOnlyList<Team> Newcomers { get; set; } = Array.Empty<Team>();
+    /// <summary>H804: the wage budget a newcomer will have in the top league (<see cref="Budgets.ProjectedWageBudget"/>).</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public Func<Team, long>? NewcomerBudget { get; set; }
+    /// <summary>H804: this club goes up into the top league at the end of the summer.</summary>
+    public bool IsGoingUp(Team t) => Phase != OffseasonPhase.Complete && Newcomers.Contains(t);
+    /// <summary>H804: how much of next season's budget a computer club going up spends on free agents and the men it has.</summary>
+    public const double NewcomerSpend = 0.85;
+    /// <summary>H804: the record a free agent reads into a club going up, against <see cref="LastWinPct"/> for the rest: one of the league's weakest.</summary>
+    public const double NewcomerAppeal = 0.30;
+    /// <summary>The men a club has for next season (your own club going up still holds those whose deals are up).</summary>
+    private int Men(Team t) => IsGoingUp(t) ? t.Roster.Count(p => p.Contract is { Years: > 0 }) : t.Roster.Count;
+    /// <summary>The club's wage bill in the top league: a computer club going up raises the deals it brings with it (<see cref="World.UsaPyramid.WageAfterPromotion"/>).</summary>
+    private long Bill(Team t) => !IsGoingUp(t) ? ContractMarket.Payroll(t)
+        : t.Roster.Where(p => p.Contract is { Years: > 0 }).Sum(p => t.Id == HumanTeamId ? p.Contract!.Salary : World.UsaPyramid.WageAfterPromotion(p.Contract!, World.Competitions.Get(World.UsaPyramid.Tier2).SalaryScale));
+    /// <summary>H804: whether the club has a place for him: a free one, or, at a computer club going up, a bench man's (<see cref="BenchToWaive"/>):
+    /// it comes up with the thirteen men it had below, so two signings filled it.</summary>
+    private bool HasPlace(Team t, Player p) => Men(t) < _league.Finance.RosterMax || t.Id != HumanTeamId && IsGoingUp(t) && BenchToWaive(t, p) != null;
+    /// <summary>H804: a full club going up lets that bench man go; false when he can't be placed.</summary>
+    private bool MakePlace(Team t, Player p)
+    {
+        if (Men(t) < _league.Finance.RosterMax) return true;
+        if (!HasPlace(t, p)) return false;
+        Waive(t, BenchToWaive(t, p)!);
+        return true;
+    }
+    /// <summary>The clubs that sign in the top league's summer: its own, then those going up (your own among them only for your sporting director).</summary>
+    private IEnumerable<Team> Shoppers(int? exceptId) => _league.Teams.Concat(Newcomers).Where(t => t.Id != exceptId);
+
     /// <summary>Run 338 (H404): a new deal with <paramref name="team"/> carries a relegation release clause only if he asks for
     /// one and the club isn't already going down.</summary>
     public bool ReleaseClause(Team team, Player p) => ContractMarket.AsksForReleaseClause(p) && !IsGoingDown(team);
@@ -350,6 +384,7 @@ public sealed class Offseason
     private long AiPayrollLimitFor(Team team, bool star)
     {
         var fin = _league.Finance;
+        if (IsGoingUp(team)) return (long)((NewcomerBudget?.Invoke(team) ?? 0) * (team.Id == HumanTeamId ? 1 : NewcomerSpend));   // H804
         // Open market: the wage budget (a club stretches a little to keep a star).
         if (fin.OpenMarket) return (long)(team.Money.WageBudget * (star ? 1.05 : 1.0));
         if (!fin.SoftCap) return fin.HardCap;
@@ -389,7 +424,7 @@ public sealed class Offseason
     }
 
     /// <summary>Last season's win percentage (0.5 if unknown).</summary>
-    public double LastWinPct(Team team) => _outcome.Standings[team] is { Games: > 0 } r ? r.WinPct : 0.5;
+    public double LastWinPct(Team team) => IsGoingUp(team) ? NewcomerAppeal : _outcome.Standings[team] is { Games: > 0 } r ? r.WinPct : 0.5;
 
     /// <summary>
     /// AI re-signing. Best players are decided first, so cap room goes to them; teams all but always keep stars, and
@@ -516,14 +551,11 @@ public sealed class Offseason
         if (fin.OpenMarket)
         {
             // D40: a drafted graduate signs at his market wage for three years (the club holds an option on the last). A tier-2
-            // club drafts as next season's NBA club: its promotion clause doubles the deal when it goes up (#357), so the deal
-            // starts at half.
+            // club drafts as next season's NBA club, so this is a top-league deal: no buyout, and going up doesn't raise it. H804 (run 597):
+            // it was written at half for the raise (#357) to make whole, but your own club gets no raise, so your pick stayed at half.
             long salary = Math.Max(fin.MinSalary, ContractMarket.MarketSalary(prospect.CurrentAbility, prospect.Age(Date), fin));
-            bool below = !_league.Teams.Contains(team);
-            if (below) salary = Math.Max(fin.MinSalary / 2, salary / 2);
-            // Run 358: outside the NBA every deal has a buyout clause; this one used to get it only from a reload, and without
-            // one an NBA club could take the pick for nothing in free agency.
-            prospect.Contract = new Contract { Years = 3, Salary = salary, StartSeason = Season + 1, TeamOption = true, Buyout = below ? World.GameWorld.BuyoutFor(prospect, salary, 3, Date) : 0 };
+            // Run 358: without a buyout an NBA club could take a tier-2 club's pick for nothing; WorldMarket.Terms now refuses that itself.
+            prospect.Contract = new Contract { Years = 3, Salary = salary, StartSeason = Season + 1, TeamOption = true };
             prospect.TeamId = team.Id;
             team.Roster.Add(prospect);
             FundPick(team, salary);
@@ -584,7 +616,7 @@ public sealed class Offseason
     }
 
     /// <summary>Cap room: how far the payroll is under the salary cap.</summary>
-    public long Room(Team team) => _league.Finance.OpenMarket ? Budgets.Room(team) : _league.Finance.SalaryCap - ContractMarket.Payroll(team);
+    public long Room(Team team) => IsGoingUp(team) ? AiPayrollLimit(team, star: false) - Bill(team) : _league.Finance.OpenMarket ? Budgets.Room(team) : _league.Finance.SalaryCap - ContractMarket.Payroll(team);
 
     /// <summary>Teams that have used their mid-level exception this offseason.</summary>
     public HashSet<int> MidLevelUsed { get; } = new();
@@ -597,12 +629,12 @@ public sealed class Offseason
     public (SigningRoute Route, long Salary) SigningOption(Team team, long ask)
     {
         var fin = _league.Finance;
-        long payroll = ContractMarket.Payroll(team);
+        long payroll = Bill(team);
         if (fin.OpenMarket)
         {
             if (ask <= Room(team)) return (SigningRoute.Budget, ask);
             // A club short of players may always add a minimum deal.
-            if (ask <= fin.MinSalary * 2 && team.Roster.Count < fin.RosterMin) return (SigningRoute.Minimum, fin.MinSalary);
+            if (ask <= fin.MinSalary * 2 && Men(team) < fin.RosterMin) return (SigningRoute.Minimum, fin.MinSalary);
             return (SigningRoute.None, 0);
         }
         if (ask <= Room(team)) return (SigningRoute.CapRoom, ask);
@@ -615,7 +647,7 @@ public sealed class Offseason
     /// <summary>Sign a free agent at market salary, using cap room, the mid-level exception or a minimum deal.</summary>
     public bool SignFreeAgent(Team team, Player p, int? years = null, long? wage = null)
     {
-        if (!_league.FreeAgents.Contains(p) || team.Roster.Count >= _league.Finance.RosterMax) return false;
+        if (!_league.FreeAgents.Contains(p) || Men(team) >= _league.Finance.RosterMax) return false;
         if (p.DraftRightsTeamId is { } rights && rights != team.Id) return false; // another team holds his draft rights
         if (team.Id == HumanTeamId && BarredFromHuman?.Invoke(p) == true) return false;   // H338 (run 407)
         var fin = _league.Finance;
@@ -647,7 +679,7 @@ public sealed class Offseason
     {
         long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), _league.Finance);
         var (route, salary) = SigningOption(team, ask);
-        if (route == SigningRoute.None || route != SigningRoute.Minimum && ContractMarket.Payroll(team) + salary > AiPayrollLimit(team, false)) return false;
+        if (route == SigningRoute.None || route != SigningRoute.Minimum && Bill(team) + salary > AiPayrollLimit(team, false)) return false;
         return SignFreeAgent(team, p);
     }
 
@@ -660,23 +692,23 @@ public sealed class Offseason
         bool AiCan(Team t, long ask, bool star)
         {
             var (route, salary) = SigningOption(t, ask);
-            return route != SigningRoute.None && (route == SigningRoute.Minimum || ContractMarket.Payroll(t) + salary <= AiPayrollLimit(t, star));
+            return route != SigningRoute.None && (route == SigningRoute.Minimum || Bill(t) + salary <= AiPayrollLimit(t, star));
         }
         // The best free agents choose where to go: among teams that can pay them, they lean toward winners.
         foreach (var p in _league.FreeAgents.Where(p => ContractMarket.Value(p, Date) >= 120).OrderByDescending(p => ContractMarket.Value(p, Date)).ToList())
         {
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
-            var choice = _league.Teams
-                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum
+            var choice = Shoppers(humanTeamId)
+                .Where(t => HasPlace(t, p) && (p.DraftRightsTeamId is not { } held || held == t.Id || !IsGoingUp(t)) && AiCan(t, AskOf(t, p, ask), star: false) && SigningOption(t, AskOf(t, p, ask)).Route != SigningRoute.Minimum
                             && !(ContractMarket.IsPrime(p, Date) && IsGoingDown(t)) && !RefusesToGoDown(t, p, line))   // run 338: a prime player doesn't join a club going down
                 .OrderByDescending(t => LastWinPct(t) + _rng.NextDouble() * 0.35 + PositionNeed(t, p) * 0.05 + Pull(t, p))
                 .FirstOrDefault();
-            if (choice != null) SignFreeAgent(choice, p, wage: AskOf(choice, p, ask));
+            if (choice != null && MakePlace(choice, p)) SignFreeAgent(choice, p, wage: AskOf(choice, p, ask));
         }
         for (int round = 0; round < 6; round++)
         {
-            var teams = _league.Teams.Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax)
-                .OrderBy(t => t.Roster.Count).ThenByDescending(Room).ToList();
+            var teams = Shoppers(humanTeamId).Where(t => Men(t) < fin.RosterMax)
+                .OrderBy(Men).ThenByDescending(Room).ToList();
             bool any = false;
             foreach (var team in teams)
             {
@@ -722,9 +754,9 @@ public sealed class Offseason
         {
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
             long floor = Math.Max(fin.MinSalary, (long)Math.Round(ask * SettleShare / 10_000) * 10_000);
-            var offers = _league.Teams
-                .Where(t => t.Id != humanTeamId && t.Roster.Count < fin.RosterMax && !RefusesToGoDown(t, p, line))
-                .Select(t => (t, wage: Math.Min(ask, Math.Min(Room(t), AiPayrollLimit(t, star: false) - ContractMarket.Payroll(t)))))
+            var offers = Shoppers(humanTeamId)
+                .Where(t => Men(t) < fin.RosterMax && !RefusesToGoDown(t, p, line))
+                .Select(t => (t, wage: Math.Min(ask, Math.Min(Room(t), AiPayrollLimit(t, star: false) - Bill(t)))))
                 .Where(x => x.wage >= floor)
                 .ToList();
             // A rotation player (not a star) takes a veteran's minimum for one season from a club with a spot, if it keeps
@@ -779,24 +811,24 @@ public sealed class Offseason
         {
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(Date), fin);
             long floor = Math.Max(fin.MinSalary, (long)Math.Round(ask * SettleShare / 10_000) * 10_000);
-            var clubs = _league.Teams.Where(t => t.Id != humanTeamId && !IsGoingDown(t) && (t.Roster.Count < fin.RosterMax || BenchToWaive(t, p) != null)).ToList();
-            if (clubs.Count == 0) continue;
-            long Spare(Team t) => Math.Max(Math.Max(0, Room(t)), Math.Max(ContractRules.NbaMeans(t), t.Money.WageBudget) - ContractMarket.Payroll(t));
+            var clubs = Shoppers(humanTeamId).Where(t => !IsGoingDown(t) && (Men(t) < fin.RosterMax || BenchToWaive(t, p) != null)).ToList();
+            if (clubs.All(IsGoingUp)) continue;
+            long Spare(Team t) => IsGoingUp(t) ? Math.Max(0, Room(t)) : Math.Max(Math.Max(0, Room(t)), Math.Max(ContractRules.NbaMeans(t), t.Money.WageBudget) - ContractMarket.Payroll(t));
             var offers = clubs.Select(t => (t, wage: Math.Min(ask, Spare(t)))).Where(x => x.wage >= floor).ToList();
             var (team, wage) = offers.Count > 0
                 ? offers.OrderByDescending(x => LastWinPct(x.t) + _rng.NextDouble() * 0.35 + PositionNeed(x.t, p) * 0.05 + x.wage / (double)ask * 0.2 + Pull(x.t, p)).First()
-                : (clubs.OrderByDescending(t => t.Money.Balance >= 0).ThenByDescending(Spare).ThenBy(t => t.Id).First(), floor);   // review of #719: an owner in debt funds nothing (Budgets.OwnerFunds), so the deal would fail
+                : (clubs.Where(t => !IsGoingUp(t)).OrderByDescending(t => t.Money.Balance >= 0).ThenByDescending(Spare).ThenBy(t => t.Id).First(), floor);   // review of #719: an owner in debt funds nothing (Budgets.OwnerFunds), so the deal would fail
             if (offers.Count == 0) _rng.NextDouble();   // one draw per signing either way
             wage = Math.Max(fin.MinSalary, wage / 10_000 * 10_000);
             // Review (run 338): the owner raises the budget before the deal (SignFreeAgent's open-market route needs the wage
             // room), and the bench player goes only once the deal is certain. Lauri Markkanen (CA 137, seed 31) had stayed
             // unsigned when the offer above the club's room was refused.
-            if (team.Roster.Count >= fin.RosterMax)
+            if (Men(team) >= fin.RosterMax)
             {
                 if (BenchToWaive(team, p) is not { } cut) continue;
                 Waive(team, cut);
             }
-            ContractRules.OwnerCovers(team, ContractMarket.Payroll(team) + wage, Season + 1);
+            if (!IsGoingUp(team)) ContractRules.OwnerCovers(team, ContractMarket.Payroll(team) + wage, Season + 1);   // H804: a newcomer bids only what it has
             if (!SignFreeAgent(team, p, p.Age(Date) > ContractMarket.PrimeAge ? 1 : p.Age(Date) >= 28 ? 2 : 3, wage)) continue;
             Report.Settled.Add((p, team, wage));
         }
@@ -807,7 +839,8 @@ public sealed class Offseason
     internal Player? BenchToWaive(Team team, Player p)
     {
         var fin = _league.Finance;
-        return team.Roster.Where(x => (x.Contract?.Salary ?? 0) <= fin.MinSalary * 2 && x.CurrentAbility <= p.CurrentAbility - 20 && !ContractMarket.IsPrime(x, Date))
+        return team.Roster.Where(x => !(IsGoingUp(team) && x.Draft != null && x.RookieSeason >= Season + 1)   // H804: nor the man it has just drafted (run 48's rule)
+                                      && (x.Contract?.Salary ?? 0) <= fin.MinSalary * 2 && x.CurrentAbility <= p.CurrentAbility - 20 && !ContractMarket.IsPrime(x, Date))
             .OrderBy(x => ContractMarket.Value(x, Date)).ThenBy(x => x.Id).FirstOrDefault();
     }
 

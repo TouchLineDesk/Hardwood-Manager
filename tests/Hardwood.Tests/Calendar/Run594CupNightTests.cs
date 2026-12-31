@@ -27,6 +27,7 @@ public class Run594CupNightTests
         {
             if (season > 0) while (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason();
             int year = s.League.Season;
+            var end = s.Schedule.Max(g => g.Date);   // the season as built: Apr 12 in 2027, Apr 13 in 2028 with 13 games that day (run 597)
             while (s.Today < new DateOnly(year + 1, 4, 11)) s.AdvanceDay();
             Assert.NotNull(s.NationalCupNow!.WinnerId);
             var breaches = CalendarCheck.Breaches(s);
@@ -34,7 +35,7 @@ public class Run594CupNightTests
             Assert.Empty(breaches);
             // The moves lose no game, and none lands after the season's last day.
             foreach (var t in s.League.Teams) Assert.Equal(82, s.Schedule.Count(g => g.Home == t || g.Away == t));
-            Assert.True(s.Schedule.Max(g => g.Date) <= new DateOnly(year + 1, 4, 12));
+            Assert.True(s.Schedule.Max(g => g.Date) <= end);
             while (s.Phase != SessionPhase.Offseason) s.AdvanceDay();
         }
     }

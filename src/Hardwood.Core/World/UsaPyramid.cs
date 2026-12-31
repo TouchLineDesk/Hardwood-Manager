@@ -872,6 +872,25 @@ public static class UsaPyramid
     }
 
     /// <summary>
+    /// H804 (run 597): the tier-2 clubs going up into the top league at the end of this summer: each division's winner, unless it lost its
+    /// promotion playoff (the rule of <see cref="Season.CollegeDraft.Eligible"/> and GameSession.GoingUp). Empty before the top league has played.
+    /// </summary>
+    public static List<Team> TopLeagueUp(GameWorld world, League nabl) =>
+        world.Competitions.FirstOrDefault(c => c.Key == Tier2) is not { } t2 || nabl.History.LastOrDefault() is not { Records.Count: > 0 } ? new()
+        : t2.Clubs.Where(t => WonDivision(t2, t) && (PromotionSeriesOf(world, t.Id) is not { Complete: true } ps || ps.WinnerId == t.Id)).OrderBy(t => t.Id).ToList();
+
+    /// <summary>#357: what a computer club's wages are multiplied by when it goes up into the top league (tier-2 deals are a tenth of its scale).</summary>
+    public const double PromotionRaise = 2.0;
+
+    /// <summary>
+    /// #357: what a deal of a computer club pays once it goes up into the top league from a league on <paramref name="scale"/>. H804 (run 597): a deal
+    /// signed for that season on the top league's terms already pays its wage and isn't raised. It is told by its buyout: every deal below the
+    /// top league has one (<see cref="GameWorld.BuyoutFor"/> is never 0), a top-league deal has none.
+    /// </summary>
+    public static long WageAfterPromotion(Contract c, double scale) =>
+        c.Buyout == 0 ? c.Salary : (long)Math.Round(c.Salary * Math.Min(PromotionRaise, 1 / Math.Max(0.01, scale)) / 1000) * 1000;
+
+    /// <summary>
     /// Move clubs between levels using the finished tables (Danny's D33 design, #344, #355, and D39 A, #385): the 4th-placed
     /// (last) team in each top-league division ↔ the eight tier-2 division winners, and the same between tiers 2 and 3, 3 and 4,
     /// 4 and 5 (tier 5 is the bottom). Then every tier is brought to 32 (an older save's 30-team top league grows at its first
@@ -1084,14 +1103,14 @@ public static class UsaPyramid
         {
             t.Money.Tight = false;
             Season.Budgets.Rescale(t, 1, nablArena, ScaleOf(before[t]));
-            // Run 358 (review): a drafted graduate (the only deals with a club option) had his clause priced on the tier-2 half of
-            // his wage. An NBA club's pick has none, so it goes when his club goes up.
-            foreach (var p in t.Roster) if (p.Contract is { TeamOption: true } deal) deal.Buyout = 0;
             // Promotion clauses (#357), the mirror of the relegation ones: wages double on reaching the top league (tier-2 deals
             // are a tenth of its scale), so a promoted club's payroll is a top-league one, not a tier-2 one in a big budget.
             if (t.Id != world.ManagedClubId)
                 foreach (var p in t.Roster)
-                    if (p.Contract is { } c) c.Salary = (long)Math.Round(c.Salary * Math.Min(2.0, 1 / Math.Max(0.01, ScaleOf(before[t]))) / 1000) * 1000;
+                    if (p.Contract is { } c) c.Salary = WageAfterPromotion(c, ScaleOf(before[t]));
+            // Run 358 (review): a drafted graduate (the only deals with a club option) has no clause at an NBA club. Since run 597 he signs
+            // without one; a summer saved before it still holds his half wage with a clause, raised above.
+            foreach (var p in t.Roster) if (p.Contract is { TeamOption: true } deal) deal.Buyout = 0;
         }
         // Run 473 (L1 part 2): each tier's book keeps who went up and who went down from it this summer.
         NoteMoves(world, nabl, before);
