@@ -79,16 +79,23 @@ public partial class MainWindow : Window
 
     /// <summary>The shortest a page gets (in layout units, before the text-size scale); below this it scrolls.</summary>
     public const double MinPageHeight = 760;
+    /// <summary>H512 (run B6): below this a <see cref="ShortWindow.Grow"/> page's list would show two or three rows, so the page grows to all of it.</summary>
+    public const double GrowBelow = 700;
 
     /// <summary>H512 (run B4): a page that is one scroll area of its own (Home, Board, Program, Tactics, Profile and more) takes the window's height, however
     /// short: with the shell's minimum as well, two scroll bars stood side by side at 1280 px and 130%.</summary>
-    private bool PageScrollsItself => PageHost.Child is ContentControl { Presenter.Child: UserControl { Content: ScrollViewer { VerticalScrollBarVisibility: not Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } } };
+    private bool PageScrollsItself => Page is { Content: ScrollViewer { VerticalScrollBarVisibility: not Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled } };
+    private UserControl? Page => PageHost.Child is ContentControl { Presenter.Child: UserControl page } ? page : null;
 
     private void FitPage()
     {
-        double least = _full ? LivePageMinHeight : PageScrollsItself ? 0 : MinPageHeight;
-        double h = Math.Max(PageScroll.Bounds.Height, least);
-        if (Math.Abs(PageHost.Height - h) > 0.5 || double.IsNaN(PageHost.Height)) PageHost.Height = h;
+        double seen = PageScroll.Bounds.Height;
+        var narrow = _full || Page is not { } page ? ShortWindow.Shell : PageScrollsItself ? ShortWindow.Fit : PageFit.GetShort(page);
+        bool grow = narrow == ShortWindow.Grow && seen < GrowBelow;
+        double least = _full ? LivePageMinHeight : narrow == ShortWindow.Shell ? MinPageHeight : 0;
+        double h = grow ? double.NaN : Math.Max(seen, least), min = grow ? seen : 0;
+        if (Math.Abs(PageHost.MinHeight - min) > 0.5) PageHost.MinHeight = min;
+        if (double.IsNaN(h) != double.IsNaN(PageHost.Height) || Math.Abs(PageHost.Height - h) > 0.5) PageHost.Height = h;
     }
 
     /// <summary>The text and interface size from Settings, applied to everything in the window.</summary>

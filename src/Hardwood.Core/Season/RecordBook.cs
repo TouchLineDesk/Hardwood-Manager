@@ -183,7 +183,7 @@ public sealed class RecordBook
     }
 
     /// <summary>Records and milestones from earlier seasons within <paramref name="window"/> days of today's date, nearest first.</summary>
-    public List<HistoryMoment> OnThisDay(DateOnly today, int window = 3)
+    public List<HistoryMoment> OnThisDay(DateOnly today, int window = 3, Func<Milestone, bool>? tells = null)
     {
         var moments = new List<HistoryMoment>();
         int Gap(DateOnly d)
@@ -205,7 +205,7 @@ public sealed class RecordBook
             }
         }
         foreach (var m in Milestones)
-            if (m.Date.DayNumber <= today.DayNumber - 300 && Gap(m.Date) <= window)
+            if (m.Date.DayNumber <= today.DayNumber - 300 && Gap(m.Date) <= window && tells?.Invoke(m) != false)
                 moments.Add(new HistoryMoment(m.Date, today.Year - m.Date.Year, m.Text));
         return moments.OrderBy(x => Gap(x.Date)).ThenByDescending(x => x.YearsAgo).ToList();
     }

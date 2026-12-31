@@ -195,10 +195,12 @@ public sealed record PowerRankings(string LeagueKey, int Week, DateOnly? AsOf, D
 
             // Scoring and defense, by points a game.
             int off = _scoring.IndexOf(t) + 1, def = _stingy.IndexOf(t) + 1, low = clubs - clubs / 4, high = clubs >= 20 ? 5 : 3;
+            // H968 (run B6): they are points a game, so they say so: a slow side that loses by four was "1st on defense".
+            static string Fewest(int n) => n == 1 ? "Fewest" : $"{Ord(n)}-fewest";
             string league = "in the league", score = Final ? "Scored" : "Score", allow = Final ? "Allowed" : "Allow";
-            if (off <= 3 && def <= 3) yield return new("both", 8, "Top three in scoring and on defense");
-            else if (def <= high && off > low) yield return new("both", 6.5, $"{Ord(def)} on defense, {Ord(off)} in scoring");
-            else if (off <= high && def > low) yield return new("both", 6.5, $"{Ord(off)} in scoring, {Ord(def)} on defense");
+            if (off <= 3 && def <= 3) yield return new("both", 8, "Top three in scoring and in fewest points allowed");
+            else if (def <= high && off > low) yield return new("both", 6.5, $"{Fewest(def)} points allowed, {Ord(off)} in scoring");
+            else if (off <= high && def > low) yield return new("both", 6.5, $"{Ord(off)} in scoring, {Ord(def)} in points allowed");
             if (off <= high) yield return new("off", off == 1 ? 7 : 4.6 - 0.2 * off, off == 1 ? $"{score} the most points {league}, {N(Scored(t))} a game" : $"{Ord(off)} in scoring, {N(Scored(t))} a game");
             if (def <= high) yield return new("def", def == 1 ? 7 : 4.6 - 0.2 * def, def == 1 ? $"{allow} the fewest points {league}, {N(Allowed(t))} a game" : $"{allow} {N(Allowed(t))} points a game, {Ord(def)}-fewest {league}");
             if (off == clubs) yield return new("off", 6, $"{score} the fewest points {league}, {N(Scored(t))} a game");

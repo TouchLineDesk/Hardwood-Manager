@@ -5,6 +5,22 @@
              xmlns:college="using:Hardwood.Core.College"
              x:Class="Hardwood.Desktop.Views.HomeView"
              x:DataType="vm:HomeViewModel">
+  <UserControl.Styles>
+    <!-- The standings table: its number columns, and the three a narrow page leaves out (run B6: the numbers ran over the club names at 1280 px and 130%). -->
+    <Style Selector="Border#StandingsPanel TextBlock.sN"><Setter Property="Width" Value="40"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sI"><Setter Property="Width" Value="46"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sW"><Setter Property="Width" Value="34"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sL"><Setter Property="Width" Value="40"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sP"><Setter Property="Width" Value="56"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sG"><Setter Property="Width" Value="44"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sF"><Setter Property="Width" Value="64"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sA"><Setter Property="Width" Value="64"/></Style>
+    <Style Selector="Border#StandingsPanel TextBlock.sD"><Setter Property="Width" Value="48"/></Style>
+    <Style Selector="Border#StandingsPanel.tight TextBlock.sG, Border#StandingsPanel.tight TextBlock.sF, Border#StandingsPanel.tight TextBlock.sA"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="Border#StandingsPanel.tight TextBlock.sN, Border#StandingsPanel.tight TextBlock.sI"><Setter Property="Width" Value="32"/></Style>
+    <Style Selector="Border#StandingsPanel.tight TextBlock.sW, Border#StandingsPanel.tight TextBlock.sL"><Setter Property="Width" Value="29"/></Style>
+    <Style Selector="Border#StandingsPanel.tight TextBlock.sP"><Setter Property="Width" Value="46"/></Style>
+  </UserControl.Styles>
   <!-- Run 343: Home as drawn (Danny's mock-up, Dec 5, approved): the greeting and a headline that changes with the
        situation; five tiles; NEEDS YOU beside the latest headlines; the next game; an FM-style standings table. -->
   <ScrollViewer>
@@ -276,36 +292,36 @@
             <TextBlock Text="{Binding RaceLine}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold" Foreground="#E8ECF2"/>
           </Border>
           <!-- Header -->
-          <Grid x:Name="StandHeader" ColumnDefinitions="44,46,*,34,40,56,44,64,64,56" Margin="0,0,0,0">
-            <TextBlock Text="POS" Classes="muted" FontSize="11" Margin="8,0,0,0"/>
-            <TextBlock Grid.Column="1" Text="INF" Classes="muted" FontSize="11"/>
+          <Grid x:Name="StandHeader" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Margin="4,0,0,0">
+            <TextBlock Text="POS" Classes="muted sN" FontSize="11" Padding="4,0,0,0"/>
+            <TextBlock Grid.Column="1" Text="INF" Classes="muted sI" FontSize="11"/>
             <TextBlock Grid.Column="2" Text="TEAM" Classes="muted" FontSize="11"/>
-            <TextBlock Grid.Column="3" Text="W" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
-            <TextBlock Grid.Column="4" Text="L" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
-            <TextBlock Grid.Column="5" Text="PCT" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
-            <TextBlock Grid.Column="6" Text="GB" Classes="muted" FontSize="11" HorizontalAlignment="Right"/>
-            <TextBlock Grid.Column="7" Text="PTS FOR" Classes="muted" FontSize="11" HorizontalAlignment="Right" ToolTip.Tip="Average points scored"/>
-            <TextBlock Grid.Column="8" Text="PTS AG" Classes="muted" FontSize="11" HorizontalAlignment="Right" ToolTip.Tip="Average points allowed"/>
-            <TextBlock Grid.Column="9" Text="DIFF" Classes="muted" FontSize="11" HorizontalAlignment="Right" Margin="0,0,8,0"/>
+            <TextBlock Grid.Column="3" Text="W" Classes="muted sW" FontSize="11" TextAlignment="Right"/>
+            <TextBlock Grid.Column="4" Text="L" Classes="muted sL" FontSize="11" TextAlignment="Right"/>
+            <TextBlock Grid.Column="5" Text="PCT" Classes="muted sP" FontSize="11" TextAlignment="Right"/>
+            <TextBlock Grid.Column="6" Text="GB" Classes="muted sG" FontSize="11" TextAlignment="Right"/>
+            <TextBlock Grid.Column="7" Text="PTS FOR" Classes="muted sF" FontSize="11" TextAlignment="Right" ToolTip.Tip="Average points scored"/>
+            <TextBlock Grid.Column="8" Text="PTS AG" Classes="muted sA" FontSize="11" TextAlignment="Right" ToolTip.Tip="Average points allowed"/>
+            <TextBlock Grid.Column="9" Text="DIFF" Classes="muted sD" FontSize="11" TextAlignment="Right" Margin="0,0,8,0"/>
           </Grid>
           <ItemsControl x:Name="StandRows" ItemsSource="{Binding Stand}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:HomeStandRow">
                 <Border Background="{Binding Tint}" BorderBrush="{Binding Edge}" BorderThickness="4,0,0,0" CornerRadius="6" Margin="0,0,0,3" ToolTip.Tip="{Binding ZoneTip}">
-                  <Grid ColumnDefinitions="40,46,*,34,40,56,44,64,64,56" Height="38">
-                    <TextBlock Text="{Binding Pos}" FontWeight="Bold" Margin="6,0,0,0" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Inf}" Foreground="{Binding Edge}" FontSize="11" FontWeight="ExtraBold" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                      <c:TeamLogo Team="{Binding Team}" ShowText="False" Width="26" Height="26"/>
+                  <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,Auto,Auto,Auto" Height="38">
+                    <TextBlock Classes="sN" Text="{Binding Pos}" FontWeight="Bold" Padding="6,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Classes="sI" Grid.Column="1" Text="{Binding Inf}" Foreground="{Binding Edge}" FontSize="11" FontWeight="ExtraBold" VerticalAlignment="Center"/>
+                    <DockPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,6,0">
+                      <c:TeamLogo Team="{Binding Team}" ShowText="False" Width="26" Height="26" Margin="0,0,10,0"/>
                       <TextBlock Text="{Binding Name}" FontWeight="{Binding Weight}" Foreground="{Binding NameBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
-                    </StackPanel>
-                    <TextBlock Grid.Column="3" Text="{Binding W}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="4" Text="{Binding L}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="5" Text="{Binding Pct}" Foreground="#C8CDD6" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="6" Text="{Binding GB}" Foreground="#C8CDD6" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="7" Text="{Binding PF}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="8" Text="{Binding PA}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="9" Text="{Binding Diff}" Foreground="{Binding DiffBrush}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    </DockPanel>
+                    <TextBlock Classes="sW" Grid.Column="3" Text="{Binding W}" FontWeight="Bold" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Classes="sL" Grid.Column="4" Text="{Binding L}" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Classes="sP" Grid.Column="5" Text="{Binding Pct}" Foreground="#C8CDD6" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Classes="sG" Grid.Column="6" Text="{Binding GB}" Foreground="#C8CDD6" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Classes="sF" Grid.Column="7" Text="{Binding PF}" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Classes="sA" Grid.Column="8" Text="{Binding PA}" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Classes="sD" Grid.Column="9" Text="{Binding Diff}" Foreground="{Binding DiffBrush}" FontWeight="Bold" TextAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"/>
                   </Grid>
                 </Border>
               </DataTemplate>

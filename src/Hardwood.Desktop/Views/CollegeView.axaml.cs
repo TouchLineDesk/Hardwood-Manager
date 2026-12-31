@@ -24,6 +24,8 @@ public partial class CollegeView : UserControl
         RegionBracket.SizeChanged += (_, e) => RegionBracket.Classes.Set("narrow", e.NewSize.Width < RegionNeed - 20);
         var region = Controls.Reflow.Watch(RegionGrid, RegionBracket, RegionSide, gap: 12, leftNeed: () => RegionNeed);
         region.Stacking += stacked => { RegionSide.Width = stacked ? double.NaN : 290; RegionSide.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch; };
+        // H868 (run B6): a table narrower than its columns says the years left, then the program and the season, under the name.
+        ProspectGrid.SizeChanged += (_, e) => ShowProspects(e.NewSize.Width);
         // The recruiting panel drops under the board when the board needs the width (nothing scrolled out of view).
         Controls.Reflow.Watch(RecruitRowGrid, RecruitBoard, RecruitPanel, gap: 10, leftNeed: () => Controls.Reflow.TableWidth(RecruitGrid));
         // Run 282: the prospect panel became his own recruiting screen; its right column drops under the schools when narrow.
@@ -46,6 +48,19 @@ public partial class CollegeView : UserControl
             if (DataContext is CollegeViewModel vm && e.Row.DataContext is TrailRow row
                 && e.PointerPressedEventArgs.GetCurrentPoint(null).Properties.IsLeftButtonPressed) vm.PickTrail(row);
         };
+    }
+
+    /// <summary>What the Prospects table's columns ask for side by side, and without the last.</summary>
+    public const double ProspectNeed = 990, ProspectShort = 810;
+    private void ShowProspects(double width)
+    {
+        bool narrow = width < ProspectShort, shorter = width < ProspectNeed;
+        if (ProspectGrid.Classes.Contains("narrow") == narrow && ProspectGrid.Classes.Contains("short") == shorter) return;
+        ProspectGrid.Classes.Set("narrow", narrow); ProspectGrid.Classes.Set("short", shorter);
+        ProspectGrid.RowHeight = double.NaN;
+        ProspectGrid.Columns[0].Width = shorter ? new DataGridLength(1, DataGridLengthUnitType.Star) : new DataGridLength(170);
+        ProspectGrid.Columns[5].IsVisible = ProspectGrid.Columns[6].IsVisible = !narrow;
+        ProspectGrid.Columns[7].IsVisible = !shorter;
     }
 
     // Run 68: a star card press picks the prospect, as a row click in the table does.

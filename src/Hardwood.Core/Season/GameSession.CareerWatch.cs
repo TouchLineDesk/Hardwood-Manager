@@ -12,6 +12,11 @@ namespace Hardwood.Core.Season;
 /// </summary>
 public sealed partial class GameSession
 {
+    /// <summary>H1013 (run B6): a mark a career from before v0.603.0 recorded for a real man whose earlier seasons aren't on record ("passed 1,000
+    /// points" of a tenth-season man): kept in the save, but no page tells it.</summary>
+    public bool RealMark(Milestone m) => AnyPlayer(m.PlayerId) is not { } p || RealWorld.RealCareers.Counted(p.Name, League.Careers.GetValueOrDefault(p.Id));
+
+
     /// <summary>The big career steps the players in tonight's top-league game could pass in it, home side first. Empty for
     /// a game outside the top league (its careers are the top league's), college and national games.</summary>
     public List<CareerMark> CareerMarksTonight(Team home, Team away)

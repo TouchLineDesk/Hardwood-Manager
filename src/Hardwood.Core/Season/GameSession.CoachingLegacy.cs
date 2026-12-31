@@ -70,16 +70,17 @@ public sealed partial class GameSession
     }
 
     /// <summary>The spring's coaching legacy news: coaches into their programs' Halls of Fame, and your assistant's new job.</summary>
-    private void PostCoachingLegacy(CollegeWorld cw, List<(Team Program, LegacyInductee Who)> hall, TreeBranch? branch)
+    internal void PostCoachingLegacy(CollegeWorld cw, List<(Team Program, LegacyInductee Who)> hall, TreeBranch? branch)
     {
         bool mine = Employed && InCollege;
         foreach (var (t, who) in hall)
         {
             string body = $"{who.Name} joins the {t.FullName} Hall of Fame as a head coach ({who.Years}): {who.Line}.";
-            cw.News.Add(($"{t.FullName}: {who.Name} into the Hall of Fame", body));
             // H919: your own plaque, years after a program let you go, is told to you wherever you work.
+            // H1031 (run B6): yours, and one in your own program's Hall, are told in their letter; the headline said it again the next day.
             if (who.Name == Coach.Name && who.PlayerId == 0) { Post($"Into the {t.FullName} Hall of Fame", $"{t.FullName}, one of your old programs, put you in their Hall of Fame: {who.Line}.", "Board"); continue; }
             if (mine && t.Id == HumanTeam.Id) Post($"{who.Name} joins your program's Hall of Fame", body + " His plaque is on the Team page's Legacy tab.", "League");
+            else cw.News.Add(($"{t.FullName}: {who.Name} into the Hall of Fame", body));
         }
         if (branch != null && mine)
         {
@@ -88,7 +89,6 @@ public sealed partial class GameSession
                 + (n == 1 ? "He's the first branch of your coaching tree." : $"He's the {RivalCoaches.Ordinal(n)} branch of your coaching tree.")
                 + " His place on your staff is open: hire a new assistant coach on the Staff page.";
             Post($"Your assistant {branch.Name} takes the {branch.Program} job", body, "Board");
-            cw.News.Add(($"{branch.Program} hires {branch.Name} from {Possessive(branch.FromProgram)} staff", $"{branch.Name}, an assistant to {Coach.Name} at {branch.FromProgram}, is the new head coach at {branch.Program}."));
         }
         ReportMilestones();
     }

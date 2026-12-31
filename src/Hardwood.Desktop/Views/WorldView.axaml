@@ -3,6 +3,8 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:core="using:Hardwood.Core.Season"
+             xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.WorldView"
              x:DataType="vm:WorldViewModel">
   <DockPanel>

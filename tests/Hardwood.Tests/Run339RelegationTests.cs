@@ -217,7 +217,7 @@ public class Run339RelegationTests
 
         var up = s.DivisionFateMessage(c, UsaPyramid.Fate.Up)!.Value;
         Assert.Equal($"Promoted: up to the {world[UsaPyramid.Tier3].Profile.Name}", up.Title);
-        Assert.StartsWith("Season settled: staying in ", s.DivisionFateMessage(c, UsaPyramid.Fate.Stays)!.Value.Title);
+        Assert.Equal(c.Key == UsaPyramid.Tier5 ? "Season settled: no promotion this year" : $"Season settled: staying in the {c.Profile.Name}", s.DivisionFateMessage(c, UsaPyramid.Fate.Stays)!.Value.Title);   // H679 (run B6)
     }
 }
 

@@ -1968,7 +1968,7 @@ public static class Board
             // H591 (run 450): a continental season at the bottom of the table is never "delighted" (Zalgiris, 20th of 20 in the
             // EuroLeague, read "delighted" with the league). Review: only in place of a "delighted"; the other verdicts stand.
             : continentalRun is { Bottom: true } cr && !relegated && !midSeasonHire && job.Confidence >= ContentLine && (champions || up || diff >= 1)
-                ? $"{owner} is pleased with the league{(champions ? " title" : "")}, but not with the {cr.Name}: {cr.Line[(cr.Name.Length + 2)..].TrimEnd('.')}. Board confidence: {job.Confidence:0}/100."
+                ? $"{owner} is pleased with the league{(champions ? " title" : "")}, but not with the {cr.Name} season. Board confidence: {job.Confidence:0}/100."
             : up && !relegated ? $"{owner} is delighted: the club goes up."
             // H372 (run 340): the league goal missed, but the club won its continent: the owner names the title first.
             : continental && diff < 0 ? $"{owner} is pleased with the {continentalTitle} title, though the league goal ({goalText}) wasn't met. Board confidence: {job.Confidence:0}/100."

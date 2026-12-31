@@ -3,6 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.CollegeView"
              x:DataType="vm:CollegeViewModel">
   <UserControl.Styles>
@@ -12,6 +13,9 @@
       <Setter Property="MinHeight" Value="40"/>
       <Setter Property="Padding" Value="10,0"/>
     </Style>
+    <Style Selector="DataGrid#ProspectGrid TextBlock.under"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="DataGrid#ProspectGrid TextBlock.stay"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="DataGrid#ProspectGrid.narrow TextBlock.under, DataGrid#ProspectGrid.short TextBlock.stay"><Setter Property="IsVisible" Value="True"/></Style>
   </UserControl.Styles>
   <DockPanel>
     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8" Spacing="2">
@@ -570,21 +574,29 @@
             <TextBlock Text="{Binding ProspectsEmpty}" Classes="muted" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"/>
             <Button Content="Show college players" Command="{Binding ShowCollegeProspectsCommand}" IsVisible="{Binding ProspectsOfferCollege}" HorizontalAlignment="Left"/>
           </StackPanel>
-          <DataGrid ItemsSource="{Binding Prospects}" SelectedItem="{Binding SelectedProspect}" IsVisible="{Binding HasProspects}">
+          <DataGrid x:Name="ProspectGrid" ItemsSource="{Binding Prospects}" SelectedItem="{Binding SelectedProspect}" IsVisible="{Binding HasProspects}">
             <DataGrid.Columns>
               <DataGridTemplateColumn Header="Player" SortMemberPath="Name" Width="170">
                 <DataGridTemplateColumn.CellTemplate>
-                  <DataTemplate x:DataType="vm:ProspectListRow"><c:PlayerLink Player="{Binding Player}" Text="{Binding Name}" Margin="8,0,0,0"/></DataTemplate>
+                  <DataTemplate x:DataType="vm:ProspectListRow">
+                    <!-- H868 (run B6): in a narrow table his program and his season stand under his name, not past the edge. -->
+                    <StackPanel VerticalAlignment="Center" Margin="8,4">
+                      <c:PlayerLink Player="{Binding Player}" Text="{Binding Name}"/>
+                      <TextBlock Classes="muted under" Text="{Binding Program}" FontSize="11.5" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Program}"/>
+                      <TextBlock Classes="muted under" Text="{Binding Line}" FontSize="11.5" TextWrapping="Wrap"/>
+                      <Panel IsVisible="{Binding Stays}"><TextBlock Classes="muted stay" Text="{Binding Turns}" FontSize="11.5"/></Panel>
+                    </StackPanel>
+                  </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
-              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="60"/>
-              <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="60"/>
+              <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="46"/>
+              <DataGridTextColumn Header="Age" Binding="{Binding Age}" Width="46"/>
               <!-- H878 (run 558): the numbers it is sorted by come before the long names, so large text never cuts them off. -->
-              <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="60"/>
-              <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="60"/>
-              <DataGridTextColumn Header="Program or high school" Binding="{Binding Program}" Width="230"/>
-              <DataGridTextColumn Header="This season" Binding="{Binding Line}" Width="230"/>
-              <DataGridTextColumn Header="" Binding="{Binding Turns}" Width="*" MinWidth="190"/>
+              <DataGridTextColumn Header="CA" Binding="{Binding CA}" Width="46"/>
+              <DataGridTextColumn Header="PA" Binding="{Binding PA}" Width="46"/>
+              <DataGridTextColumn Header="Program or high school" Binding="{Binding Program}" Width="232"/>
+              <DataGridTextColumn Header="This season" Binding="{Binding Line}" Width="216"/>
+              <DataGridTextColumn Header="" Binding="{Binding Turns}" Width="*" MinWidth="180"/>
             </DataGrid.Columns>
           </DataGrid>
         </DockPanel>

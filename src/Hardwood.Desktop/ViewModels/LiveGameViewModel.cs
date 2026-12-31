@@ -305,8 +305,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
         // K10 (run 136): the assistant's panel reads this game while it's on.
         // K32 (run 186): the period and clock the score bug shows (before the tip: the first period at its full clock).
         Shell.Guide.SetLive(() => Watching ? WatchRead() : Hardwood.Core.Guide.Assistant.LiveRead(_live.Result, Us,
-            _live.Period == 0 ? (_live.Result.Periods == 2 ? "H1" : "Q1") : _live.PeriodText,
-            string.IsNullOrEmpty(BarClock) ? _live.ClockText : BarClock, _live.Complete));
+            _live.Period == 0 ? (_live.Result.Periods == 2 ? "H1" : "Q1") : BetweenPeriods ? BreakSaid(_live.Period - 1, _live.Result.Periods) : _live.PeriodText,
+            BetweenPeriods ? "" : string.IsNullOrEmpty(BarClock) ? _live.ClockText : BarClock, _live.Complete));
         InitMatch();
         Refresh();
         Status = Watching ? "Press Play to tip off." : "Press Play to tip off. Pause any time to make changes.";
@@ -327,6 +327,10 @@ public sealed partial class LiveGameViewModel : PageViewModel
     public bool BetweenPeriods => !_live.Complete && _live.Period > 1 && _live.Clock <= 0;
     /// <summary>"HALFTIME", "END OF 1ST QTR", "END OF 2ND HALF" (heading to overtime), "END OF OT".</summary>
     public static string BreakName(int ended, int periods) => ended * 2 == periods ? "HALFTIME" : $"END OF {BugPeriodName(ended, periods)}";
+    /// <summary>H703 (run B6): the same in a sentence: "Halftime", "End of the 3rd quarter", "End of the 2nd half", "End of overtime".</summary>
+    public static string BreakSaid(int ended, int periods) => ended * 2 == periods ? "Halftime"
+        : ended > periods ? ended - periods == 1 ? "End of overtime" : $"End of overtime {ended - periods}"
+        : $"End of the {Hardwood.Core.Presentation.GameCalls.Ordinal(ended)} {(periods == 2 ? "half" : "quarter")}";
     public static string BugPeriodName(int period, int periods) =>
         period > periods ? (period - periods == 1 ? "OT" : $"{period - periods}OT")
         : periods == 2 ? (period == 1 ? "1ST HALF" : "2ND HALF")

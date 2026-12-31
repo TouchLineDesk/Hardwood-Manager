@@ -12,6 +12,7 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
         Controls.TableColumns.Register();
+        Controls.WholeNumbers.Register();
     }
 
     public override void OnFrameworkInitializationCompleted()
