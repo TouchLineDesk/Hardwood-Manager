@@ -136,9 +136,7 @@ public sealed partial class GameSession
         {
             if (p.CurrentAbility < bar + RelegationStarMargin && (from.Roster.Count <= RelegationSellerFloor || BestEight(from, without: p) < level)) continue;
             long ask = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(o.Date), fin);
-            long own = p.Contract!.Salary, least = Math.Min(own, Math.Max(fin.MinSalary, (long)Math.Round(ask * Season.Offseason.SettleShare / 10_000) * 10_000));
-            // H1042 (run L1): nor for much less than he'd keep by staying.
-            least = Math.Min(own, Math.Max(least, UsaPyramid.LeastToLeave(p, UsaPyramid.KeptFromTheTop(own)) / 10_000 * 10_000));
+            long own = p.Contract!.Salary, least = LeaversLeast(p, ask, fin);
             long Spare(Team t) => Math.Max(o.AiPayrollLimit(t, star: false), ContractRules.NbaMeans(t)) - ContractMarket.Payroll(t);
             var to = League.Teams
                 .Where(t => t.Id != ControlledTeamId && !o.IsGoingDown(t) && t.Money.Ready && !SoldLately(p, t)
@@ -153,6 +151,15 @@ public sealed partial class GameSession
             RelegationLeft.Add((p, from, to));
         }
         foreach (var t in down) RelegationKept.Add((t, t.Roster.Count, BestEight(t), level, bar));
+    }
+
+    /// <summary>The least a man under contract at a club going down takes to leave on a free: <see cref="Season.Offseason.SettleShare"/> of his ask,
+    /// and near what he'd keep by staying (H1042, run L1: <see cref="UsaPyramid.LeastToLeave"/>); never more than he is on.</summary>
+    internal static long LeaversLeast(Player p, long ask, Finance fin)
+    {
+        long own = p.Contract!.Salary;
+        long settle = Math.Max(fin.MinSalary, (long)Math.Round(ask * Season.Offseason.SettleShare / 10_000) * 10_000);
+        return Math.Min(own, Math.Max(settle, UsaPyramid.LeastToLeave(p, UsaPyramid.KeptFromTheTop(own)) / 10_000 * 10_000));
     }
 
     /// <summary>Off only for the probe's A/B.</summary>

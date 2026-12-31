@@ -68,6 +68,20 @@ public class LogicL1ReleaseMoneyTests
         Assert.Contains(p, club.Roster);
     }
 
+    [Fact]
+    public void A_man_who_leaves_on_a_free_takes_no_less_than_near_what_he_would_keep()
+    {
+        var fin = Finance.HardCapDefault;
+        long Least(int ca, long wage, double morale = 60)
+        {
+            var p = Make(ca, 27, morale); p.Contract = new Contract { Years = 2, Salary = wage, StartSeason = 2026 };
+            return GameSession.LeaversLeast(p, ContractMarket.MarketSalary(ca, 27, fin), fin);
+        }
+        Assert.Equal(18_330_000, Least(116, 48_900_000));               // three quarters of $24.45M; it was 40% of his ask, about $4.8M
+        Assert.Equal(12_220_000, Least(116, 48_900_000, morale: 20));   // unhappy: half
+        Assert.Equal(2_000_000, Least(116, 2_000_000));                 // never more than he is on
+    }
+
     [Theory]
     [InlineData(2026ul)]
     [InlineData(130ul)]
@@ -75,19 +89,19 @@ public class LogicL1ReleaseMoneyTests
     {
         var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed);
         var s = GameSession.NewGame(seed, probe.Teams.OrderByDescending(t => QuickSim.Strength(t)).First().Id, null);
-        var was = new Dictionary<int, long>();
+        var was = new Dictionary<int, (long Wage, bool Unhappy)>();
         int guard = 0;
         while (s.Offseason?.Phase != OffseasonPhase.FreeAgency && guard++ < 800)
         {
-            was = s.League.Teams.SelectMany(t => t.Roster).Where(p => p.Contract != null).ToDictionary(p => p.Id, p => p.Contract!.Salary);
+            was = s.League.Teams.SelectMany(t => t.Roster).Where(p => p.Contract != null).ToDictionary(p => p.Id, p => (p.Contract!.Salary, p.Morale < UsaPyramid.ReleaseMorale));
             if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();
         }
         Assert.NotEmpty(s.RelegationLeft);
         foreach (var (p, from, to) in s.RelegationLeft)
         {
-            long now = p.Contract!.Salary, before = was[p.Id];
+            long now = p.Contract!.Salary; var (before, unhappy) = was[p.Id];   // his mood before the move: a new club lifts it
             _out.WriteLine($"{p.Name} {p.CurrentAbility} {from.Name} to {to.Name}: {Budgets.Wage(before)} to {Budgets.Wage(now)}");
-            Assert.True(now >= UsaPyramid.LeastToLeave(p, UsaPyramid.KeptFromTheTop(before)) - 10_000, $"{p.Name}: {before} to {now}");
+            Assert.True(now >= UsaPyramid.KeptFromTheTop(before) * (unhappy ? UsaPyramid.LeaveShareUnhappy : UsaPyramid.LeaveShare) - 10_000, $"{p.Name}: {before} to {now}");
         }
     }
 
