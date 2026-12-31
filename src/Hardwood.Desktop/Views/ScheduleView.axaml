@@ -70,7 +70,7 @@
         <!-- H20 (run 72): out of the postseason, the page says so. -->
         <TextBlock Text="{Binding SeasonOver}" Foreground="{DynamicResource HwAccentBrush}" TextWrapping="Wrap" IsVisible="{Binding SeasonOver, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
       </StackPanel>
-      <Panel>
+      <Panel x:Name="GamesPanel">
       <!-- Run 72: scoreboard tiles first: a W/L stripe, the opponent's logo, the score big and the top performer. Click picks, double-click opens the box score. -->
       <ListBox x:Name="GameTiles" ItemsSource="{Binding Games}" SelectedItem="{Binding Selected}" DoubleTapped="OnRowDoubleTapped" IsVisible="{Binding ShowCards}"
                Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">

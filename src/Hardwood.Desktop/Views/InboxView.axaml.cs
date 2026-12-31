@@ -8,12 +8,20 @@ public partial class InboxView : UserControl
     /// <summary>H573 (run 438): below this width (1280 at 130% with the assistant open leaves about 580) the list and the
     /// reader stack: the list on top, full width, the reader under it. Side by side the list was about 230 px and cut words.</summary>
     public const double StackWidth = 760;
+    /// <summary>The least height of the list and the reader, stacked: three messages, and a message's title with its first lines.</summary>
+    public const double StackLeast = 290;
     private bool? _sideBySide;
 
     public InboxView()
     {
         InitializeComponent();
-        InboxPanels.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ApplyStacking(InboxPanels.Bounds.Width); };
+        InboxPanels.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != BoundsProperty) return;
+            ApplyStacking(InboxPanels.Bounds.Width);
+            // B11: what stands over the two panels (it wraps on a narrow page) and the least of both.
+            PageFit.SetLeast(this, System.Math.Ceiling(InboxPanels.Bounds.Y) + (_sideBySide == false ? StackLeast : 0));
+        };
     }
 
     private void ApplyStacking(double width)

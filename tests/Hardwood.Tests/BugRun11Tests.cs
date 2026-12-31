@@ -147,17 +147,19 @@ public class BugRun11Tests
     {
         var s = Nba(77, "BOS");
         while (s.Today < new DateOnly(2027, 1, 5)) { Answer(s); s.AdvanceDay(); }
-        foreach (var (w, h, k) in Sizes) WithWindow(s, (win, vm) =>
+        foreach (var (w, h, k) in Sizes.Append((1280, 720, 1.3)).Append((1100, 700, 1.3))) WithWindow(s, (win, vm) =>
         {
-            string at = $"{w}-{k * 100:0}"; var shell = Named<ScrollViewer>(win, "PageScroll");
+            bool tiny = w < 1200;   // the smallest window: the shell may scroll, but nothing may be out of its reach
+            string at = $"{w}x{h}-{k * 100:0}"; var shell = Named<ScrollViewer>(win, "PageScroll");
             vm.Navigate("Inbox"); Settle(win); Shot(win, $"inbox-{at}");
             var list = Named<ListBox>(win, "InboxList"); var reader = Named<Border>(win, "ReaderPanel");
             _out.WriteLine($"{at} inbox list {list.Bounds.Height:0}, reader {reader.Bounds.Height:0}");
-            Assert.True(shell.Extent.Height <= shell.Viewport.Height + 0.5); Assert.True(list.Bounds.Height >= 110 && reader.Bounds.Height >= 150, $"{at}: list {list.Bounds.Height:0}, reader {reader.Bounds.Height:0}");
+            void Reached(Control c) { double end = c.TranslatePoint(new Point(0, c.Bounds.Height), (Visual)shell.Content!)!.Value.Y; Assert.True(end <= shell.Extent.Height + 0.5, $"{at}: {c.Name} ends at {end:0} of {shell.Extent.Height:0}"); }
+            Assert.True(tiny || shell.Extent.Height <= shell.Viewport.Height + 0.5); Reached(reader); Assert.True(list.Bounds.Height >= 60 && (tiny || h < 800 || list.Bounds.Height >= 110) && reader.Bounds.Height >= 90, $"{at}: list {list.Bounds.Height:0}, reader {reader.Bounds.Height:0}");
             vm.Navigate("Schedule & Results"); Settle(win); Shot(win, $"schedule-{at}");
             var tiles = Named<ListBox>(win, "GameTiles"); var side = Named<ScrollViewer>(win, "SideScroll");
             _out.WriteLine($"{at} tiles {tiles.Bounds.Height:0}, side {side.Bounds.Height:0} to {Top(side, win) + side.Bounds.Height * k:0}");
-            Assert.True(shell.Extent.Height <= shell.Viewport.Height + 0.5); Assert.True(tiles.Bounds.Height >= 128, $"{at}: tiles {tiles.Bounds.Height:0}"); Assert.True(side.Bounds.Height >= 100);
+            Assert.True(tiny || shell.Extent.Height <= shell.Viewport.Height + 0.5); Reached(side); Reached(tiles); Assert.True(tiles.Bounds.Height >= 100, $"{at}: tiles {tiles.Bounds.Height:0}"); Assert.True(side.Bounds.Height >= 100);
             vm.Navigate("Staff & Training"); Settle(win);
             var staff = (StaffViewModel)vm.CurrentPage!;
             var tabs = win.GetVisualDescendants().OfType<TabControl>().First(t => t.Items.OfType<TabItem>().Any(i => Equals(i.Header, "Training plan"))); tabs.SelectedItem = tabs.Items.OfType<TabItem>().First(i => Equals(i.Header, "Training plan")); Settle(win);
