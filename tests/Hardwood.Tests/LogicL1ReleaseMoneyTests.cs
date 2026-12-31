@@ -32,23 +32,63 @@ public class LogicL1ReleaseMoneyTests
         Assert.False(overpaid.Leaves);
         Assert.Contains("$24.45M", overpaid.Why);
 
-        // Worth his money (the market pays a 150 about $29M), or on a small deal: he goes as before.
+        // The market formula says $13M for a 118, but no club need have the room: Jalen Suggs walked from $32.4M and got $6.5M.
+        Assert.False(UsaPyramid.ReleaseChoice(Make(118, 27), bar, On, UsaPyramid.KeptFromTheTop(32_400_000)).Leaves);
+
+        // Sure of a big deal (the market pays a 150 about $33M), or on a small one: he goes as before.
         Assert.True(UsaPyramid.ReleaseChoice(Make(150, 27), bar, On, kept).Leaves);
-        Assert.True(UsaPyramid.ReleaseChoice(Make(116, 27), bar, On, UsaPyramid.KeptFromTheTop(10_000_000)).Leaves);
+        Assert.True(UsaPyramid.ReleaseChoice(Make(122, 27), bar, On, UsaPyramid.KeptFromTheTop(10_000_000)).Leaves);
+        Assert.True(UsaPyramid.ReleaseChoice(Make(116, 27), bar, On, UsaPyramid.KeptFromTheTop(3_000_000)).Leaves);
     }
 
     [Fact]
     public void An_unhappy_man_gives_up_more_but_not_everything()
     {
         const double bar = 115;
-        var p = Make(118, 27); var unhappy = Make(118, 27, morale: 20);
-        long market = ContractMarket.MarketSalary(118, 27, Finance.HardCapDefault);
-        long kept = (long)(market / 0.6);   // elsewhere pays 60% of what he'd keep
+        var p = Make(130, 27); var unhappy = Make(130, 27, morale: 20);
+        long sure = UsaPyramid.SureElsewhere(p, On);
+        long kept = (long)(sure / 0.6);   // elsewhere pays 60% of what he'd keep
         Assert.False(UsaPyramid.ReleaseChoice(p, bar, On, kept).Leaves);
         Assert.True(UsaPyramid.ReleaseChoice(unhappy, bar, On, kept).Leaves);
-        var no = UsaPyramid.ReleaseChoice(unhappy, bar, On, market * 3);
+        var no = UsaPyramid.ReleaseChoice(unhappy, bar, On, sure * 3);
         Assert.False(no.Leaves);
         Assert.StartsWith("unhappy, but he stays for the money", no.Why);
+    }
+
+    [Fact]
+    public void At_the_summers_end_his_wage_is_cut_once_not_twice()
+    {
+        // 130 at 27: about $19M elsewhere. He keeps $30M (needs $22.5M: stays); cut again to $15M he would go.
+        var s = GameSession.NewGame(31, 5, null);
+        var club = s.World[UsaPyramid.Tier2].Clubs[0];
+        var p = Make(130, 27); p.Contract = new Contract { Years = 2, Salary = 30_000_000, StartSeason = 2026, RelegationRelease = true };
+        club.Roster.Add(p);
+        Assert.True(UsaPyramid.ReleaseChoice(p, 115, On, UsaPyramid.KeptFromTheTop(p.Contract.Salary)).Leaves);
+        Assert.Empty(UsaPyramid.RelegationReleases(s.World, s.League, club, 115, On).ToList());
+        Assert.Contains(p, club.Roster);
+    }
+
+    [Theory]
+    [InlineData(2026ul)]
+    [InlineData(130ul)]
+    public void Nobody_leaves_a_club_going_down_for_far_less_than_he_would_keep(ulong seed)
+    {
+        var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed);
+        var s = GameSession.NewGame(seed, probe.Teams.OrderByDescending(t => QuickSim.Strength(t)).First().Id, null);
+        var was = new Dictionary<int, long>();
+        int guard = 0;
+        while (s.Offseason?.Phase != OffseasonPhase.FreeAgency && guard++ < 800)
+        {
+            was = s.League.Teams.SelectMany(t => t.Roster).Where(p => p.Contract != null).ToDictionary(p => p.Id, p => p.Contract!.Salary);
+            if (s.Phase == SessionPhase.Offseason) s.AdvanceOffseason(); else s.AdvanceDay();
+        }
+        Assert.NotEmpty(s.RelegationLeft);
+        foreach (var (p, from, to) in s.RelegationLeft)
+        {
+            long now = p.Contract!.Salary, before = was[p.Id];
+            _out.WriteLine($"{p.Name} {p.CurrentAbility} {from.Name} to {to.Name}: {Budgets.Wage(before)} to {Budgets.Wage(now)}");
+            Assert.True(now >= UsaPyramid.LeastToLeave(p, UsaPyramid.KeptFromTheTop(before)) - 10_000, $"{p.Name}: {before} to {now}");
+        }
     }
 
     [Fact]
