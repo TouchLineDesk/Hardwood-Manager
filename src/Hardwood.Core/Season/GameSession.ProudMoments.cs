@@ -53,7 +53,7 @@ public sealed partial class GameSession
 
     /// <summary>H986 (run 595): your own man who would have been an All-Star but for the injury he already had when the teams were named.</summary>
     private static string PassedOverLine(IReadOnlyList<Player> men) => men.Count == 0 ? ""
-        : $"\n\nWould have been picked, but already out injured when the teams were named: {string.Join(", ", men.Select(p => p.Name))}.";
+        : $"\n\nYour {string.Join(", ", men.Select(p => p.Name))} would have been picked, but {(men.Count == 1 ? "was" : "were")} already out injured when the teams were named.";
 
     /// <summary>This week's at this job, newest first (empty when there are none, or once you have deleted them).</summary>
     public IReadOnlyList<InboxMessage> ProudMoments() => !Employed ? Array.Empty<InboxMessage>()

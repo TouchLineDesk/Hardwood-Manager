@@ -227,9 +227,9 @@ public sealed class AwardsEngine
         };
     }
 
-    /// <summary>H986 (run 595): the All-Stars are named this many days before the game. A man already hurt then who won't be back in time isn't
-    /// picked; one hurt after it still is, and the next man comes in for him. All 24 used to be picked on the day, a quarter to a third of the
-    /// league's regulars are out on any day, and so 6.2 of the 24 were (30 seasons, 2 to 10).</summary>
+    /// <summary>H986 (run 595): the injury cutoff for the All-Stars, in days before the game (form and records still count to the day). A man already
+    /// hurt then who won't be back in time isn't picked; one hurt after it still is, and the next man comes in for him. Injuries used to be
+    /// ignored, about 28% of the league's regulars are out on the day, and so 6.2 of the 24 were (30 seasons, 2 to 10); now 2.1.</summary>
     public const int AllStarsNamedDaysBefore = 7;
 
     /// <summary>H986 (run 595): the men <see cref="AllStar"/> would have picked but for an injury they already had. Not saved.</summary>

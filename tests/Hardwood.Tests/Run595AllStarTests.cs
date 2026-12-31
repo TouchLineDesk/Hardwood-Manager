@@ -9,8 +9,8 @@ using Xunit.Abstractions;
 namespace Hardwood.Tests;
 
 /// <summary>
-/// Run 595 (H986): about a third of the All-Stars were hurt and sat out, because the teams were picked on the day of the game from men who
-/// had been out for weeks. Now they are named a week before: a man already hurt then who won't be back isn't picked.
+/// Run 595 (H986): about a quarter of the All-Stars were hurt and sat out, because the teams were picked on the day of the game from men who
+/// had been out for weeks. Now the injury cutoff is a week before: a man already hurt then who won't be back isn't picked.
 /// </summary>
 public class Run595AllStarTests
 {
@@ -57,6 +57,11 @@ public class Run595AllStarTests
         Assert.Equal(new[] { late.Id }, a.AllStarsOut);
         Assert.Equal(13, a.AllStarsWest.Count);                 // twelve picked and one called up
         Assert.Equal(fit.AllStarsEast, a.AllStarsEast);
+        // The starter hurt in the last week (H754): a stand-in for him, and he is neither captain nor MVP.
+        Assert.Contains(late.Id, a.AllStarsWest.Take(5));
+        Assert.DoesNotContain(late.Id, a.AllStarCaptains);
+        Assert.NotEqual(late.Id, a.AllStarMvpId);
+        Assert.Contains(late.Id, AllStarShow.StandIns(a, a.AllStarsWest, id => all.GetValueOrDefault(id)).Keys);
         // The five are still two guards and three from the frontcourt.
         Assert.Equal(2, a.AllStarsWest.Take(5).Count(id => all[id].PrimaryPosition is Position.PG or Position.SG));
 
@@ -68,6 +73,6 @@ public class Run595AllStarTests
         Assert.DoesNotContain(mine.Id, s.Midseason!.AllStarsEast.Concat(s.Midseason.AllStarsWest));
         var m = Assert.Single(s.Inbox, x => x.Title == "All-Star Game");
         _out.WriteLine(m.Body);
-        Assert.Contains($"Would have been picked, but already out injured when the teams were named: {mine.Name}.", m.Body);
+        Assert.Contains($"Your {mine.Name} would have been picked, but was already out injured when the teams were named.", m.Body);
     }
 }

@@ -335,8 +335,8 @@ public sealed partial class GameSession
                 // Run 472 (L1, K80): outside the NBA the game is a digest line, not his own message.
                 if (OutsideTopLeague) PostWorld($"{Hardwood.Core.Names.Brand.TopShort} All-Star Game", $"{Midseason.AllStarGame}. Game MVP: {(Midseason.AllStarMvpId is { } m0 && all.TryGetValue(m0, out var mp0) ? mp0.Name : "-")}.");
                 else if (!InCollege) Post("All-Star Game", $"{Midseason.AllStarGame}. Game MVP: {(Midseason.AllStarMvpId is { } m && all.TryGetValue(m, out var mp) ? mp.Name : "-")}."
-                    + (ours.Count > 0 ? $"\n\nYour All-Stars: {string.Join(", ", ours)}." : "\n\nNo one from your team was selected.")
-                    + PassedOverLine(vote.AllStarsPassedOver.Where(all.ContainsKey).Select(id => all[id]).Where(p => p.TeamId == HumanTeam.Id).ToList())
+                    + (!Employed ? "" : ours.Count > 0 ? $"\n\nYour All-Stars: {string.Join(", ", ours)}." : "\n\nNo one from your team was selected.")
+                    + PassedOverLine(vote.AllStarsPassedOver.Where(all.ContainsKey).Select(id => all[id]).Where(p => Employed && p.TeamId == HumanTeam.Id).ToList())
                     + AllStarsOutLine(Midseason)
                     // Run 533: the ten starters are the HSN board's to name (the link opens it); both full teams are under it.
                     + "\n\nHSN reveals the ten starters card by card on the Awards page, with both full teams under them.", "League");
