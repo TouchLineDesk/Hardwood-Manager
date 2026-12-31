@@ -181,7 +181,7 @@ public sealed partial class OffseasonViewModel
                 if (s.GoingUpToTop)   // H804 (run 597): next season's NBA club shops when the NBA does
                 {
                     steps.Add(Step(at < 3 ? 0 : -1, "Renewals", "Open all summer."));
-                    steps.Add(Step(S(2), "Free agency", "NBA players will talk to you."));
+                    steps.Add(Step(S(2), "Free agency", $"{Hardwood.Core.Names.Brand.Top} players will talk to you."));
                 }
                 else
                 {

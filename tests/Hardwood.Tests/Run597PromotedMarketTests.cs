@@ -18,10 +18,10 @@ public class Run597PromotedMarketTests
     public Run597PromotedMarketTests(ITestOutputHelper o) => _out = o;
 
     private static void ToSummer(GameSession s) { int guard = 0; while (s.Phase != SessionPhase.Offseason && guard++ < 700) s.AdvanceDay(); }
-    private static void ToFreeAgency(GameSession s) { int guard = 0; while (s.Phase == SessionPhase.Offseason && s.Offseason!.Phase != OffseasonPhase.FreeAgency && guard++ < 40) s.AdvanceOffseason(); }
+    internal static void ToFreeAgency(GameSession s) { int guard = 0; while (s.Phase == SessionPhase.Offseason && s.Offseason!.Phase != OffseasonPhase.FreeAgency && guard++ < 40) s.AdvanceOffseason(); }
 
     /// <summary>A G League club you coach that wins its division and its promotion playoff (its men are made NBA players, so it isn't one lucky seed).</summary>
-    private static GameSession Promoted(string? save = null)
+    internal static GameSession Promoted(string? save = null)
     {
         foreach (ulong seed in new ulong[] { 31, 77, 9 })
         {
