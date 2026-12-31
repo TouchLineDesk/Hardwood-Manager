@@ -64,7 +64,7 @@ public sealed class HeadToHeadBook
     }
 
     /// <summary>Counts the season being played from your games; folds the previous season in first when the schedule changed.</summary>
-    public void Sync(int us, IReadOnlyList<MyGame> games, DateOnly today)
+    public void Sync(int us, IReadOnlyList<MyGame> games, DateOnly today, Func<MyGame, bool>? coached = null)
     {
         string key = games.Count == 0 ? $"{us}:none" : $"{us}:{games.Min(g => g.Date):yyyy-MM-dd}";
         var played = games.Where(g => g.Played).ToList();
@@ -84,14 +84,14 @@ public sealed class HeadToHeadBook
             CurrentKey = key;
         }
         var now = new Dictionary<string, H2HRecord>();
-        foreach (var g in played)
+        foreach (var g in played.Where(g => coached?.Invoke(g) ?? !g.NotCoached))   // H1039 (bug run B8): "your record" had the games the club played before you came
         {
             string k = Key(us, g.Opponent.Id);
             if (!now.TryGetValue(k, out var r)) now[k] = r = new H2HRecord();
             r.Add(g.Date, g.Us!.Value, g.Them!.Value, g.Home);
         }
         // A schedule only ever gains results; if one somehow shows fewer (a reload mid-day), keep what was counted.
-        if (now.Values.Sum(r => r.Games) >= Current.Values.Sum(r => r.Games)) Current = now;
+        if (played.Count >= Current.Values.Sum(r => r.Games)) Current = now;
     }
 }
 

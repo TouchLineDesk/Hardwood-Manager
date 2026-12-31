@@ -35,7 +35,7 @@
             <StackPanel VerticalAlignment="Center" Spacing="4">
               <Grid ColumnDefinitions="Auto,*,Auto">
                 <c:TeamLogo Team="{Binding AwayTeam}" Width="56" Height="56"/>
-                <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock x:Name="AwayScoreText" Text="{Binding AwayScore}" Foreground="{Binding AwayScoreFg}" FontSize="44" FontWeight="Black"/></Viewbox>
+                <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"><TextBlock x:Name="AwayScoreText" Text="{Binding AwayScore}" Foreground="{Binding AwayScoreFg}" FontSize="44" FontWeight="Black"/></Viewbox>
               </Grid>
               <TextBlock Text="{Binding AwayName}" FontSize="16" FontWeight="ExtraBold" TextWrapping="Wrap" MaxLines="2"/>
               <TextBlock Text="{Binding AwayResult}" Foreground="{Binding AwayResultFg}" FontWeight="Bold" TextWrapping="Wrap"/>
@@ -66,7 +66,7 @@
             <!-- Home -->
             <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4">
               <Grid ColumnDefinitions="Auto,*,Auto">
-                <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock x:Name="HomeScoreText" Text="{Binding HomeScore}" Foreground="{Binding HomeScoreFg}" FontSize="44" FontWeight="Black"/></Viewbox>
+                <Viewbox Grid.Column="1" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,0,8,0"><TextBlock x:Name="HomeScoreText" Text="{Binding HomeScore}" Foreground="{Binding HomeScoreFg}" FontSize="44" FontWeight="Black"/></Viewbox>
                 <c:TeamLogo Grid.Column="2" Team="{Binding HomeTeam}" Width="56" Height="56"/>
               </Grid>
               <TextBlock Text="{Binding HomeName}" FontSize="16" FontWeight="ExtraBold" TextWrapping="Wrap" MaxLines="2" TextAlignment="Right" HorizontalAlignment="Right"/>
@@ -196,9 +196,9 @@
                   <DataTemplate x:DataType="vm:BoxStatRow">
                     <StackPanel Spacing="3" Margin="0,0,0,7">
                       <Grid ColumnDefinitions="Auto,*,Auto">
-                        <TextBlock Text="{Binding Us}" Foreground="{Binding UsFg}" FontWeight="ExtraBold" FontSize="12"/>
+                        <TextBlock Text="{Binding Us}" Foreground="{Binding UsFg}" FontWeight="{Binding UsWeight}" FontSize="12"/>
                         <TextBlock Grid.Column="1" Text="{Binding Label}" Classes="muted" FontSize="12" HorizontalAlignment="Center"/>
-                        <TextBlock Grid.Column="2" Text="{Binding Them}" Foreground="{Binding ThemFg}" FontWeight="ExtraBold" FontSize="12"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Them}" Foreground="{Binding ThemFg}" FontWeight="{Binding ThemWeight}" FontSize="12"/>
                       </Grid>
                       <c:CompareBar Away="{Binding UsShare}" Home="{Binding ThemShare}" AwayColor="{Binding UsColor}" HomeColor="{Binding ThemColor}"/>
                     </StackPanel>

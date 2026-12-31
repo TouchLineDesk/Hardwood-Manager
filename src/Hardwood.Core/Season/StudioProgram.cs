@@ -270,8 +270,8 @@ public sealed partial class GameSession
         string from = s.Neutral ? $"{we}{R(rec)} and {they}{R(theirs)} meet on a neutral floor" : InCollege ? (atHome ? $"{they}{R(theirs)} visit {we}{R(rec)}" : $"{we}{R(rec)} visit {they}{R(theirs)}")   // a program's "city" is its school
             : DerbyOf(us, them) is { SameCity: true } cd ? (atHome ? $"it's {cd.Name}: {they}{R(theirs)} come across town to face {we}{R(rec)}" : $"it's {cd.Name}: {we}{R(rec)} go across town to face {they}{R(theirs)}")   // L2 (run 475, K81): not "in Milwaukee" for a same-city game
             : DerbyOf(us, them) is { SameMetro: true } md ? (atHome ? $"it's {md.Name}: {they}{R(theirs)} make the short trip to face {we}{R(rec)}" : $"it's {md.Name}: {we}{R(rec)} make the short trip to face {they}{R(theirs)}")
-            : DerbyOf(us, them) is { } sd ? (atHome ? $"it's {sd.Name}: {they}{R(theirs)} are in {us.City} to face {we}{R(rec)}" : $"it's {sd.Name}: {we}{R(rec)} are in {them.City} to face {they}{R(theirs)}")
-            : atHome ? $"{they}{R(theirs)} are in {us.City} to face {we}{R(rec)}" : $"{we}{R(rec)} are in {them.City} to face {they}{R(theirs)}";
+            : DerbyOf(us, them) is { } sd ? (atHome ? $"it's {sd.Name}: {they}{R(theirs)} are in {us.Town} to face {we}{R(rec)}" : $"it's {sd.Name}: {we}{R(rec)} are in {them.Town} to face {they}{R(theirs)}")
+            : atHome ? $"{they}{R(theirs)} are in {us.Town} to face {we}{R(rec)}" : $"{we}{R(rec)} are in {them.Town} to face {they}{R(theirs)}";
         string derbyRecord = !InCollege && DerbyOf(us, them) is { } dr ? DerbyRecordLine(them, dr) is { } dl ? $" {dl}." : " The first derby of your time here." : "";
         beats.Add(new("TONIGHT", title, matchup, new(host, $"Hello and welcome to {Nick(us)} Pregame. {Cap(from)}.{derbyRecord}{(s.Stakes != "" ? $" {s.Stakes}." : "")}")));
         int run = Form(us).streak;

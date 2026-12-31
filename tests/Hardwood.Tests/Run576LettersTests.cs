@@ -212,7 +212,7 @@ public class Run576LettersTests
         var bridges = Told(923, (us, 373));   // 550 real games, all in Charlotte: the book has no club for them
         _out.WriteLine(bridges);
         Assert.Contains("373 of his 923 games in your colours. ", bridges);
-        Assert.Contains("in your colours, more than for anyone else.", Told(1200, (us, 1200)));
+        Assert.Contains("all 1,200 of his games in your colours.", Told(1200, (us, 1200)));   // bug run B8: was "1,200 of his 1,200 ..., more than for anyone else"
         Assert.Contains("more than for anyone else", Told(900, (us, 500), (other, 400)));
         Assert.DoesNotContain("more than for anyone else", Told(900, (us, 400), (other, 500)));
         // The games with no club could have been for the other one: 350 known and 150 not make 500.

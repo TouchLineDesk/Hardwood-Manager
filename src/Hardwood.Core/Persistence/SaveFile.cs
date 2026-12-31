@@ -551,6 +551,7 @@ public sealed class SaveFile
             cmd.CommandText = "SELECT player_id, json FROM career";
             using var r = cmd.ExecuteReader();
             while (r.Read()) { var c = FromJson<CareerTotals>(r.GetString(1)); if (c != null) league.Careers[r.GetInt32(0)] = c; }
+            foreach (var (id, c) in league.Careers) if (allPlayers.TryGetValue(id, out var man)) RealWorld.RealCareers.MendGames(man.Name, c);   // H1034 (bug run B8)
         }
         using (var cmd = conn.CreateCommand())
         {
