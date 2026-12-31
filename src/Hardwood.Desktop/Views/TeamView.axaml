@@ -230,7 +230,7 @@
       </DockPanel>
 
       <!-- LEGACY -->
-      <ScrollViewer x:Name="LegacyScroll" IsVisible="{Binding IsLegacy}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" AllowAutoHide="False">
+      <ScrollViewer x:Name="LegacyScroll" IsVisible="{Binding IsLegacy}" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False">
         <!-- Run 537: the bar is always there, because the jersey board's height follows the page's width (run 535's lesson). -->
         <StackPanel Spacing="12" Margin="0,0,10,12">
           <Panel IsVisible="{Binding Raised.HasBoard}"><v:JerseyBoard x:Name="JerseyBoardView" DataContext="{Binding Raised}"/></Panel>
