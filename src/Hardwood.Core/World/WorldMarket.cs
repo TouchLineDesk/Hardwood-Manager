@@ -7,7 +7,11 @@ namespace Hardwood.Core.World;
 /// <summary>What it would take to buy a player out of his overseas contract.</summary>
 /// <remarks><see cref="Short"/> is the table's one- or two-word answer (H125/H126, run 261); <see cref="Note"/> is the full reason.
 /// <see cref="HePays"/> is the player's side alone (run 365): whether he'd pay his share, whatever else stands in the way.</remarks>
-public sealed record BuyoutTerms(bool Possible, long Buyout, long TeamPays, long PlayerPays, long NablSalary, string Note, string Short = "", bool HePays = true);
+public sealed record BuyoutTerms(bool Possible, long Buyout, long TeamPays, long PlayerPays, long NablSalary, string Note, string Short = "", bool HePays = true, int HeldYears = 0)
+{
+    /// <summary>H1043 (run L2): the deal he is on sets his wage; he signs for it and the years left on it.</summary>
+    public bool Held => HeldYears > 0;
+}
 
 /// <summary>
 /// Player movement between the NABL and the rest of the world, during the NABL offseason only (decision #54).
@@ -63,6 +67,10 @@ public static class WorldMarket
     {
         var fin = off.League.Finance;
         long nablSalary = ContractMarket.MarketSalary(p.CurrentAbility, p.Age(off.Date), fin);
+        // H1043 (run L2): he doesn't leave a running deal for less than it pays (a man who went down on a top-league wage has no buyout).
+        long holds = p.Contract is { Years: >= 1 } deal && p.TeamId != null ? TransferMarket.PayHeHolds(p, deal.Salary) : 0;
+        bool held = holds > nablSalary;
+        if (held) nablSalary = holds;
         var route = off.SigningOption(team, nablSalary);
         if (route.Route == SigningRoute.Minimum) nablSalary = route.Salary;
         long buyout = p.Contract?.Buyout ?? 0;
@@ -73,10 +81,12 @@ public static class WorldMarket
         if (off.IsGoingUp(ClubOf(world, p)!)) return new(false, buyout, teamPays, playerPays, nablSalary, $"{ClubOf(world, p)!.FullName} are coming up to the {Names.Brand.Top}, so he can't be bought out like a player abroad: bid for him on the Transactions page.", "Going up", hePays);   // H804 (run 597)
         if (p.DraftRightsTeamId is { } r && r != team.Id) return new(false, buyout, teamPays, playerPays, nablSalary, "Another team holds his draft rights.", "Rights held", hePays);
         if (route.Route == SigningRoute.None) return new(false, buyout, teamPays, playerPays, nablSalary, fin.OpenMarket ? $"His {Budgets.Money(nablSalary)} a year doesn't fit your wage budget." : $"His {Budgets.Money(nablSalary)} a year doesn't fit: you have no cap room, and no exception or minimum deal covers it." /* H286 (run 498) */, fin.OpenMarket ? "No wage room" : "No cap room", hePays);
+        if (nablSalary < holds) return new(false, buyout, teamPays, playerPays, nablSalary, $"He is on {Budgets.Money(p.Contract!.Salary)} a year and won't leave that for the {Names.Brand.Top}'s minimum.", "Earns more", hePays);   // H1043
         if (team.Roster.Count >= fin.RosterMax) return new(false, buyout, teamPays, playerPays, nablSalary, "Your roster is full. Release someone on Your roster first.", "Roster full", hePays);
         if (!hePays)
             return new(false, buyout, teamPays, playerPays, nablSalary, $"He would have to pay ${playerPays / 1e6:F2}M himself; the move isn't worth it to him.", "Won't pay", false);
-        return new(true, buyout, teamPays, playerPays, nablSalary, playerPays > 0 ? $"You pay ${teamPays / 1e6:F2}M, he pays ${playerPays / 1e6:F2}M out of his new {Budgets.Money(nablSalary)} a year." : $"You pay the ${teamPays / 1e6:F2}M buyout.", "Yes");
+        var yes = new BuyoutTerms(true, buyout, teamPays, playerPays, nablSalary, playerPays > 0 ? $"You pay ${teamPays / 1e6:F2}M, he pays ${playerPays / 1e6:F2}M out of his new {Budgets.Money(nablSalary)} a year." : $"You pay the ${teamPays / 1e6:F2}M buyout.", "Yes");
+        return held ? yes with { Note = yes.Note + $" He is on {Budgets.Money(p.Contract!.Salary)} a year now, and that sets his wage.", HeldYears = Math.Min(5, p.Contract.Years) } : yes;
     }
 
     /// <summary>Buy a player out of his overseas contract and sign him (also how a team brings over a stashed pick).</summary>
@@ -90,7 +100,7 @@ public static class WorldMarket
         club.Roster.Remove(p);
         p.TeamId = null; p.Contract = null;
         off.League.FreeAgents.Add(p);
-        if (!off.SignFreeAgent(team, p))
+        if (!(terms.Held ? off.SignFreeAgent(team, p, terms.HeldYears, terms.NablSalary) : off.SignFreeAgent(team, p)))
         {
             // Shouldn't happen (terms were checked); put him back.
             off.League.FreeAgents.Remove(p);
@@ -156,6 +166,8 @@ public static class WorldMarket
     {
         var rng = new Rng(world.NextRngSeed());
         var fin = off.League.Finance;
+        // H1043 (run L2): a computer club doesn't take on a deal far above the market.
+        bool WorthIt(BuyoutTerms t, Player p) => !t.Held || TransferMarket.FairPay(p, t.NablSalary, ContractMarket.MarketSalary(p.CurrentAbility, p.Age(off.Date), fin), off.Date, 1, fin);
         int firstMove = world.BuyoutMoves.Count, firstStash = world.Stashes.Count;
 
         foreach (var d in off.Report.Draft.Where(d => d.Team.Id != humanTeamId))
@@ -171,7 +183,7 @@ public static class WorldMarket
             {
                 if (off.League.FreeAgents.Contains(p)) { if (rng.Chance(0.7)) off.SignFreeAgent(team, p); continue; }
                 var t = Terms(world, off, team, p);
-                if (t.Possible && rng.Chance(0.6) && ContractMarket.Payroll(team) + t.NablSalary <= off.AiPayrollLimit(team, false)) BuyOut(world, off, team, p);
+                if (t.Possible && rng.Chance(0.6) && WorthIt(t, p) && ContractMarket.Payroll(team) + t.NablSalary <= off.AiPayrollLimit(team, false)) BuyOut(world, off, team, p);
             }
 
         // Buyouts of established overseas players: rare, a handful a summer at most, best first.
@@ -183,7 +195,7 @@ public static class WorldMarket
             if (!rng.Chance(0.35)) continue;
             var team = off.League.Teams.Where(t => t.Id != humanTeamId)
                 .Select(t => (t, terms: Terms(world, off, t, p)))
-                .Where(x => x.terms.Possible && x.terms.TeamPays <= Allowance(fin) && ContractMarket.Payroll(x.t) + x.terms.NablSalary <= off.AiPayrollLimit(x.t, false))
+                .Where(x => x.terms.Possible && WorthIt(x.terms, p) && x.terms.TeamPays <= Allowance(fin) && ContractMarket.Payroll(x.t) + x.terms.NablSalary <= off.AiPayrollLimit(x.t, false))
                 .OrderByDescending(x => off.LastWinPct(x.t) + rng.NextDouble() * 0.4)
                 .Select(x => x.t).FirstOrDefault();
             if (team != null && BuyOut(world, off, team, p)) made++;

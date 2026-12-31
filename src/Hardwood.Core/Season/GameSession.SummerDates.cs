@@ -102,6 +102,7 @@ public sealed partial class GameSession
                 // a rotation piece for them: no better than their fifth-best player now, and at least their eighth
                 .Where(t => t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(4).FirstOrDefault() <= p.CurrentAbility + 4
                          && t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(7).FirstOrDefault() <= p.CurrentAbility)
+                .Where(t => WorthHisPay(p, t))   // H1043 (run L2): he brings his wage, so it must fit
                 .OrderBy(t => t.Id).ToList();
             if (bidders.Count == 0) continue;
             var buyer = bidders[(int)(VeteranBids.Unit(Seed, League.Season, p.Id, salt + 10) * bidders.Count) % bidders.Count];

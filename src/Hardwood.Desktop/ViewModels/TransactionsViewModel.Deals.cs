@@ -140,17 +140,18 @@ public sealed partial class TransactionsViewModel
         bool afterFee = w.Ask <= w.Room + push || w.FillsRoster;
         string roomTip = push > 0 ? $"{Budgets.Money(Math.Max(0, w.Room))} of wage room of your own; the owner stretches for one contender's upgrade a season. " : "";
         string? wages = s.WagesWontFit(p);
+        string keeps = s.PresentDealNote(p) is { } held ? $" {held}" : "";   // H1043 (run L2)
         if (!r.Free && !agreed)
             checks.Add(new(r.AtClause || r.Stance!.Stance != TransferStance.WontSell ? 2 : 1, $"Their club: {r.StanceText}", r.StanceTip));
         if (!agreed) checks.Add(new(r.WontCome == null ? 2 : 0, $"Would he come? {r.Come}", r.ComeTip.TrimEnd('.') + "."));
         if (!r.Free && !agreed)
             checks.Add(BidMoney > budget ? new(0, "Fee over your transfer budget", $"You have {Budgets.Money(budget)} left for fees. The owner won't fund more.")
                 : new(2, $"Fee fits: {Money2(BidMoney)} of your {Budgets.Money(budget)}", "Fees come from the owner's transfer budget."));
-        checks.Add(wages != null ? new(0, $"Wages won't fit: he asks {Budgets.Money(w.Ask)} a year", (push > 0 ? $"The most the owner allows for him is {Budgets.Money(room)}, a contender's push included." : $"Your wage room is {Budgets.Money(room)}.") + " Sell or release someone first.")
+        checks.Add(wages != null ? new(0, $"Wages won't fit: he asks {Budgets.Money(w.Ask)} a year", (push > 0 ? $"The most the owner allows for him is {Budgets.Money(room)}, a contender's push included." : $"Your wage room is {Budgets.Money(room)}.") + " Sell or release someone first." + keeps)
             : w.FillsRoster && w.Fits && w.Ask > w.Room + push ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} a year", "Your roster is short: the owner covers a minimum deal that fills it.")
             : !afterFee && (w.Fits || w.Least > w.Room + push) ? new(w.Least <= w.Room + push ? 1 : 0, $"Wages won't fit after this fee: he asks {Budgets.Money(w.Ask)} a year", $"The owner's push pays for the fee and the wage together: this bid leaves {Budgets.Money(room)} for him.")
-            : w.Fits ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} of {(push > 0 ? $"the {Budgets.Money(room)} the owner allows" : $"your {Budgets.Money(room)} room")}", roomTip + (r.Free ? "A free agent needs wage room only." : "His ask of your club, checked before you pay a fee."))
-            : new(1, $"Wages are tight: he asks {Budgets.Money(w.Ask)} a year", $"{(push > 0 ? "The owner allows" : "Your room is")} {Budgets.Money(room)}. Talks could bring him down to {Budgets.Money(w.Least)}."));
+            : w.Fits ? new(2, $"Wages fit: he asks {Budgets.Money(w.Ask)} of {(push > 0 ? $"the {Budgets.Money(room)} the owner allows" : $"your {Budgets.Money(room)} room")}", roomTip + (r.Free ? "A free agent needs wage room only." : "His ask of your club, checked before you pay a fee.") + keeps)
+            : new(1, $"Wages are tight: he asks {Budgets.Money(w.Ask)} a year", $"{(push > 0 ? "The owner allows" : "Your room is")} {Budgets.Money(room)}. Talks could bring him down to {Budgets.Money(w.Least)}." + keeps));
         checks.Add(new(r.Fit.Improves ? 2 : 1, $"Fits you? {r.Fit.Text}", "By ability against your squad as it is today."));
 
         if (agreed || r.Free)

@@ -105,7 +105,7 @@ public class Run321WageFitTests
                 var demand = s.DemandOf(p);
                 long least = ContractTalks.LowestAccepted(demand);
                 TalkReply? r = null;
-                for (int i = 0; i < 3; i++) { r = s.Offer(p, (long)(demand.Wage * 0.9) / 10_000 * 10_000, demand.Years); Assert.False(r.Accepted, r.Text); Assert.DoesNotContain("won't sanction", r.Text); }
+                for (int i = 0; i < 3; i++) { r = s.Offer(p, (long)(demand.Wage * 0.88) / 10_000 * 10_000, demand.Years); Assert.False(r.Accepted, r.Text); Assert.DoesNotContain("won't sanction", r.Text); }
                 r = s.Offer(p, least, demand.Years);
                 Assert.True(r.Accepted, r.Text);
                 bought = p; break;

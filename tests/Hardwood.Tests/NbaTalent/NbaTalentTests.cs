@@ -85,10 +85,12 @@ public class NbaTalentTests
     }
 
     /// <summary>H665 (hunt 91, Tyrell): OKC at 27-9 in January could buy nobody better than its fifth man.</summary>
+    /// <remarks>H1043 (run L2): a man keeps his pay when he moves. OKC's one man over its fifth was Paul George, on $54.1M and asking $20.7M; at
+    /// his real wage the push buys OKC a better rotation man (over its eighth), and Denver, less loaded, one over its fifth.</remarks>
     [Theory]
-    [InlineData(9UL, "OKC")]
-    [InlineData(31UL, "DEN")]
-    public void A_contenders_owner_funds_one_upgrade_in_January(ulong seed, string club)
+    [InlineData(9UL, "OKC", 8)]
+    [InlineData(31UL, "DEN", 5)]
+    public void A_contenders_owner_funds_one_upgrade_in_January(ulong seed, string club, int better)
     {
         var path = Path.Combine(Path.GetTempPath(), $"hw483-{Guid.NewGuid():N}.hwsave");
         var (probe, _) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(seed);
@@ -104,14 +106,15 @@ public class NbaTalentTests
         Assert.True(fund > 0);
         Assert.Equal(s.HumanTeam.Money.TransferBudget + fund, s.TransferBudgetLeft());
 
-        // The cheapest player better than the fifth man, at a club that can spare him, who would come: the budget covers him.
+        // The best man over that line, at a club that can spare him, who would come and whom only the push can pay for (a fee past the bank balance would leave the owner in debt, and he covers no wage then).
         var fin = s.League.Finance;
-        int fifth = s.HumanTeam.Roster.Select(p => p.CurrentAbility).OrderByDescending(x => x).ElementAt(4);
+        int line = s.HumanTeam.Roster.Select(p => p.CurrentAbility).OrderByDescending(x => x).ElementAt(better - 1);
         var target = s.League.Teams.Where(t => t != s.HumanTeam && t.Roster.Count > fin.RosterMin)
-            .SelectMany(t => t.Roster.Select(p => (p, t))).Where(x => x.p.CurrentAbility > fifth && s.WontCome(x.p) == null)
+            .SelectMany(t => t.Roster.Select(p => (p, t))).Where(x => x.p.CurrentAbility > line && s.WontCome(x.p) == null)
             .Select(x => (x.p, x.t, ask: TransferMarket.Ask(x.p, x.t, s.Today, s.ScaleOf(x.t), fin, s.PaidFor(x.p))))
-            .OrderBy(x => x.ask).First();
-        _out.WriteLine($"fifth man {fifth}; target {target.p.Name} (CA {target.p.CurrentAbility}, {target.t.Abbreviation}) asking {Budgets.Money(target.ask)}, wage ask {Budgets.Money(s.PeekDemand(target.p).Wage)}, wage room {Budgets.Money(s.MyWageRoom)}");
+            .Where(x => (x.ask > s.HumanTeam.Money.TransferBudget || s.PeekDemand(x.p).Wage > s.MyWageRoom) && x.ask <= s.TransferBudgetLeft(x.p) && x.ask <= s.HumanTeam.Money.Balance && s.WagesWontFit(x.p) == null && s.FeeLeavesNoWage(x.p, x.ask) == null)
+            .OrderByDescending(x => x.p.CurrentAbility).ThenBy(x => x.p.Id).First();
+        _out.WriteLine($"man number {better}: {line}; target {target.p.Name} (CA {target.p.CurrentAbility}, {target.t.Abbreviation}) asking {Budgets.Money(target.ask)}, wage ask {Budgets.Money(s.PeekDemand(target.p).Wage)}, wage room {Budgets.Money(s.MyWageRoom)}");
         Assert.True(target.ask <= s.TransferBudgetLeft(target.p));
         Assert.Null(s.WagesWontFit(target.p));
         var bid = s.Bid(target.p, target.ask);
