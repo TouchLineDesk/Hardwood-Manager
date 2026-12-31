@@ -115,6 +115,7 @@ public class Run597PromotedMarketTests
         foreach (var x in signed) _out.WriteLine($"{x.team.FullName}: {x.player.Name} {x.player.CurrentAbility}, {x.salary / 1e6:F2}M x{x.years}, on the books at {x.player.Contract!.Salary / 1e6:F2}M");
         Assert.NotEmpty(signed);
         Assert.All(signed, x => Assert.Equal(x.salary, x.player.Contract!.Salary));   // the real wage on every page all summer (review of #729)
+        Assert.All(up, t => Assert.True(s.WageBudgetOf(t) > t.Money.WageBudget && s.WageBudgetOf(t) > ContractMarket.Payroll(t)));   // its page isn't "over the budget"
         // The tracker shows the wage he signed for and names the club that comes up in full (review of #729).
         var board = s.FreeAgencyBoard()!;
         foreach (var row in board.Rows.Where(r => signed.Any(x => x.player == r.Player)))

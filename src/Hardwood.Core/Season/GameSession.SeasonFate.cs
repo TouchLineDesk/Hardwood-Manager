@@ -291,6 +291,9 @@ public sealed partial class GameSession
     /// <summary>H804: a computer club that goes up into the top league at the end of this summer.</summary>
     public bool SummerGoingUp(Team t) => Phase == SessionPhase.Offseason && t.Id != ControlledTeamId && Offseason?.IsGoingUp(t) == true;
 
+    /// <summary>H804 (review of #729): the wage budget a club's page sets its wages against: next season's for a computer club going up, whose new deals are the top league's.</summary>
+    public long WageBudgetOf(Team t) => SummerGoingUp(t) && Offseason!.NewcomerBudget is { } next ? Math.Max(t.Money.WageBudget, next(t)) : t.Money.WageBudget;
+
     /// <summary>
     /// H414 (run 446): next season's wage budget in a summer your club goes up, as <see cref="Budgets.Rescale"/> will set it at
     /// the summer's end (the league above's revenue at the owner's share, never below this budget or the deals carried up for a
