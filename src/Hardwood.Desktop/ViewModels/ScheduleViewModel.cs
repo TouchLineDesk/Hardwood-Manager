@@ -289,7 +289,8 @@ public sealed partial class ScheduleViewModel : PageViewModel
         {
             if (!running.TryGetValue(g.Opponent.Id, out var h))
                 running[g.Opponent.Id] = h = s.HeadToHeadBook.Past.TryGetValue(HeadToHeadBook.Key(us.Id, g.Opponent.Id), out var past) ? past.Copy() : new H2HRecord();
-            if (g.Played && s.WasMine(g)) h.Add(g.Date, g.Us!.Value, g.Them!.Value, g.Home);
+            // Out of work: his games there are the first ones, as many as the book kept.
+            if (g.Played && s.WasMine(g) && (s.Employed || h.Games < _h2h[g.Opponent.Id].Games)) h.Add(g.Date, g.Us!.Value, g.Them!.Value, g.Home);
             asOf[g] = h.Line;
         }
         int w = 0, l = 0;

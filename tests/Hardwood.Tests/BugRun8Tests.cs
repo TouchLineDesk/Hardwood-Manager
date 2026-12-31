@@ -144,7 +144,7 @@ public class BugRun8Tests
         Assert.NotEmpty(before);
         Assert.All(before, g => Assert.Equal(0, s.HeadToHead(g.Opponent).Games));   // H1039
         for (int i = 0; i < 25; i++) { foreach (var d in s.OpenDecisions.ToList()) if (d.Options.Count > 0) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
-        var mine = s.MyGames().Where(g => g.Played && g.Date > s.Job.HiredOn).ToList();
+        var mine = s.MyGames().Where(g => g.Played && g.Date >= s.Job.HiredOn).ToList();
         Assert.NotEmpty(mine);
         Assert.Equal(mine.Count, s.MyGames().Select(g => g.Opponent).Distinct().Sum(t => s.HeadToHead(t).Games));
         WithWindow(s, 1280, 800, 1, (win, vm) =>
@@ -153,10 +153,36 @@ public class BugRun8Tests
             foreach (var row in ((ScheduleViewModel)vm.CurrentPage!).Games.Where(g => !g.Played))
             {
                 var r = s.HeadToHead(row.OpponentTeam!);
-                Assert.Equal(r.Games == 0 ? s.MyGames().Any(g => g.Played && g.Opponent == row.OpponentTeam && g.Date <= s.Job.HiredOn) ? "None with you yet" : "No meetings yet" : $"Head-to-head {r.Line} going in", row.TileFoot);
+                Assert.Equal(r.Games == 0 ? s.MyGames().Any(g => g.Played && g.Opponent == row.OpponentTeam && g.Date < s.Job.HiredOn) ? "None with you yet" : "No meetings yet" : $"Head-to-head {r.Line} going in", row.TileFoot);
             }
             Shot(win, "schedule");
         });
+    }
+
+    [Fact]
+    public void A_game_on_the_day_you_came_is_yours_and_one_after_you_left_is_not()
+    {
+        var (league, _) = RealWorldData.NewWorld(31);
+        var s = GameSession.NewGame(31, league.Teams.First(t => t.Abbreviation == "SAS").Id, savePath: null);
+        Play(s, () => s.Today >= new DateOnly(2026, 11, 20));
+        int Book() => s.League.Teams.Where(t => t != s.HumanTeam).Sum(t => s.HeadToHead(t).Games);
+        int played = s.MyGames().Count(g => g.Played);
+        Assert.Equal(played, Book());
+        s.Resign();
+        for (int i = 0; i < 12; i++) s.AdvanceDay();
+        Assert.True(s.MyGames().Count(g => g.Played) > played);   // his old club plays on
+        Assert.Equal(played, Book());
+        // The new job starts on a day its club plays.
+        Team? club = null;
+        while (club == null) { club = s.Schedule.FirstOrDefault(g => g.Date == s.Today && !s.Results.ContainsKey(g.Index) && g.Home.Abbreviation != "SAS")?.Home; if (club == null) s.AdvanceDay(); }
+        s.Job.Vacancies.Add(new Hardwood.Core.Jobs.Vacancy { TeamId = club.Id, Opened = s.Today, Status = "offered", DecideOn = s.Today.AddDays(7) });
+        Assert.Null(s.AcceptOffer(club.Id));
+        var day = s.Today; Assert.Equal(day, s.Job.HiredOn);
+        Assert.Equal(0, Book());
+        s.AdvanceDay();
+        var first = Assert.Single(s.MyGames(), g => g.Played && g.Date == day);
+        Assert.Equal(1, s.HeadToHead(first.Opponent).Games);
+        Assert.Equal(1, Book());
     }
 
     [Fact]

@@ -177,7 +177,7 @@ public static class RivalryRules
     {
         var r = book.Get(club, opponent, opponentName);
         r.Heat = Math.Clamp(Math.Max(r.Heat, floor) + StarLeft, 0, 100);
-        r.Moments.Add(new RivalryMoment { When = $"summer {summer}", Text = $"{player}, one of your best players, plays for them now", Heat = StarLeft });
+        r.Moments.Add(new RivalryMoment { When = $"summer {summer}", Text = $"{player}, one of your best players, joined them", Heat = StarLeft });
         if (r.Moments.Count > MaxMoments) r.Moments.RemoveRange(0, r.Moments.Count - MaxMoments);
         return r;
     }
