@@ -32,7 +32,7 @@
       <Grid ColumnDefinitions="Auto,*,Auto">
         <Button Content="‹ Back" Command="{Binding BackCommand}" VerticalAlignment="Top" Margin="0,2,14,0"/>
         <WrapPanel Grid.Column="1" x:Name="PlayerHead" VerticalAlignment="Center">
-          <TextBlock x:Name="PlayerName" Text="{Binding Name}" FontSize="26" FontWeight="ExtraBold" TextWrapping="Wrap" Margin="0,0,14,0"/>
+          <c:WholeWords Size="26" Margin="0,0,14,0"><TextBlock x:Name="PlayerName" Text="{Binding Name}" FontWeight="ExtraBold" TextWrapping="Wrap"/></c:WholeWords>
           <TextBlock Text="{Binding Headline}" Foreground="#C8CDD6" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
           <StackPanel x:Name="NationalityMark" Orientation="Horizontal" Spacing="5" Margin="0,0,10,0" VerticalAlignment="Center">
             <c:FlagMark Nation="{Binding Nationality}" VerticalAlignment="Center"/>

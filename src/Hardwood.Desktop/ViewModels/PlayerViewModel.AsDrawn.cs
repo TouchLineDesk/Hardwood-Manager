@@ -170,7 +170,7 @@ public sealed partial class PlayerViewModel
                 WantsOut(p) || why is { Up: false } ? Drawn.Red : why != null ? Drawn.Green : Drawn.Muted, "Every reason is on the last tab");
 
         string past = p.InjuryHistory.Count == 0 ? "no injury history" : $"{p.InjuryHistory.Count} past injur{(p.InjuryHistory.Count == 1 ? "y" : "ies")}";
-        var fit = p.Injury is { } inj && inj.IsOut(s.Today) ? new PlayerTile("FITNESS", $"Out {inj.DaysOut(s.Today)}d", Drawn.Red, $"{inj.Name}, back {inj.ReturnDate:MMM d}", Drawn.Red, past)
+        var fit = p.Injury is { } inj && inj.IsOut(s.Today) ? new PlayerTile("FITNESS", $"Out {inj.DaysOut(s.Today)}d", Drawn.Red, $"{inj.Name}, back {inj.BackOn(s.Today)}", Drawn.Red, past)
             : p.IsIneligible(s.Today) ? new PlayerTile("FITNESS", "Can't play", Drawn.Red, $"grades, until {p.IneligibleUntil:MMM d}", Drawn.Red, past)
             : new PlayerTile("FITNESS", "Healthy", Drawn.Green, past, Drawn.Muted, p.InjuryHistory.Count == 0 ? "" : string.Join("\n", p.InjuryHistory.TakeLast(5).Select(i => $"{i.Occurred:MMM yyyy}: {i.Name}")));
         return new()

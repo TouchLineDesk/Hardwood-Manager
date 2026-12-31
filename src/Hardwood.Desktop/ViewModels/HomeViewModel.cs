@@ -392,7 +392,7 @@ public sealed partial class HomeViewModel : PageViewModel
 
         Injuries.Clear();
         foreach (var p in team.Roster.Where(p => p.IsHurt(s.Today)).OrderBy(p => p.Injury!.ReturnDate))
-            Injuries.Add(new HomeRow { Icon = "Bandage", IconBrush = Bad, Title = p.Name, Detail = $"{p.Injury!.Name}, back {p.Injury.ReturnDate:MMM d}" });
+            Injuries.Add(new HomeRow { Icon = "Bandage", IconBrush = Bad, Title = p.Name, Detail = $"{p.Injury!.Name}, back {p.Injury.BackOn(s.Today)}" });
         foreach (var p in team.Roster.Where(p => p.IsIneligible(s.Today)).OrderBy(p => p.IneligibleUntil)) // CS7 part 2c (run 175)
             Injuries.Add(new HomeRow { Icon = "GraduationCap", IconBrush = Bad, Title = p.Name, Detail = $"Academically ineligible, back {p.IneligibleUntil:MMM d}" });
         if (Injuries.Count == 0) Injuries.Add(new HomeRow { Icon = "Activity", IconBrush = Good, Title = "No injuries", Detail = "" });

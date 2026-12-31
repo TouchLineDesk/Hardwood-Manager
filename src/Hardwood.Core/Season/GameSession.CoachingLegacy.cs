@@ -38,7 +38,7 @@ public sealed partial class GameSession
 
     /// <summary>Tells any milestone your career has reached and not yet told: career wins (this season's games count as
     /// they're played), your first NCAA bid, win, Final Four and title, seasons coached and the first branch of your tree.</summary>
-    private void ReportMilestones()
+    private void ReportMilestones(string? told = null)
     {
         if (!Employed || !InCollege || World.College is not { } cw) return;
         var book = cw.MyCareer;
@@ -51,7 +51,7 @@ public sealed partial class GameSession
         {
             if (book.Has(key)) continue;
             book.Milestones.Add(new CoachMilestone { Key = key, Date = Today, Text = title });
-            Post(title, body, "Board");
+            if (key != told) Post(title, body, "Board");   // H1031 (run B7): the letter about his new job has just said it
             // H657 (run 486): the world's line said the same thing again on the same day ("Alex Morgan: his first NCAA
             // tournament"); your own milestone is told once, in your message. Hall of Fame and tree news stay world news.
         }
@@ -90,7 +90,7 @@ public sealed partial class GameSession
                 + " His place on your staff is open: hire a new assistant coach on the Staff page.";
             Post($"Your assistant {branch.Name} takes the {branch.Program} job", body, "Board");
         }
-        ReportMilestones();
+        ReportMilestones(branch != null && mine ? "tree-1" : null);
     }
 
     /// <summary>You leave a college program: after a long, winning spell there you join its Hall of Fame (the coaches' rule),

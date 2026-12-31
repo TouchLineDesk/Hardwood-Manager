@@ -207,7 +207,7 @@ public sealed partial class GameSession
     }
     private (IReadOnlyList<NationalPick>? Pool, HashSet<int> Ids) _callUpIds = (null, new());
 
-    private static string WhyOut(Player p, DateOnly day) => p.IsHurt(day) && p.Injury is { } inj ? $"Out until {inj.ReturnDate:MMM d}"
+    private static string WhyOut(Player p, DateOnly day) => p.IsHurt(day) && p.Injury is { } inj ? $"Out until {inj.BackOn(day)}"
         : p.IsIneligible(day) ? "Ineligible" : "Not available";
 
     /// <summary>Run 366: tell the coach a confirmed pick can't go, and that the choice is his.</summary>
@@ -236,7 +236,7 @@ public sealed partial class GameSession
         (string Name, string Why) Describe(int id)
         {
             if (!people.TryGetValue(id, out var p)) return ("A player", "no longer eligible");
-            string why = p.IsHurt(Today) && p.Injury is { } inj ? $"{inj.InWords}, out until {inj.ReturnDate:MMM d}"
+            string why = p.IsHurt(Today) && p.Injury is { } inj ? $"{inj.InWords}, out until {inj.BackOn(Today)}"
                 : p.IsIneligible(Today) ? "academically ineligible" : "no longer available";
             return (p.Name, why);
         }
