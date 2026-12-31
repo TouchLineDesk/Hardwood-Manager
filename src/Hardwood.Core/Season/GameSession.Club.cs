@@ -147,24 +147,13 @@ public sealed partial class GameSession
     }
 
     /// <summary>Any club's regular-season record in its own league (NABL or abroad).</summary>
-    /// <remarks>H1030 (run B5): in a summer with a national tournament the clubs have changed league while the tables are still last
-    /// season's, so a promoted club has no row in its new league's (the Board page crashed on its open job) and a relegated one
-    /// none that is played. Both carry the season they had.</remarks>
-    public TeamRecord RecordOf(Team t)
-    {
-        if (Standings.Has(t)) return Standings[t];
-        if (World.College?.Programs.Contains(t) == true) return CollegeRecord(t);
-        if (World.LeagueOf(t) is { } c && TableOf(c) is var table && table.Has(t) && table[t].Games > 0) return table[t];
-        var rec = new TeamRecord { Team = t };
-        foreach (var f in World.Competitions.Where(x => x.Profile.Kind == CompetitionKind.Domestic).SelectMany(x => x.Season.Fixtures))
-        {
-            if (!f.Played || f.Stage != CompetitionSeason.RegularSeason || (f.HomeId != t.Id && f.AwayId != t.Id)) continue;
-            int us = f.HomeId == t.Id ? f.HomePts!.Value : f.AwayPts!.Value, them = f.HomeId == t.Id ? f.AwayPts!.Value : f.HomePts!.Value;
-            if (us > them) rec.Wins++; else rec.Losses++;
-            rec.PointsFor += us; rec.PointsAgainst += them;
-        }
-        return rec;
-    }
+    /// <remarks>H1030 (run B5): in a summer with a national tournament the clubs have changed league while <see cref="Standings"/> is still
+    /// last season's, so a club just promoted has no row there (the Board page crashed on its open job): 0-0, like every club whose
+    /// next season is drawn up.</remarks>
+    public TeamRecord RecordOf(Team t) =>
+        League.Teams.Contains(t) ? Standings.Has(t) ? Standings[t] : new TeamRecord { Team = t }
+        : World.LeagueOf(t) is { } c ? TableOf(c)[t]
+        : World.College?.Programs.Contains(t) == true ? CollegeRecord(t) : new TeamRecord { Team = t };
 
     /// <summary>Your league's standings (the NABL's, or your overseas league's).</summary>
     public Standings MyStandings => InCollege ? CollegeTable(MyConference!.Key) : HumanLeague is { } c ? TableOf(c) : Standings;

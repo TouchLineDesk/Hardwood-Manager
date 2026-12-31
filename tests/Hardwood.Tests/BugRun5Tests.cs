@@ -137,34 +137,33 @@ public sealed class BugRun5Tests : IDisposable
         Assert.Contains(Load(path).WorldDigest, d => d.Title.Contains("Test Coach"));
     }
 
-    /// <summary>H1030: a promotion moves the clubs while the tables are still last season's, and a summer with a World Cup stays there
-    /// for weeks. A coach out of work with a promoted club's job open crashed on every page change.</summary>
+    /// <summary>H1030: a promotion moves the clubs and draws up the new season while the NBA's table is still last season's, and a summer
+    /// with a World Cup stays there for weeks. A coach out of work with a promoted club's job open crashed on every step.</summary>
     [AvaloniaFact]
-    public void A_promoted_clubs_open_job_shows_the_season_it_had()
+    public void A_promoted_clubs_open_job_does_not_crash_the_board_page()
     {
         var path = Temp();
         var a = GameSession.NewGame(55, RealWorldData.NewWorld(55).Item1.Teams[0].Id, path);
-        for (int i = 0; i < 40; i++)
+        for (int i = 0; i < 30; i++)
         {
             foreach (var d in a.OpenDecisions.ToList()) if (d.Options.Count > 0) a.Answer(d.Id, d.SafeOption);
             a.AdvanceDay();
         }
         a.Fire();
         var tier2 = a.World[UsaPyramid.Tier2];
-        var up = tier2.Clubs.First(t => t != a.HumanTeam && a.RecordOf(t).Games > 0);
+        var up = tier2.Clubs.First();
         var down = a.League.Teams.First(t => t != a.HumanTeam && a.RecordOf(t).Games > 0);
-        var (had, fell) = (a.RecordOf(up), a.RecordOf(down));
         tier2.Clubs.Remove(up); a.League.Teams.Add(up);
         a.League.Teams.Remove(down); tier2.Clubs.Add(down);
+        a.World.StartSeason(a.League.Season + 1);   // the new season's games, as the summer's last step does before the World Cup
         Assert.False(a.Standings.Has(up));
-        Assert.Equal((had.Wins, had.Losses), (a.RecordOf(up).Wins, a.RecordOf(up).Losses));
-        Assert.Equal((fell.Wins, fell.Losses), (a.RecordOf(down).Wins, a.RecordOf(down).Losses));
+        Assert.Equal(0, a.RecordOf(up).Games);
+        Assert.Equal(0, a.RecordOf(down).Games);   // no NBA record beside next season's games
 
         a.CoachLeaves(up);
         var vm = new MainViewModel(); vm.AttachSession(a);
         var board = new BoardViewModel(vm); board.Refresh();
-        var row = board.Vacancies.Single(v => v.Team == up);
-        Assert.Equal($"{had.Wins}-{had.Losses}", row.Record);
+        Assert.Equal("0-0", board.Vacancies.Single(v => v.Team == up).Record);
         vm.AfterTick();   // what every day and every step of the summer calls
     }
 }
