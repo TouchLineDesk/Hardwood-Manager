@@ -75,6 +75,54 @@
 
         <c:SplitPanel x:Name="MainSplit" Ratio="1.5" StackBelow="720" Gap="14">
           <StackPanel Spacing="14">
+      <!-- N3b: your nation's tournament comes first while it runs (H802, bug run B8). -->
+      <Border x:Name="SummerCard" Classes="recruitCard" Padding="16" IsVisible="{Binding HasSummer}">
+        <StackPanel Spacing="6">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
+            <TextBlock Text="{Binding SummerTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <c:FlagMark Nation="{Binding SummerNextCode}" Width="24" Height="18" VerticalAlignment="Center" IsVisible="{Binding SummerNextCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Text="{Binding SummerNext}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </StackPanel>
+          <TextBlock x:Name="SummerMetText" Text="{Binding SummerMet}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding SummerMet, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <WrapPanel>
+            <StackPanel Spacing="2" Margin="0,0,28,6" IsVisible="{Binding SummerGroup, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+              <TextBlock Text="{Binding SummerGroup}" Classes="muted" FontSize="11"/>
+              <ItemsControl ItemsSource="{Binding SummerTable}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SummerTableRow">
+                    <Grid ColumnDefinitions="18,30,150,40,40" Margin="0,1">
+                      <TextBlock Text="{Binding Pos}" FontSize="12" Classes="muted" VerticalAlignment="Center"/>
+                      <c:FlagMark Grid.Column="1" Nation="{Binding Code}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12" FontWeight="{Binding Weight}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Record}" FontSize="12" FontWeight="{Binding Weight}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="Wins-losses in the group so far"/>
+                      <TextBlock Grid.Column="4" Text="{Binding Diff}" FontSize="12" Classes="muted" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="Points scored minus points allowed"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Spacing="2" Margin="0,0,0,6">
+              <TextBlock Text="Your games" Classes="muted" FontSize="11"/>
+              <TextBlock Text="None played yet" FontSize="12" Classes="muted" IsVisible="{Binding !SummerResults.Count}"/>
+              <ItemsControl ItemsSource="{Binding SummerResults}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SummerResultRow">
+                    <Grid ColumnDefinitions="18,48,30,*" Margin="0,1" ToolTip.Tip="{Binding Tip}">
+                      <TextBlock Text="{Binding Letter}" FontSize="12" FontWeight="Bold" Foreground="{Binding LetterBrush}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Score}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <c:FlagMark Grid.Column="2" Nation="{Binding Code}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Opponent}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
       <!-- W1 (run 583): the summer's World Cup or Olympics, day by day, each game to watch. -->
       <Border x:Name="WatchCard" Classes="recruitCard" Padding="16" IsVisible="{Binding HasWatch}">
         <StackPanel Spacing="6">
@@ -179,53 +227,6 @@
                 </ItemsControl>
               </StackPanel>
             </Border>
-      <Border Classes="recruitCard" Padding="16" IsVisible="{Binding HasSummer}">
-        <StackPanel Spacing="6">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <c:Icon Kind="Trophy" Width="18" Height="18" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Top" Margin="0,2,0,0"/>
-            <TextBlock Text="{Binding SummerTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <c:FlagMark Nation="{Binding SummerNextCode}" Width="24" Height="18" VerticalAlignment="Center" IsVisible="{Binding SummerNextCode, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-            <TextBlock Text="{Binding SummerNext}" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
-          </StackPanel>
-          <TextBlock x:Name="SummerMetText" Text="{Binding SummerMet}" Classes="muted" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding SummerMet, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-          <WrapPanel>
-            <StackPanel Spacing="2" Margin="0,0,28,6" IsVisible="{Binding SummerGroup, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-              <TextBlock Text="{Binding SummerGroup}" Classes="muted" FontSize="11"/>
-              <ItemsControl ItemsSource="{Binding SummerTable}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SummerTableRow">
-                    <Grid ColumnDefinitions="18,30,150,40,40" Margin="0,1">
-                      <TextBlock Text="{Binding Pos}" FontSize="12" Classes="muted" VerticalAlignment="Center"/>
-                      <c:FlagMark Grid.Column="1" Nation="{Binding Code}" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="12" FontWeight="{Binding Weight}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="3" Text="{Binding Record}" FontSize="12" FontWeight="{Binding Weight}" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="Wins-losses in the group so far"/>
-                      <TextBlock Grid.Column="4" Text="{Binding Diff}" FontSize="12" Classes="muted" HorizontalAlignment="Right" VerticalAlignment="Center" ToolTip.Tip="Points scored minus points allowed"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-            <StackPanel Spacing="2" Margin="0,0,0,6">
-              <TextBlock Text="Your games" Classes="muted" FontSize="11"/>
-              <TextBlock Text="None played yet" FontSize="12" Classes="muted" IsVisible="{Binding !SummerResults.Count}"/>
-              <ItemsControl ItemsSource="{Binding SummerResults}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="vm:SummerResultRow">
-                    <Grid ColumnDefinitions="18,48,30,*" Margin="0,1" ToolTip.Tip="{Binding Tip}">
-                      <TextBlock Text="{Binding Letter}" FontSize="12" FontWeight="Bold" Foreground="{Binding LetterBrush}" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="1" Text="{Binding Score}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                      <c:FlagMark Grid.Column="2" Nation="{Binding Code}" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="3" Text="{Binding Opponent}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </WrapPanel>
-        </StackPanel>
-      </Border>
 
 
             <Border x:Name="GroupCard" Classes="recruitCard" Padding="16" IsVisible="{Binding GroupTitle, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">

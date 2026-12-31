@@ -68,9 +68,11 @@ public sealed class GameRow
     public string TileTip => (Arena.Length > 0 ? Arena + "\n" : "") + (WasBefore ? $"{(HasEvent ? Competition + "\n" : "")}{TopPerformer} · click to see the head-to-head" : "Click to see the head-to-head · double-click to open the box score");
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>
     public string TileScore => Played ? ResultText : IsNext ? "Next game" : "To come";
+    /// <summary>H1039 (bug run B8): the clubs have met this season, but before you came: "No meetings yet" would be wrong.</summary>
+    public bool MetBefore { get; init; }
     /// <summary>The small line: the top performer for a result; the head-to-head going in for one to come.</summary>
     public string TileFoot => FootOverride.Length > 0 ? FootOverride : Played ? (WasBefore ? BeforeYou : TopShort.Length > 0 ? TopShort : TopPerformer.Length > 0 ? TopPerformer : "Score only")
-        : HeadToHead is "–" or "" ? "No meetings yet" : $"Head-to-head {HeadToHead} going in";
+        : HeadToHead is "–" or "" ? MetBefore ? "None with you yet" : "No meetings yet" : $"Head-to-head {HeadToHead} going in";
 }
 
 /// <summary>Run 72: one box of the form strip (the last ten results in the games shown).</summary>
@@ -213,7 +215,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         var r = _h2h.TryGetValue(opp.Id, out var rec) ? rec : s.HeadToHead(opp);
         RivalTeam = opp;
         RivalName = s.InCollege ? Hardwood.Core.College.CollegeWorld.WithRank(s.World.College?.Rank(opp.Id), opp.FullName) : opp.FullName;
-        RivalRecord = r.Games == 0 ? "None yet" : $"{r.Wins}-{r.Losses}";
+        RivalRecord = r.Games == 0 ? _all.Any(g => g.Played && g.Opponent == opp && !s.WasMine(g)) ? "None with you" : "None yet" : $"{r.Wins}-{r.Losses}";
         RivalPoints = r.Games == 0 ? "" : $"{r.PointsFor / (double)r.Games:F1} for, {r.PointsAgainst / (double)r.Games:F1} against a game · {r.Games} game{(r.Games == 1 ? "" : "s")}";
         RivalLast = r.LastDate is { } d ? $"Last meeting: {(r.LastUs > r.LastThem ? "W" : "L")} {r.LastUs}-{r.LastThem} {LastCourt(opp, d, r.LastHome)}{d:MMM d, yyyy}" : "";
         RivalSince = $"Your record {s.HeadToHeadSince}.";
@@ -229,7 +231,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         // W5 (run 246): how hot the rivalry is, and why (pros and college).
         if (s.RivalryHeatLine(opp) is { } heat) RivalryLine = RivalryLine.Length > 0 ? $"{RivalryLine}\n{heat}" : heat;
         foreach (var g in _all.Where(g => g.Opponent == opp))
-            RivalMeetings.Add(g.Played ? $"{g.Date:MMM d} · {GameRow.Site(g)} · {(g.Won ? "W" : "L")} {g.Us}-{g.Them}{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}"
+            RivalMeetings.Add(g.Played ? $"{g.Date:MMM d} · {GameRow.Site(g)} · {(g.Won ? "W" : "L")} {g.Us}-{g.Them}{(s.Employed && !s.WasMine(g) ? " · before you came" : "")}{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}"
                 : $"{g.Date:MMM d} · {GameRow.Site(g)}{(Floor(g) is { Length: > 0 } floor ? $", {floor}" : "")} · to come{(g.Group != ScheduleFilter.Regular && g.Group != ScheduleFilter.NonConference ? $" · {g.Group}" : "")}");
         HasMeetings = RivalMeetings.Count > 0;
     }
@@ -287,7 +289,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
         {
             if (!running.TryGetValue(g.Opponent.Id, out var h))
                 running[g.Opponent.Id] = h = s.HeadToHeadBook.Past.TryGetValue(HeadToHeadBook.Key(us.Id, g.Opponent.Id), out var past) ? past.Copy() : new H2HRecord();
-            if (g.Played) h.Add(g.Date, g.Us!.Value, g.Them!.Value, g.Home);
+            if (g.Played && s.WasMine(g)) h.Add(g.Date, g.Us!.Value, g.Them!.Value, g.Home);
             asOf[g] = h.Line;
         }
         int w = 0, l = 0;
@@ -325,7 +327,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
             {
                 Game = g, Brand = s.BrandFor(g), Holiday = s.HolidayOf(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp, Arena = Floor(g),
                 Competition = comp, BeforeYou = s.Employed ? ScheduleViewModel.BeforeYouTile : ScheduleViewModel.OutOfWorkTile, Score = score, Outcome = outcome, Record = g.Played && groups[s.InCollege ? "" : g.Group] is var (rw, rl) ? $"{rw}-{rl}" : "", TopPerformer = top, TopShort = topShort,
-                HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–",
+                HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–", MetBefore = _all.Any(x => x.Played && x.Opponent == g.Opponent && x.Date < g.Date && !s.WasMine(x)),
                 Derby = s.InCollege ? null : s.DerbyOf(s.HumanTeam, g.Opponent),
             });
         }

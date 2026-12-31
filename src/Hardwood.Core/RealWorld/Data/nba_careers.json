@@ -1,7 +1,7 @@
 {
 "checked": "2026-11-12",
 "source": "Basketball-Reference.com active career leaders (regular season), fetched Nov 12, 2026 (site updated Nov 12, 5:01 AM): games, points, total rebounds, assists, steals and blocks, the top 100 active players in each. The scoring ladder is the retired players with 25,000+ points in the top 40 of Basketball-Reference's career points list (pts_career.html, fetched Nov 12, 2026), NBA-only careers: players with ABA points in that list (Erving, Moses Malone, Issel, Gervin, Barry, Gilmore) are left out.",
-"notes": "Totals run through 2025-26: the source's totals include 2026-27 so far, so this season's games (games x per-game, from nba_players.json) are taken off; a total can be a few out from rounding. A player who isn't in a list's top 100 has no number for that stat here (the list's cut-off is in \"cutoff\"), and the game counts his career from his first game in the game. \"s\" is the seasons he has played through 2025-26: the Exp column of Basketball-Reference's 2026-27 team pages, read Dec 28, 2026 (run 570). The games of Dončić, Markkanen and Maxey, below the games list, are their Basketball-Reference pages' season totals through 2025-26 (read Dec 29, 2026, run 578). Titles and All-Star selections are not in the source.",
+"notes": "Totals run through 2025-26: the source's totals include 2026-27 so far, so this season's games (games x per-game, from nba_players.json) are taken off; a total can be a few out from rounding. A player who isn't in a list's top 100 has no number for that stat here (the list's cut-off is in \"cutoff\"), and the game counts his career from his first game in the game. \"s\" is the seasons he has played through 2025-26: the Exp column of Basketball-Reference's 2026-27 team pages, read Dec 28, 2026 (run 570). The games of Dončić, Markkanen and Maxey, below the games list, are their Basketball-Reference pages' season totals through 2025-26 (read Dec 29, 2026, run 578). Titles and All-Star selections are not in the source. H1034 (bug run B8): 20 men had one game more here than the clubs on their own pages add up to (nba_honours.json, read later); the games are the pages' now.",
 "cutoff": {
 "g": 551,
 "pts": 6938,
@@ -22,7 +22,7 @@
 },
 "DeMar DeRozan": {
 "s": 17,
-"g": 1265,
+"g": 1264,
 "pts": 26719,
 "reb": 5435,
 "ast": 5189,
@@ -92,7 +92,7 @@
 },
 "Harrison Barnes": {
 "s": 14,
-"g": 1071,
+"g": 1070,
 "pts": 14575,
 "reb": 4956,
 "ast": 1887,
@@ -100,7 +100,7 @@
 },
 "Stephen Curry": {
 "s": 17,
-"g": 1070,
+"g": 1069,
 "pts": 26531,
 "reb": 4973,
 "ast": 6743,
@@ -144,7 +144,7 @@
 },
 "Draymond Green": {
 "s": 14,
-"g": 950,
+"g": 949,
 "pts": 8242,
 "reb": 6467,
 "ast": 5331,
@@ -187,7 +187,7 @@
 },
 "Damian Lillard": {
 "s": 13,
-"g": 901,
+"g": 900,
 "pts": 22616,
 "reb": 3848,
 "ast": 6072,
@@ -256,7 +256,7 @@
 },
 "Nikola Jokić": {
 "s": 11,
-"g": 811,
+"g": 810,
 "pts": 18036,
 "reb": 8988,
 "ast": 6088,
@@ -333,7 +333,7 @@
 },
 "Aaron Gordon": {
 "s": 12,
-"g": 757,
+"g": 756,
 "pts": 10348,
 "reb": 4686,
 "ast": 2037,
@@ -384,7 +384,7 @@
 },
 "Karl-Anthony Towns": {
 "s": 11,
-"g": 721,
+"g": 720,
 "pts": 16405,
 "reb": 8036,
 "ast": 2271,
@@ -424,7 +424,7 @@
 },
 "Pascal Siakam": {
 "s": 10,
-"g": 692,
+"g": 691,
 "pts": 12838,
 "reb": 4602,
 "ast": 2502,
@@ -484,7 +484,7 @@
 },
 "Mikal Bridges": {
 "s": 8,
-"g": 639,
+"g": 638,
 "pts": 9387,
 "reb": 2520,
 "ast": 1823,
@@ -499,7 +499,7 @@
 },
 "Jarrett Allen": {
 "s": 9,
-"g": 625,
+"g": 624,
 "pts": 8159,
 "reb": 5729,
 "blk": 751
@@ -528,7 +528,7 @@
 },
 "Kyle Kuzma": {
 "s": 9,
-"g": 611,
+"g": 610,
 "pts": 10115,
 "reb": 3726,
 "ast": 1631,
@@ -536,14 +536,14 @@
 },
 "Jamal Murray": {
 "s": 9,
-"g": 612,
+"g": 611,
 "pts": 11558,
 "ast": 3052,
 "stl": 608
 },
 "Donovan Mitchell": {
 "s": 9,
-"g": 610,
+"g": 609,
 "pts": 15295,
 "reb": 2646,
 "ast": 2934,
@@ -551,14 +551,14 @@
 },
 "De'Aaron Fox": {
 "s": 9,
-"g": 604,
+"g": 603,
 "pts": 12752,
 "ast": 3716,
 "stl": 848
 },
 "Jayson Tatum": {
 "s": 9,
-"g": 602,
+"g": 601,
 "pts": 14156,
 "reb": 4460,
 "ast": 2336,
@@ -599,7 +599,7 @@
 },
 "Derrick White": {
 "s": 9,
-"g": 572,
+"g": 571,
 "pts": 7685,
 "ast": 2486,
 "stl": 494,
@@ -615,13 +615,13 @@
 },
 "Jalen Brunson": {
 "s": 8,
-"g": 562,
+"g": 561,
 "pts": 10775,
 "ast": 2957
 },
 "OG Anunoby": {
 "s": 9,
-"g": 560,
+"g": 559,
 "pts": 7465,
 "reb": 2501,
 "stl": 743,
@@ -635,7 +635,7 @@
 },
 "Fred VanVleet": {
 "s": 9,
-"g": 551,
+"g": 550,
 "pts": 8222,
 "ast": 3127,
 "stl": 760

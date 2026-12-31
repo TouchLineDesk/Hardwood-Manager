@@ -160,13 +160,22 @@ public sealed partial class GameSession
     /// the second round's games plus the group game against the other team from your group that went through.</summary>
     private static (int W, int L, int Diff) SecondRoundRecord(WorldCupRecord rec, string code)
     {
-        int gi = rec.Groups.FindIndex(g => g.Contains(code));
-        if (gi < 0) return WorldCup.Record(rec, code, g => g.Round == WorldCup.SecondRound);
-        var members = new HashSet<string>();
-        foreach (int x in new[] { gi, gi % 2 == 0 ? gi + 1 : gi - 1 }.Where(x => x >= 0 && x < rec.Groups.Count))
-            members.UnionWith(WorldCup.Table(rec, rec.Groups[x], g => g.Round == WorldCup.GroupName(x)).Take(2));
+        var members = SecondRoundFour(rec, code);
+        if (members.Count == 0) return WorldCup.Record(rec, code, g => g.Round == WorldCup.SecondRound);
         return WorldCup.Record(rec, code, g => g.Round == WorldCup.SecondRound
             || (g.Round.StartsWith("Group ", StringComparison.Ordinal) && members.Contains(g.Home) && members.Contains(g.Away)));
+    }
+
+    /// <summary>The four nations of a World Cup second-round group (the top two of two paired groups), or empty.</summary>
+    private static List<string> SecondRoundFour(WorldCupRecord rec, string code)
+    {
+        int gi = rec.Groups.FindIndex(g => g.Contains(code));
+        var four = new List<string>();
+        if (gi < 0) return four;
+        int first = gi - gi % 2;
+        foreach (int x in new[] { first, first + 1 }.Where(x => x < rec.Groups.Count))
+            four.AddRange(WorldCup.Table(rec, rec.Groups[x], g => g.Round == WorldCup.GroupName(x)).Take(2));
+        return four;
     }
 
     /// <summary>N5a: your nation's qualifying record in this fixture's group, across the cycle's played windows and the

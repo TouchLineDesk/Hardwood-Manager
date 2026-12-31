@@ -20,7 +20,9 @@ public sealed class Team
     public string TheFullNameCap => World.RealClubs.FullOf(City, Name) is { } own ? own : Name.StartsWith("The ", StringComparison.Ordinal) ? City : TakesArticle(Name) && !City.StartsWith("The ", StringComparison.Ordinal) ? $"The {City} {Name}" : $"{City} {Name}";   // H995: not "the The Citadel Bulldogs"
     /// <summary>H995 (run B2): where you play a game away from home, in a sentence: "in Boston", but "away" at a club whose first word is no place
     /// ("You lost to the Valley Suns 103-86 in Valley", "in Raptors").</summary>
-    public string InTheirCity => (City, Name) is ("Raptors", "905") or ("Valley", "Suns") ? "away" : $"in {City}";
+    public string InTheirCity => (City, Name) is ("Raptors", "905") or ("Valley", "Suns") ? "away" : $"in {Town}";
+    /// <summary>H1038 (bug run B8): the town they play in, for "in ...": Golden State isn't a place.</summary>
+    public string Town => City == "Golden State" ? "San Francisco" : City;
     private static readonly HashSet<string> ClubStyleNames = new(World.UsaPyramid.ClubStyles, StringComparer.OrdinalIgnoreCase) { "Basket" };
     public static bool TakesArticle(string nickname) => !ClubStyleNames.Contains(nickname.Trim());
     public required string Abbreviation { get; set; }

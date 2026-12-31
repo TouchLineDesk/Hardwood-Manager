@@ -209,10 +209,19 @@ public sealed partial class GameSession
                 // Only games of days before your next game: the same day's later games aren't played yet.
                 bool Before(CupGame g) => DateOnly.TryParseExact($"{g.Day} {year}", "MMM d yyyy", inv, System.Globalization.DateTimeStyles.None, out var d)
                     && d < p.Next!.Day;
-                var games = rec.Games.Where(g => g.Round == group && Before(g)).ToList();
+                // H802 (bug run B8): from the second round on, the table he is (or was last) playing in, with the group game each pair carries over, not the finished group.
+                var codes = (IReadOnlyList<string>)mine;
+                Func<CupGame, bool> counts = g => g.Round == group && Before(g);
+                if ((p.Next!.Group == WorldCup.SecondRound || rec.Games.Any(g => g.Round == WorldCup.SecondRound)) && SecondRoundFour(rec, code) is { Count: 4 } four)
+                {
+                    codes = four; group = SecondRoundTitle(gi);
+                    counts = g => four.Contains(g.Home) && four.Contains(g.Away) && Before(g)
+                        && (g.Round == WorldCup.SecondRound || g.Round.StartsWith("Group ", StringComparison.Ordinal));
+                }
+                var games = rec.Games.Where(counts).ToList();
                 var names = rec.Teams.ToDictionary(t => t.Code, t => t.Name);
                 // Review (run 327): the tournament's own order (its tiebreaks), so the card agrees with who goes through.
-                var order = WorldCup.Table(rec, mine, g => g.Round == group && Before(g));
+                var order = WorldCup.Table(rec, codes, counts);
                 table = order.Select(c =>
                 {
                     var own = games.Where(g => g.Home == c || g.Away == c).ToList();
@@ -225,6 +234,9 @@ public sealed partial class GameSession
             return new TournamentCard(title, group, table, results, p?.Next, p?.Next is { } n ? TournamentOpponent(n, p) : "");
         }
     }
+
+    /// <summary>"Second round, groups A and B".</summary>
+    private static string SecondRoundTitle(int group) => $"{WorldCup.SecondRound}, groups {(char)('A' + group - group % 2)} and {(char)('B' + group - group % 2)}";
 
     /// <summary>N3a: your coached games of this summer's tournaments, for the summer's jump (null without a national job).</summary>
     private CoachedPlay? CoachedFor(string kind, int year) =>

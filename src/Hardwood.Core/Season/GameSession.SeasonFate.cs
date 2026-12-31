@@ -208,7 +208,7 @@ public sealed partial class GameSession
         if (pairs.Count == 0) return;
         string tier2 = World[UsaPyramid.Tier2].Profile.Name;
         string list = string.Join("\n", pairs.Select(x => $"{x.Challenger.FullName} ({tier2}) vs {x.Top.FullName}"));
-        string body = $"The last club in each {Hardwood.Core.Names.Brand.Top} division plays the winner of the same division in {tier2}, best of three, "
+        string body = $"The last club in each {Hardwood.Core.Names.Brand.Top} division plays the winner of the same division in {Names.Words.TheLeague(tier2)}, best of three, "
             + "the challenger at home in Games 1 and 3. The winner plays in the " + Hardwood.Core.Names.Brand.Top + $" next season.\n\n{list}";
         var ours = pairs.FirstOrDefault(x => x.Challenger == HumanTeam);
         if (ours.Top != null)

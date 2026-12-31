@@ -758,8 +758,8 @@ public sealed class GameWorld
                 string top = Hardwood.Core.Names.Brand.Top;
                 bool up = series.WinnerId == series.HighId;
                 News.Add(up
-                    ? ($"Promotion playoff: {w.FullName} beat {l.FullName}", $"{w.FullName} beat {l.FullName} {series.Score} and will play in the {top} next season; {l.FullName} drop into {comp.Profile.Name} at the end of the summer.")
-                    : ($"Promotion playoff: {w.FullName} stay up", $"{w.FullName} beat {l.FullName} {series.Score} and keep their place in the {top}; {l.FullName} stay in {comp.Profile.Name}."));
+                    ? ($"Promotion playoff: {w.FullName} beat {l.FullName}", $"{w.FullName} beat {l.FullName} {series.Score} and will play in the {top} next season; {l.FullName} drop into {Names.Words.TheLeague(comp.Profile.Name)} at the end of the summer.")
+                    : ($"Promotion playoff: {w.FullName} stay up", $"{w.FullName} beat {l.FullName} {series.Score} and keep their place in the {top}; {l.FullName} stay in {Names.Words.TheLeague(comp.Profile.Name)}."));
             }
         }
     }

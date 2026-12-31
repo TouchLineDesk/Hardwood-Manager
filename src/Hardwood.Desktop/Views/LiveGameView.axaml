@@ -627,9 +627,9 @@
                     <DataTemplate x:DataType="vm:LiveStatRow">
                       <StackPanel Spacing="3" Margin="0,0,0,8">
                         <Grid ColumnDefinitions="*,Auto,*">
-                          <TextBlock Text="{Binding Us}" FontSize="12" FontWeight="ExtraBold"/>
+                          <TextBlock Text="{Binding Us}" FontSize="12" FontWeight="{Binding UsWeight}" Opacity="{Binding UsFade}"/>
                           <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="11.5" Foreground="#9AA3B2"/>
-                          <TextBlock Grid.Column="2" Text="{Binding Them}" FontSize="12" FontWeight="ExtraBold" TextAlignment="Right"/>
+                          <TextBlock Grid.Column="2" Text="{Binding Them}" FontSize="12" FontWeight="{Binding ThemWeight}" Opacity="{Binding ThemFade}" TextAlignment="Right"/>
                         </Grid>
                         <Border Height="6" CornerRadius="3" ClipToBounds="True" Background="#4A5060">
                           <Grid>

@@ -22,7 +22,15 @@ public sealed record LiveBenchRow(Player Player, string Name, string Line, strin
     public bool HasAction => Action.Length > 0;
 }
 /// <summary>Run 355: one line of the Stats tab, your side on the left: green when you lead it, red when they do.</summary>
-public sealed record LiveStatRow(string Us, string Label, string Them, Avalonia.Controls.GridLength UsShare, Avalonia.Controls.GridLength ThemShare, IBrush UsFg);
+public sealed record LiveStatRow(string Us, string Label, string Them, Avalonia.Controls.GridLength UsShare, Avalonia.Controls.GridLength ThemShare, IBrush UsFg)
+{
+    /// <summary>H682 (bug run B8): who leads a line, without telling green from red: 1 your side, -1 theirs, 0 level. The leader's number is bold.</summary>
+    public int Lead { get; init; }
+    public FontWeight UsWeight => Lead >= 0 ? FontWeight.ExtraBold : FontWeight.Normal;
+    public FontWeight ThemWeight => Lead <= 0 ? FontWeight.ExtraBold : FontWeight.Normal;
+    public double UsFade => Lead >= 0 ? 1 : 0.7;
+    public double ThemFade => Lead <= 0 ? 1 : 0.7;
+}
 /// <summary>Run 355: one line of the play-by-play: the clock, the side's colour, the words and the score after a basket.</summary>
 public sealed record LivePlayRow(string Time, IBrush Side, string Text, string Score);
 /// <summary>Run 355: one minute of the momentum strip: up and green for your points over theirs, down and red for theirs.</summary>
@@ -322,9 +330,9 @@ public sealed partial class LiveGameViewModel
             double share = sum <= 0 ? 0.5 : us / sum;
             static Avalonia.Controls.GridLength G(double x) => new(Math.Max(0.02, x), Avalonia.Controls.GridUnitType.Star);
             return new LiveStatRow(UsHome ? t.HomeText : t.AwayText, t.Label, UsHome ? t.AwayText : t.HomeText, G(share), G(1 - share),
-                Math.Abs(us - them) < 1e-9 ? LvGrey : us > them ? LvGreen : LvRed);
+                Math.Abs(us - them) < 1e-9 ? LvGrey : us > them ? LvGreen : LvRed) { Lead = Math.Abs(us - them) < 1e-9 ? 0 : us > them ? 1 : -1 };
         }).ToList();
-        IReadOnlyList<PerformerRow> Top(TeamBox b) => b.Lines.Where(l => l.Seconds > 0).OrderByDescending(l => l.Points).ThenByDescending(l => l.Rebounds + l.Assists).Take(2)
+        IReadOnlyList<PerformerRow> Top(TeamBox b) => b.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.RawRating).ThenByDescending(l => l.Points).Take(2)
             .Select(l => new PerformerRow(l.Player, Nm(l.Player), $"{l.Points} pts, {(l.Assists > l.Rebounds ? $"{l.Assists} ast" : $"{l.Rebounds} reb")}")).ToList();
         var r = _live.Result;
         OurTop = Top(UsHome ? r.Home : r.Away); TheirTop = Top(UsHome ? r.Away : r.Home);

@@ -38,7 +38,13 @@ public sealed record BoxTile(string Label, string Value, IBrush ValueFg, string 
 public sealed record BoxStoryLine(string Icon, string Text, string Value, IBrush Fg);
 
 /// <summary>Run 352: one team-stats comparison row, your side on the left, the better side green and the worse red.</summary>
-public sealed record BoxStatRow(string Label, string Us, string Them, IBrush UsFg, IBrush ThemFg, double UsShare, double ThemShare, Color UsColor, Color ThemColor);
+public sealed record BoxStatRow(string Label, string Us, string Them, IBrush UsFg, IBrush ThemFg, double UsShare, double ThemShare, Color UsColor, Color ThemColor)
+{
+    /// <summary>H344 (bug run B8): the better number is bold as well as green, for whoever can't tell green from red. 1 yours, -1 theirs, 0 level.</summary>
+    public int Lead { get; init; }
+    public FontWeight UsWeight => Lead >= 0 ? FontWeight.ExtraBold : FontWeight.Normal;
+    public FontWeight ThemWeight => Lead <= 0 ? FontWeight.ExtraBold : FontWeight.Normal;
+}
 
 /// <summary>Run 352: one quarter cell of the final banner's grid.</summary>
 public sealed record BoxQuarterCell(string V, IBrush Fg, FontWeight Weight);
@@ -180,7 +186,7 @@ public sealed partial class BoxScoreViewModel
                 var same = mine.Where(g => g.Competition == _myGame.Competition && g.Group == _myGame.Group && (g.Stage == _myGame.Stage || g.Group == ScheduleFilter.Regular && !s.InCollege)).ToList();
                 int n = same.FindIndex(g => g.Date == _myGame.Date && g.Opponent == _myGame.Opponent) + 1;
                 bool season = _myGame.Group == ScheduleFilter.Regular || s.InCollege;
-                StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
+                StageLine = _myGame.Stage + (n > 0 && same.Count > 1 ? season && !s.InCollege ? $" · game {n} of {same.Count}" : $" · game {n}" : "");
                 // H895 (run 560): "SOCON TOURNAMENT · Regular season" over a knockout game.
                 if (s.InCollege && _myGame.Stage == "Regular season" && s.World.College is { } cw
                     && cw.GamesOf(s.HumanTeam.Id).FirstOrDefault(g => g.Date == _myGame.Date && g.Event != null && (g.HomeId == _myGame.Opponent.Id || g.AwayId == _myGame.Opponent.Id)) is { } eg
@@ -448,7 +454,7 @@ public sealed partial class BoxScoreViewModel
             // The bar shows each side's share; for turnovers the share is the other side's count (who protected the ball).
             double us_ = lowerIsBetter ? tv : uv, them_ = lowerIsBetter ? uv : tv;
             StatRows.Add(new(label, us, them, better > 0 ? Green : better < 0 ? Red : Grey, better < 0 ? Green : better > 0 ? Red : Grey,
-                us_, them_, BarUs, BarThem));
+                us_, them_, BarUs, BarThem) { Lead = better });
         }
         Add("Field goals", Pct(u.FGM, u.FGA), Pct(t.FGM, t.FGA), P(u.FGM, u.FGA), P(t.FGM, t.FGA));
         Add("Three-pointers", $"{u.ThreePM}-{u.ThreePA}", $"{t.ThreePM}-{t.ThreePA}", u.ThreePM, t.ThreePM);
