@@ -193,16 +193,21 @@ public sealed partial class BoardViewModel
 
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";
-        ZoneParts = new BarPart[] { new(sack, C("#5A2626")), new(35 - sack, C("#5A3420")), new(15, C("#5A4C20")), new(20, C("#2B3B2F")), new(30, C("#1F4A33")) };
+        // H1071 (bug run B12): while a winning team reads "Under pressure" all the way down, the two bands above the sack line are one
+        // ("0–31 Under pressure: sack zone", "31–35 Under pressure", "35–50 Under pressure").
+        bool oneBand = LowWord(s) == "Under pressure";
+        ZoneParts = new BarPart[] { new(sack, C("#5A2626")), new(35 - sack, C(oneBand ? "#5A4C20" : "#5A3420")), new(15, C("#5A4C20")), new(20, C("#2B3B2F")), new(30, C("#1F4A33")) };
         var lines = new List<BarLine>();
         if (outlook != null) lines.Add(new(outlook.Level, C("#7FDCA0"), 2, true));
         lines.Add(new(job.Confidence, C("#E8EBF0"), 4));
         ZoneLines = lines;
-        ZoneKeys = new BarKey[]
+        var bands = new List<BarKey>
         {
             new(Ink("#5A2626"), $"0–{sack:0} {LowWord(s)}: sack zone", $"After your first season, a review below {sack:0} can cost you the job unless you won about {Board.WinningRecord * 100:0}% of your games. During a season the line is {Board.MidSeasonSackLine(o):0}. A patient owner's lines are lower."),
-            new(Ink("#5A3420"), $"{sack:0}–35 {LowWord(s)}", "The board is close to acting (a winning team reads as under pressure)"), new(Ink("#5A4C20"), "35–50 Under pressure", "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
+            new(Ink("#5A3420"), $"{sack:0}–35 {LowWord(s)}", "The board is close to acting (a winning team reads as under pressure)"), new(Ink("#5A4C20"), oneBand ? $"{sack:0}–50 Under pressure" : "35–50 Under pressure", oneBand ? "The board is unhappy, and below 35 it is close to acting" : "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
         };
+        if (oneBand) bands.RemoveAt(1);
+        ZoneKeys = bands;
         var sum = new List<SumChip>();
         if (outlook != null)
         {

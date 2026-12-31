@@ -122,6 +122,8 @@ public class PyramidTests
         Assert.All(UsaPyramid.LowerTiers, k => Assert.Equal(32, world[k].Clubs.Count));
         Assert.Equal(total, world.Competitions.Where(c => UsaPyramid.IsPyramid(c.Key)).Sum(c => c.Clubs.Count)); // nobody lost
         Assert.Contains(news, n => n.Title.StartsWith("Promoted to the NABL") || n.Title.StartsWith("Promoted to the NBA")); // the top league is the NBA while a real-world UI test runs alongside (Brand is static)
+        // H954 (bug run B12): "promoted from American Basketball Association".
+        Assert.All(news.Where(n => n.Title.EndsWith("up and down")), n => { Assert.Contains("promoted from the ", n.Body); Assert.Contains("relegated to the ", n.Body); });
         // The next season's fixtures include the new arrivals.
         world.StartSeason(2027);
         Assert.All(down, t => Assert.Contains(t.Id, t2.Season.Participants));

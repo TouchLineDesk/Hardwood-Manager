@@ -391,7 +391,7 @@ public sealed partial class GameSession
             // A relegated club's first season down is a rebuild: no mid-season sacking (critic review #5).
             // K7 (run 115): once per job; a second relegation is no free season.
             if (!up && !Job.RebuildUsed) { Job.ProtectedSeason = League.Season; Job.ProtectedReason = "rebuild"; Job.RebuildUsed = true; }
-            Post(up ? $"Promoted to {HumanLeagueName}!" : $"Relegated to {HumanLeagueName}",
+            Post(up ? $"Promoted to {Names.Words.TheLeague(HumanLeagueName)}!" : $"Relegated to {Names.Words.TheLeague(HumanLeagueName)}",   // H954 (bug run B12): "the"
                 (up ? $"{HumanTeam.TheFullNameCap} go up from {Names.Words.TheLeague(leagueBefore)} to {Names.Words.TheLeague(HumanLeagueName)}. The owner has set new budgets and expectations for life at the higher level."
                    : $"{HumanTeam.TheFullNameCap} drop from {Names.Words.TheLeague(leagueBefore)} to {Names.Words.TheLeague(HumanLeagueName)}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.")
                 + (HumanTeam.Id == clubBefore ? MoveMoneyLine(up, revenueBefore, budgetBefore, leagueBefore) : ""), "Board");
@@ -408,7 +408,7 @@ public sealed partial class GameSession
         var m = HumanTeam.Money;
         if (!m.Ready || revenueBefore <= 0) return "";
         static string M(long v) => Budgets.Money(v);
-        string line = $" The money: revenue {M(m.Revenue)} this season and a wage budget of {M(m.WageBudget)} (in {leagueBefore} they'd have been {M(revenueBefore)} and {M(budgetBefore)}).";
+        string line = $" The money: revenue {M(m.Revenue)} this season and a wage budget of {M(m.WageBudget)} (in {Names.Words.TheLeague(leagueBefore)} they'd have been {M(revenueBefore)} and {M(budgetBefore)}).";
         if (up && m.Revenue > revenueBefore * 3 / 2) line += $" Promotion is the big money jump at this level: about {m.Revenue / (double)revenueBefore:0.0} times the revenue.";
         if (!up && m.Parachute > 0) line += $" A parachute of {M(m.Parachute)} comes on top this season, less each year after.";
         if (m.Tight) line += " Money is tight down here: the owner lets most of the revenue go on wages, so the gate, results and any player you sell decide whether the books balance.";

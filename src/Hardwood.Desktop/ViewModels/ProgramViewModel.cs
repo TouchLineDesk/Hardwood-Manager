@@ -117,9 +117,15 @@ public sealed partial class ProgramViewModel : PageViewModel
         Headline = $"Your AD: {label.ToLowerInvariant()}" + (pace.Length > 0 ? $" · {pace}." : ".");
         HeadlineBrush = B(colour);
         Approval = job.Confidence; ApprovalNumber = $"{job.Confidence:0}"; ApprovalWord = label; ApprovalColor = Color.Parse(colour); ApprovalBrush = B(colour);
-        var hist = job.History;
-        double? last = hist.Count >= 2 ? hist[^2].Confidence : null;
-        ApprovalSub = (last is { } l && Math.Abs(job.Confidence - l) >= 0.5 ? $"{(job.Confidence > l ? "▲" : "▼")}{Math.Abs(job.Confidence - l):0} since the last step · " : "")
+        // H885 (bug run B12): only this season's weeks, as on the Board (a new season opened with last spring's step). They end before the
+        // season's review, so after it the step before is the last week, not the week before that.
+        var august = new DateOnly(s.Today.Month >= 8 ? s.Today.Year : s.Today.Year - 1, 8, 1);
+        var weeks = job.History.Where(h => h.Date >= august).ToList();
+        bool stepped = weeks.Count > 0 && (e is { Achieved: not null } || Math.Abs(job.Confidence - weeks[^1].Confidence) >= 0.5);
+        double? last = stepped ? weeks[^1].Confidence : weeks.Count >= 2 ? weeks[^2].Confidence : null;
+        // The review that ended in a final warning isn't a step up here either ("▲9 since the last step" beside "Critical").
+        ApprovalSub = (e is { Achieved: not null } && BoardViewModel.WarnedRise(s, job.Confidence - (last ?? job.Confidence)) ? "Final warning · "
+            : last is { } l && Math.Abs(job.Confidence - l) >= 0.5 ? $"{(job.Confidence > l ? "▲" : "▼")}{Math.Abs(job.Confidence - l):0} since the last step · " : "")
             + "Under 35 is \"Critical\" when losing";
         // K91 (run 569): the conference table moves him too, so the page says so while he judges week by week.
         var outlook = e is not { Achieved: null } || s.HiredAfterSeason() || c.Season.Selected ? null   // the weekly judging ends on Selection Sunday
