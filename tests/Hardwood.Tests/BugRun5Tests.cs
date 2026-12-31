@@ -60,6 +60,31 @@ public sealed class BugRun5Tests : IDisposable
     }
 
     [Fact]
+    public void Two_weeks_of_results_are_still_two_weeks_after_a_load()
+    {
+        var path = Temp();
+        var (league, _) = RealWorldData.NewWorld(55);
+        var a = GameSession.NewGame(55, league.Teams[0].Id, path);
+        a.InboxSettings.ResultsEveryOtherWeek = true;
+        // To the evening before a message of two weeks: more than a week of results waiting.
+        for (int i = 0; i < 60 && !a.Inbox.Any(m => m.Title.StartsWith("Last two weeks")); i++)
+        {
+            foreach (var d in a.OpenDecisions.ToList()) if (d.Options.Count > 0) a.Answer(d.Id, d.SafeOption);
+            if (a.WeekResults.Count > 0 && a.Today.DayOfWeek == DayOfWeek.Sunday)
+            {
+                a.SaveNow();
+                var b = Load(path);
+                Assert.Equal(a.WeeklyMarks, b.WeeklyMarks);
+                Assert.NotNull(b.WeeklyMarks.Results);
+                a.AdvanceDay(); b.AdvanceDay();
+                Assert.Equal(Mail(a), Mail(b));
+            }
+            else a.AdvanceDay();
+        }
+        Assert.Contains(a.Inbox, m => m.Title.StartsWith("Last two weeks"));
+    }
+
+    [Fact]
     public void A_save_without_the_new_fields_still_loads()
     {
         var path = Temp();
