@@ -111,11 +111,36 @@ public class CommitteeReadsTheSeasonTests
         var auto = s.ConferenceChampions.Values.ToHashSet();
         var outside = s.Seeds.Keys.Where(id => !auto.Contains(id) && !CollegeWorld.Conferences.First(x => x.Key == c.ConferenceOf[id]).Power).ToList();
         _out.WriteLine(string.Join("; ", outside.Select(id => $"{c.Program(id)!.City} {c.Record(id)} NET {net[id]}")));
-        Assert.InRange(outside.Count, 1, 12);
+        Assert.InRange(outside.Count, 0, 12);   // one season can have none (about one in twelve): the six worlds below must have some between them
         // The voters' top 20 are in, and their top five have a line near the top (one odd team is allowed: they are two different reads).
         Assert.InRange(c.LivePollOrder().Take(20).Count(id => !s.Seeds.ContainsKey(id)), 0, 1);
         Assert.InRange(c.LivePollOrder().Take(5).Count(id => s.Seeds.GetValueOrDefault(id, 17) > 3), 0, 1);
         // The champions of the small leagues still fill the bottom lines.
         Assert.All(s.Seeds.Where(x => x.Value == 16), x => Assert.Contains(x.Key, auto));
+    }
+
+    /// <summary>H973 (run 591): the SWAC's champions, 130th in strength, were an 8 seed: every program was held to the division's average, whatever its league.
+    /// And K107 stays: good teams of the leagues below the power five still go at large (about two a season; one in five seasons on October's ratings).</summary>
+    [Fact]
+    public void A_weak_leagues_champions_are_not_a_high_seed()
+    {
+        int high = 0, weakAtLarge = 0, outside = 0;
+        foreach (ulong seed in new ulong[] { 31, 77, 125, 126, 2026, 5 })
+        {
+            var (c, sim, rng) = World(seed);
+            c.PlayThrough(c.SelectionDay(), sim, rng);
+            var strength = c.Programs.OrderByDescending(t => Hardwood.Core.World.QuickSim.Strength(t)).ThenBy(t => t.Id).Select((t, i) => (t.Id, i)).ToDictionary(x => x.Id, x => x.i + 1);
+            var auto = c.Season.ConferenceChampions.Values.ToHashSet();
+            outside += c.Season.Seeds.Keys.Count(id => !auto.Contains(id) && !CollegeWorld.Conferences.First(x => x.Key == c.ConferenceOf[id]).Power);
+            foreach (var (id, line) in c.Season.Seeds.Where(x => strength[x.Key] > 90 && x.Value <= 11))
+            {
+                _out.WriteLine($"{seed}: {c.Program(id)!.City} {c.Record(id)}, {strength[id]} in strength, a {line} seed{(auto.Contains(id) ? "" : " at large")}");
+                if (!auto.Contains(id)) weakAtLarge++; else if (line <= 9) high++;
+            }
+        }
+        _out.WriteLine($"at large from outside the power leagues: {outside} in six seasons");
+        Assert.InRange(outside, 5, 36);
+        Assert.InRange(high, 0, 1);
+        Assert.InRange(weakAtLarge, 0, 3);
     }
 }
