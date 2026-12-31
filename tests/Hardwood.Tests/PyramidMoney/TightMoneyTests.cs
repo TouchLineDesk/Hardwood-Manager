@@ -134,6 +134,7 @@ public class TightMoneyTests
             if (g.Phase == SessionPhase.Offseason) g.AdvanceOffseason(); else g.AdvanceDay();
         }
         var msg = g.Inbox.First(m => m.Title.StartsWith("Promoted to"));
+        Assert.StartsWith("Promoted to the ", msg.Title);   // H954 (bug run B12)
         _out.WriteLine(msg.Body);
         Assert.Contains("The money: revenue", msg.Body);
         Assert.Contains("the big money jump", msg.Body);

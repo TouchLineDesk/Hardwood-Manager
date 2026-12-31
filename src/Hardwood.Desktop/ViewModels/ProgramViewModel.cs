@@ -117,10 +117,12 @@ public sealed partial class ProgramViewModel : PageViewModel
         Headline = $"Your AD: {label.ToLowerInvariant()}" + (pace.Length > 0 ? $" · {pace}." : ".");
         HeadlineBrush = B(colour);
         Approval = job.Confidence; ApprovalNumber = $"{job.Confidence:0}"; ApprovalWord = label; ApprovalColor = Color.Parse(colour); ApprovalBrush = B(colour);
-        var hist = job.History;
-        // H885 (bug run B12): the weeks end before the season's review, so after it the step before is the last week, not the week before that.
-        bool stepped = hist.Count > 0 && Math.Abs(job.Confidence - hist[^1].Confidence) >= 0.5;
-        double? last = stepped ? hist[^1].Confidence : hist.Count >= 2 ? hist[^2].Confidence : null;
+        // H885 (bug run B12): only this season's weeks, as on the Board (a new season opened with last spring's step). They end before the
+        // season's review, so after it the step before is the last week, not the week before that.
+        var august = new DateOnly(s.Today.Month >= 8 ? s.Today.Year : s.Today.Year - 1, 8, 1);
+        var weeks = job.History.Where(h => h.Date >= august).ToList();
+        bool stepped = weeks.Count > 0 && (e is { Achieved: not null } || Math.Abs(job.Confidence - weeks[^1].Confidence) >= 0.5);
+        double? last = stepped ? weeks[^1].Confidence : weeks.Count >= 2 ? weeks[^2].Confidence : null;
         // The review that ended in a final warning isn't a step up here either ("▲9 since the last step" beside "Critical").
         ApprovalSub = (e is { Achieved: not null } && BoardViewModel.WarnedRise(s, job.Confidence - (last ?? job.Confidence)) ? "Final warning · "
             : last is { } l && Math.Abs(job.Confidence - l) >= 0.5 ? $"{(job.Confidence > l ? "▲" : "▼")}{Math.Abs(job.Confidence - l):0} since the last step · " : "")

@@ -204,7 +204,7 @@ public sealed partial class BoardViewModel
         var bands = new List<BarKey>
         {
             new(Ink("#5A2626"), $"0–{sack:0} {LowWord(s)}: sack zone", $"After your first season, a review below {sack:0} can cost you the job unless you won about {Board.WinningRecord * 100:0}% of your games. During a season the line is {Board.MidSeasonSackLine(o):0}. A patient owner's lines are lower."),
-            new(Ink("#5A3420"), $"{sack:0}–35 {LowWord(s)}", "The board is close to acting (a winning team reads as under pressure)"), new(Ink("#5A4C20"), oneBand ? $"{sack:0}–50 Under pressure" : "35–50 Under pressure", "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
+            new(Ink("#5A3420"), $"{sack:0}–35 {LowWord(s)}", "The board is close to acting (a winning team reads as under pressure)"), new(Ink("#5A4C20"), oneBand ? $"{sack:0}–50 Under pressure" : "35–50 Under pressure", oneBand ? "The board is unhappy, and below 35 it is close to acting" : "The board is unhappy"), new(Ink("#2B3B2F"), "50–70 Stable", "Your job is safe for now"), new(Ink("#1F4A33"), "70+ Secure", "The board is fully behind you"),
         };
         if (oneBand) bands.RemoveAt(1);
         ZoneKeys = bands;

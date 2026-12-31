@@ -28,6 +28,11 @@ public class BugRun12Tests
         // In the season the last week is today's number: the step before it is the one to compare with.
         s.Job.WarnedSeason = 0; s.Job.Current.Achieved = null; s.Job.Confidence = 13;
         Assert.StartsWith("▲2 since the last step", Program().ApprovalSub);
+        // A review that moved nothing isn't last week's step, and a new season doesn't open with last spring's.
+        s.Job.Current.Achieved = s.Job.Current.Goal; Assert.DoesNotContain("since the last step", Program().ApprovalSub);
+        s.Job.Current.Achieved = null; s.Job.Confidence = 20; s.Job.WarnedSeason = s.League.Season - 1; s.Job.History.Clear();
+        s.Job.History.Add(new(s.Today.AddMonths(-8), 11)); s.Job.History.Add(new(s.Today.AddMonths(-7), 13));
+        Assert.DoesNotContain("since the last step", Program().ApprovalSub);
     }
 
     /// <summary>H954: "a wage budget of $10.3M (in NBA G League they'd have been ...)".</summary>
@@ -48,7 +53,7 @@ public class BugRun12Tests
         s.Job.LastSeasonWinning = true;
         var winning = Board(s);
         Assert.Equal(4, winning.ZoneKeys.Count);
-        Assert.EndsWith("Under pressure: sack zone", winning.ZoneKeys[0].Text); Assert.EndsWith("–50 Under pressure", winning.ZoneKeys[1].Text);
+        Assert.EndsWith("Under pressure: sack zone", winning.ZoneKeys[0].Text); Assert.EndsWith("–50 Under pressure", winning.ZoneKeys[1].Text); Assert.Equal(winning.HsArcs[1].Tip, winning.HsArcs[2].Tip);
         Assert.Equal(100, winning.ZoneParts.Sum(p => p.Value));
         s.Job.LastSeasonWinning = false;
         var losing = Board(s);
