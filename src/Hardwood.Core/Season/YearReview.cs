@@ -268,7 +268,7 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
             string line = $"Sold to {to} on {Date(sale.Date)}" + (sale.Fee > 0 ? $" for {Budgets.Money(sale.Fee)}." : ".");
             var met = games.Where(g => g.Opponent.Id == sale.ToTeamId && g.Date > sale.Date && g.Result != null)
                 .Select(g => (g.Date, Line: Box(g, false)?.Lines.FirstOrDefault(l => l.Player.Id == sale.PlayerId && l.Seconds > 0))).Where(x => x.Line != null)
-                .OrderByDescending(x => x.Line!.Points).FirstOrDefault();   // H1046 (bug run B9): MaxBy throws on none, and most men sold never come back at you
+                .OrderByDescending(x => x.Line!.Points).FirstOrDefault();   // H1062 (bug run B9): MaxBy throws on none, and most men sold never come back at you
             string small = met.Line != null ? $"He scored {met.Line.Points} against you on {Date(met.Date)}." : $"He was {DeadlineDay.Place(sale.OldRank).Replace("their", "your")}.";
             return new Card(Kind.Hurt, "THE ONE THAT HURT", sale.Player.ToUpperInvariant(), line, small, s.AnyPlayer(sale.PlayerId));
         }

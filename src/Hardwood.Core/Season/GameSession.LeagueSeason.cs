@@ -83,7 +83,7 @@ public sealed partial class GameSession
             var mine = table[place - 1];
             bool inPlayoffs = s.Series.Any(x => x.HighId == HumanTeam.Id || x.LowId == HumanTeam.Id);
             var lost = s.Series.Where(x => x.Complete && x.LoserId == HumanTeam.Id && !UsaPyramid.IsPromotion(x.Round)).OrderByDescending(x => x.RoundIndex).FirstOrDefault();
-            // H1047 (bug run B9): "Your season: 5-19" to a coach who came in January and went 3-6.
+            // H1063 (bug run B9): "Your season: 5-19" to a coach who came in January and went 3-6.
             var own = Employed && Job.HiredSeason == League.Season && Job.HiredWins != null ? OwnSeasonRecord() : ((int Wins, int Losses)?)null;
             string whose = own is not { } u ? $"Your season: {mine.Wins}-{mine.Losses}"
                 : $"{HumanTeam.FullName}: {mine.Wins}-{mine.Losses} ({u.Wins}-{u.Losses} under you)";

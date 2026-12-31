@@ -1067,7 +1067,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // Run 423: a club whose last series was a win with nothing left to play (a tier-2 club that kept its place in the
         // promotion playoff) had no line at all while the league played on.
         return lastSeries.LoserId == me.Id ? $"out in the {RoundName(lastSeries.Round)}"
-            : lastSeries.Round == Hardwood.Core.Season.Postseason.ThirdFinal ? "third-place winners" : "your season is over";   // H1045 (bug run B9): said only a month later, once the league was done
+            : lastSeries.Round == Hardwood.Core.Season.Postseason.ThirdFinal ? "third-place winners" : "your season is over";   // H1061 (bug run B9): said only a month later, once the league was done
     }
 
     /// <summary>K33 (run 186): the college stage under the program's name: "March Madness · First Four" in title case (the

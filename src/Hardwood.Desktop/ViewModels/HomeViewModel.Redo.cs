@@ -689,7 +689,7 @@ public sealed partial class HomeViewModel
             return s.InNabl ? won ? ("R", SoftGreen, "stayed up", NoTint) : ("DOWN", Red, "relegated", TintRed)
                 : won ? ("UP", Green, "promoted", TintGreen) : ("PO", Blue, "lost the promotion playoff", NoTint);
         }
-        // H1043 (bug run B9): your own fate can be settled weeks before the last game.
+        // H1059 (bug run B9): your own fate can be settled weeks before the last game.
         if (open && zone == "Relegation" && team != null && team == s.HumanTeam && s.RelegatedTo() != null) return ("DOWN", Red, "relegated", TintRed);
         if (open)
             return zone switch

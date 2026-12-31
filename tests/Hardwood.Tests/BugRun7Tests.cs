@@ -191,7 +191,7 @@ public class BugRun7Tests
         var day = new DateOnly(2027, 5, 3);
         Assert.Equal($"{new DateOnly(2028, 5, 12):MMM d, yyyy}", Hurt(new(2028, 5, 12)).BackOn(day));
         Assert.Equal($"{new DateOnly(2027, 5, 12):MMM d}", Hurt(new(2027, 5, 12)).BackOn(day));
-        Assert.Equal($"{new DateOnly(2028, 1, 10):MMM d, yyyy}", Hurt(new(2028, 1, 10)).BackOn(day));   // H1042 (run B9): "back Jan 10" in May read as last January
+        Assert.Equal($"{new DateOnly(2028, 1, 10):MMM d, yyyy}", Hurt(new(2028, 1, 10)).BackOn(day));   // H1058 (run B9): "back Jan 10" in May read as last January
         Assert.Equal($"{new DateOnly(2027, 10, 20):MMM d}", Hurt(new(2027, 10, 20)).BackOn(day));
         Assert.Equal($"{new DateOnly(2028, 4, 20):MMM d}", Hurt(new(2028, 4, 20)).BackOn(new(2027, 11, 20)));   // next spring, from autumn: nothing else it could be
         Assert.Equal($"{new DateOnly(2028, 5, 12):MMM d}", Hurt(new(2028, 5, 12)).BackOn(new(2028, 4, 1)));   // a month to go: no year needed

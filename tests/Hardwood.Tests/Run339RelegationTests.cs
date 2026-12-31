@@ -214,7 +214,7 @@ public class Run339RelegationTests
         Assert.Equal("0", m.Groups[1].Value);
         for (int i = 0; i < 5; i++) s.AdvanceDay();
         Assert.Single(s.Inbox.Where(m => m.Title.StartsWith("Relegated: down to ")));
-        // H1043 (bug run B9): and Home's record says so, weeks before the last game; it read "4th · relegation place".
+        // H1059 (bug run B9): and Home's record says so, weeks before the last game; it read "4th · relegation place".
         Assert.NotNull(s.RelegatedTo());
         Assert.Contains(c.Season.Fixtures, f => !f.Played && f.Stage == CompetitionSeason.RegularSeason);
         var shell = new Hardwood.Desktop.ViewModels.MainViewModel(); shell.AttachSession(s);

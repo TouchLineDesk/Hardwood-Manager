@@ -8,8 +8,8 @@ using Xunit;
 
 namespace Hardwood.Tests;
 
-/// <summary>Bug run B9: the Board's goal bar for a coach hired in mid-season (H631), its line while it is worried (H1044) and third place in
-/// the top bar (H1045). H1042 is in <see cref="BugRun7Tests"/>, H1043 in
+/// <summary>Bug run B9: the Board's goal bar for a coach hired in mid-season (H631), its line while it is worried (H1060) and third place in
+/// the top bar (H1061). H1058 is in <see cref="BugRun7Tests"/>, H1059 in
 /// <see cref="Run339RelegationTests"/>.</summary>
 [Collection(SharedUiState.Name)]
 public class BugRun9Tests
@@ -37,7 +37,7 @@ public class BugRun9Tests
         Assert.Equal(before + won, s.MyRecord.Wins);
         Assert.Contains(Board().GoalKeys, k => k.Text == $"{before + won} wins so far, {won} yours");
 
-        // H1047: the league's champions, in a letter that called the club's whole season yours.
+        // H1063: the league's champions, in a letter that called the club's whole season yours.
         var spain = s.HumanLeague!; var (w, l, _) = s.MyJudgedRecord;
         string letter = s.LeagueChampionBody(spain, spain.Clubs.First(t => t != club));
         Assert.Contains($"{club.FullName}: {s.MyRecord.Wins}-{s.MyRecord.Losses} ({w}-{l} under you), ", letter);
@@ -46,7 +46,7 @@ public class BugRun9Tests
         Assert.Contains($"Your season: {s.MyRecord.Wins}-{s.MyRecord.Losses}, ", s.LeagueChampionBody(spain, spain.Clubs.First(t => t != club)));
     }
 
-    /// <summary>A tier 4 club that loses every game: the Board asks for wins while its confidence is still high (H1044).</summary>
+    /// <summary>A tier 4 club that loses every game: the Board asks for wins while its confidence is still high (H1060).</summary>
     [AvaloniaFact]
     public void A_board_that_is_worried_asks_for_wins()
     {
@@ -74,7 +74,7 @@ public class BugRun9Tests
         Assert.Equal(after, GameSession.SlotAfter(slot, new GameSession.SeriesAtTip("x", home, away, need, false), T("BOS"), T("LAL"), homeWon));   // K82
     }
 
-    /// <summary>H1045: the top bar of a lower tier's third-place winners said "your season is over" for a month.</summary>
+    /// <summary>H1061: the top bar of a lower tier's third-place winners said "your season is over" for a month.</summary>
     [AvaloniaFact]
     public void Third_place_won_is_said_the_next_morning()
     {
