@@ -51,7 +51,7 @@ public partial class CollegeView : UserControl
     }
 
     /// <summary>What the Prospects table's columns ask for side by side, and without the last.</summary>
-    public const double ProspectNeed = 990, ProspectShort = 810;
+    public const double ProspectNeed = 1004, ProspectShort = 824;
     private void ShowProspects(double width)
     {
         bool narrow = width < ProspectShort, shorter = width < ProspectNeed;

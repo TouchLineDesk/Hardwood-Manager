@@ -214,9 +214,10 @@ public sealed partial class GameSession
             return passedOn == null ? $"He'd be {nth}." : $"He's {nth}.";
         }
         // H749 (run 536): in the summer a man whose deal has run out still counts if he played this season.
-        int playing = League.Teams.SelectMany(t => t.Roster).Concat(Phase == SessionPhase.Offseason ? League.FreeAgents.Where(p => Stats.GetValueOrDefault(p.Id) is { Games: > 0 }) : Enumerable.Empty<Player>()).Distinct().Count(p => League.Careers.TryGetValue(p.Id, out var c) && Has(p.Id, c));
+        var men = League.Teams.SelectMany(t => t.Roster).Concat(Phase == SessionPhase.Offseason ? League.FreeAgents.Where(p => Stats.GetValueOrDefault(p.Id) is { Games: > 0 }) : Enumerable.Empty<Player>()).Distinct().ToList();
+        int playing = men.Count(p => League.Careers.TryGetValue(p.Id, out var c) && Has(p.Id, c));
         // H1013 (run B6): a man whose seasons before the game aren't on record may have it too: say nothing where the count could be wrong.
-        if (League.Teams.SelectMany(t => t.Roster).Any(p => p.Id != playerId && MayHave(p))) return "";
+        if (men.Any(p => p.Id != playerId && MayHave(p))) return "";
         bool MayHave(Player p)
         {
             var c = League.Careers.GetValueOrDefault(p.Id);

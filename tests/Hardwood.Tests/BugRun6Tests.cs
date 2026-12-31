@@ -189,6 +189,16 @@ public class BugRun6Tests
     [InlineData(6, 4, "End of overtime 2")]
     public void A_break_is_named_in_a_sentence(int ended, int periods, string said) => Assert.Equal(said, LiveGameViewModel.BreakSaid(ended, periods));
 
+    [Fact]
+    public void The_assistant_reads_a_game_at_halftime()
+    {
+        var s = Nba(31, "MIL"); var other = s.League.Teams.First(t => t != s.HumanTeam);
+        var live = new Hardwood.Core.Engine.GameSimulator().StartLive(s.HumanTeam, other, Rules.College, 5);
+        for (int i = 0; i < 70; i++) live.Step();
+        Assert.StartsWith("Halftime: ", Assistant.LiveRead(live.Result, s.HumanTeam, "Halftime", "", false).Headline);
+        Assert.StartsWith("Live, Q3 6:12: ", Assistant.LiveRead(live.Result, s.HumanTeam, "Q3", "6:12", false).Headline);
+    }
+
     /// <summary>H1013: a mark is told only for a man whose career it can count, and never "nobody else" where a man's past isn't on record.</summary>
     [Fact]
     public void Marks_and_places_leave_out_the_men_whose_past_isnt_on_record()
@@ -198,6 +208,7 @@ public class BugRun6Tests
         var gone = men.First(p => RealCareers.Unrecorded(p.Name)); var known = men.First(p => !RealCareers.Unrecorded(p.Name));
         Milestone Mark(Player p) => new() { PlayerId = p.Id, PlayerName = p.Name, Stat = "points", Threshold = 1000, Date = s.Today.AddDays(-365), Season = s.League.Season - 1 };
         Assert.False(s.RealMark(Mark(gone))); Assert.True(s.RealMark(Mark(known)));
+        gone.TeamId = null; s.League.Teams.First(t => t.Roster.Contains(gone)).Roster.Remove(gone); Assert.False(s.RealMark(Mark(gone)));   // gone from every list: still not told
         s.League.Records.Milestones.Add(Mark(gone)); s.League.Records.Milestones.Add(Mark(known));
         Assert.Contains(known.Name, Assert.Single(s.League.Records.OnThisDay(s.Today, tells: s.RealMark).Where(m => m.Text.Contains("passed 1,000 career points"))).Text);
         // 5,000 points: a man missing from the top-100 list may have them (it stops at 6,938). 10,000: he can't.
@@ -226,6 +237,11 @@ public class BugRun6Tests
                 Assert.False(char.IsAsciiDigit(t.Text![end - 1]) && char.IsAsciiDigit(t.Text[end].Equals(WholeNumbers.Joiner) ? t.Text[end + 1] : t.Text[end]), $"cut at {w}");
             }
         }
+        // The joiner takes no room and no other font: the line is as tall and as wide as without it.
+        t.Width = double.NaN; Settle(win); var with = t.TextLayout;
+        var bare = new Avalonia.Media.TextFormatting.TextLayout(t.Text!.Replace(WholeNumbers.Joiner.ToString(), ""), new Avalonia.Media.Typeface(t.FontFamily, t.FontStyle, t.FontWeight, t.FontStretch), t.FontSize, null);
+        Assert.Contains(WholeNumbers.Joiner, t.Text!);
+        Assert.Equal(bare.Height, with.Height, 1); Assert.Equal(bare.Width, with.Width, 1);
         win.Close();
     }
 }

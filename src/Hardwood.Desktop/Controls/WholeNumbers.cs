@@ -12,7 +12,8 @@ namespace Hardwood.Desktop.Controls;
 /// </summary>
 public static class WholeNumbers
 {
-    public const char Joiner = '\u2060';
+    /// <summary>U+FEFF, not U+2060: the line rule is the same, and Inter has it (a missing one would put a piece of the line in another font).</summary>
+    public const char Joiner = '\uFEFF';
 
     public static void Register()
     {
