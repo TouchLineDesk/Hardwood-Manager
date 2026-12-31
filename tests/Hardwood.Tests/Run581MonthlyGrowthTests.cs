@@ -263,7 +263,7 @@ public class Run581MonthlyGrowthTests
                 }
                 w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
             }
-            bool Shown(string text) => w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.Contains(text) == true);
+            bool Shown(string text) => w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.Replace(Hardwood.Desktop.Controls.WholeNumbers.Joiner.ToString(), "").Contains(text) == true);   // a joined number (H1016)
 
             foreach (bool college in new[] { false, true })
             {

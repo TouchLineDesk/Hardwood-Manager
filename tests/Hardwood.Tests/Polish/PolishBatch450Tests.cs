@@ -60,7 +60,7 @@ public class PolishBatch450Tests
         var body = Board.SeasonReview(job, new Coach(), ctx, team, SeasonGoal.Playoffs, 50, 32, None, June, 2026, continentalRun: run).body;
         _out.WriteLine(body);
         Assert.DoesNotContain("is delighted", body);
-        Assert.Contains("not with the EuroLeague: 6-32, 20th of 20; missed the playoffs", body);
+        Assert.Contains("but not with the EuroLeague season", body);   // H696 (run B6): its line above has the record; the verdict said it again
         // A mid-table EuroLeague season changes nothing.
         var mid = new ContinentalRun("EuroLeague", "EuroLeague: 18-20, 11th of 20; missed the playoffs.", false, false);
         body = Board.SeasonReview(Job(team, SeasonGoal.Develop, 40, 60), new Coach(), ctx, team, SeasonGoal.Playoffs, 50, 32, None, June, 2026, continentalRun: mid).body;

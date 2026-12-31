@@ -124,10 +124,9 @@ public class BugRun6Tests
                         // Each cell ends before the next begins, and the name is whole.
                         var cells = row.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && t.Text?.Length > 0).Select(t => (t, X: t.TranslatePoint(default, row)!.Value.X)).OrderBy(c => c.X).ToList();
                         for (int i = 1; i < cells.Count; i++) Assert.True(cells[i - 1].X + cells[i - 1].t.Bounds.Width <= cells[i].X + 0.5, $"{cells[i - 1].t.Text} runs into {cells[i].t.Text} at {at}");
-                        var name = cells.Single(c => c.t.TextTrimming != Avalonia.Media.TextTrimming.None).t;
-                        _out.WriteLine($"{at} {name.Text}: {name.Bounds.Width:0}{(name.TextLayout.TextLines[0].HasCollapsed ? ", cut" : "")}");
-                        // At large text beside the assistant the longest may end in "…" (it has a tooltip), but never before 150 px.
-                        Assert.True(!name.TextLayout.TextLines[0].HasCollapsed || k > 1 && name.Bounds.Width > 150, $"{name.Text} is cut at {at}");
+                        var name = cells.Single(c => c.t.TextWrapping == Avalonia.Media.TextWrapping.Wrap).t;
+                        _out.WriteLine($"{at} {name.Text}: {name.Bounds.Width:0}, {name.TextLayout.TextLines.Count} lines");
+                        Assert.True(name.TextLayout.TextLines.Count <= 2, $"{name.Text} takes {name.TextLayout.TextLines.Count} lines at {at}");
                     }
                 var inner = win.FindControl<ScrollViewer>("PageScroll")!.GetVisualDescendants().OfType<ScrollViewer>().First(x => x.IsEffectivelyVisible);
                 for (int i = 1; i <= 5 && inner.Offset.Y + inner.Viewport.Height < inner.Extent.Height - 1; i++) { inner.Offset = new(0, inner.Offset.Y + inner.Viewport.Height * 0.9); Settle(win); Shot(win, $"{page}-down{i}-{at}"); }
