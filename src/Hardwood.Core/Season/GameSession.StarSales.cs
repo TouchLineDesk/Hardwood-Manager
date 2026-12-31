@@ -55,7 +55,7 @@ public sealed partial class GameSession
         myScale = Math.Max(myScale, MyTalksScale);   // nor to a club in the league yours has just gone up to
         if (!BiggerClubsCall || ScaleOf(buyer) < myScale * StarBids.BiggerBy || p.Contract is not { } c) return ("", "");
         bool summer = Phase == SessionPhase.Offseason;
-        bid.WageThere = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, false, floor: FloorAt(p, buyer)).Wage;
+        bid.WageThere = AskOfBuyer(p, buyer, FloorAt(p, buyer)).Wage;
         // Only one of your best three, or a man you promised a move, brings it to your door: a bench man's bid must not use up the
         // window's one talk before your star's.
         bool wants = StarBids.WantsToGo(c.Salary, bid.WageThere);
@@ -110,8 +110,8 @@ public sealed partial class GameSession
                 .Where(t => t.Roster.Count >= 8
                          && t.Roster.Select(x => x.CurrentAbility).OrderByDescending(x => x).Skip(7).First() <= p.CurrentAbility
                          && t.Roster.Max(x => x.CurrentAbility) + 6 >= p.CurrentAbility)
-                .Select(t => (t, d: ContractTalks.Demand(p, t, Today, ScaleOf(t), League.Finance, false, floor: FloorAt(p, t))))
-                .Where(x => x.d.Wage <= Math.Max(0, Budgets.Room(x.t)) && x.d.Wage > 0)
+                .Select(t => (t, d: AskOfBuyer(p, t, FloorAt(p, t))))
+                .Where(x => x.d.Wage <= Math.Max(0, Budgets.Room(x.t)) && x.d.Wage > 0 && WorthHisPay(p, x.t))   // H1043 (run L2)
                 .OrderBy(x => x.t.Id).ToList();
             if (bidders.Count == 0) continue;
             var (buyer, demand) = bidders[(int)(VeteranBids.Unit(Seed, League.Season, p.Id, salt + 10) * bidders.Count) % bidders.Count];

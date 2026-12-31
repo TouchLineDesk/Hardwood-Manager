@@ -211,6 +211,7 @@ public sealed partial class GameSession
     /// </summary>
     public string? AskingFloorNote(Player p)
     {
+        if (PresentDealNote(p) is { } held) return held;
         long floor = MyAskingFloor(p);
         long scaled = (long)(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(ContractDate), League.Finance) * MyTalksScale);
         if (floor <= scaled) return null;
@@ -230,6 +231,18 @@ public sealed partial class GameSession
         return $"{p.Name} could earn far more in a bigger league, so he asks more than the {HumanLeague!.Profile.Name}'s usual wage for his level: at least {Budgets.Money(floor)} a year.";
     }
 
+    /// <summary>H1043 (run L2): why he asks more than your club would usually pay a man like him: he is on it now. Null when his present
+    /// deal doesn't set his ask.</summary>
+    public string? PresentDealNote(Player p)
+    {
+        if (!PeekDemand(p).HeldByDeal || p.Contract is not { } c || FindTeam(p.TeamId ?? 0) is not { } club || PresentDealOf(p, HumanTeam) is not { } deal) return null;
+        string left = $"{deal.Years} year{(deal.Years == 1 ? "" : "s")} left";
+        string on = $"{p.Name} is on {Budgets.Money(c.Salary)} a year at {club.TheFullName}, with {left}";
+        string cut = SummerGoingDown(club) ? $" (about {Budgets.Money(UsaPyramid.KeptFromTheTop(c.Salary))} once they go down)" : "";
+        return TransferMarket.Unsettled(p) ? $"{on}{cut}. He wants to leave, so he'd take a little less."
+            : $"{on}{cut}, and he won't take less to move.";
+    }
+
     /// <summary>
     /// Career ties step 5 (D88 A): the talks' line for a tie (<see cref="TieShare"/>), or null. When the league's floor already
     /// sets his ask, the tie can't lower it, and the line says so instead of claiming a discount.
@@ -240,8 +253,11 @@ public sealed partial class GameSession
         if (line == null) return null;
         bool renewal = p.TeamId == HumanTeam.Id;
         long floor = MyAskingFloor(p);
-        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal, floor).Wage;
-        long with = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal, floor, tie: share).Wage;
+        var now = PresentDealOf(p, HumanTeam);
+        long without = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal, floor, now: now).Wage;
+        var tied = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal, floor, tie: share, now: now);
+        long with = tied.Wage;
+        if (with >= without && tied.HeldByDeal) return line[..line.IndexOf(':')] + ", but what he earns now sets his ask. He'll still be glad to join.";   // H1043 (run L2)
         if (with >= without) return line[..line.IndexOf(':')] + ", but the least he takes in your league already sets his ask. He'll still be glad to join.";
         // Review (PR #510): the floor or the minimum can take back part of the cut; say what he really gives.
         int full = (int)Math.Round(share * 100), real = (int)Math.Round((without - with) * 100.0 / without);
@@ -259,7 +275,7 @@ public sealed partial class GameSession
     {
         ForgetStaleTalks();
         if (_talks.TryGetValue(p.Id, out var t)) return t.opening;
-        var d = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
+        var d = ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share, now: PresentDealOf(p, HumanTeam));
         _talks[p.Id] = (d, 0);
         return d;
     }
@@ -269,7 +285,7 @@ public sealed partial class GameSession
     {
         ForgetStaleTalks();
         return _talks.TryGetValue(p.Id, out var t) ? t.opening
-        : ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share);
+        : ContractTalks.Demand(p, HumanTeam, ContractDate, MyTalksScale, League.Finance, renewal: p.TeamId == HumanTeam.Id, floor: MyAskingFloor(p), tie: TieShare(p).Share, now: PresentDealOf(p, HumanTeam));
     }
 
     /// <summary>

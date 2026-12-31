@@ -212,6 +212,45 @@ public sealed partial class GameSession
     /// <summary>His value at <paramref name="scale"/>'s money, held near any fee paid for him (H627/H598).</summary>
     public long ValueOf(Player p, double scale) => TransferMarket.Valuation(p, Today, scale, League.Finance, PaidFor(p));
 
+    /// <summary>
+    /// H1043 (run L2): the deal a man at another club than <paramref name="buyer"/> gives up by joining it, or null (a free agent, or a deal
+    /// that ends this summer once the season is over). He holds out for his pay, or <see cref="WantsOutShare"/> of it when he wants out
+    /// (<see cref="TransferMarket.Unsettled"/>). At a club on its way down it is what the relegation clause leaves him. Before, he
+    /// asked the market's price whatever he was on: of 187 men on $6M or more, 50 asked less than half of it.
+    /// </summary>
+    public PresentDeal? PresentDealOf(Player p, Team buyer)
+    {
+        if (p.Contract is not { Years: >= 1 } c || p.TeamId is not int id || id == buyer.Id || FindTeam(id) is not { } club) return null;
+        int left = Phase == SessionPhase.Offseason && !ContractsCounted(club) ? c.Years - 1 : c.Years;
+        if (left < 1) return null;
+        long pay = SummerGoingDown(club) ? UsaPyramid.KeptFromTheTop(c.Salary) : c.Salary;
+        if (TransferMarket.Unsettled(p)) pay = (long)Math.Ceiling(pay * WantsOutShare / 10_000) * 10_000;
+        return new PresentDeal(pay, Math.Min(left, 5));
+    }
+
+    /// <summary>H1043: the share of his present pay a man who wants out holds out for.</summary>
+    public const double WantsOutShare = 0.9;
+
+    /// <summary>What a player asks of a computer club that buys him, his present deal counted (H1043).</summary>
+    private ContractDemand AskOfBuyer(Player p, Team buyer, long floor = 0) =>
+        ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, renewal: false, floor: floor, now: PresentDealOf(p, buyer));
+
+    /// <summary>
+    /// H1043 (run L2): now that a man keeps his pay when he moves, a computer club leaves alone one whose pay is over
+    /// <see cref="MostOverpaid"/> times what it would offer him (a man under 23 is judged without the rookie discount). A deal in its last
+    /// months is no burden: he is bought for the run-in.
+    /// </summary>
+    private bool WorthHisPay(Player p, Team buyer)
+    {
+        if (PresentDealOf(p, buyer) is not { } deal || Phase != SessionPhase.Offseason && deal.Years == 1) return true;
+        long offer = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, renewal: false, floor: FloorAt(p, buyer)).Wage;
+        double grown = ContractMarket.MarketSalary(p.CurrentAbility, Math.Max(23, p.Age(Today)), League.Finance) * ScaleOf(buyer);
+        return deal.Pay <= Math.Max(offer, grown) * MostOverpaid;
+    }
+
+    /// <summary>H1043: how far over its own offer a computer club goes for a man's running deal.</summary>
+    public const double MostOverpaid = 1.25;
+
     /// <summary>The selling club's stance on one of its players (roadmap 2b).</summary>
     public StanceInfo? StanceOn(Player p) => FindTeam(p.TeamId ?? 0) is { } club && club != HumanTeam ? TransferMarket.Stance(p, club) : null;
 
@@ -343,7 +382,7 @@ public sealed partial class GameSession
             SaveNow();
             return $"{p.Name} couldn't agree terms with {buyer.FullName} and stays.";
         }
-        var d = ContractTalks.Demand(p, buyer, Today, ScaleOf(buyer), League.Finance, renewal: false);
+        var d = AskOfBuyer(p, buyer);
         bool promised = MovePromise(p) != null;
         CompleteTransfer(p, HumanTeam, buyer, bid.Fee, d.Wage, d.Years);
         SaveNow();
@@ -447,9 +486,9 @@ public sealed partial class GameSession
                                        && !SoldLately(x.p, buyer))
                 .OrderByDescending(x => x.p.CurrentAbility + _rng.NextDouble() * 8).Take(6)
                 .Select(x => (x.p, x.t, fee: TransferMarket.Ask(x.p, x.t, Today, ScaleOf(x.t), League.Finance, PaidFor(x.p)),
-                              wage: ContractTalks.Demand(x.p, buyer, Today, scale, League.Finance, false, floor: FloorAt(x.p, buyer))))
+                              wage: AskOfBuyer(x.p, buyer, FloorAt(x.p, buyer))))
                 .FirstOrDefault(x => x.fee <= buyer.Money.TransferBudget && x.wage.Wage <= Budgets.Room(buyer)
-                                     && TransferMarket.WontJoin(x.p, ScaleOf(x.t), scale, Today) == null);
+                                     && TransferMarket.WontJoin(x.p, ScaleOf(x.t), scale, Today) == null && WorthHisPay(x.p, buyer));
             if (pick.p == null) continue;
             if (pick.t == HumanTeam) continue; // bids for your players go through IncomingBids
             CompleteTransfer(pick.p, pick.t, buyer, pick.fee, pick.wage.Wage, pick.wage.Years);
@@ -547,7 +586,7 @@ public sealed partial class GameSession
             back = $" They're back after you turned down ${(before / 1e6).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)}M.";
         }
         if (Today is { Month: 1, Day: 31 }) return;   // H908 (run 564): read on February 1, it could never be answered (the draws are taken as before)
-        if (NoBidNow(p)) return;   // H942, H943 (run 572): here too the draws are taken as before
+        if (NoBidNow(p) || !WorthHisPay(p, buyer)) return;   // H942, H943 (run 572), H1043 (run L2): here too the draws are taken as before
         var bid = new IncomingBid { PlayerId = p.Id, FromTeamId = buyer.Id, Fee = fee, Expires = Today.Month == 1 && Today.Day > 26 ? new DateOnly(Today.Year, 1, 31) : Today.AddDays(5) };
         // K104 (run 562): his wage there, his wish and the assistant's view, as a star bid gives them (K100's promise included).
         var (wish, view) = BiggerClubSays(bid, p, buyer, myScale);
