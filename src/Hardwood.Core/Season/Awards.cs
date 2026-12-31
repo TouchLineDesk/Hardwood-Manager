@@ -227,20 +227,38 @@ public sealed class AwardsEngine
         };
     }
 
+    /// <summary>H986 (run 595): the injury cutoff for the All-Stars, in days before the game (form and records still count to the day). A man already
+    /// hurt then who won't be back in time isn't picked; one hurt after it still is, and the next man comes in for him. Injuries used to be
+    /// ignored, about 28% of the league's regulars are out on the day, and so 6.2 of the 24 were (30 seasons, 2 to 10); now 2.1.</summary>
+    public const int AllStarsNamedDaysBefore = 7;
+
+    /// <summary>H986 (run 595): the men <see cref="AllStar"/> would have picked but for an injury they already had. Not saved.</summary>
+    public IReadOnlyList<int> AllStarsPassedOver { get; private set; } = Array.Empty<int>();
+
     /// <summary>Pick 12 All-Stars per conference from the first half of the season and play the exhibition.</summary>
     public SeasonAwards AllStar(int season, GameSimulator sim, DateOnly date)
     {
-        var east = new List<int>(); var west = new List<int>(); var captains = new List<int>(); var hurt = new List<int>();
+        var east = new List<int>(); var west = new List<int>(); var captains = new List<int>(); var hurt = new List<int>(); var passed = new List<int>();
+        var named = date.AddDays(-AllStarsNamedDaysBefore);
         foreach (var (conf, list) in new[] { (Conference.East, east), (Conference.West, west) })
         {
-            var field = _stats.Values.Where(s => s.Games >= 15 && _players.ContainsKey(s.PlayerId) && _league.TeamById(s.TeamId).Conference == conf)
+            var all = _stats.Values.Where(s => s.Games >= 15 && _players.ContainsKey(s.PlayerId) && _league.TeamById(s.TeamId).Conference == conf)
                 .Select(s => (s, score: Production(s) + TeamWinPct(s.TeamId) * 12))
                 .OrderByDescending(x => x.score).ToList();
             // Starters: 2 guards, 3 frontcourt; then 7 reserves regardless of position.
-            var guards = field.Where(x => _players[x.s.PlayerId].PrimaryPosition is Position.PG or Position.SG).Take(2).ToList();
-            var front = field.Where(x => _players[x.s.PlayerId].PrimaryPosition is Position.SF or Position.PF or Position.C).Take(3).ToList();
-            var chosen = guards.Concat(front).ToList();
-            foreach (var x in field) { if (chosen.Count >= 12) break; if (!chosen.Contains(x)) chosen.Add(x); }
+            List<(PlayerSeasonStats s, double score)> Pick(List<(PlayerSeasonStats s, double score)> from)
+            {
+                var guards = from.Where(x => _players[x.s.PlayerId].PrimaryPosition is Position.PG or Position.SG).Take(2);
+                var front = from.Where(x => _players[x.s.PlayerId].PrimaryPosition is Position.SF or Position.PF or Position.C).Take(3);
+                var picked = guards.Concat(front).ToList();
+                foreach (var x in from) { if (picked.Count >= 12) break; if (!picked.Contains(x)) picked.Add(x); }
+                return picked;
+            }
+            // H986 (run 595): nobody who was already hurt when the teams were named, and won't be back, is in the running.
+            bool KnownOut((PlayerSeasonStats s, double score) x) => _players[x.s.PlayerId] is var p && p.IsHurt(date) && p.Injury!.Occurred <= named;
+            var field = all.Where(x => !KnownOut(x)).ToList();
+            var chosen = Pick(field);
+            passed.AddRange(Pick(all).Where(KnownOut).Select(x => x.s.PlayerId));
             // H754 (run 536): a hurt man is still named an All-Star, but the next healthy man of his conference comes in for him, and
             // the captain is the best starter who plays (torn knees started, captained and won MVP before).
             bool Out((PlayerSeasonStats s, double score) x) => _players[x.s.PlayerId].IsHurt(date);
@@ -254,6 +272,8 @@ public sealed class AwardsEngine
             }
             list.AddRange(chosen.Concat(calledUp).Select(x => x.s.PlayerId));
         }
+
+        AllStarsPassedOver = passed;
 
         var eastTeam = new Team { Id = -1, City = "East", Name = "All-Stars", Abbreviation = "EAST", Conference = Conference.East, Division = "" };
         var westTeam = new Team { Id = -2, City = "West", Name = "All-Stars", Abbreviation = "WEST", Conference = Conference.West, Division = "" };

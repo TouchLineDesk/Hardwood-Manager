@@ -51,6 +51,10 @@ public sealed partial class GameSession
             + (called.Count > 0 ? $" Called up: {string.Join(", ", called)}." : "");
     }
 
+    /// <summary>H986 (run 595): your own man who would have been an All-Star but for the injury he already had when the teams were named.</summary>
+    private static string PassedOverLine(IReadOnlyList<Player> men) => men.Count == 0 ? ""
+        : $"\n\nYour {string.Join(", ", men.Select(p => p.Name))} would have been picked, but {(men.Count == 1 ? "was" : "were")} already out injured when the teams were named.";
+
     /// <summary>This week's at this job, newest first (empty when there are none, or once you have deleted them).</summary>
     public IReadOnlyList<InboxMessage> ProudMoments() => !Employed ? Array.Empty<InboxMessage>()
         : Inbox.Where(m => (IsProudMoment(m) || TitleWon(m) != null) && m.Date > Job.HiredOn && Today.DayNumber - m.Date.DayNumber is >= 0 and < ProudDays).OrderByDescending(m => m.Id).ToList();
