@@ -174,7 +174,9 @@ public class Run556PolishTests
         var hurt = Assert.Single(s.PlayoffStarsOut);
         var eve = s.Inbox.First(m => m.Title.StartsWith("The playoffs begin"));
         _out.WriteLine(eve.Body);
-        Assert.Contains($"You start without {hurt.Name} (sprained knee, out until May 15).", eve.Body);
+        Assert.Contains($"You start without {hurt.Name} (sprained knee, out until May 15)", eve.Body);
+        // Run 594: another man can be hurt on the last night too (Harrison Barnes here); the rest is about the star alone.
+        foreach (var p in s.HumanTeam.Roster.Where(p => p != hurt)) p.Injury = null;
 
         Answer(s);   // (a press conference after a heavy defeat would be the headline)
         var advice = Assistant.Advise(s, "Home", GuideLevel.Experienced, new GuideProgress { SeasonsPlayed = 1 });
