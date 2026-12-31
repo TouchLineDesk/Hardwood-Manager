@@ -357,7 +357,9 @@ public class Run584TrophyAndPromiseTests
         foreach (var p in new[] { star, sat, hurt }) c.Pledges.Add(new RecruitPledge { PlayerId = p.Id, ProgramId = s.HumanTeam.Id, Season = c.Season.Year });
         // One has not been used; the other was hurt from the first week.
         s.MyStats.Remove(sat.Id); s.MyStats.Remove(hurt.Id);
-        hurt.InjuryHistory.Add(new Injury { Name = "Sprained ankle", Occurred = new DateOnly(2026, 11, 1), ReturnDate = new DateOnly(2027, 2, 20) });
+        // Run 594: out for real, not only in his history (he could play, and on another run of results played seven games).
+        hurt.Injury = new Injury { Name = "Sprained ankle", Occurred = new DateOnly(2026, 11, 1), ReturnDate = new DateOnly(2027, 2, 20) };
+        hurt.InjuryHistory.Add(hurt.Injury);
         Assert.Equal(new[] { sat }, s.PromisesSlipping());
         var card = Assert.Single(Assistant.Tasks(s, GuideStage.Experienced, new GuideProgress()), t => t.Key == $"promise-{sat.Id}");
         _out.WriteLine($"{card.Title}. {card.Detail}");

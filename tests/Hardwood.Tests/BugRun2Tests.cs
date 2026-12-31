@@ -171,8 +171,9 @@ public class BugRun2Tests
             var lines = s.Inbox.SelectMany(m => m.Body.Split('\n')).Concat(s.WorldDigest.Select(d => $"{d.Title}: {d.Line}")).Where(l => l.Contains(p.Name) && (l.Contains("retire") || l.Contains("leaving the game") || l.Contains("leaves the game"))).ToList();
             _out.WriteLine($"{p.Name}: {string.Join(" | ", lines)}");
             if (lines.Count == 0 && !played.Contains(p.Id)) continue;   // he stopped abroad, or never played this season
-            Assert.Contains(lines, l => l.Contains(" retires after ") || l.Contains(" leaves the game after ") || l.Contains(" other greats retire: ") || l.Contains("Also leaving the game"));
-            Assert.DoesNotContain(lines, l => l.Contains("would rather retire"));
+            // Run 594: two greats together are "A and B retire: A (38), B (37)." in the digest (TellFarewells); the veterans' list says "more veterans retire".
+            Assert.Contains(lines, l => l.Contains(" retires after ") || l.Contains($"{p.Name} and ") && l.Contains(" retire: ") || l.Contains($" and {p.Name} retire: ") || l.Contains(" leaves the game after ") || l.Contains(" other greats retire: ") || l.Contains("Also leaving the game"));
+            Assert.DoesNotContain(lines, l => l.Contains("would rather retire") || l.Contains("more veterans retire"));
         }
         foreach (var m in s.Inbox.Where(m => m.Body.Contains("went down"))) _out.WriteLine($"{m.Date} {m.Title}: {m.Body}");
         Assert.DoesNotContain(s.Inbox, m => m.Body.Contains("Staying up"));

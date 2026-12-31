@@ -77,7 +77,10 @@ public class Run573RealPlayersStayTests
         var s = ToFreeAgency(seed);
         for (int k = 1; ; k++)
         {
-            Assert.NotEmpty(s.RelegationKept);
+            // Run 594: the NBA's last clubs can all win their promotion playoffs, so some summers nobody goes down (the third, on both seeds).
+            var goingDown = s.League.Teams.Where(t => s.Offseason!.IsGoingDown(t) && t != s.HumanTeam).ToList();
+            _out.WriteLine($"summer {k}: {goingDown.Count} go down");
+            Assert.Equal(goingDown.Select(t => t.Id).Order(), s.RelegationKept.Select(x => x.Club.Id).Order());
             foreach (var x in s.RelegationKept)
             {
                 var left = s.RelegationLeft.Where(l => l.From == x.Club).Select(l => l.Player).ToList();
@@ -87,7 +90,7 @@ public class Run573RealPlayersStayTests
                     Assert.All(left, p => Assert.True(p.CurrentAbility >= x.Bar + GameSession.RelegationStarMargin, $"{p.Name} {p.CurrentAbility}, bar {x.Bar}"));
             }
             // Nobody sure of a place up there signed a new deal with a club going down.
-            double sure = s.RelegationKept[0].Bar + 25;
+            double sure = s.RelegationKept.Select(x => x.Bar).FirstOrDefault(double.MaxValue) + 25;
             Assert.DoesNotContain(s.RelegationKept.SelectMany(x => x.Club.Roster), p => p.CurrentAbility >= sure && p.Contract?.StartSeason == s.League.Season + 1);
             if (k == summers) break;
             int year = s.League.Season, guard = 0;

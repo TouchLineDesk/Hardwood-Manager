@@ -278,6 +278,9 @@ public sealed partial class GameSession
         return RestAroundTies(tieNights, played, koNights);
     }
 
+    /// <summary>H1017 (run 594): the most games one chain of moves may shift, and how many moves are tried for each length.</summary>
+    private const int LongestChain = 5, ChainTries = 20000;
+
     /// <summary>The moves behind <see cref="RestAroundCupTies"/>, shared with the National Cup's NBA rounds (run 497):
     /// <paramref name="tieNights"/> are the (club, night) pairs no regular-season game may sit on or beside;
     /// <paramref name="games"/> the cup games themselves, counted as nights for the three-in-five rule; no game moves onto a
@@ -285,9 +288,10 @@ public sealed partial class GameSession
     /// <paramref name="avoid"/> (run 497) are nights no game may move onto or beside, though games already there aren't moved.
     /// With <paramref name="kick"/> (the National Cup, run 497), a game that can neither move nor swap tries one more step: a day
     /// where one of its clubs is clear and the other would be once one of that club's nearby games moves to a third day (or, with
-    /// both blocked, once one nearby game of each moves).</summary>
+    /// both blocked, once one nearby game of each moves). With <paramref name="chain"/> (H1017, run 594), a last step: up to
+    /// <see cref="LongestChain"/> games move, each making room for the one before.</summary>
     private List<(ScheduledGame Game, DateOnly To)> RestAroundTies(HashSet<(int, DateOnly)> tieNights, HashSet<(int, DateOnly)> games, HashSet<DateOnly> blocked,
-        int swapReach = 21, bool kick = false, HashSet<(int, DateOnly)>? avoid = null)
+        int swapReach = 21, bool kick = false, HashSet<(int, DateOnly)>? avoid = null, bool chain = false)
     {
         var moves = new List<(ScheduledGame, DateOnly)>();
         if (Schedule.Count == 0) return moves;
@@ -350,6 +354,7 @@ public sealed partial class GameSession
                 if (ok) { swap = j; break; }
             }
             if (swap < 0 && kick && Kick(i)) return true;
+            if (swap < 0 && chain && Chain(i)) return true;
             if (swap < 0) { Put(g, g.Date); return false; }
             var other = Schedule[swap];
             Take(other);
@@ -358,6 +363,54 @@ public sealed partial class GameSession
             Schedule[swap] = other with { Date = g.Date };
             moves.Add((g, other.Date)); moves.Add((other, g.Date));
             return true;
+        }
+
+        // H1017 (run 594): the NBA's last weeks are so full that a cup final can need three or four games to move. g (taken off its
+        // night) takes a day that one nearby game blocks, that game takes another's day, and so on until one fits: the shortest
+        // chain first, nearest days first, no game twice, within a budget of tries. Deterministic.
+        bool Chain(int i)
+        {
+            for (int length = 3; length <= LongestChain; length++)
+            {
+                int tries = ChainTries;
+                var path = new List<(int Game, DateOnly To)>();
+                if (!Go(i, length - 1, path, ref tries)) continue;
+                foreach (var (j, to) in path) { moves.Add((Schedule[j], to)); Schedule[j] = Schedule[j] with { Date = to }; }
+                return true;
+            }
+            return false;
+        }
+
+        // Finds a day for game i, which is off its night; true leaves every game of the path on its new night.
+        bool Go(int i, int left, List<(int Game, DateOnly To)> path, ref int tries)
+        {
+            var g = Schedule[i];
+            int reach = lastDay.DayNumber - Today.DayNumber;
+            for (int k = 1; k <= 2 * reach; k++)
+            {
+                var y = g.Date.AddDays(k % 2 == 1 ? (k + 1) / 2 : -k / 2);
+                if (!Open(y) || NearTie(g.Home.Id, y) || NearTie(g.Away.Id, y)) continue;
+                bool hf = Fits(g.Home.Id, y), af = Fits(g.Away.Id, y);
+                if (hf && af) { Put(g, y); path.Add((i, y)); return true; }
+                if (left == 0 || !hf && !af) continue;
+                int x = hf ? g.Away.Id : g.Home.Id;
+                for (int j = 0; j < Schedule.Count; j++)
+                {
+                    var h = Schedule[j];
+                    if (h.Home.Id != x && h.Away.Id != x || j == i || Math.Abs(h.Date.DayNumber - y.DayNumber) > 4) continue;
+                    if (h.Date <= Today || Results.ContainsKey(h.Index) || path.Any(m => m.Game == j)) continue;
+                    if (--tries < 0) return false;
+                    Take(h);
+                    if (Fits(g.Home.Id, y) && Fits(g.Away.Id, y))
+                    {
+                        Put(g, y); path.Add((i, y));
+                        if (Go(j, left - 1, path, ref tries)) return true;
+                        path.RemoveAt(path.Count - 1); Take(g with { Date = y });
+                    }
+                    Put(h, h.Date);
+                }
+            }
+            return false;
         }
 
         // Run 497: g (taken off its night) goes to day y once one game h of the club that blocks y moves to a day z where
