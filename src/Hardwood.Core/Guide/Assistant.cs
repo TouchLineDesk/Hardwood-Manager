@@ -311,9 +311,13 @@ public static class Assistant
             return "First week: set the steps on Home, or hand them to me. All optional.";
         if (GameNews(s, tasks) is { } news && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-"))) return news;
         return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
-            : tasks.Any(t => t.Priority < 30) ? "Ready to play on. A couple of things when you have time."
+            : tasks.Any(t => t.Priority < 30) ? WhenYouHaveTime
             : calm;
     }
+
+    /// <summary>H1057 (bug run B10): the headline over small jobs, the same from the assistant and on Home. No number: the two lists have
+    /// different lengths, and "a couple of things" stood over one.</summary>
+    public const string WhenYouHaveTime = "Ready to play on. The rest can wait until you have time.";
 
     public static IEnumerable<GuideTask> Tasks(GameSession s, GuideStage stage, GuideProgress progress)
     {
@@ -506,7 +510,7 @@ public static class Assistant
         // relegation, and a coach who has gone down can lose the job (a second relegation, a final warning).
         if (s.Job.Confidence >= BoardPatienceLine && s.Job.Current is { Achieved: null } && !s.HiredAfterSeason() && s.RelegatedTo() is { } down)
             yield return new($"relegated-{s.League.Season}", 14, $"Relegated: the owner's review will judge it",
-                $"The club goes down to {down} at the end of the summer. The owner reviews the season when it ends, and a coach who goes down can lose the job. {Goal(s)}", "Board");
+                $"The club goes down to {Hardwood.Core.Names.Words.TheLeague(down)} at the end of the summer. The owner reviews the season when it ends, and a coach who goes down can lose the job. {Goal(s)}", "Board");
         // H893 (run 560): not while a playoff can still meet the goal, or already has: a club that had just won its division read this a week
         // before its promotion playoff, and four days later the owner was delighted.
         if (s.Job.Confidence < BoardPatienceLine && !s.GoalStillAlive)
@@ -756,6 +760,9 @@ public static class Assistant
             tips.Add(new($"young-{p.Id}-{s.Phase == SessionPhase.Offseason}", s.Phase == SessionPhase.Offseason && s.FreshFromCollege(p) is { } from
                 // H924 (run 568): this summer's pick wasn't here last season: "played 0 minutes a game" was said of a college star.
                 ? $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, s.InNabl && !s.InCollege)}. He comes from {from}. Plan real minutes for him next year."
+                // H1048 (bug run B10): nor was a freshman who enrolled this week: he was in high school.
+                : s.Phase == SessionPhase.Offseason && played == 0 && s.InCollege && College.CollegeWorld.ClassYearOf(p, s.League.Season) == null
+                ? $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, false)}. He has just arrived from high school. Plan real minutes for him in his first year."
                 : s.Phase == SessionPhase.Offseason && played == 0   // new here, or he never got on
                 ? $"{p.Name} ({p.Age(today)}) could become a {Level((int)pot, s.InNabl && !s.InCollege)} and played no games for us last season. Plan real minutes for him next year."
                 : s.Phase == SessionPhase.Offseason

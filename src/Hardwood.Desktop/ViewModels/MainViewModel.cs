@@ -890,6 +890,9 @@ public sealed partial class MainViewModel : ViewModelBase
         JobBrush = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse(jobColour));
         var rec = s.MyRecord;
         RecordText = !s.Employed ? "" : rec.Games > 0 ? $"{rec.Wins}-{rec.Losses}" : "0-0";
+        // H1051 (bug run B10): during your nation's summer tournament the bar's record is the nation's: "World Cup 2027 · USA 41-41" was the club's.
+        var summer = s.InSummerTournament ? s.MySummerGames() : Array.Empty<MyGame>();
+        if (s.InSummerTournament) RecordText = $"{summer.Count(g => g.Played && g.Won)}-{summer.Count(g => g.Played && !g.Won)}";
         var outText = SeasonOverText(s);
         SeasonOver = outText != null;
         InCollegeSpring = WaitingForSummer(s);   // run 474 (H661): every club whose season is over, not only college
@@ -904,7 +907,7 @@ public sealed partial class MainViewModel : ViewModelBase
             : s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } hl
             // Run 485: when the line would run long ("out in the third-place quarter-finals") the league goes by its short name (the top bar cut
             // "Premier Basketball League · out in the third-place quarte..." at 1280).
-            ? $"{(outText != null && !hl.Season.IsComplete && hl.Profile.Name.Length + outText.Length > 48 ? hl.Profile.Short : hl.Profile.Name)} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? LeagueOpensLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
+            ? $"{(outText != null && !hl.Season.IsComplete && hl.Profile.Name.Length + outText.Length > 48 ? Hardwood.Core.World.WorldLeagues.ShortAlone(hl.Profile) : hl.Profile.Name)} · {(hl.Season.IsComplete ? "season over" : outText ?? ThirdPlaceLeagueLine(s, hl.Season) ?? LeagueOpensLine(s, hl.Season) ?? hl.Season.Stage.ToLower())}"
             : s.Phase switch
         {
                         // H96 (run 109): on opening night itself the season isn't still to open.
@@ -925,7 +928,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // H396 (run 422): at big text the league's short name ("LEBL · regular season"), so a long name doesn't push the bar's
         // buttons onto a second row; the tooltip keeps the whole line.
         PhaseShort = s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } shl && !s.InCollege && PhaseText.StartsWith(shl.Profile.Name + " · ")
-            ? shl.Profile.Short + PhaseText[shl.Profile.Name.Length..] : PhaseText;
+            ? Hardwood.Core.World.WorldLeagues.ShortAlone(shl.Profile) + PhaseText[shl.Profile.Name.Length..] : PhaseText;
         ContinueText = s.Phase == SessionPhase.Offseason
             ? s.Offseason?.Phase switch
             {
@@ -963,7 +966,8 @@ public sealed partial class MainViewModel : ViewModelBase
             ContinueText = s.OverRosterMax is int over and > 0 ? $"Release {over} first" : $"Sign {s.MyRosterShort} first";
         if (Nav.FirstOrDefault(n => n.Name == "International") is { } intl) intl.Badge = s.MyCallUp is { Final: false, Confirmed: false } || s.NationalJobState.Offers.Count > 0 ? "1" : "";
         var next = s.NextMyGame;
-        NextGameText = !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs
+        NextGameText = s.InSummerTournament ? summer.FirstOrDefault(g => !g.Played) is { } sg ? $"Next: v {sg.Opponent.Abbreviation}, {sg.Date:MMM d}" : ""
+            : !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs
             ? $"Series vs {(hs.Higher == s.HumanTeam ? hs.Lower : hs.Higher).Abbreviation}: {hs.ScoreFor(s.HumanTeam)}"
             : next != null ? $"Next: {next.Versus(next.Opponent.Abbreviation)}, {next.Date:MMM d}"
             : "";

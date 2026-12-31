@@ -145,6 +145,8 @@ public sealed record YearReview(int Season, Team Team, bool College, IReadOnlyLi
         if (s.ContinentalTitleWon(me) is { } cont) Won(g => g.Competition == cont, $"{cont} champions.", cont);
         if (s.League.Cup.Winners.Any(w => w.Season == log.Season && w.WinnerId == me)) Won(g => g.Group == NbaCup.Name, "Cup winners.", NbaCup.Name);
         if (s.League.NationalCup.Winners.Any(w => w.Season == log.Season && w.WinnerId == me)) Won(g => g.Competition == NationalCup.Name, "Cup winners.", NationalCup.Name);
+        if (s.CoachCups().Any(c => c.Season == log.Season && c.TeamId == me && c.Cup == Postseason.ThirdPlaceName))   // H1045 (bug run B10)
+            Won(g => g.Stage == Postseason.ThirdFinal, "Third-place winners.", "third-place tournament");
         return list;
     }
 

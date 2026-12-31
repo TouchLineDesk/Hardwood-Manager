@@ -332,7 +332,7 @@ public sealed partial class CollegeViewModel
     }
 
     /// <summary>The assistant checkbox's tip (the trail note's old last sentence, H156).</summary>
-    public string AssistantTip => "You recruit high-school seniors only. With this on, your assistant spends the hours you leave unused each week on the best fits, sells each prospect what he cares about, and from March withdraws offers that won't be accepted. With it off, hours you don't use are lost.";
+    public string AssistantTip => "You recruit high-school seniors only. With this on, your assistant spends the hours you leave unused each week on the best fits, sells each prospect what he cares about, and from March withdraws offers that won't be accepted. He doesn't call men who have committed to you: until they sign, those calls are yours. With it off, hours you don't use are lost.";
 
     private void FillTrailPanel()
     {

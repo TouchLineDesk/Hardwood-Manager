@@ -168,7 +168,7 @@ public sealed partial class GameSession
         if (RelegationTiebreak() is { } tie)
             Post("Relegated on a tiebreak", tie + " The last club in each division goes down at the end of the summer; clubs level on record are split by point difference.", "Board");
         if (InNabl && UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: true } ps && ps.LoserId == HumanTeam.Id && FindTeam(ps.WinnerId!.Value) is { } beat)
-            Post("Relegated", $"{beat.FullName} beat you {ps.Score} in the promotion playoff. You go down to {World[UsaPyramid.Tier2].Profile.Name} at the end of the summer.", "Board");
+            Post("Relegated", $"{beat.FullName} beat you {ps.Score} in the promotion playoff. You go down to {Names.Words.TheLeague(World[UsaPyramid.Tier2].Profile.Name)} at the end of the summer.", "Board");
         if (sacked) { Fire(); _sackedAtReview = true; }
         else if (!hiredForNext) overachieved = Job.Current is { } e && Overachieved(e, achieved, rec.Wins, rec.Losses, ContextOf(HumanTeam), GoingDown(), GoingUp());
         if (log != null) Coach.SeasonLog.Add(log with { Reputation = Coach.Reputation });

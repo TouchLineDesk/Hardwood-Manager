@@ -44,6 +44,7 @@
               </Border>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
+          <TextBlock x:Name="ClubFormNote" Text="{Binding FormNote}" Classes="muted" FontSize="11" TextAlignment="Right" TextWrapping="Wrap" IsVisible="{Binding HasFormNote}"/>
           <WrapPanel HorizontalAlignment="Right" Margin="0,2,0,0">
             <Button x:Name="SeeCampus" Content="See the campus" Command="{Binding SeeCampusCommand}" IsVisible="{Binding HasCampus}" Margin="0,0,8,0" ToolTip.Tip="The program's buildings from above, as they stand today"/>
             <Button x:Name="SeeBlock" Content="See the block" Command="{Binding SeeBlockCommand}" IsVisible="{Binding HasBlock}" Margin="0,0,8,0" ToolTip.Tip="The club's arena and buildings from above, as they stand today"/>

@@ -245,7 +245,7 @@ public static class MediaCast
                     $"A few good weeks could change my mind, but I start {team} {P} in the {table}.",
                     $"The middle of the {table} is crowded, and that's where I see {team}: {P}."),
         };
-        return $"{w.Name} ({w.Outlet}): \"{q}\"";
+        return $"{w.Name} ({w.Outlet}): \"{Sentences(q)}\"";
     }
 
     /// <summary>The verdict on a columnist's call about your team, in his voice ("He picked you 11th. You won the conference.").</summary>
@@ -338,6 +338,9 @@ public static class MediaCast
                     "Within a couple of places, which I'll take in this league.",
                     "About the season I expected from them."),
         };
-        return $"{fact} \"{q}\"";
+        return $"{fact} \"{Sentences(q)}\"";
     }
+
+    /// <summary>H1049 (bug run B10): a quote that begins with the club ("the Houston Rockets are ...") begins with a capital.</summary>
+    private static string Sentences(string q) => q.StartsWith("the ", StringComparison.Ordinal) ? "T" + q[1..] : q;
 }

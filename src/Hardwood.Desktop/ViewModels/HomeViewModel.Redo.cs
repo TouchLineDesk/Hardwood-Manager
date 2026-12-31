@@ -165,10 +165,18 @@ public sealed partial class HomeViewModel
         var (place, zone) = MyZone(s);
         string where = rec.Games == 0 ? (s.InCollege ? "Season opens soon" : "Season hasn't started")
             : s.InCollege ? CollegePlace(s) : $"{Ordinal(place.rank)} in {place.where}" + (zone.word.Length > 0 ? $" · {ZoneOrTitle(s, zone.word, _open)}" : "");
+        // H1051 (bug run B10): while your nation's tournament holds the summer, these two tiles are the nation's; the club's season is over.
+        bool nation = s.InSummerTournament;
+        var summer = nation ? s.MySummerGames() : Array.Empty<Hardwood.Core.Season.MyGame>();
+        if (nation)
+            Tiles.Add(new HomeTile($"{s.NationalJobState.Code} RECORD", $"{summer.Count(g => g.Played && g.Won)}-{summer.Count(g => g.Played && !g.Won)}", Ink,
+                summer.FirstOrDefault(g => !g.Played) is { } to ? $"Next: v {to.Opponent.FullName}, {to.Date:MMM d}" : "No game left", Muted2,
+                $"{s.NationalJobState.Name} at the {s.SummerTournamentTitle}. {team.TheFullNameCap}'{(team.TheFullName.EndsWith('s') ? "" : "s")} season: {rec.Wins}-{rec.Losses}", PanelLine));
+        else
         Tiles.Add(new HomeTile("RECORD", $"{rec.Wins}-{rec.Losses}", Ink, where, zone.brush ?? Muted2, Subline, PanelLine));
 
         // LAST 5 GAMES: green W / red L blocks, oldest first.
-        var played = s.MyGames().Where(g => g.Played).ToList();
+        var played = (nation ? summer : s.MyGames()).Where(g => g.Played).ToList();
         var last = played.TakeLast(5).ToList();
         foreach (var g in last)
             Last5.Add(new FormBlock(g.Won ? "W" : "L", g.Won ? Green : Red, g.Won ? DarkInk : White,
@@ -178,9 +186,9 @@ public sealed partial class HomeViewModel
         for (int i = played.Count - 1; i >= 0; i--) { if (kind == null) kind = played[i].Won; if (played[i].Won != kind) break; streak++; }
         Last5Sub = last.Count == 0 ? "No games yet" : $"{lw}-{ll}" + (streak >= 2 ? $" · {(kind == true ? "won" : "lost")} the last {streak}" : "");
         Last5SubBrush = last.Count == 0 ? Muted2 : lw > ll ? SoftGreen : lw < ll ? SoftRed : Ink;
-        Last5Tip = "Your last five games in every competition, oldest on the left";
+        Last5Tip = nation ? $"{s.NationalJobState.Name}'s last five games at the {s.SummerTournamentTitle}, oldest on the left" : "Your last five games in every competition, oldest on the left";
         // H937 (run 576): the Standings' last five is the league's own; say so here when a cup tie or a playoff game is among these.
-        if (!s.InCollege && played.Skip(Math.Max(0, played.Count - Math.Max(5, streak))).Any(g => g.Group != Hardwood.Core.Season.ScheduleFilter.Regular)) Last5Sub += " · all games";
+        if (!nation && !s.InCollege && played.Skip(Math.Max(0, played.Count - Math.Max(5, streak))).Any(g => g.Group != Hardwood.Core.Season.ScheduleFilter.Regular)) Last5Sub += " · all games";
         Tiles.Add(new HomeTile("LAST 5 GAMES", "", Ink, Last5Sub, Last5SubBrush, Last5Tip, PanelLine, Last5.ToList()));
 
         // BOARD APPROVAL RATING (Danny's name for the board's confidence).
@@ -299,6 +307,7 @@ public sealed partial class HomeViewModel
         // row behind. Mail is done only when no mail row is open, and then once (the latest).
         bool mailOpen = seen.Any(k => k.StartsWith("inbox-", StringComparison.Ordinal));
         string? lastMail = _shownToday.Keys.LastOrDefault(k => k.StartsWith("inbox-", StringComparison.Ordinal) && !seen.Contains(k));
+        foreach (var put in _shownToday.Keys.Where(progress.Dismissed.Contains).ToList()) _shownToday.Remove(put);   // H1057 (bug run B10): put away isn't done
         foreach (var (key, (title, _)) in _shownToday.Where(kv => !seen.Contains(kv.Key) && (!kv.Key.StartsWith("inbox-", StringComparison.Ordinal) || !mailOpen && kv.Key == lastMail)).ToList())
             now.Add(new NeedItem
             {
@@ -313,7 +322,7 @@ public sealed partial class HomeViewModel
         HomeHeadline = questions > 0 ? $"Answer {questions} question{(questions == 1 ? "" : "s")} before the game moves on."
             : callUp ? $"Pick {s.NationalJobState.Name}'s twelve before the game moves on."
             : now.Any(n => !n.Done && n.Tag == "URGENT") ? $"{FirstWord(now.First(n => !n.Done && n.Tag == "URGENT").Title)}: sort it before the next game."
-            : open > 0 ? "Ready to play on. A couple of things when you have time." : s.SeasonStartHold() != null ? "The new season waits for your roster." : "All clear. Ready to play on.";
+            : open > 0 ? Hardwood.Core.Guide.Assistant.WhenYouHaveTime : s.SeasonStartHold() != null ? "The new season waits for your roster." : "All clear. Ready to play on.";
         var hurtIn = questions == 0 ? SquadRules.InjuredInRotation(s) : null;   // run 374 review: it holds the game too
         if (hurtIn != null) HomeHeadline = $"Take {hurtIn.LastName} out of your rotation before the game moves on"
             + (hurtIn.Injury is { } hin && hin.IsOut(s.Today) ? $": he's hurt until {hin.BackOn(s.Today)}." : ".");   // H686 (run 512): the reason

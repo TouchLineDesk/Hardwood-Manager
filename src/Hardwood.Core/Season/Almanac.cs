@@ -121,7 +121,7 @@ public static class Almanac
         // Your season (the team you coached that season: the one the columnists picked, or today's if you were there).
         var mineLines = ProSeasonLines(s, h);
         foreach (var c in s.CoachCups().Where(c => c.Season == h.Season))
-            mineLines.Add($"You won the {c.Cup} with {c.Team}{(c.Beaten == "" ? "" : $", beating {c.Beaten} {c.Score} in the final")}.");   // K95
+            mineLines.Add($"You won the {Postseason.InWords(c.Cup)} with {c.Team}{(c.Beaten == "" ? "" : $", beating {c.Beaten} {c.Score} in the final")}.");   // K95
         if (mineLines.Count > 0) sections.Add(new(Yours, mineLines));
 
         if (s.NationalAlmanacLines(h.Season) is { Count: > 0 } nat) sections.Add(new(National, nat)); // N6b (run 433)

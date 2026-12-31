@@ -34,6 +34,9 @@ public static class CrowdCalls
     public const int BlowoutDeficit = 15;
     /// <summary>A crowd line of its own waits this long after the play (the play's line stays up first).</summary>
     public const double Delay = 1.0;
+    /// <summary>H1053 (bug run B10): the building "erupts" in the last period of a game within this many points; before that a dunk gets a
+    /// cheer. "All square at 2-2. The crowd is on its feet!" came 28 seconds in.</summary>
+    public const int CloseEnough = 10;
     /// <summary>The room a crowd line of its own needs before the next line.</summary>
     public const double Room = 1.6;
 
@@ -117,6 +120,18 @@ public static class CrowdCalls
                   : PossessionChoreographer.Vary(index, "The crowd has gone quiet", "Not much for the home fans to shout about"),
     };
 
+    /// <summary>H1053 (bug run B10): a home dunk or an and-one before the game is in the balance: the crowd likes it, the roof stays on.</summary>
+    public static string Cheer(int index, string homeName, bool neutral = false, StudentSection? section = null) =>
+        neutral ? PossessionChoreographer.Vary(index, $"A cheer from the {homeName} end", $"The {homeName} fans enjoyed that one", $"The {homeName} end likes what it sees")
+        : section != null && index % 3 == 0 ? PossessionChoreographer.Vary(index / 3, $"That one pleased {section.Said}", $"A cheer from {section.Said}")
+        : PossessionChoreographer.Vary(index, "The crowd liked that one", $"A big cheer from the {homeName} crowd", "That one gets the fans going", "The home fans enjoyed that", "Plenty of noise for that one");
+
+    /// <summary>The same, as a clause on the play's own line.</summary>
+    public static string CheerClause(int index, string homeName, bool neutral = false, StudentSection? section = null) =>
+        neutral ? PossessionChoreographer.Vary(index, $"A cheer from the {homeName} end", $"The {homeName} fans liked that")
+        : section != null && index % 3 == 0 ? $"A cheer from {section.Said}"
+        : PossessionChoreographer.Vary(index, "The crowd likes it", "A cheer from the stands", "The home fans enjoyed that one", "That gets the crowd going");
+
     /// <summary>The crowd's clause, added to the play's own line when the bar has no room for a line of its own.</summary>
     public static string Clause(CrowdRead read, int index, bool beaten, bool neutral = false, string homeName = "", string awayName = "", StudentSection? section = null) =>
         neutral ? NeutralClause(read, index, homeName, awayName) : Named(read, index, beaten, section) ?? read switch
@@ -170,10 +185,12 @@ public static class CrowdCalls
         bool beaten = away - home >= BlowoutDeficit;
         bool late = c.Moments.FirstOrDefault(m => m.T >= t).E?.Period >= input.Periods;
         double at = t + Delay;
+        bool loud = late && Math.Abs(home - away) <= CloseEnough;
         bool room = horn == double.MaxValue && at + 0.5 <= c.Length && !c.Lines.Any(l => l.T > t + 1e-6 && l.T < at + Room);
         if (room)
         {
-            c.Lines.Add(new CommentaryLine(at, Line(read, input.Index, input.HomeName, beaten, late, input.Neutral, input.AwayName, input.Section), read == CrowdRead.Erupt && !beaten));
+            c.Lines.Add(new CommentaryLine(at, read == CrowdRead.Erupt && !beaten && !loud ? Cheer(input.Index, input.HomeName, input.Neutral, input.Section)
+                : Line(read, input.Index, input.HomeName, beaten, late, input.Neutral, input.AwayName, input.Section), read == CrowdRead.Erupt && !beaten && loud));
             return;
         }
         int k = c.Lines.FindLastIndex(l => Math.Abs(l.T - t) < 1e-6);
@@ -181,6 +198,7 @@ public static class CrowdCalls
         var line = c.Lines[k];
         string text = line.Text.TrimEnd();
         string sep = text.EndsWith('!') || text.EndsWith('.') ? " " : ". ";
-        c.Lines[k] = line with { Text = text + sep + Clause(read, input.Index, beaten, input.Neutral, input.HomeName, input.AwayName, input.Section) };
+        c.Lines[k] = line with { Text = text + sep + (read == CrowdRead.Erupt && !beaten && !loud ? CheerClause(input.Index, input.HomeName, input.Neutral, input.Section)
+            : Clause(read, input.Index, beaten, input.Neutral, input.HomeName, input.AwayName, input.Section)) };
     }
 }

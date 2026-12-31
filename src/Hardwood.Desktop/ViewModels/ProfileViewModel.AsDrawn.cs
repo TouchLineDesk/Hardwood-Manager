@@ -176,6 +176,9 @@ public sealed partial class ProfileViewModel
         };
     }
 
+    /// <summary>H1066 (bug run B10): "0 of 6", but "11", not "11 of 5", once the count is reached.</summary>
+    private static string Done(int done, int needed) => done >= needed ? $"{done}" : $"{done} of {needed}";
+
     private void BuildGrowth()
     {
         var s = Session; var c = s.Coach;
@@ -194,8 +197,8 @@ public sealed partial class ProfileViewModel
         Growth = lines.OrderByDescending(g => g.Met).Select(g => new GrowthRow($"{Coach.Label(g.Attr)}: {(c[g.Attr] >= Coach.MaxAttr ? "already 20" : g.Met ? "on track" : "not yet")}", g.Attr switch
         {
             CoachAttr.Tactics => won + lost == 0 ? $"No games of yours yet. Needs {GameSession.GrowthGames}+ at .600." : $"{Drawn.Plural(won + lost, "game")} at {Drawn.Pct(won, lost)}. Needs {GameSession.GrowthGames}+ at .600.",
-            CoachAttr.Motivation => $"{c.SeasonAnswers} of {GameSession.GrowthAnswers} press conferences and locker-room moments fronted.",
-            CoachAttr.ManManagement => $"{c.SeasonTalks} of {GameSession.GrowthTalks} one-on-one talks held.",
+            CoachAttr.Motivation => $"{Done(c.SeasonAnswers, GameSession.GrowthAnswers)} press conferences and locker-room moments fronted.",
+            CoachAttr.ManManagement => $"{Done(c.SeasonTalks, GameSession.GrowthTalks)} one-on-one talks held.",
             _ => s.Delegated.Training ? "Your staff plan the training. Take it over to put this in play." : $"You plan training for {Drawn.Plural(young, "young player")} yourself. Needs {GameSession.GrowthYoung}.",
         }, g.Met && c[g.Attr] < Coach.MaxAttr)).ToList();
         var picked = lines.Where(g => g.Picked).OrderByDescending(g => g.Weight).Select(g => Coach.Label(g.Attr)).ToList();

@@ -392,8 +392,8 @@ public sealed partial class GameSession
             // K7 (run 115): once per job; a second relegation is no free season.
             if (!up && !Job.RebuildUsed) { Job.ProtectedSeason = League.Season; Job.ProtectedReason = "rebuild"; Job.RebuildUsed = true; }
             Post(up ? $"Promoted to {HumanLeagueName}!" : $"Relegated to {HumanLeagueName}",
-                (up ? $"{HumanTeam.TheFullNameCap} go up from {leagueBefore} to {HumanLeagueName}. The owner has set new budgets and expectations for life at the higher level."
-                   : $"{HumanTeam.TheFullNameCap} drop from {leagueBefore} to {HumanLeagueName}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.")
+                (up ? $"{HumanTeam.TheFullNameCap} go up from {Names.Words.TheLeague(leagueBefore)} to {Names.Words.TheLeague(HumanLeagueName)}. The owner has set new budgets and expectations for life at the higher level."
+                   : $"{HumanTeam.TheFullNameCap} drop from {Names.Words.TheLeague(leagueBefore)} to {Names.Words.TheLeague(HumanLeagueName)}. Every contract has been cut to this league's pay scale (never below half), deals signed this summer too; the owner expects you to bounce back.")
                 + (HumanTeam.Id == clubBefore ? MoveMoneyLine(up, revenueBefore, budgetBefore, leagueBefore) : ""), "Board");
         }
     }
