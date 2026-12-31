@@ -155,7 +155,7 @@ public class BugRun11Tests
             var list = Named<ListBox>(win, "InboxList"); var reader = Named<Border>(win, "ReaderPanel");
             _out.WriteLine($"{at} inbox list {list.Bounds.Height:0}, reader {reader.Bounds.Height:0}");
             void Reached(Control c) { double end = c.TranslatePoint(new Point(0, c.Bounds.Height), (Visual)shell.Content!)!.Value.Y; Assert.True(end <= shell.Extent.Height + 0.5, $"{at}: {c.Name} ends at {end:0} of {shell.Extent.Height:0}"); }
-            Assert.True(Named<TextBlock>(win, "InboxHeadline").TextLayout.TextLines.Count <= 2, $"{at}: the headline is squeezed");   // H1067
+            Assert.True(Named<TextBlock>(win, "InboxHeadline").TextLayout.TextLines.Count <= 2, $"{at}: the headline is squeezed");   // H1068
             Assert.True(tiny || shell.Extent.Height <= shell.Viewport.Height + 0.5); Reached(reader); Assert.True(list.Bounds.Height >= 60 && (tiny || h < 800 || list.Bounds.Height >= 110) && reader.Bounds.Height >= 90, $"{at}: list {list.Bounds.Height:0}, reader {reader.Bounds.Height:0}");
             vm.Navigate("Schedule & Results"); Settle(win); Shot(win, $"schedule-{at}");
             var tiles = Named<ListBox>(win, "GameTiles"); var side = Named<ScrollViewer>(win, "SideScroll");
