@@ -257,7 +257,7 @@ public static class NbaCup
     public static string Line(League league, CupTie t)
     {
         var h = league.TeamById(t.HomeId); var a = league.TeamById(t.AwayId);
-        if (!t.Played) return $"{h.FullName} v {a.FullName} ({t.Date:ddd MMM d}{(t.Neutral ? $", {Venue}" : $", at {h.City}")})";
+        if (!t.Played) return $"{h.FullName} v {a.FullName} ({t.Date:ddd MMM d}{(t.Neutral ? $", {Venue}" : h.InTheirCity == "away" ? "" : $", {h.InTheirCity}")})";
         bool hw = t.HomePoints > t.AwayPoints;
         var (wn, ln) = hw ? (h, a) : (a, h);
         int wp = Math.Max(t.HomePoints!.Value, t.AwayPoints!.Value), lp = Math.Min(t.HomePoints!.Value, t.AwayPoints!.Value);

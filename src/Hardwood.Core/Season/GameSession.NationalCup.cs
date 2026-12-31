@@ -328,7 +328,7 @@ public sealed partial class GameSession
         KeepCup(NationalCup.Name, final.WinnerId!.Value, final.LoserId!.Value, score);   // K95 (run 546)
         int titles = League.NationalCup.Winners.Count(w => w.WinnerId == final.WinnerId);
         var w = FindTeam(final.WinnerId!.Value);
-        string where = FindTeam(final.HomeId) is { } h ? $" in {h.City}" : "";
+        string where = FindTeam(final.HomeId) is { } h ? h.InTheirCity is "away" ? "" : $" {h.InTheirCity}" : "";
         string story = final.WinnerTier > 1
             ? $" A club from {NationalCup.TierWord(final.WinnerTier!.Value)} has won it: the giant-killers went all the way."
             : final.LoserTier > 1 ? $" The last club from below the NBA, from {NationalCup.TierWord(final.LoserTier!.Value)}, made the final." : "";
@@ -506,6 +506,6 @@ public sealed partial class GameSession
         0 => tiers.Distinct().ToList() is [var only]
             ? $"Only {(only <= 1 ? Hardwood.Core.Names.Brand.TopShort : NationalCup.TierWord(only))} clubs are left." : "Every tie was between clubs from the same tier.",
         1 => $"The one tie between clubs from different tiers went to the club from the {(kills == 1 ? "lower" : "higher")} tier.",
-        _ => $"{kills} of the {across} ties between clubs from different tiers went to the club from the lower tier.",
+        _ => $"{(kills == 0 ? "None" : kills)} of the {across} ties between clubs from different tiers went to the club from the lower tier.",
     };
 }

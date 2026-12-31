@@ -17,8 +17,9 @@ public sealed partial class GameSession
     /// <param name="Status">"" (you may apply), or why you can't: "Applied Dec 2 · answer Dec 9", "Turned you down", "Offered".</param>
     public sealed record NationalVacancy(string Code, string Name, int Rank, string Chance, string Status, bool CanApply);
 
-    /// <summary>N6b: the national year a day falls in (it starts on Oct 15, the day the federations call).</summary>
-    public static int NationalYearOf(DateOnly day) => day >= NationalJob.OfferDate(day.Year) ? day.Year : day.Year - 1;
+    /// <summary>N6b: the national year a day falls in (it starts on Oct 15, the day the federations call).
+    /// H799 (bug run B8): a career starts on Oct 14, so its first day counts as the new year: three applications sent that day were gone the next.</summary>
+    public static int NationalYearOf(DateOnly day) => Math.Max(Persistence.SaveCard.FirstSeason, day >= NationalJob.OfferDate(day.Year) ? day.Year : day.Year - 1);
 
     /// <summary>
     /// N6b: this national year's open jobs, best ranked first, each with your chance and whether you can apply. Empty while you

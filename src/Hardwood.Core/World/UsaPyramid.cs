@@ -1153,15 +1153,15 @@ public static class UsaPyramid
         var viaPlayoff = playoffs.Where(x => x.ChallengerWon).Select(x => x.Challenger).ToList();
         var auto = up.Except(fillTop).Except(viaPlayoff).ToList();
         var parts = new List<string>();
-        if (viaPlayoff.Count > 0) parts.Add($"{names(viaPlayoff)} won their divisions in {t2.Profile.Name} and then the promotion playoff, and move up to the {top}.");
-        if (auto.Count > 0) parts.Add($"{names(auto)} won their divisions in {t2.Profile.Name} and move up to the {top}.");
+        if (viaPlayoff.Count > 0) parts.Add($"{names(viaPlayoff)} won their divisions in {Names.Words.TheLeague(t2.Profile.Name)} and then the promotion playoff, and move up to the {top}.");
+        if (auto.Count > 0) parts.Add($"{names(auto)} won their divisions in {Names.Words.TheLeague(t2.Profile.Name)} and move up to the {top}.");
         if (fillTop.Count > 0) parts.Add($"The league grows to {ProSize} teams: {names(fillTop)} also come up.");
         if (up.Count > 0) news.Add(($"Promoted to the {top}: {names(up)}", string.Join(" ", parts)));
         var lost = playoffs.Where(x => x.ChallengerWon).Select(x => x.Top).ToList();
         var autoDown = down.Except(lost).ToList();
         var downParts = new List<string>();
-        if (lost.Count > 0) downParts.Add($"{names(lost)} finished last in their divisions, lost the promotion playoff and drop into {t2.Profile.Name}.");
-        if (autoDown.Count > 0) downParts.Add($"{names(autoDown)} finished last in their divisions and drop into {t2.Profile.Name}." + LevelRecordsNote);
+        if (lost.Count > 0) downParts.Add($"{names(lost)} finished last in their divisions, lost the promotion playoff and drop into {Names.Words.TheLeague(t2.Profile.Name)}.");
+        if (autoDown.Count > 0) downParts.Add($"{names(autoDown)} finished last in their divisions and drop into {Names.Words.TheLeague(t2.Profile.Name)}." + LevelRecordsNote);
         if (down.Count > 0) news.Add(($"Relegated from the {top}: {names(down)}", string.Join(" ", downParts)));
         // H985 (run B2): nothing about the clubs that stayed up: their playoff was in April, and this is the end of August.
         return news;
@@ -1398,7 +1398,7 @@ public static class UsaPyramid
                 gone.Add(p);
             }
             if (gone.Count > 0)
-                news.Add(($"{t.FullName}: relegation release clauses", $"{string.Join(", ", gone.Select(p => p.Name))} used the relegation release in {(gone.Count == 1 ? "his contract" : "their contracts")} and {(gone.Count == 1 ? "is a free agent" : "are free agents")} for the {Names.Brand.Top}'s free agency. {(gone.Count == 1 ? "His wage is" : "Their wages are")} off the books."));
+                news.Add(($"{t.FullName}: relegation release clauses", $"{Names.Words.And(gone.Select(p => p.Name))} used the relegation release in {(gone.Count == 1 ? "his contract" : "their contracts")} and {(gone.Count == 1 ? "is a free agent" : "are free agents")} for the {Names.Brand.Top}'s free agency. {(gone.Count == 1 ? "His wage is" : "Their wages are")} off the books."));
         }
         return (news, mine);
     }
@@ -1421,7 +1421,7 @@ public static class UsaPyramid
         foreach (var p in t.Roster.Where(p => p.Contract is { RelegationRelease: true }).ToList())
             if (ReleaseChoice(p, bar, date).Leaves) { Release(nabl, t, p); gone.Add(p); }
         if (gone.Count > 0)
-            yield return ($"{t.FullName}: relegation release clauses", $"{string.Join(", ", gone.Select(p => p.Name))} used the relegation release in {(gone.Count == 1 ? "his contract" : "their contracts")} and left on a free. {(gone.Count == 1 ? "His wage is" : "Their wages are")} off the books.");
+            yield return ($"{t.FullName}: relegation release clauses", $"{Names.Words.And(gone.Select(p => p.Name))} used the relegation release in {(gone.Count == 1 ? "his contract" : "their contracts")} and left on a free. {(gone.Count == 1 ? "His wage is" : "Their wages are")} off the books.");
     }
 
     // ------------------------------------------------------------------------------------------

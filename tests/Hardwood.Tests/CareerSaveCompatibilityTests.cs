@@ -45,6 +45,17 @@ public class CareerSaveCompatibilityTests
         (@"meta\[save_card\]\.value.*", "the start screen's card: words written again on every save, never read back into the career"),
     };
 
+    /// <summary>H1034 (bug run B8): 20 real men's careers were one game too long; a load takes that one game off (and the averages follow). Any other change
+    /// of their games is still a loss.</summary>
+    private static List<SaveDiff.Difference> WithoutTheExtraGame(List<SaveDiff.Difference> lost)
+    {
+        static string Row(string path) => path[..(path.IndexOf(']') + 1)];
+        var mended = lost.Where(d => Regex.Match(d.What, @"^was (\d+), now (\d+)$") is { Success: true } m && Regex.IsMatch(d.Path, @"^career\[\d+\]\.json\.Games$")
+            && int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture) - int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture) == 1).Select(d => Row(d.Path)).ToHashSet();
+        Assert.True(mended.Count is 0 or 20, $"{mended.Count} careers a game shorter");
+        return lost.Where(d => !(mended.Contains(d.Path.Contains(']') ? Row(d.Path) : "") && Regex.IsMatch(d.Path, @"\.json\.(Games|Ppg|Rpg|Apg)$"))).ToList();
+    }
+
     private const string SavedAt = "meta[saved_at].value";
 
     private static string Unpack(string fixture, out string dir)
@@ -146,7 +157,7 @@ public class CareerSaveCompatibilityTests
             var s = GameSession.Load(path);
             int season = s.League.Season;
             s.SaveNow();
-            var lost = Unexpected(SaveDiff.Lost(old, path));
+            var lost = WithoutTheExtraGame(Unexpected(SaveDiff.Lost(old, path)));
             foreach (var (year, rows) in SaveDiff.Count(old, "player_stats", "season"))
                 Assert.Equal(rows, s.Save!.LoadStats(int.Parse(year, CultureInfo.InvariantCulture)).Count()); // still read back, last season's too
             // Again into an empty file: a table or row the game no longer writes would still be lying in the old one. Finished
@@ -154,7 +165,7 @@ public class CareerSaveCompatibilityTests
             SqliteConnection.ClearAllPools();
             File.Delete(path);
             s.SaveNow();
-            lost.AddRange(Unexpected(SaveDiff.Lost(old, path)).Where(d => !PastStats(d.Path, season)));
+            lost.AddRange(WithoutTheExtraGame(Unexpected(SaveDiff.Lost(old, path))).Where(d => !PastStats(d.Path, season)));
             AssertNone(lost, "a load lost or changed values the old save holds");
         }
         finally { Clean(dir); }

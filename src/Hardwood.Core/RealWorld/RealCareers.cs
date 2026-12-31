@@ -134,6 +134,14 @@ public static class RealCareers
         return t;
     }
 
+    /// <summary>H1034 (bug run B8): 20 men's games were one more than their clubs' games add up to ("1,149 of his 1,150 games" for a man who never left).
+    /// The data is right now; a career saved before is put right when it is loaded, for the men whose every club is on record. Safe to repeat.</summary>
+    internal static void MendGames(string name, CareerTotals c)
+    {
+        if (c.RealHonours && Players.TryGetValue(name, out var l) && Honours.TryGetValue(name, out var h) && h.Clubs.Count > 0 && l.Games == h.Clubs.Values.Sum()
+            && c.Games == c.GamesByTeam.Values.Sum() + 1) c.Games--;
+    }
+
     /// <summary>A real player's honours and games by club through 2025-26 (Data/nba_honours.json).</summary>
     public sealed record HonourLine(int AllStars, int AllNba, int Titles, int Dpoys, int Roys, int SixthMen, IReadOnlyDictionary<string, int> Clubs);
     private static readonly Lazy<Dictionary<string, HonourLine>> _honours = new(LoadHonours);

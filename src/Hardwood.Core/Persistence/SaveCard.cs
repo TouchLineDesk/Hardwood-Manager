@@ -60,7 +60,7 @@ public sealed record SaveCard
         return card with
         {
             League = league, Record = $"{rec.Wins}-{rec.Losses}", Place = rank > 0 ? $"{Ord(rank)} in the {table}" : "",
-            Next = s.NextClubGame is { } g ? $"{g.Versus(g.Opponent.City)}, {g.Date:ddd, MMM d}" : "",
+            Next = s.NextClubGame is { } g ? $"{g.Versus(s.InCollege ? g.Opponent.City : g.Opponent.FullName)}, {g.Date:ddd, MMM d}" : "",
             Waiting = s.WaitingQuestions().Count,
         };
     }

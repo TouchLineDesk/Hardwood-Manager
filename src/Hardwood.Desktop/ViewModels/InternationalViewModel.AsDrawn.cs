@@ -151,6 +151,7 @@ public sealed partial class InternationalViewModel
             Step("Medals", "at the summer's end", false, over);
             return;
         }
+        if (cu == null && s.InSummerTournament) return;   // H802 (bug run B8): the tournament he is in, not the road to November
         // The open call-up's window until it's over, then the next one.
         var w = cu == null ? NextWindow(s) : FibaCalendar.InYear(cu.Ends.Year).FirstOrDefault(e => e.Kind == FibaEventKind.Window && e.End == cu.Ends);
         // H484 (run 372): qualified for this summer's tournament: that comes before the next window.

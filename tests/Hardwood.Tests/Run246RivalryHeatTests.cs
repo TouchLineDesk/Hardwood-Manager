@@ -174,7 +174,7 @@ public class Run246RivalryHeatTests
             if (back.League.Teams.Contains(rivalNow) && rivalNow.Roster.Any(p => p.Id == star.Id))
             {
                 Assert.Equal(before + RivalryRules.StarLeft, rv.Heat, 3);
-                Assert.Equal($"summer {back.League.Season}: {star.Name}, one of your best players, left for them", rv.Latest!.Line);
+                Assert.Equal($"summer {back.League.Season}: {star.Name}, one of your best players, joined them", rv.Latest!.Line);
                 Assert.Contains("Rivalry heat: ", back.RivalryHeatLine(rivalNow));
             }
             Assert.Empty(bk.Core);

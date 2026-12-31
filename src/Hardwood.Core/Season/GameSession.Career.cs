@@ -430,6 +430,7 @@ public sealed partial class GameSession
         if (before) biz.Now = new();
         // Mid-summer, the club you leave still re-signs its own players (it was left out of the computer's pass for you).
         if (Phase == SessionPhase.Offseason && Offseason is { Phase: OffseasonPhase.ReSigning } o && League.Teams.Contains(club)) o.AiReSign(club);
+        SyncHeadToHead();   // H1039: up to your last game here
         Job.Employed = false;
         Job.Current = null;
         DraftBoard.Clear();   // run 365: the board was for that club
