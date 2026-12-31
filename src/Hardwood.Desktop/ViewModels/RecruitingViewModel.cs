@@ -327,9 +327,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
             open <= 0 && outNow > 0
                 ? new RecruitTile("OFFERS OUT", OffersHeld(outNow), SquadHeaderModel.SoftAmber, "No place left in the class", SquadHeaderModel.Amber,
                     "Your class is full, so the offers still out are held: those prospects can't commit to you unless a place opens.")
-                // H1056 (bug run B10): a commitment lowers the limit under the offers already out: "5 of 4" needs its reason.
+                // H1056 (bug run B10): the limit can fall under the offers already out, as open places go: "5 of 4" needs its reason.
                 : outNow > limit ? new RecruitTile("OFFERS OUT", $"{outNow} out", SquadHeaderModel.SoftAmber, $"{outNow - limit} over the limit of {limit}: no new offers yet", SquadHeaderModel.Amber,
-                    "You can have up to your open scholarships plus 3 offers out. A commitment lowered that; the offers already made still stand.")
+                    "You can have up to your open scholarships plus 3 offers out. You have fewer open places now than when you made these; they still stand.")
                 : new RecruitTile("OFFERS OUT", $"{outNow} of {limit}", outNow >= limit && limit > 0 ? SquadHeaderModel.SoftAmber : Grey,
                 leaning > 0 ? $"{leaning} leaning elsewhere" : "Up to open scholarships + 3", leaning > 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Line,
                 "You can have up to your open scholarships plus 3 offers out: not everyone says yes."),

@@ -47,14 +47,16 @@ public class BugRun10Tests
         Assert.DoesNotContain(s.Inbox, m => m.Body.Contains("told twice")); Assert.DoesNotContain(s.WorldDigest, d => d.Title.Contains(Postseason.ThirdPlaceName));
     }
 
-    private static string Review(int target, int wins, int losses, double confidence)
+    private static string Review(int target, int wins, int losses, double confidence) => Judged(target, wins, losses, confidence).Body;
+    private static (string Body, double Confidence) Judged(int target, int wins, int losses, double confidence)
     {
         var league = new WorldGenerator(new Rng(3)).Generate("NABL", 2026, new DateOnly(2026, 10, 1));
         var ctx = new LeagueContext("College basketball", league.Teams, 31, 68, false, null, -10, 0, true);
         var job = new JobState { Confidence = confidence, HiredSeason = 2025, LastSeasonPct = 20 / 30.0, LastConferencePlace = 2, LastMadnessRound = -1,
             Current = new Expectations { Season = 2027, League = "College basketball", Goal = SeasonGoal.Playoffs, TargetWins = target } };
-        return Board.SeasonReview(job, new Coach(), ctx, league.Teams[0], SeasonGoal.Develop, wins, losses, new Dictionary<int, PlayerSeasonStats>(), new DateOnly(2028, 4, 9), 2027,
+        string body = Board.SeasonReview(job, new Coach(), ctx, league.Teams[0], SeasonGoal.Develop, wins, losses, new Dictionary<int, PlayerSeasonStats>(), new DateOnly(2028, 4, 9), 2027,
             madnessRound: -1, seed: 0, conferencePlace: 3).body;
+        return (body, job.Confidence);
     }
 
     /// <summary>H1047: 18-12 against 15, third after second: "the program went backwards".</summary>
@@ -63,8 +65,11 @@ public class BugRun10Tests
     {
         string past = Review(15, 18, 12, 85);
         Assert.DoesNotContain("went backwards", past);
-        Assert.Contains("is content: 3 wins past the target, though the record slipped from last season: 18-12, 3rd in the conference after 2nd last season.", past);
-        Assert.DoesNotContain("went backwards", Review(18, 18, 12, 85));   // on the target
+        Assert.Contains("is content with 3 wins past the target, though the goal was missed and the record slipped: 18-12, 3rd in the conference after 2nd last season.", past);
+        Assert.DoesNotContain("went backwards", Review(18, 18, 12, 85)); Assert.DoesNotContain("past the target", Review(18, 18, 12, 85));   // on the target
+        // The words are new, the number isn't: a missed goal still ends no higher than 85, as it did before.
+        foreach (var (target, start) in new[] { (15, 90), (15, 100), (17, 95) }) Assert.Equal(85, Judged(target, 18, 12, start).Confidence);
+        Assert.Contains("is content with 1 win past", Review(17, 18, 12, 85));
         Assert.Contains("went backwards", Review(22, 18, 12, 85));
     }
 
@@ -132,7 +137,6 @@ public class BugRun10Tests
             Assert.True(home.Needs.Count(n => !n.Done) <= open);
         }
         finally { AppSettings.FilePath = path; AppSettings.Use(old); }
-        Assert.Contains("One thing", Assistant.WhenYouHaveTime(1)); Assert.Contains("A couple", Assistant.WhenYouHaveTime(2)); Assert.Contains("A few", Assistant.WhenYouHaveTime(4));
     }
 
     /// <summary>H578: "ABA" is a US league too.</summary>
@@ -157,5 +161,39 @@ public class BugRun10Tests
         var board = Board();
         Assert.Contains(board.BoardTiles, t => t.Sub.Contains("Final warning")); Assert.DoesNotContain(board.BoardTiles, t => t.Sub.Contains("+7"));
         Assert.False(BoardViewModel.WarnedRise(s, -10));
+    }
+
+    /// <summary>H1051: "World Cup 2027 · USA 41-41" was the club's season.</summary>
+    [AvaloniaFact]
+    public void The_bar_and_home_count_the_nations_games_while_its_tournament_is_on()
+    {
+        var s = Run584SummerJobTests.HeldSummer(null);
+        for (int i = 0; i < 6 && s.InSummerTournament && s.MySummerGames().Count(g => g.Played) < 2; i++) s.AdvanceOffseason();
+        Assert.True(s.InSummerTournament);
+        var games = s.MySummerGames(); int won = games.Count(g => g.Played && g.Won), lost = games.Count(g => g.Played && !g.Won);
+        Assert.True(won + lost >= 1);
+        Assert.NotEqual((s.MyRecord.Wins, s.MyRecord.Losses), (won, lost));
+        var vm = new MainViewModel(); vm.AttachSession(s); vm.RefreshHeader();
+        Assert.Equal($"{won}-{lost}", vm.RecordText);
+        var home = new HomeViewModel(vm); home.Refresh();
+        Assert.Contains(home.Tiles, t => t.Key == $"{s.NationalJobState.Code} RECORD" && t.Value == $"{won}-{lost}"); Assert.DoesNotContain(home.Tiles, t => t.Key == "RECORD");
+        Assert.Equal(Math.Min(5, won + lost), home.Last5.Count);
+        if (games.FirstOrDefault(g => !g.Played) is { } next) Assert.StartsWith($"Next: v {next.Opponent.Abbreviation}", vm.NextGameText);
+    }
+
+    /// <summary>H1048: a freshman who enrolled this week "played no games for us last season".</summary>
+    [Fact]
+    public void A_new_freshman_comes_from_high_school()
+    {
+        var (_, w) = RealWorldData.NewWorld(31);
+        var s = GameSession.NewGame(31, w.College!.Programs.First(t => t.City == "Virginia Tech").Id, savePath: null);
+        void Answer() { foreach (var d in s.OpenDecisions.ToList()) if (d.Options.Count > 0) s.Answer(d.Id, d.SafeOption); if (s.CallUpStopDue) s.ConfirmCallUp(); }
+        for (int i = 0; i < 400 && s.Phase != SessionPhase.Offseason; i++) { Answer(); s.AdvanceDay(); }
+        List<Player> Fresh() => s.HumanTeam.Roster.Where(p => Hardwood.Core.College.CollegeWorld.ClassYearOf(p, s.League.Season) == null).ToList();
+        for (int i = 0; i < 20 && s.Phase == SessionPhase.Offseason && Fresh().Count == 0; i++) { Answer(); s.AdvanceOffseason(); }
+        Assert.Equal(SessionPhase.Offseason, s.Phase);
+        var man = Fresh().First(p => p.IsAvailable(s.Today)); man.PotentialAbility = 190;
+        var tip = Assert.Single(Assistant.Strategy(s, GuideStage.Strategy), t => t.Contains(man.Name));
+        Assert.Contains("He has just arrived from high school. Plan real minutes for him in his first year.", tip);
     }
 }

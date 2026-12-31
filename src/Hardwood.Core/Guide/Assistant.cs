@@ -311,13 +311,13 @@ public static class Assistant
             return "First week: set the steps on Home, or hand them to me. All optional.";
         if (GameNews(s, tasks) is { } news && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-"))) return news;
         return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
-            : tasks.Count(t => t.Priority < 30) is > 0 and var small ? WhenYouHaveTime(small)
+            : tasks.Any(t => t.Priority < 30) ? WhenYouHaveTime
             : calm;
     }
 
-    /// <summary>H1057 (bug run B10): the headline over small jobs, for the assistant and Home alike: one thing isn't "a couple".</summary>
-    public static string WhenYouHaveTime(int things) => things == 1 ? "Ready to play on. One thing when you have time."
-        : things == 2 ? "Ready to play on. A couple of things when you have time." : "Ready to play on. A few things when you have time.";
+    /// <summary>H1057 (bug run B10): the headline over small jobs, the same from the assistant and on Home. No number: the two lists have
+    /// different lengths, and "a couple of things" stood over one.</summary>
+    public const string WhenYouHaveTime = "Ready to play on. The rest can wait until you have time.";
 
     public static IEnumerable<GuideTask> Tasks(GameSession s, GuideStage stage, GuideProgress progress)
     {
