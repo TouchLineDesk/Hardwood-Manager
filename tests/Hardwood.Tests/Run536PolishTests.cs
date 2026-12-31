@@ -74,7 +74,7 @@ public class Run536PolishTests
             Assert.Equal(side.Take(5).Count(a.AllStarsOut.Contains), stand.Count);
             Assert.All(stand.Values, p => Assert.DoesNotContain(p.Id, side.Take(5).Concat(a.AllStarsOut)));
         }
-        Assert.NotEmpty(a.AllStarsOut);
+        // Run 595 (H986): only men hurt in the last week are picked and out, so some years nobody is; Run595AllStarTests sets one up.
         Assert.DoesNotContain(a.AllStarMvpId!.Value, a.AllStarsOut);
         Assert.DoesNotContain(a.AllStarCaptains, a.AllStarsOut.Contains);
         Assert.Empty(SaveFile.FromJson<SeasonAwards>("{\"Season\":2026,\"AllStarsEast\":[1,2]}")!.AllStarsOut);
