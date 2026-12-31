@@ -192,7 +192,7 @@ public sealed partial class GameSession
         cup.RoundsDrawn = round + 1;
         // Then the later rounds' nights are cleared again for the NBA clubs still in it, with what room is left (this round's ties
         // first, so a move for a later night never lands beside one of tonight's).
-        if (round >= NationalCup.NbaRound && round < NationalCup.Final && Schedule.Count > 0) moved.AddRange(RestAroundNationalTies(ahead: true));
+        if (round >= NationalCup.NbaRound && round < NationalCup.Final && Schedule.Count > 0) moved.AddRange(RestAroundNationalTies(ahead: true, chain: true));
         TellNationalDraw(cup, round, ties, moved);
     }
 
@@ -200,8 +200,11 @@ public sealed partial class GameSession
     /// Run 497: an NBA club's tie. Each night from <see cref="NationalCup.Early"/> days before the round's night to <see cref="NationalCup.Slip"/> after (the
     /// Thursday first, then a day either side in turn) is tried: the tie is set there and
     /// the NBA's games beside it moved (<see cref="RestAroundNationalTies"/>); the first night that leaves no NBA game beside the
-    /// tie is kept. When none does, the night that leaves the fewest is kept (CalendarCheck names what's left). The schedule is
-    /// put back between tries, so only the kept night's moves stand.
+    /// tie is kept. H1017 (run 594): when none does, the same nights are tried again with the moved games free to land beside a later
+    /// round's night: a tie that is drawn comes before one the club may never play, and the next round's draw clears its own night;
+    /// then once more with longer chains of moves (the final comes when the NBA's last weeks are full).
+    /// Failing that too, the night that leaves the fewest is kept (CalendarCheck names what's left). The schedule is put back
+    /// between tries, so only the kept night's moves stand.
     /// </summary>
     private void PlaceNbaTie(NationalCupSeason cup, NationalCupTie t, DateOnly from, IReadOnlySet<DateOnly> h, IReadOnlySet<DateOnly> a,
         List<(ScheduledGame Game, DateOnly To)> moved)
@@ -222,22 +225,27 @@ public sealed partial class GameSession
         int far = t.Round == NationalCup.Final ? last.DayNumber - 1 - from.DayNumber
             : NationalCup.Nominal(cup.Season, t.Round + 1).DayNumber - NationalCup.Notice - from.DayNumber;
         var wider = Enumerable.Range(NationalCup.Slip + 1, Math.Max(0, far - NationalCup.Slip)).ToList();
-        foreach (int k in order.Concat(wider))
+        var tries = order.Concat(wider).ToList();
+        foreach (var (keepLater, chain) in new[] { (true, false), (true, true), (false, true) })
         {
-            if (k > NationalCup.Slip && bestStuck == 0) break;
-            var d = from.AddDays(k);
-            // Never so late that the next round's night loses its notice.
-            if (t.Round < NationalCup.Final && d > NationalCup.Nominal(cup.Season, t.Round + 1).AddDays(-NationalCup.Notice)) continue;
-            if (d is { Month: 2, Day: 14 }) continue;   // H930 (run 570): no NBA club's tie on All-Star Sunday
-            if (d < Today.AddDays(NationalCup.Notice) || d >= last || !NationalCup.Clear(h, d) || !NationalCup.Clear(a, d)) continue;
-            t.Date = d;
-            cup.Ties.Add(t);
-            var mv = RestAroundNationalTies();
-            int stuck = Stuck();
-            if (stuck < bestStuck) { best = d; bestStuck = stuck; bestSchedule = Schedule.ToList(); bestMoves = mv; }
-            cup.Ties.Remove(t);
-            Schedule.Clear(); Schedule.AddRange(start);
-            if (stuck == 0) break;
+            if (bestStuck == 0) break;
+            foreach (int k in tries)
+            {
+                if (k > NationalCup.Slip && bestStuck == 0) break;
+                var d = from.AddDays(k);
+                // Never so late that the next round's night loses its notice.
+                if (t.Round < NationalCup.Final && d > NationalCup.Nominal(cup.Season, t.Round + 1).AddDays(-NationalCup.Notice)) continue;
+                if (d is { Month: 2, Day: 14 }) continue;   // H930 (run 570): no NBA club's tie on All-Star Sunday
+                if (d < Today.AddDays(NationalCup.Notice) || d >= last || !NationalCup.Clear(h, d) || !NationalCup.Clear(a, d)) continue;
+                t.Date = d;
+                cup.Ties.Add(t);
+                var mv = RestAroundNationalTies(keepLater: keepLater, chain: chain);
+                int stuck = Stuck();
+                if (stuck < bestStuck) { best = d; bestStuck = stuck; bestSchedule = Schedule.ToList(); bestMoves = mv; }
+                cup.Ties.Remove(t);
+                Schedule.Clear(); Schedule.AddRange(start);
+                if (stuck == 0) break;
+            }
         }
         // Review (run 497): a late draw can leave no night inside the round's window; then any clear night before the NBA's
         // last regular-season night, nearest first, so no tie lands in the playoffs.
@@ -246,13 +254,18 @@ public sealed partial class GameSession
         t.Date = best ?? NationalCup.Night(from, h, a, reach: 70) ?? from;
         cup.Ties.Add(t);
         if (bestSchedule != null) { Schedule.Clear(); Schedule.AddRange(bestSchedule); moved.AddRange(bestMoves!); }
-        else moved.AddRange(RestAroundNationalTies());
+        else
+        {
+            moved.AddRange(RestAroundNationalTies());
+            if (Stuck() > 0) moved.AddRange(RestAroundNationalTies(keepLater: false, chain: true));
+        }
     }
 
     /// <summary>Run 497: the NBA's regular-season games on or beside an NBA club's cup night move, as for the NBA Cup's knockout
     /// nights (<see cref="RestAroundTies"/>: the nearest clear day, else a swap, else a two-game kick; no random draw). With
-    /// <paramref name="ahead"/>, the later rounds' Thursdays are cleared too for the NBA clubs still alive.</summary>
-    private List<(ScheduledGame Game, DateOnly To)> RestAroundNationalTies(bool ahead = false)
+    /// <paramref name="ahead"/>, the later rounds' Thursdays are cleared too for the NBA clubs still alive. Without
+    /// <paramref name="keepLater"/> (H1017, run 594), a moved game may land on or beside those later nights.</summary>
+    private List<(ScheduledGame Game, DateOnly To)> RestAroundNationalTies(bool ahead = false, bool keepLater = true, bool chain = false)
     {
         var tieNights = new HashSet<(int, DateOnly)>();
         // Every National Cup night an NBA club has had this season, not just this round's: a game moved for a later round must
@@ -283,7 +296,7 @@ public sealed partial class GameSession
         if (ahead) { tieNights.UnionWith(later); games.UnionWith(later); }
         if (Cup is { } nba) foreach (var t in nba.Ties) { games.Add((t.HomeId, t.Date)); games.Add((t.AwayId, t.Date)); }
         // A swap may come from anywhere in the season left: the NBA's late weeks are full, and a cup tie there has few clear days.
-        return RestAroundTies(tieNights, games, NationalRestDays(), swapReach: 200, kick: true, avoid: ahead || later.Count == 0 ? null : later);
+        return RestAroundTies(tieNights, games, NationalRestDays(), swapReach: 200, kick: true, avoid: ahead || !keepLater || later.Count == 0 ? null : later, chain: chain);
     }
 
     /// <summary>Run 497: a US coach's (the NBA or the pyramid) cup story comes to his inbox as league news; anyone else reads
