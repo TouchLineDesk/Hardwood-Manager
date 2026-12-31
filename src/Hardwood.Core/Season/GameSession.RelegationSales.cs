@@ -52,14 +52,14 @@ public sealed partial class GameSession
     /// yours, with a roster place, his ability at least <see cref="RelegationSaleNeed"/> above its eighth man's, his wage
     /// within its payroll limit, and the fee (<see cref="RelegationSaleShare"/> of his asking price) within its transfer budget.
     /// He keeps his wage and years. Your own club going down sells nobody here (its players' bids come to you, L4). No random
-    /// number is read, so the summer's other draws are unchanged.
+    /// number is read, so the summer's other draws are unchanged. H1033 (run 593): a college coach's NBA has it too.
     /// </summary>
     private void RelegationSales()
     {
         RelegationSold.Clear();
         RelegationLeft.Clear();
         RelegationKept.Clear();
-        if (InCollege || Offseason == null || !League.Finance.OpenMarket || !RelegationSalesOn) return;
+        if (Offseason == null || !League.Finance.OpenMarket || !RelegationSalesOn) return;
         var t2 = World.Competitions.FirstOrDefault(c => c.Key == UsaPyramid.Tier2);
         if (t2 == null) return;
         var down = UsaPyramid.TopLeagueDown(League, t2).Down.Where(t => t.Id != ControlledTeamId).ToList();

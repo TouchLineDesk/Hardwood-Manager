@@ -307,10 +307,11 @@ public sealed partial class GameSession
     /// <summary>
     /// K1 (run 111): the clubs going down from the top league lose the players who use their relegation release clauses, at the
     /// start of free agency. Your club's players' choices are an inbox item with names and reasons.
+    /// H1033 (run 593): in a college career too. It used to stop here for a college coach, so these men were let go only at the
+    /// summer's end, with every top-league club done signing, and opened the season in the G League or abroad.
     /// </summary>
     private void UseReleaseClauses()
     {
-        if (InCollege) return;
         var (news, mine) = Hardwood.Core.World.UsaPyramid.UseReleaseClauses(World, League, Offseason!.Date, ControlledTeamId);
         foreach (var (title, body) in news) World.News.Add((title, body));
         if (mine.Count == 0) return;
