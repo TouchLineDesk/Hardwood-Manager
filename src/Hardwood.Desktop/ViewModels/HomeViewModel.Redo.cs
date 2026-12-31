@@ -316,7 +316,7 @@ public sealed partial class HomeViewModel
             : open > 0 ? "Ready to play on. A couple of things when you have time." : s.SeasonStartHold() != null ? "The new season waits for your roster." : "All clear. Ready to play on.";
         var hurtIn = questions == 0 ? SquadRules.InjuredInRotation(s) : null;   // run 374 review: it holds the game too
         if (hurtIn != null) HomeHeadline = $"Take {hurtIn.LastName} out of your rotation before the game moves on"
-            + (hurtIn.Injury is { } hin && hin.IsOut(s.Today) ? $": he's hurt until {hin.ReturnDate:MMM d}." : ".");   // H686 (run 512): the reason
+            + (hurtIn.Injury is { } hin && hin.IsOut(s.Today) ? $": he's hurt until {hin.BackOn(s.Today)}." : ".");   // H686 (run 512): the reason
         HomeHeadlineBrush = questions > 0 || callUp || hurtIn != null ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
         if (questions == 0 && !callUp && hurtIn == null && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
         // H690 (run 556): the assistant's own headline for a star out of the playoffs or a promotion playoff, not "when you have time".

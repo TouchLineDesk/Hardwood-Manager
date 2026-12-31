@@ -46,7 +46,7 @@ public sealed partial class GameSession
         var lines = new List<string>();
         var hurt = team.Squad.Where(x => x.Player.IsHurt(day)).ToList();
         lines.Add($"Your twelve{(window ? " for the window" : "")}: {team.Squad.Count - hurt.Count} of {team.Squad.Count} fit"
-            + (hurt.Count == 0 ? "." : ". Hurt: " + string.Join(", ", hurt.Select(x => $"{x.Player.Name} ({ClubWord(x)}, back {x.Player.Injury!.ReturnDate:MMM d})")) + "."));
+            + (hurt.Count == 0 ? "." : ". Hurt: " + string.Join(", ", hurt.Select(x => $"{x.Player.Name} ({ClubWord(x)}, back {x.Player.Injury!.BackOn(Today)})")) + "."));
         // Club form only while the season is on (in the summer the lines are last season's).
         var form = Phase == SessionPhase.Offseason || day.Month is >= 5 and <= 9 ? new() : team.Pool.Take(24).Select(x => (x, Line: FormOf(x.Player))).Where(f => f.Line.G >= 5).OrderByDescending(f => f.Line.Ppg).Take(3).ToList();
         if (form.Count > 0)

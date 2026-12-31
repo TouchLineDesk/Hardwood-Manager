@@ -500,7 +500,7 @@ public sealed partial class GameSession
                 WeekKnocks.Add($"{p.Name}: {inj.Name}, out about {DayCount(days)} (back {inj.ReturnDate:MMM d})");
                 continue;
             }
-            Post(InjuryTitle(p, inj), $"Out approximately {DayCount(inj.DaysOut(Today))} (expected return {inj.ReturnDate:MMM d}).{(inj.AttributeLoss > 0 ? " The medical staff expect some lasting loss of athleticism." : "")}", "Medical");
+            Post(InjuryTitle(p, inj), $"Out approximately {DayCount(inj.DaysOut(Today))} (expected return {inj.BackOn(Today)}).{(inj.AttributeLoss > 0 ? " The medical staff expect some lasting loss of athleticism." : "")}", "Medical");
         }
     }
 

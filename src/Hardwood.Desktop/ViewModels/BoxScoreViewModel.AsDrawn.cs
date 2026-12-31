@@ -342,8 +342,8 @@ public sealed partial class BoxScoreViewModel
         AfterTiles.Add(hurt.Count == 0
             ? new("INJURIES", "None new", Green, "Nobody hurt tonight", EdgeGreen, "Injuries picked up in this game")
             : new("INJURIES", hurt.Count == 1 ? hurt[0].player.Name : $"{hurt.Count} hurt", Red,
-                string.Join(" · ", hurt.Take(2).Select(x => $"{x.injury.Name}, back {x.injury.ReturnDate:MMM d}")), EdgeRed,
-                string.Join("\n", hurt.Select(x => $"{x.player.Name}: {x.injury.Name}, back {x.injury.ReturnDate:MMM d}"))));
+                string.Join(" · ", hurt.Take(2).Select(x => $"{x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}")), EdgeRed,
+                string.Join("\n", hurt.Select(x => $"{x.player.Name}: {x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}"))));
     }
 
     /// <summary>H440: a national game's tiles: your nation's record, the injuries and its next game.</summary>

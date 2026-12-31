@@ -19,6 +19,11 @@ public sealed class Injury
     public int DaysOut(DateOnly today) => Math.Max(0, ReturnDate.DayNumber - today.DayNumber);
     public bool IsOut(DateOnly today) => today < ReturnDate;
 
+    /// <summary>H1035 (bug run B7): the day he is back, with its year when it is most of a year off: an Achilles on May 3 2027, "out approximately
+    /// 375 days (expected return May 12)", read as nine days.</summary>
+    public string BackOn(DateOnly today) => DaysOut(today) >= YearFrom ? $"{ReturnDate:MMM d, yyyy}" : $"{ReturnDate:MMM d}";
+    private const int YearFrom = 300;
+
     public override string ToString() => $"{Name} ({Severity})";
 }
 
