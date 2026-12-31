@@ -214,8 +214,8 @@ public sealed partial class HomeViewModel
         int hurtStarters = hurt.Count(p => starters.Contains(p.Id));
         string injSub = hurt.Count == 0 ? "Everyone fit"
             : (hurtStarters == hurt.Count && hurt.Count > 1 ? "both starters · " : hurtStarters > 0 ? $"{hurtStarters} starter{(hurtStarters == 1 ? "" : "s")} · " : "")
-              + "back " + (hurt.Count > 2 ? "from " + hurt[0].Injury!.ReturnDate.ToString("MMM d")   // H1014 (run B2): "back Jan 2 and Jan 27 …" was cut
-                  : string.Join(" and ", hurt.Select(p => p.Injury!.ReturnDate.ToString("MMM d"))));
+              + "back " + (hurt.Count > 2 ? "from " + hurt[0].Injury!.BackOn(s.Today)   // H1014 (run B2): "back Jan 2 and Jan 27 …" was cut
+                  : string.Join(" and ", hurt.Select(p => p.Injury!.BackOn(s.Today))));
         if (hurt.Count == 2 && hurtStarters is > 0 and < 2) injSub = injSub.Replace("both starters · ", "");
         bool injBlock = hurt.Count > 0 && SquadRules.InjuredInRotation(s) != null;   // H447 (run 371): only an injury that holds the game
         Tiles.Add(new HomeTile("INJURIES", $"{hurt.Count}", hurt.Count == 0 ? SoftGreen : SoftRed, injSub, hurt.Count == 0 ? SoftGreen : SoftRed,
