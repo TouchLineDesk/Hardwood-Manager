@@ -1,13 +1,17 @@
 using System.Text.Json.Nodes;
+using Avalonia.Headless.XUnit;
 using Hardwood.Core.Persistence;
 using Hardwood.Core.RealWorld;
 using Hardwood.Core.Season;
+using Hardwood.Core.World;
+using Hardwood.Desktop.ViewModels;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
 namespace Hardwood.Tests;
 
-/// <summary>Bug run B5: what a save left out of the inbox (H1028, H1029).</summary>
+/// <summary>Bug run B5: what a save left out of the inbox (H1028, H1029), and the open job that crashed the Board page (H1030).</summary>
+[Collection(SharedUiState.Name)]
 public sealed class BugRun5Tests : IDisposable
 {
     private static readonly string Dir = Path.Combine(Path.GetTempPath(), $"hw-b5-{Guid.NewGuid():N}");
@@ -131,5 +135,36 @@ public sealed class BugRun5Tests : IDisposable
         a.World.College!.News.Add(("Yale: Test Coach into the Hall of Fame", "Test Coach joins the Yale Bulldogs Hall of Fame as a head coach."));
         a.SaveNow();
         Assert.Contains(Load(path).WorldDigest, d => d.Title.Contains("Test Coach"));
+    }
+
+    /// <summary>H1030: a promotion moves the clubs while the tables are still last season's, and a summer with a World Cup stays there
+    /// for weeks. A coach out of work with a promoted club's job open crashed on every page change.</summary>
+    [AvaloniaFact]
+    public void A_promoted_clubs_open_job_shows_the_season_it_had()
+    {
+        var path = Temp();
+        var a = GameSession.NewGame(55, RealWorldData.NewWorld(55).Item1.Teams[0].Id, path);
+        for (int i = 0; i < 40; i++)
+        {
+            foreach (var d in a.OpenDecisions.ToList()) if (d.Options.Count > 0) a.Answer(d.Id, d.SafeOption);
+            a.AdvanceDay();
+        }
+        a.Fire();
+        var tier2 = a.World[UsaPyramid.Tier2];
+        var up = tier2.Clubs.First(t => t != a.HumanTeam && a.RecordOf(t).Games > 0);
+        var down = a.League.Teams.First(t => t != a.HumanTeam && a.RecordOf(t).Games > 0);
+        var (had, fell) = (a.RecordOf(up), a.RecordOf(down));
+        tier2.Clubs.Remove(up); a.League.Teams.Add(up);
+        a.League.Teams.Remove(down); tier2.Clubs.Add(down);
+        Assert.False(a.Standings.Has(up));
+        Assert.Equal((had.Wins, had.Losses), (a.RecordOf(up).Wins, a.RecordOf(up).Losses));
+        Assert.Equal((fell.Wins, fell.Losses), (a.RecordOf(down).Wins, a.RecordOf(down).Losses));
+
+        a.CoachLeaves(up);
+        var vm = new MainViewModel(); vm.AttachSession(a);
+        var board = new BoardViewModel(vm); board.Refresh();
+        var row = board.Vacancies.Single(v => v.Team == up);
+        Assert.Equal($"{had.Wins}-{had.Losses}", row.Record);
+        vm.AfterTick();   // what every day and every step of the summer calls
     }
 }
