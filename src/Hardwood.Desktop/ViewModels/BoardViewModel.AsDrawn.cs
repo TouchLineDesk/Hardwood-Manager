@@ -163,7 +163,9 @@ public sealed partial class BoardViewModel
             // Review: a mid-season hire is judged on his own games' pace.
             : done && e != null && !hiredAfter && games > 0 && judged.Own && (double)judged.Wins / games * full < target - 0.5 && $"{judged.Wins}-{judged.Losses}" != Board.TargetPace(target, games, ctx)
                 ? $"The target's pace was missed: {judged.Wins}-{judged.Losses} under you against {Board.TargetPace(target, games, ctx)}."
-            : job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine ? $"Confidence is {job.Confidence:0}: the board needs wins from you." : "The board needs nothing from you.";   // H536 (runs 400, 422): only what the board needs; below the assistant's "losing patience" line it needs wins
+            : job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine ? $"Confidence is {job.Confidence:0}: the board needs wins from you."
+            // H1060 (bug run B9): 0-19 against a target of 20, with last season's confidence still at 75: "you're well short of the target. The board needs nothing from you."
+            : !hiredAfter && !done && games >= 5 && relegatedTo == null && paceTone == bad ? "The board needs wins from you." : "The board needs nothing from you.";   // H536 (runs 400, 422): only what the board needs; below the assistant's "losing patience" line it needs wins
         BoardLine = (met is { } mm ? $"The season is reviewed: {(promoted ? "short of the goal, but the club goes up" : mm ? "goal met" : "goal missed")}." : s.HiredForNextSeason ? $"Owner {o.Name} starts judging you next season, after five games."
             : (hiredAfter || games < 5) && !done ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
             // Run 474 (H661): a club with no game left hears when the review comes (the summer opens with the top league's Finals).
@@ -224,7 +226,7 @@ public sealed partial class BoardViewModel
         GoalParts = mine ? new BarPart[] { new(rec.Wins, C("#C9A24A")), new(done ? 0 : Math.Max(0, finish - rec.Wins), C("#40C9A24A")) } : Array.Empty<BarPart>();
         GoalLines = e == null ? Array.Empty<BarLine>() : new BarLine[] { new(target, C("#E8EBF0")) };
         var keys = new List<BarKey>();
-        if (mine) keys.Add(new(Ink("#C9A24A"), $"{rec.Wins} win{(rec.Wins == 1 ? "" : "s")}{(done ? "" : " so far")}", $"{rec.Wins}-{rec.Losses}"));
+        if (mine) keys.Add(new(Ink("#C9A24A"), $"{rec.Wins} win{(rec.Wins == 1 ? "" : "s")}{(done ? "" : " so far")}{(judged.Own ? $", {judged.Wins} yours" : "")}", $"{rec.Wins}-{rec.Losses}"));   // H631 (bug run B9): "2 wins so far" were the last coach's
         if (mine && games > 0 && !done) keys.Add(new(Ink("#40C9A24A"), $"on pace for {finish:0}", judged.Own ? "Your own win rate over the games left" : "Your win rate over the whole season"));
         if (e != null) keys.Add(new(Ink("#E8EBF0"), $"target {target}", "What the owner expects"));
         keys.Add(new(Brushes.Transparent, $"of {full} games", "The regular season"));

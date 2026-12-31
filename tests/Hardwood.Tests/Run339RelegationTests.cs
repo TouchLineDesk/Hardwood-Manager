@@ -175,7 +175,7 @@ public class Run339RelegationTests
         Assert.Equal(UsaPyramid.Fate.Down, UsaPyramid.DivisionFate(c, div[3], day1.AddDays(4)));
     }
 
-    [Fact]
+    [Avalonia.Headless.XUnit.AvaloniaFact]
     public void H405_a_lower_tier_coach_is_told_the_day_it_is_settled()
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(2026);
@@ -214,6 +214,12 @@ public class Run339RelegationTests
         Assert.Equal("0", m.Groups[1].Value);
         for (int i = 0; i < 5; i++) s.AdvanceDay();
         Assert.Single(s.Inbox.Where(m => m.Title.StartsWith("Relegated: down to ")));
+        // H1059 (bug run B9): and Home's record says so, weeks before the last game; it read "4th · relegation place".
+        Assert.NotNull(s.RelegatedTo());
+        Assert.Contains(c.Season.Fixtures, f => !f.Played && f.Stage == CompetitionSeason.RegularSeason);
+        var shell = new Hardwood.Desktop.ViewModels.MainViewModel(); shell.AttachSession(s);
+        var record = ((Hardwood.Desktop.ViewModels.HomeViewModel)shell.CurrentPage!).Tiles.Single(t => t.Key == "RECORD");
+        Assert.EndsWith(" · relegated", record.Sub);
 
         var up = s.DivisionFateMessage(c, UsaPyramid.Fate.Up)!.Value;
         Assert.Equal($"Promoted: up to the {world[UsaPyramid.Tier3].Profile.Name}", up.Title);

@@ -149,6 +149,15 @@ public sealed partial class GameSession
     /// <summary>"four", "fifteen": a small count in words (digits from 17).</summary>
     private static string Words(int n) => n >= 0 && n < SmallNumbers.Length ? SmallNumbers[n] : n.ToString();
 
+    /// <summary>H947 (bug run B9): off the bubble, but a winning team in a conference that sends several: beating them this week can still be enough
+    /// for the committee. A losing team, or one in a league the champions alone get out of, has only the title.</summary>
+    private static bool WinsCouldDo(CollegeWorld c, BracketProjection p, int id)
+    {
+        var (w, l) = c.Record(id);
+        return CouldDo(w, l, c.ConferenceOf.TryGetValue(id, out var k) ? p.Seeds.Keys.Count(x => c.ConferenceOf.GetValueOrDefault(x) == k) : 0);
+    }
+    internal static bool CouldDo(int wins, int losses, int conferenceBids) => wins > losses && conferenceBids >= 3;
+
     /// <summary>What the conference tournament means for March, as the bracketology stands on its eve.</summary>
     internal static string MarchStakes(CollegeWorld c, BracketProjection p, int id, int toWin, bool plays = true)
     {
@@ -163,6 +172,8 @@ public sealed partial class GameSession
             : p.AutoBids.ContainsKey(id) ? c.AtLargeHope(p, id) ? "We lead the conference: the tournament title is the automatic bid; lose and it's up to the committee."
                 : "We lead the conference, but the committee is unlikely to take us without the title: win the tournament, and the automatic bid is ours."
             : p.In(id) ? $"Bracketology has us in as a No. {seed} seed: a win makes sure of it, and an early loss would make for a nervous Sunday."   // H947 (run 576)
+            : WinsCouldDo(c, p, id)   // H947 (bug run B9): two good wins were enough for Creighton, told the title was the only way
+                ? $"It will take the title, or something close to it, to reach March Madness: win {Words(toWin)} games in {Words(toWin)} days and the automatic bid is ours."
             : $"Our only way into March Madness is the automatic bid: win {Words(toWin)} games in {Words(toWin)} days.";
     }
 

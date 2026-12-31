@@ -99,7 +99,7 @@
                         </StackPanel>
                         <StackPanel Grid.Column="4" VerticalAlignment="Center">
                           <TextBlock Text="{Binding Record}" FontSize="22" FontWeight="Black" HorizontalAlignment="Right"/>
-                          <TextBlock Text="{Binding Place}" Foreground="#7FDCA0" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="150"/>
+                          <TextBlock Text="{Binding Place}" Foreground="#C8CDD6" FontSize="12" FontWeight="Bold" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="150"/>
                         </StackPanel>
                       </Grid>
                       <WrapPanel>

@@ -241,6 +241,8 @@ public class Run576LettersTests
         Assert.Equal("Bracketology has us among the last four in, with nothing left to play.", GameSession.MarchStakes(c, p, 2, 4, plays: false));
         Assert.Equal("Bracketology has us in as a No. 5 seed, with nothing left to play.", GameSession.MarchStakes(c, p, 3, 4, plays: false));
         Assert.StartsWith("Our only way into March Madness is the automatic bid: win four games in four days.", GameSession.MarchStakes(c, p, 5, 4));
+        // Bug run B9: Creighton, 17-13 in a league with several bids, got in on two wins. A losing team or a one-bid league has only the title.
+        Assert.True(GameSession.CouldDo(17, 13, 4)); Assert.False(GameSession.CouldDo(10, 20, 6)); Assert.False(GameSession.CouldDo(24, 6, 1));
     }
 
     // ---- H949

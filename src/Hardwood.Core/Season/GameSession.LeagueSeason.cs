@@ -65,7 +65,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>The champion message: the final, where you finished, and in the pyramid who goes up and down.</summary>
-    private string LeagueChampionBody(WorldCompetition c, Team champ)
+    internal string LeagueChampionBody(WorldCompetition c, Team champ)
     {
         var s = c.Season;
         var parts = new List<string>();
@@ -83,7 +83,11 @@ public sealed partial class GameSession
             var mine = table[place - 1];
             bool inPlayoffs = s.Series.Any(x => x.HighId == HumanTeam.Id || x.LowId == HumanTeam.Id);
             var lost = s.Series.Where(x => x.Complete && x.LoserId == HumanTeam.Id && !UsaPyramid.IsPromotion(x.Round)).OrderByDescending(x => x.RoundIndex).FirstOrDefault();
-            parts.Add($"Your season: {mine.Wins}-{mine.Losses}, {Ordinal(place)} of {table.Count} in the table"
+            // H1063 (bug run B9): "Your season: 5-19" to a coach who came in January and went 3-6.
+            var own = Employed && Job.HiredSeason == League.Season && Job.HiredWins != null ? OwnSeasonRecord() : ((int Wins, int Losses)?)null;
+            string whose = own is not { } u ? $"Your season: {mine.Wins}-{mine.Losses}"
+                : $"{HumanTeam.FullName}: {mine.Wins}-{mine.Losses} ({u.Wins}-{u.Losses} under you)";
+            parts.Add($"{whose}, {Ordinal(place)} of {table.Count} in the table"
                 + (lost != null ? $", out in the {lost.Round.ToLowerInvariant()} (lost {Math.Min(lost.HighWins, lost.LowWins)}-{Math.Max(lost.HighWins, lost.LowWins)})." : inPlayoffs ? "." : ", no playoffs."));
         }
         if (UsaPyramid.IsPyramid(c.Key) && UsaPyramid.Level(c.Key) is int level and >= 2)

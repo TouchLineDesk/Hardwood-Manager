@@ -43,6 +43,17 @@ public sealed partial class GameSession
         return null;
     }
 
+    /// <summary>K82 (bug run B9): the score bug's line with the series as tonight's result leaves it: "… · GAME 2 · SET LEAD 1-0" becomes
+    /// "… · GAME 2 · SET WIN 2-0", and Game 1, which had nothing to say, gets its "LEAD 1-0".</summary>
+    public static string SlotAfter(string slot, SeriesAtTip s, Team home, Team away, bool homeWon)
+    {
+        int hw = s.HomeWins + (homeWon ? 1 : 0), aw = s.AwayWins + (homeWon ? 0 : 1);
+        if (s.HomeWins + s.AwayWins > 0 && slot.LastIndexOf(" · ", StringComparison.Ordinal) is > 0 and var cut
+            && slot.EndsWith($" {Math.Max(s.HomeWins, s.AwayWins)}-{Math.Min(s.HomeWins, s.AwayWins)}", StringComparison.Ordinal)) slot = slot[..cut];
+        string leader = (hw > aw ? home : away).Abbreviation.ToUpperInvariant(), score = $"{Math.Max(hw, aw)}-{Math.Min(hw, aw)}";
+        return $"{slot} · {(hw == aw ? "SERIES" : Math.Max(hw, aw) >= s.Need ? $"{leader} WIN" : $"{leader} LEAD")} {score}";
+    }
+
     private static string SeriesStatus(SeriesAtTip s, string home, string away, int hw, int aw) =>
         hw + aw == 0 ? "the series starts tonight"
         : hw == aw ? $"the series tied {hw}-{aw}"
