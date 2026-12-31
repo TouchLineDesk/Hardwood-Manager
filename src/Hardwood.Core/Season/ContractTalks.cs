@@ -2,8 +2,20 @@ using Hardwood.Core.Model;
 
 namespace Hardwood.Core.Season;
 
-/// <summary>What a player wants: a yearly wage and a number of years.</summary>
-public sealed record ContractDemand(long Wage, int Years);
+/// <summary>What a player wants: a yearly wage and a number of years. H1043 (run L2): a man under contract elsewhere never signs for less
+/// than <paramref name="Least"/> a year or fewer than <paramref name="LeastYears"/> years (<see cref="PresentDeal"/>); 0 for anyone else.</summary>
+public sealed record ContractDemand(long Wage, int Years, long Least = 0, int LeastYears = 0)
+{
+    /// <summary>His present deal sets the ask: a club would usually pay a man like him less.</summary>
+    public bool HeldByDeal => Least > 0 && Wage == Least;
+
+    /// <summary><see cref="Least"/> as an offer is typed and an ask is printed, to the $10K: a wage cut by a relegation clause ($612,000)
+    /// reads "$0.61M", and an offer of that is one of his present pay.</summary>
+    public long LeastOffer => (long)Math.Round(Least / 10_000.0) * 10_000;
+}
+
+/// <summary>H1043 (run L2): what a man under contract gives up by moving: the pay he holds out for a year, and the years left on it.</summary>
+public sealed record PresentDeal(long Pay, int Years);
 
 /// <summary>The player's answer to an offer.</summary>
 public sealed record TalkReply(bool Accepted, bool WalkedAway, ContractDemand Ask, string Text);
@@ -38,7 +50,10 @@ public static class ContractTalks
     /// </summary>
     /// <param name="personality">False leaves out who he is (W7b, run 253: the loyalty discount and
     /// <see cref="People.Personalities.RenewalFactor"/>), so a note can say whether it moved this ask at all.</param>
-    public static ContractDemand Demand(Player p, Team club, DateOnly on, double salaryScale, Finance fin, bool renewal, long floor = 0, bool personality = true, double tie = 0)
+    /// <param name="now">H1043 (run L2): the deal he is on at another club (<see cref="GameSession.PresentDealOf"/>), null for a free agent
+    /// or a renewal. He asks at least that pay, for at least the years left; when it sets the ask, for just those years.</param>
+    public static ContractDemand Demand(Player p, Team club, DateOnly on, double salaryScale, Finance fin, bool renewal, long floor = 0, bool personality = true, double tie = 0,
+        PresentDeal? now = null)
     {
         double wage = Math.Max(ContractMarket.MarketSalary(p.CurrentAbility, p.Age(on), fin) * salaryScale, floor);
         var h = p.Hidden;
@@ -60,7 +75,11 @@ public static class ContractTalks
         wage *= 1 - Math.Clamp(tie, 0, People.CareerTies.MaxTieShare);
         // Review (run 110): the floor holds after a loyal player's renewal discount too, so the ask never reads under the
         // "at least $X" the talks panel shows.
-        return new ContractDemand(Math.Max(Math.Max(min, Round(wage)), floor), PreferredYears(p, on));
+        long ask = Math.Max(Math.Max(min, Round(wage)), floor);
+        int years = PreferredYears(p, on);
+        if (now == null) return new ContractDemand(ask, years);
+        return now.Pay > ask ? new ContractDemand(now.Pay, now.Years, now.Pay, now.Years)
+            : new ContractDemand(ask, Math.Max(years, now.Years), now.Pay, now.Years);
     }
 
     /// <summary>
@@ -71,10 +90,10 @@ public static class ContractTalks
     {
         // Each round he comes down a little toward a fair offer: 4% of the gap per round, up to 3 rounds.
         double give = 1 - 0.04 * Math.Min(round, 3);
-        long ask = Round(demand.Wage * give);
-        var counter = new ContractDemand(ask, demand.Years);
-        bool yearsOk = Math.Abs(years - demand.Years) <= 1;
-        if (wage >= ask * 0.98 && yearsOk)
+        long ask = Math.Max(Round(demand.Wage * give), demand.Least);
+        var counter = demand with { Wage = ask };
+        bool yearsOk = Math.Abs(years - demand.Years) <= 1 && years >= demand.LeastYears;
+        if (wage >= Math.Max(ask * 0.98, demand.LeastOffer) && yearsOk)   // H1043: never under the deal he is on
         {
             round = 0;
             return new TalkReply(true, false, counter, $"{p.Name} accepts: {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}.");
@@ -97,7 +116,7 @@ public static class ContractTalks
     /// </summary>
     public static long LowestAccepted(ContractDemand demand)
     {
-        double least = Round(demand.Wage * (1 - 0.04 * 3)) * 0.98;
+        double least = Math.Max(Round(demand.Wage * (1 - 0.04 * 3)) * 0.98, demand.LeastOffer);
         return (long)Math.Ceiling(least / 10_000) * 10_000;
     }
 

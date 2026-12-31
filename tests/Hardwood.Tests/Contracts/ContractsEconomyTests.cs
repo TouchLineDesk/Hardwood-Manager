@@ -72,6 +72,10 @@ public class ContractsEconomyTests
         var s = GameSession.NewGame(31, teamId, null);
         Assert.False(s.InNabl);
         var star = s.League.Teams.SelectMany(t => t.Roster).Where(p => p.Age(s.Today) >= 31 && p.Nationality == "USA").OrderByDescending(p => p.CurrentAbility).First();
+        // H1043 (run L2): on a top-league deal, that deal sets his ask and is the reason given. The league's floor speaks for one on a small deal.
+        Assert.Equal(star.Contract!.Salary, s.PeekDemand(star).Wage);
+        Assert.Contains("won't take less to move", s.AskingFloorNote(star));
+        star.Contract.Salary = 2_000_000;
         var ask = s.PeekDemand(star);
         long floor = s.MyAskingFloor(star);
         _out.WriteLine($"{s.HumanTeam.FullName} ({s.HumanLeagueName}, level {s.MyLevel}): {star.Name} CA {star.CurrentAbility} asks {Budgets.Money(ask.Wage)}, floor {Budgets.Money(floor)}; budget {Budgets.Money(s.HumanTeam.Money.WageBudget)}");
