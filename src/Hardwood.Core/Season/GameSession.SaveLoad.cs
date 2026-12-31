@@ -42,7 +42,9 @@ public sealed partial class GameSession
         if (Save == null) return;
         // Run 185: the world's headlines wait in World.News until the next day or summer step drains them, and they aren't
         // saved. A save made between (the summer's steps) lost them, so the reloaded career's digest was a story short.
-        // Move them into the digest, which is saved, as the next drain would.
+        // Move them into the digest, which is saved, as the next drain would. H1029 (run B5): college's own too (a Hall of Fame day,
+        // told after the day's news has gone out).
+        World.TakeCollegeNews();
         if (World.News.Count > 0)
         {
             foreach (var (title, body) in World.News) PostWorld(title, body);

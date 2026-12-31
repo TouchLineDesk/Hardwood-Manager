@@ -648,6 +648,13 @@ public sealed class GameWorld
         }
     }
 
+    /// <summary>The college world's waiting headlines join the world's, marked as college stories.</summary>
+    internal void TakeCollegeNews()
+    {
+        if (College == null) return;
+        News.AddRange(College.News); foreach (var (t, _) in College.News) CollegeTitles.Add(t); College.News.Clear();
+    }
+
     /// <summary>Play every game dated on or before <paramref name="date"/> in every competition, scheduling playoffs as they come.</summary>
     public void PlayThrough(DateOnly date, GameSimulator sim)
     {
@@ -656,7 +663,7 @@ public sealed class GameWorld
         if (College != null)
         {
             College.PlayThrough(date, sim, _rng);
-            News.AddRange(College.News); foreach (var (t, _) in College.News) CollegeTitles.Add(t); College.News.Clear();
+            TakeCollegeNews();
         }
     }
 
@@ -1264,7 +1271,7 @@ public sealed class GameWorld
             var cgen = new PlayerGenerator(new Rng(_rng.NextULong()), Nabl.NextPlayerId) { Names = NameBook.Of(this, freeAgents) };
             College.Summer(date, freeAgents, cgen, new DevelopmentEngine(_rng), _rng);
             Nabl.NextPlayerId = cgen.NextId;
-            News.AddRange(College.News); foreach (var (t, _) in College.News) CollegeTitles.Add(t); College.News.Clear();
+            TakeCollegeNews();
         }
         // Draft rights lapse once a player is 27 (he's no longer a prospect the team is waiting on).
         foreach (var p in Players.Concat(Nabl.FreeAgents)) if (p.DraftRightsTeamId != null && p.Age(date) >= 27) p.DraftRightsTeamId = null;
