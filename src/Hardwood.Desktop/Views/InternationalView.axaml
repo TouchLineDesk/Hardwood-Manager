@@ -3,6 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.InternationalView"
              x:DataType="vm:InternationalViewModel">
   <!-- Run 366 (queue item 15, `danny-international-mockup-approved-dec5`): the page as drawn, with two more views behind it: the call-up

@@ -50,7 +50,7 @@ public class Run531PowerRankingsTests
             if (Regex.IsMatch(r.Take, "Scored? the most points in the league")) Assert.Equal(ppg.Values.Max(), ppg[r.Team]);
             if (Regex.IsMatch(r.Take, "Allow(ed)? the fewest points in the league"))   // (run 561: a club can also "Allow the most" and "Score the fewest")
                 Assert.Equal(opp.Values.Min(), opp[r.Team]);
-            if (r.Take.Contains("Top three in scoring and on defense")) Assert.True(ppg.Values.Count(v => v > ppg[r.Team]) < 3 && opp.Values.Count(v => v < opp[r.Team]) < 3);
+            if (r.Take.Contains("Top three in scoring and in fewest points allowed")) Assert.True(ppg.Values.Count(v => v > ppg[r.Team]) < 3 && opp.Values.Count(v => v < opp[r.Team]) < 3);
             if (Regex.Match(r.Take, @"(\d+)-(\d+) at home, (\d+)-(\d+) on the road") is { Success: true } split)
             {
                 Assert.Equal(int.Parse(split.Groups[1].Value), mine.Count(g => g.Home == r.Team && !g.Neutral && Won(g)));

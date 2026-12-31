@@ -26,7 +26,7 @@ public class Run530YearReviewTests
     [Theory]
     [InlineData("Margaret Bancroft is delighted: the team won the championship.", "DELIGHTED")]
     [InlineData("X is giving you another season, but expects much better. Consider this a final warning.", "FINAL WARNING")]
-    [InlineData("X is pleased with the league title, but not with the EuroLeague: 20th of 20.", "PLEASED")]
+    [InlineData("X is pleased with the league title, but not with the EuroLeague season.", "PLEASED")]
     [InlineData("X expected more. The final warning stands.", "FINAL WARNING")]
     [InlineData("X accepts the result, but there is ground to make up.", "ACCEPTED")]
     [InlineData("X hasn't forgotten last season, and that bought you time. It won't happen twice.", "GIVEN TIME")]

@@ -186,7 +186,7 @@ public sealed partial class HistoryViewModel
     private List<string> ProMilestoneLines(RecordBook book)
     {
         var s = Session;
-        var lines = book.Milestones.Select(m => (m.Date, m.Text));
+        var lines = book.Milestones.Where(s.RealMark).Select(m => (m.Date, m.Text));
         if (LowerClub(s))
             lines = lines.Concat(s.LowerCareers.Milestones.Where(m => m.TeamId == s.HumanTeam.Id && LowerCareers.Yours(m.Stat, m.Threshold))
                 .Select(m => (m.Date, Text: $"{m.PlayerName} ({m.Team}) passed {m.Threshold:N0} {m.Stat} {LowerCareers.Where}")));

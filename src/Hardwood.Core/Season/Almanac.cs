@@ -135,7 +135,7 @@ public static class Almanac
                 marks.Add($"{label}: {e.Value:0}, {(e.PlayerId != null ? $"{e.PlayerName} ({e.Team})" : e.Team)} vs {e.Opponent}"
                     + (e.Date is { } d ? $" on {d:MMM d}" : "") + (h.Season > book.FirstSeason ? ". Still the league record." : ". The best since this career began."));
         if (marks.Count > 5) marks = marks.Take(5).ToList();
-        marks.AddRange(book.Milestones.Where(m => m.Season == h.Season).OrderByDescending(m => m.Threshold).ThenBy(m => m.Date).Take(3).Select(m => m.Text + "."));
+        marks.AddRange(book.Milestones.Where(m => m.Season == h.Season && s.RealMark(m)).OrderByDescending(m => m.Threshold).ThenBy(m => m.Date).Take(3).Select(m => m.Text + "."));
         if (marks.Count > 0) sections.Add(new(Records, marks));
 
         // W6 (run 249): eras this season named, and the draft classes five and ten summers back.

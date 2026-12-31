@@ -264,7 +264,7 @@ public static class Assistant
         var us = r.Home.Team == me ? r.Home : r.Away;
         var them = us == r.Home ? r.Away : r.Home;
         int a = us.Points, b = them.Points, gap = a - b;
-        string where = complete ? "Final" : $"Live, {period} {clock}";
+        string where = complete ? "Final" : clock.Length == 0 ? period : $"Live, {period} {clock}";   // H703 (run B6): "Halftime", not "Live, Q3 0:00"
         string state = complete ? (gap > 0 ? $"we won {a}-{b}" : $"we lost {a}-{b}")
             : a + b == 0 ? "no score yet" : gap > 0 ? $"we lead {a}-{b}" : gap < 0 ? $"we trail {a}-{b}" : $"tied {a}-{a}";
         string urge = complete || a + b == 0 ? ""
@@ -629,6 +629,7 @@ public static class Assistant
     {
         int from = s.Today.DayNumber - WorthReadingDays;
         return s.Inbox.Where(m => !m.Read && m.Date.DayNumber >= from && m.Category is "Board" or "Medical" or "Transactions" or "Squad" or "Staff")
+            .Where(m => m.Title != GameSession.WindowEveTitle || s.Today.DayNumber <= m.Date.DayNumber + 1)   // H719 (run B6): the night before the window shut is no news once it has
             .OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).ToList();
     }
 

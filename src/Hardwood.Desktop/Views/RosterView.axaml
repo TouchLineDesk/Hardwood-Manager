@@ -3,6 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:v="using:Hardwood.Desktop.Views"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             v:PageFit.Short="Grow"
              x:Class="Hardwood.Desktop.Views.RosterView"
              x:DataType="vm:RosterViewModel">
   <!-- Run 344 (queue item 3, `danny-squad-mockup-dec5`): the Squad page's Players tab. FM's squad screen: fixed-width columns,

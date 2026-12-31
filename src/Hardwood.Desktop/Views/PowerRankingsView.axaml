@@ -2,6 +2,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:g="using:Hardwood.Desktop.Graphics"
+             xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.PowerRankingsView"
              x:DataType="vm:PowerRankingsViewModel">
   <!-- Run 531 (broadcast package item 6; Danny's canvas board "Power rankings"): two columns of club cards on one HSN board,

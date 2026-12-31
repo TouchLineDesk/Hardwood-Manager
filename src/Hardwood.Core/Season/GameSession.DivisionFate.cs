@@ -61,7 +61,8 @@ public sealed partial class GameSession
                     $"{record}: caught at the top of the {div} division {(left == 0 ? "on the final night" : $"with {PromotionRace.Games(left)} left")}. First place, and {(playoff ? "the promotion playoff" : "promotion")}, are out of reach now. {HumanTeam.FullName} stay in {here} next season.");
             default:
                 bool safe = c.Key != UsaPyramid.Tier5;
-                return ($"Season settled: staying in {here}",
+                // H679 (run B6): nobody goes down from the lowest league, so "staying in" read as an escape.
+                return (safe ? $"Season settled: staying in {here}" : "Season settled: no promotion this year",
                     $"{record}: first place in the {div} division is out of reach{(safe ? ", and the club is clear of last" : "")}. {HumanTeam.FullName} stay in {here} next season.");
         }
     }

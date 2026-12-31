@@ -201,7 +201,7 @@ public sealed partial class GameSession
     private const int AllTimeFrom = 30_000;
 
     /// <summary>What the mark means: his place on the all-time list where that is known, else how many playing in the league today have it.</summary>
-    private string PlaceOf(int playerId, string stat, int at, Ledger career, DateOnly? passedOn)
+    internal string PlaceOf(int playerId, string stat, int at, Ledger career, DateOnly? passedOn)
     {
         if (career != Ledger.Top) return "";
         bool Has(int id, CareerTotals c) => id != playerId && CareerOf(c, stat) + (Phase == SessionPhase.Offseason ? 0 : SeasonOf(Stats.GetValueOrDefault(id), stat)) >= at;
@@ -214,7 +214,16 @@ public sealed partial class GameSession
             return passedOn == null ? $"He'd be {nth}." : $"He's {nth}.";
         }
         // H749 (run 536): in the summer a man whose deal has run out still counts if he played this season.
-        int playing = League.Teams.SelectMany(t => t.Roster).Concat(Phase == SessionPhase.Offseason ? League.FreeAgents.Where(p => Stats.GetValueOrDefault(p.Id) is { Games: > 0 }) : Enumerable.Empty<Player>()).Distinct().Count(p => League.Careers.TryGetValue(p.Id, out var c) && Has(p.Id, c));
+        var men = League.Teams.SelectMany(t => t.Roster).Concat(Phase == SessionPhase.Offseason ? League.FreeAgents.Where(p => Stats.GetValueOrDefault(p.Id) is { Games: > 0 }) : Enumerable.Empty<Player>()).Distinct().ToList();
+        int playing = men.Count(p => League.Careers.TryGetValue(p.Id, out var c) && Has(p.Id, c));
+        // H1013 (run B6): a man whose seasons before the game aren't on record may have it too: say nothing where the count could be wrong.
+        if (men.Any(p => p.Id != playerId && MayHave(p))) return "";
+        bool MayHave(Player p)
+        {
+            var c = League.Careers.GetValueOrDefault(p.Id);
+            if (RealCareers.Counted(p.Name, c) || c != null && Has(p.Id, c)) return false;
+            return RealCareers.Cutoff.GetValueOrDefault(stat switch { "points" => "pts", "rebounds" => "reb", "assists" => "ast", _ => "g" }, int.MaxValue / 2) - 1 + CareerOf(c, stat) + (Phase == SessionPhase.Offseason ? 0 : SeasonOf(Stats.GetValueOrDefault(p.Id), stat)) >= at;
+        }
         string top = Names.Brand.TopShort;
         return playing == 0 ? $"Nobody else in the {top} today has {at:N0}." : $"{playing} other{(playing == 1 ? "" : "s")} in the {top} today {(playing == 1 ? "has" : "have")} {at:N0}.";
     }

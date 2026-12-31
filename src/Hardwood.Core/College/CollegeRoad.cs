@@ -289,7 +289,7 @@ public sealed partial class CollegeWorld
             Gain(r, VisitInterest * ContactScale(r) * crowd, p);
             lines.Add($"{p.Name} ({StarText(r.Stars)}, {before:0} → {r.Interest:0})");
         }
-        string house = crowd >= 1.25 ? "A packed house sold the weekend" : crowd > 1 ? "A big crowd helped" : "The crowd was quiet, so the visits counted for no more than usual";
+        string house = crowd >= 1.25 ? "The buzz around the program sold the weekend" : crowd > 1 ? "The buzz around the program helped" : "The campus was quiet, so the visits counted for no more than usual";
         return $"{guests.Count} took their official visit: {string.Join(", ", lines)}. {house}. No coach hours spent.";
     }
 }

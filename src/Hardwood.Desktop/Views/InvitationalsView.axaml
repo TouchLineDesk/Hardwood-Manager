@@ -3,6 +3,8 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:co="using:Hardwood.Core.College"
+             xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.InvitationalsView"
              x:DataType="vm:InvitationalsViewModel">
   <!-- Run 392 (I1, `danny-invitationals-dec10`): the Invitationals hub, an event's page and the bid dialog, as drawn

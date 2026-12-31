@@ -3,6 +3,7 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Grow"
              x:Class="Hardwood.Desktop.Views.TeamView"
              x:DataType="vm:TeamViewModel">
   <!-- Run 362 (queue item 11, `danny-team-page-mockup-dec5`, `danny-pages-both-worlds-dec5`): the club (or the program) as

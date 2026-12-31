@@ -7,12 +7,15 @@ public partial class HomeView : UserControl
 {
     /// <summary>Run 343: below this width NEEDS YOU and the headlines stack (1280 px at 130% with the assistant open).</summary>
     public const double TwoColumnWidth = 820;
+    /// <summary>Run B6: below this the standings leave out games behind and the two scoring averages (they are on Standings), so the names have room.</summary>
+    public const double StandingsWidth = 660;
     private bool? _twoColumns;
 
     public HomeView()
     {
         InitializeComponent();
         Panels.PropertyChanged += (_, e) => { if (e.Property == BoundsProperty) ArrangePanels(Panels.Bounds.Width); };
+        StandingsPanel.SizeChanged += (_, e) => StandingsPanel.Classes.Set("tight", e.NewSize.Width < StandingsWidth);
     }
 
     private void ArrangePanels(double width)

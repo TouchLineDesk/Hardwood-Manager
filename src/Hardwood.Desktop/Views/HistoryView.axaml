@@ -4,6 +4,7 @@
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:core="using:Hardwood.Core.Season"
              xmlns:v="using:Hardwood.Desktop.Views"
+             v:PageFit.Short="Fit"
              x:Class="Hardwood.Desktop.Views.HistoryView"
              x:DataType="vm:HistoryViewModel">
   <UserControl.Resources>

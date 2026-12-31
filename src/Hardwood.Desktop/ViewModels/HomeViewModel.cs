@@ -408,7 +408,7 @@ public sealed partial class HomeViewModel : PageViewModel
 
         // H264 (run 381): the record book is the NBA's, so a college program's or a club abroad's Home doesn't open on NBA
         // milestones; the American pro tiers keep them (the review: the same rule as March Madness below).
-        OnThisDay = s.InCollege || s.MyLevel < 1 ? new List<string>() : s.League.Records.OnThisDay(s.Today).Take(3)
+        OnThisDay = s.InCollege || s.MyLevel < 1 ? new List<string>() : s.League.Records.OnThisDay(s.Today, tells: s.RealMark).Take(3)
             .Select(m => $"{(m.YearsAgo <= 0 ? "Last year" : m.YearsAgo == 1 ? "1 year ago" : $"{m.YearsAgo} years ago")}, {m.Date:MMM d}: {m.Text}").ToList();
 
         // Form: running point differential over the season's games.
