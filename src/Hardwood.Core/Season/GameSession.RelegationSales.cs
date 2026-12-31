@@ -102,8 +102,8 @@ public sealed partial class GameSession
             var left = RelegationLeft.Where(x => x.From == club).ToList();
             if (sold.Count + left.Count == 0) continue;
             string body = "";
-            if (sold.Count > 0) body += $"Going down, the {club.FullName} sell {Names.Words.And(sold.Select(x => $"{x.Player.Name} to the {x.To.FullName} (${x.Fee / 1e6:F2}M)"))}. ";
-            if (left.Count > 0) body += $"Leaving on a free rather than going down: {Names.Words.And(left.Select(x => $"{x.Player.Name} to the {x.To.FullName}"))}. ";
+            if (sold.Count > 0) body += $"Going down, {club.TheFullName} sell {Names.Words.And(sold.Select(x => $"{x.Player.Name} to {x.To.TheFullName} (${x.Fee / 1e6:F2}M)"))}. ";
+            if (left.Count > 0) body += $"Leaving on a free rather than going down: {Names.Words.And(left.Select(x => $"{x.Player.Name} to {x.To.TheFullName}"))}. ";
             World.News.Add((sold.Count > 0 ? $"{club.FullName} sell as they go down" : $"{club.FullName} lose players as they go down",
                 body + $"{(sold.Count + left.Count == 1 ? "He stays" : "They stay")} in the {Hardwood.Core.Names.Brand.Top}."));
         }
