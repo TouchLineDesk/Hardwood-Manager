@@ -84,9 +84,9 @@ public sealed partial class GameSession
             bool inPlayoffs = s.Series.Any(x => x.HighId == HumanTeam.Id || x.LowId == HumanTeam.Id);
             var lost = s.Series.Where(x => x.Complete && x.LoserId == HumanTeam.Id && !UsaPyramid.IsPromotion(x.Round)).OrderByDescending(x => x.RoundIndex).FirstOrDefault();
             // H1047 (bug run B9): "Your season: 5-19" to a coach who came in January and went 3-6.
-            var own = Employed && OwnSeasonRecord() is var o && o != (mine.Wins, mine.Losses) ? o : ((int Wins, int Losses)?)null;
+            var own = Employed && Job.HiredSeason == League.Season && Job.HiredWins != null ? OwnSeasonRecord() : ((int Wins, int Losses)?)null;
             string whose = own is not { } u ? $"Your season: {mine.Wins}-{mine.Losses}"
-                : $"{HumanTeam.FullName}: {mine.Wins}-{mine.Losses} ({(u.Wins + u.Losses == 0 ? "before you came" : $"{u.Wins}-{u.Losses} under you")})";
+                : $"{HumanTeam.FullName}: {mine.Wins}-{mine.Losses} ({u.Wins}-{u.Losses} under you)";
             parts.Add($"{whose}, {Ordinal(place)} of {table.Count} in the table"
                 + (lost != null ? $", out in the {lost.Round.ToLowerInvariant()} (lost {Math.Min(lost.HighWins, lost.LowWins)}-{Math.Max(lost.HighWins, lost.LowWins)})." : inPlayoffs ? "." : ", no playoffs."));
         }
