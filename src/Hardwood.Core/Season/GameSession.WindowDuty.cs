@@ -122,8 +122,9 @@ public sealed partial class GameSession
         if (lines.Count == 0) return;
         string title = lines.Count == 1 ? $"International duty: {HumanTeam.Roster.First(p => p.Id == mine[0].PlayerId).Name} is away until {mine[0].Until:MMM d}"
             : $"International duty: {lines.Count} players away for the FIBA window";
-        string tail = missedAll == 0 ? "We have no games while they're away."
+        string tail = missedAll == 0 ? $"We have no games while {(lines.Count == 1 ? "he's" : "they're")} away."
             : HumanTeam.DepthChart is { } ? "The rotation starts the best fit in an away man's place and shares out his minutes; change it on the Rotation page if you prefer. He's back for the first game after his date."
+            : lines.Count == 1 ? "Your assistant plays around him, and he's back for the first game after his date."
             : "Your assistant plays around them, and they're back for the first game after their date.";
         Post(title, "FIBA window call-ups. Clubs outside the NBA release their players for the window.\n" + string.Join("\n", lines) + "\n" + tail, "Squad");
     }

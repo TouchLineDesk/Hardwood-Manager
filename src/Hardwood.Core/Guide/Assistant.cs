@@ -462,7 +462,7 @@ public static class Assistant
                     $"{Names(duty)} {(duty.Count == 1 ? "is" : "are")} away {with} until {back:MMM d}",
                     // H880 (run 558): on the window's last day the games they missed are played, so "no games" was wrong.
                     (missed == 0 && duty.Any(p => s.MyGames().Any(g => g.Played && g.Date >= p.AwayFrom && g.Date <= p.AwayUntil)) ? "FIBA window: no more of our games to miss. "
-                        : missed == 0 ? "FIBA window: we have no games while they're away. "
+                        : missed == 0 ? $"FIBA window: we have no games while {(duty.Count == 1 ? "he's" : "they're")} away. "
                         : $"FIBA window: {(duty.Count == 1 ? "he misses" : "they miss")} {missed} game{(missed == 1 ? "" : "s")} of ours. ")
                     + "The rotation plays the best fit in an away man's place; change it on the Rotation page if you prefer.", "Squad");
             }

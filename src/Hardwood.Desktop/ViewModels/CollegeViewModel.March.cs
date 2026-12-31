@@ -23,7 +23,9 @@ public sealed record BubbleGroup(string Label, IBrush Fg, IReadOnlyList<BubbleCh
 public sealed record RegionSide(Team? Team, string Seed, string Name, string Score, IBrush Fg, IBrush Bg, FontWeight Weight, string Tip)
 {
     public bool HasTeam => Team != null;
-    public string Short => Team?.Abbreviation ?? Name;
+    /// <summary>The narrow bracket: a school's code, or (still to be decided) the schools it can be.</summary>
+    public string Short => Team?.Abbreviation ?? "";
+    public string Open => Team == null ? Name : "";
 }
 public sealed record RegionGame(RegionSide A, RegionSide B, string Tag, IBrush Border)
 {

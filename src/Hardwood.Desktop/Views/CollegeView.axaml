@@ -51,7 +51,7 @@
                             </Border>
                           </Grid>
                           <c:TeamLogo Grid.Row="1" Team="{Binding Team}" ShowRank="False" Width="60" Height="60" HorizontalAlignment="Center" Margin="0,0,0,4"/>
-                          <TextBlock Grid.Row="2" Text="{Binding School}" FontWeight="Bold" FontSize="12.5" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
+                          <c:WholeWords Grid.Row="2" Size="12.5" HorizontalAlignment="Center"><TextBlock Text="{Binding School}" FontWeight="Bold" TextWrapping="Wrap" TextAlignment="Center"/></c:WholeWords>
                           <TextBlock Grid.Row="3" Classes="muted" FontSize="11" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center">
                             <Run Text="{Binding Record}"/><Run Text=" · "/><Run Text="{Binding Conference}"/>
                           </TextBlock>
@@ -463,10 +463,16 @@
             <!-- Run 360 (`danny-march-mockup-dec5`): a region's bracket as cards, with the tournament around it. -->
             <Grid x:Name="RegionGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowRegion}">
               <Border x:Name="RegionBracket" Classes="recruitCard" Padding="12" VerticalAlignment="Top">
-                <!-- Too narrow for the schools' names (1280 px at 130%): their codes, as a scoreboard has them. -->
+                <!-- Too narrow for the schools' names (1280 px at 130%): their codes, as a scoreboard has them. H869 (run B7): a code is never split ("MO / RG"); it gets smaller. -->
                 <Border.Styles>
-                  <Style Selector="TextBlock.short"><Setter Property="IsVisible" Value="False"/></Style>
-                  <Style Selector="Border.narrow TextBlock.short"><Setter Property="IsVisible" Value="True"/></Style>
+                  <Style Selector=":is(Control).short"><Setter Property="IsVisible" Value="False"/></Style>
+                  <Style Selector="TextBlock.seed"><Setter Property="Width" Value="17"/></Style>
+                  <Style Selector="c|TeamLogo.logo"><Setter Property="Margin" Value="0,0,5,0"/></Style>
+                  <Style Selector="Border.side"><Setter Property="Padding" Value="5,0"/></Style>
+                  <Style Selector="Border.narrow TextBlock.seed"><Setter Property="Width" Value="14"/></Style>
+                  <Style Selector="Border.narrow c|TeamLogo.logo"><Setter Property="Margin" Value="0,0,3,0"/></Style>
+                  <Style Selector="Border.narrow Border.side"><Setter Property="Padding" Value="4,0,3,0"/></Style>
+                  <Style Selector="Border.narrow :is(Control).short"><Setter Property="IsVisible" Value="True"/></Style>
                   <Style Selector="Border.narrow TextBlock.full"><Setter Property="IsVisible" Value="False"/></Style>
                 </Border.Styles>
                 <ItemsControl ItemsSource="{Binding RegionRounds}" Margin="0,0,-8,0">
@@ -481,22 +487,28 @@
                             <DataTemplate x:DataType="vm:RegionGame">
                               <Border Background="#1A1F28" BorderBrush="{Binding Border}" BorderThickness="1" CornerRadius="6" ClipToBounds="True" VerticalAlignment="Center" Margin="0,4">
                                 <StackPanel>
-                                  <Border Background="{Binding A.Bg}" MinHeight="26" Padding="5,0" ToolTip.Tip="{Binding A.Tip}">
-                                        <Grid ColumnDefinitions="17,Auto,*,Auto">
-                                          <TextBlock Text="{Binding A.Seed}" FontSize="10" FontWeight="Bold" Classes="muted" VerticalAlignment="Center"/>
-                                          <c:TeamLogo Grid.Column="1" Team="{Binding A.Team}" Width="18" Height="18" Margin="0,0,5,0" IsVisible="{Binding A.HasTeam}"/>
+                                  <Border Classes="side" Background="{Binding A.Bg}" MinHeight="26" ToolTip.Tip="{Binding A.Tip}">
+                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                          <TextBlock Text="{Binding A.Seed}" FontSize="10" FontWeight="Bold" Classes="muted seed" VerticalAlignment="Center"/>
+                                          <c:TeamLogo Grid.Column="1" Classes="logo" Team="{Binding A.Team}" Width="18" Height="18" IsVisible="{Binding A.HasTeam}"/>
                                           <TextBlock Classes="full" Grid.Column="2" Text="{Binding A.Name}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding A.Weight}" Foreground="{Binding A.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                          <TextBlock Classes="short" Grid.Column="2" Text="{Binding A.Short}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding A.Weight}" Foreground="{Binding A.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                          <TextBlock Grid.Column="3" Text="{Binding A.Score}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding A.Fg}" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                          <Viewbox Classes="short" Grid.Column="2" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding A.Short}" FontSize="11.5" FontWeight="{Binding A.Weight}" Foreground="{Binding A.Fg}"/>
+                                          </Viewbox>
+                                          <TextBlock Classes="short" Grid.Column="2" Text="{Binding A.Open}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding A.Weight}" Foreground="{Binding A.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                          <TextBlock Grid.Column="3" Text="{Binding A.Score}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding A.Fg}" VerticalAlignment="Center" Margin="3,0,0,0"/>
                                         </Grid>
                                       </Border>
-                                  <Border Background="{Binding B.Bg}" MinHeight="26" Padding="5,0" ToolTip.Tip="{Binding B.Tip}">
-                                        <Grid ColumnDefinitions="17,Auto,*,Auto">
-                                          <TextBlock Text="{Binding B.Seed}" FontSize="10" FontWeight="Bold" Classes="muted" VerticalAlignment="Center"/>
-                                          <c:TeamLogo Grid.Column="1" Team="{Binding B.Team}" Width="18" Height="18" Margin="0,0,5,0" IsVisible="{Binding B.HasTeam}"/>
+                                  <Border Classes="side" Background="{Binding B.Bg}" MinHeight="26" ToolTip.Tip="{Binding B.Tip}">
+                                        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                                          <TextBlock Text="{Binding B.Seed}" FontSize="10" FontWeight="Bold" Classes="muted seed" VerticalAlignment="Center"/>
+                                          <c:TeamLogo Grid.Column="1" Classes="logo" Team="{Binding B.Team}" Width="18" Height="18" IsVisible="{Binding B.HasTeam}"/>
                                           <TextBlock Classes="full" Grid.Column="2" Text="{Binding B.Name}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding B.Weight}" Foreground="{Binding B.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                          <TextBlock Classes="short" Grid.Column="2" Text="{Binding B.Short}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding B.Weight}" Foreground="{Binding B.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                                          <TextBlock Grid.Column="3" Text="{Binding B.Score}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding B.Fg}" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                          <Viewbox Classes="short" Grid.Column="2" StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding B.Short}" FontSize="11.5" FontWeight="{Binding B.Weight}" Foreground="{Binding B.Fg}"/>
+                                          </Viewbox>
+                                          <TextBlock Classes="short" Grid.Column="2" Text="{Binding B.Open}" FontSize="11.5" LineHeight="12.5" FontWeight="{Binding B.Weight}" Foreground="{Binding B.Fg}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                          <TextBlock Grid.Column="3" Text="{Binding B.Score}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding B.Fg}" VerticalAlignment="Center" Margin="3,0,0,0"/>
                                         </Grid>
                                       </Border>
                                   <Border Background="#3A2E14" IsVisible="{Binding HasTag}"><TextBlock Text="{Binding Tag}" FontSize="9" FontWeight="Black" Foreground="#F0C56A" HorizontalAlignment="Center"/></Border>

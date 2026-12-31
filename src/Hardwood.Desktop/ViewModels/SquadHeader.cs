@@ -135,7 +135,7 @@ public sealed class SquadHeaderModel
             : string.Join(" · ", hurt.Take(2).Select(p => $"{p.LastName} {p.Injury!.DaysOut(s.Today)} day{(p.Injury!.DaysOut(s.Today) == 1 ? "" : "s")}")) + (hurt.Count > 2 ? " …" : "");
         tiles.Add(new SquadTile("INJURED", hurt.Count.ToString(), injSub, problem != null ? SoftRed : hurt.Count > 0 ? SoftAmber : SoftGreen,
             problem != null ? Red : hurt.Count > 0 ? Amber : Green,
-            hurt.Count == 0 ? "Nobody is injured" : string.Join("\n", hurt.Select(p => $"{p.Name}: {p.Injury!.Name}, back {p.Injury.ReturnDate:MMM d}")), To("Rotation")));
+            hurt.Count == 0 ? "Nobody is injured" : string.Join("\n", hurt.Select(p => $"{p.Name}: {p.Injury!.Name}, back {p.Injury.BackOn(s.Today)}")), To("Rotation")));
 
         // EXPIRING (college: the seniors in their final season).
         if (college != null)

@@ -57,13 +57,19 @@ public sealed class GameRow
         : Derby is { } d ? $"{d.Title}: {(d.SameCity ? "two clubs from one city" : d.SameMetro ? "two clubs from one metro area" : d.Abroad ? "one of the great derbies" : "two clubs from one state")}"
         : CupGroupGame ? $"An {NbaCup.Name} group game: it counts in the league table and the cup's group" : HasTag ? "Both sides ranked in the Top 25 at tip-off" : "";
     public bool HasEvent => Competition.Length > 0;
+    /// <summary>H886 (run B7): a tile is too narrow for the table's words ("Before you took over (score on…"), and a cup tie from before you came gave
+    /// no reason at all for its missing box score. Its tooltip has the whole sentence.</summary>
+    public string BeforeYou { get; init; } = "";
+    private bool WasBefore => NotCoached && BeforeYou.Length > 0;
+    /// <summary>The tile's line about the event: its round, and that it was before you came.</summary>
+    public string TileEvent => !WasBefore ? Competition : $"{Game.Stage} · {char.ToLowerInvariant(BeforeYou[0])}{BeforeYou[1..]}";
     /// <summary>Visual run V15: a college game's arena, over the tile's own tooltip.</summary>
     public string Arena { get; init; } = "";
-    public string TileTip => (Arena.Length > 0 ? Arena + "\n" : "") + "Click to see the head-to-head · double-click to open the box score";
+    public string TileTip => (Arena.Length > 0 ? Arena + "\n" : "") + (WasBefore ? $"{TopPerformer} · click to see the head-to-head" : "Click to see the head-to-head · double-click to open the box score");
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>
     public string TileScore => Played ? ResultText : IsNext ? "Next game" : "To come";
     /// <summary>The small line: the top performer for a result; the head-to-head going in for one to come.</summary>
-    public string TileFoot => FootOverride.Length > 0 ? FootOverride : Played ? (TopShort.Length > 0 ? TopShort : TopPerformer.Length > 0 ? TopPerformer : "Score only")
+    public string TileFoot => FootOverride.Length > 0 ? FootOverride : Played ? (WasBefore ? BeforeYou : TopShort.Length > 0 ? TopShort : TopPerformer.Length > 0 ? TopPerformer : "Score only")
         : HeadToHead is "–" or "" ? "No meetings yet" : $"Head-to-head {HeadToHead} going in";
 }
 
@@ -115,6 +121,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
     public static string ShortLine(string lastName, int points, int rebounds, int assists) => $"{lastName} {points}p {rebounds}r {assists}a";
     public const string OutOfWorkTip = "Played while you were out of work: the score is kept, but box scores only for the games you coached.";
     public const string OutOfWorkText = "Not coached by you (score only)";
+    public const string BeforeYouTile = "Before you came", OutOfWorkTile = "Not coached by you";
     /// <summary>Open box score is greyed out until a played game is picked (D71 A, bug #5).</summary>
     public bool CanOpenBox => Selected is { Result: not null, HasBox: true };
     [ObservableProperty] private string _summary = "";
@@ -317,7 +324,7 @@ public sealed partial class ScheduleViewModel : PageViewModel
             Games.Add(new GameRow
             {
                 Game = g, Brand = s.BrandFor(g), Holiday = s.HolidayOf(g), Opponent = opponent, OpponentTeam = g.Opponent, Kind = kind, TileOpponent = tileOpp, Arena = Floor(g),
-                Competition = comp, Score = score, Outcome = outcome, Record = g.Played && groups[s.InCollege ? "" : g.Group] is var (rw, rl) ? $"{rw}-{rl}" : "", TopPerformer = top, TopShort = topShort,
+                Competition = comp, BeforeYou = s.Employed ? ScheduleViewModel.BeforeYouTile : ScheduleViewModel.OutOfWorkTile, Score = score, Outcome = outcome, Record = g.Played && groups[s.InCollege ? "" : g.Group] is var (rw, rl) ? $"{rw}-{rl}" : "", TopPerformer = top, TopShort = topShort,
                 HeadToHead = asOf.TryGetValue(g, out var line) ? line : "–",
                 Derby = s.InCollege ? null : s.DerbyOf(s.HumanTeam, g.Opponent),
             });
