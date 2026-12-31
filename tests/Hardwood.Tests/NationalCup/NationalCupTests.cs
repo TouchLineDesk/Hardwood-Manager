@@ -168,7 +168,7 @@ public class NationalCupTests
                         .Select(g => $"{NationalCup.Rounds[t.Round]} {t.Date:MMM d} {s.FindTeam(t.HomeId)?.Abbreviation}-{s.FindTeam(t.AwayId)?.Abbreviation}: league {g.Home.Abbreviation}-{g.Away.Abbreviation} {g.Date:MMM d}")))
                 .ToList();
             foreach (var b in beside) _out.WriteLine(b);
-            Assert.Empty(beside);   // H1017 (run 594): a tie that is drawn always finds its night (seed 77's semi-final, Detroit's, didn't)
+            Assert.Empty(beside);   // H1017 (run 594): in a season built with the cup's nights every tie finds a clear one (Detroit's semi-final on seed 77 didn't)
             // Danny's limit: no breach involves the cup, and the moves add none elsewhere.
             var breaches = CalendarCheck.Breaches(s);
             foreach (var b in breaches.Take(10)) _out.WriteLine(b.ToString());

@@ -200,9 +200,9 @@ public sealed partial class GameSession
     /// Run 497: an NBA club's tie. Each night from <see cref="NationalCup.Early"/> days before the round's night to <see cref="NationalCup.Slip"/> after (the
     /// Thursday first, then a day either side in turn) is tried: the tie is set there and
     /// the NBA's games beside it moved (<see cref="RestAroundNationalTies"/>); the first night that leaves no NBA game beside the
-    /// tie is kept. H1017 (run 594): when none does, the same nights are tried again with the moved games free to land beside a later
-    /// round's night: a tie that is drawn comes before one the club may never play, and the next round's draw clears its own night;
-    /// then once more with longer chains of moves (the final comes when the NBA's last weeks are full).
+    /// tie is kept. H1017 (run 594): when none does, the same nights are tried again with longer chains of moves, the later rounds' nights
+    /// still kept; then with the moved games free to land beside those later nights too, because a tie that is drawn comes before one
+    /// the club may never play. In that order: later nights given up early leave a finalist's last weeks too full to move anything.
     /// Failing that too, the night that leaves the fewest is kept (CalendarCheck names what's left). The schedule is put back
     /// between tries, so only the kept night's moves stand.
     /// </summary>
@@ -262,7 +262,7 @@ public sealed partial class GameSession
     }
 
     /// <summary>Run 497: the NBA's regular-season games on or beside an NBA club's cup night move, as for the NBA Cup's knockout
-    /// nights (<see cref="RestAroundTies"/>: the nearest clear day, else a swap, else a two-game kick; no random draw). With
+    /// nights (<see cref="RestAroundTies"/>: the nearest clear day, else a swap, else a two-game kick, else with <paramref name="chain"/> a longer chain; no random draw). With
     /// <paramref name="ahead"/>, the later rounds' Thursdays are cleared too for the NBA clubs still alive. Without
     /// <paramref name="keepLater"/> (H1017, run 594), a moved game may land on or beside those later nights.</summary>
     private List<(ScheduledGame Game, DateOnly To)> RestAroundNationalTies(bool ahead = false, bool keepLater = true, bool chain = false)
