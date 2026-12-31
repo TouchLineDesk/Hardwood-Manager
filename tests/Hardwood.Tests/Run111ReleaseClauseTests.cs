@@ -41,16 +41,16 @@ public class Run111ReleaseClauseTests
     public void The_player_chooses_by_his_level_age_and_mood_with_no_dice()
     {
         const double bar = 120;
-        Assert.True(UsaPyramid.ReleaseChoice(Make(150, 27), bar, On).Leaves);
-        Assert.True(UsaPyramid.ReleaseChoice(Make(111, 27), bar, On).Leaves);        // within 10 of the rotation bar
-        Assert.False(UsaPyramid.ReleaseChoice(Make(109, 27), bar, On).Leaves);
-        var old = UsaPyramid.ReleaseChoice(Make(150, 34), bar, On);
+        Assert.True(UsaPyramid.ReleaseChoice(Make(150, 27), bar, On, 0).Leaves);
+        Assert.True(UsaPyramid.ReleaseChoice(Make(111, 27), bar, On, 0).Leaves);        // within 10 of the rotation bar
+        Assert.False(UsaPyramid.ReleaseChoice(Make(109, 27), bar, On, 0).Leaves);
+        var old = UsaPyramid.ReleaseChoice(Make(150, 34), bar, On, 0);
         Assert.False(old.Leaves);
         Assert.Contains("at 34", old.Why);
-        Assert.True(UsaPyramid.ReleaseChoice(Make(100, 34, morale: 20), bar, On).Leaves);  // unhappy: he goes anyway
+        Assert.True(UsaPyramid.ReleaseChoice(Make(100, 34, morale: 20), bar, On, 0).Leaves);  // unhappy: he goes anyway
         // The same answer every time it's asked (the summer's end asks again).
         var p = Make(130, 29);
-        Assert.Equal(UsaPyramid.ReleaseChoice(p, bar, On), UsaPyramid.ReleaseChoice(p, bar, On));
+        Assert.Equal(UsaPyramid.ReleaseChoice(p, bar, On, 0), UsaPyramid.ReleaseChoice(p, bar, On, 0));
     }
 
     [Fact]
