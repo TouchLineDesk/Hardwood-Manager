@@ -193,7 +193,7 @@ public sealed partial class BoardViewModel
 
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";
-        // H1069 (bug run B12): while a winning team reads "Under pressure" all the way down, the two bands above the sack line are one
+        // H1071 (bug run B12): while a winning team reads "Under pressure" all the way down, the two bands above the sack line are one
         // ("0–31 Under pressure: sack zone", "31–35 Under pressure", "35–50 Under pressure").
         bool oneBand = LowWord(s) == "Under pressure";
         ZoneParts = new BarPart[] { new(sack, C("#5A2626")), new(35 - sack, C(oneBand ? "#5A4C20" : "#5A3420")), new(15, C("#5A4C20")), new(20, C("#2B3B2F")), new(30, C("#1F4A33")) };

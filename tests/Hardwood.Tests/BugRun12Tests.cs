@@ -8,7 +8,7 @@ using Xunit;
 
 namespace Hardwood.Tests;
 
-/// <summary>Bug run B12, a confirming run: what the old fixes had left (H885 on the Program page, H954's last letters) and H1069.</summary>
+/// <summary>Bug run B12, a confirming run: what the old fixes had left (H885 on the Program page, H954's last letters) and H1071.</summary>
 [Collection(SharedUiState.Name)]
 public class BugRun12Tests
 {
@@ -44,7 +44,7 @@ public class BugRun12Tests
         Assert.Contains("(in the NBA G League they'd have been", s.MoveMoneyLine(false, 20_000_000, 9_000_000, "NBA G League"));
     }
 
-    /// <summary>H1069: Zalgiris at 4-1 read "0–31 Under pressure: sack zone", "31–35 Under pressure" and "35–50 Under pressure" under one bar.</summary>
+    /// <summary>H1071: Zalgiris at 4-1 read "0–31 Under pressure: sack zone", "31–35 Under pressure" and "35–50 Under pressure" under one bar.</summary>
     [AvaloniaFact]
     public void The_bar_names_each_band_once()
     {
@@ -60,7 +60,7 @@ public class BugRun12Tests
         Assert.Equal(5, losing.ZoneKeys.Count); Assert.EndsWith("–35 Critical", losing.ZoneKeys[1].Text); Assert.Equal("35–50 Under pressure", losing.ZoneKeys[2].Text);
     }
 
-    /// <summary>H1070: Cincinnati City, first at the tip and beaten: "The City lose top spot in the National Road".</summary>
+    /// <summary>H1072: Cincinnati City, first at the tip and beaten: "The City lose top spot in the National Road".</summary>
     [Fact]
     public void A_club_style_name_takes_no_article()
     {

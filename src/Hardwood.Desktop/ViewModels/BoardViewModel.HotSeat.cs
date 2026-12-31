@@ -86,7 +86,7 @@ public sealed partial class BoardViewModel
         string boss = college ? "athletic director" : "board";
         double sack = Board.SackLine(o);
         string low = LowWord(s);
-        bool oneBand = low == "Under pressure"; string both = $"{sack:0}–50 Under pressure, with a winning record (below 35 critical with a losing one)";   // H1069 (bug run B12): as the bar
+        bool oneBand = low == "Under pressure"; string both = $"{sack:0}–50 Under pressure, with a winning record (below 35 critical with a losing one)";   // H1071 (bug run B12): as the bar
         HsArcs = new GaugeArc[]
         {
             new(Arc(0, sack), Ink("#8E2B2B"), $"0–{sack:0} {low}, sack zone: after a season review below {sack:0} the job itself is in question"),
