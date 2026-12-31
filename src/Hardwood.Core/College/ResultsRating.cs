@@ -25,7 +25,9 @@ public sealed partial class CollegeWorld
     /// (`selection`, four seeds of 15 seasons, at 0 / 50 / 60 / 200): seasons with a small league's champions on a 9 seed or better and below 60th in strength
     /// 75 / 37 / 17 / under 12%; at-large teams from outside the power leagues 5.7 / 3.3 / 2.4 / 1.0; 26-win teams who earned a place and were left out 0 / 0.04 / 0.04 / 0.5 a
     /// season, which is K107 coming back. In a career's first four seasons, twelve seeds, at 0 / 50 / 60: 50 / 12 / 4%, 3.4 / 1.9 / 1.4 at large, and
-    /// seasons with none of them 1 / 4 / 13 of 48: 50 keeps the middle leagues in March.</summary>
+    /// seasons with none of them 1 / 4 / 13 of 48: 50 keeps the middle leagues in March.
+    /// Run 574 aimed at the real field's 4 to 7 at large from outside the power leagues; 50 is below that on purpose, the price of the weak leagues' right seeds.
+    /// Four seeds are noisy (45 / 50 / 60 / 75 gave 39 / 37 / 17 / 22%), so don't fine-tune on them.</summary>
     public static double LeagueSpread = 50; // never set in tests: shared by every test class
 
     /// <summary>One unit's hold on a rating from a spread in rating points: none for an infinite spread.</summary>
@@ -116,8 +118,8 @@ public sealed partial class CollegeWorld
                 x[i] += step;
                 most = Math.Max(most, Math.Abs(step));
             }
-            // Then each league as a whole: its games against the others move all its programs together. (Program by program that takes hundreds of
-            // sweeps, because their games against each other hold them where they are.)
+            // Then each league as a whole: its games against the others move all its programs together (one by one they
+            // would follow slowly, held where they are by their games against each other).
             for (int c = 0; c < leagues.Length && LeagueSpread > 0; c++)
             {
                 level[c] = LeagueLevel(leagues[c].Sum(i => x[i]), leagues[c].Length);
