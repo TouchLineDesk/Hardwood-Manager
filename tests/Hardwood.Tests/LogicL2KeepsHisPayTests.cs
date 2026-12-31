@@ -130,6 +130,18 @@ public class LogicL2KeepsHisPayTests
     }
 
     [Fact]
+    public void A_wage_cut_to_the_thousand_can_be_matched_as_it_is_printed()
+    {
+        var (p, t) = Make(75, 27);
+        var held = ContractTalks.Demand(p, t, On, 0.1, Finance.HardCapDefault, renewal: false, now: new PresentDeal(612_000, 2));
+        Assert.True(held.HeldByDeal);
+        Assert.Equal(610_000, ContractTalks.LowestAccepted(held));   // "$0.61M" on the panel
+        int round = 0;
+        Assert.False(ContractTalks.Respond(p, held, 600_000, 2, ref round).Accepted);
+        Assert.True(ContractTalks.Respond(p, held, 610_000, 2, ref round).Accepted);
+    }
+
+    [Fact]
     public void An_unhappy_man_never_holds_out_for_more_than_he_is_on()
     {
         var (p, _) = Make(60, 27);

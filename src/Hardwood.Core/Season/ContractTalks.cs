@@ -8,6 +8,10 @@ public sealed record ContractDemand(long Wage, int Years, long Least = 0, int Le
 {
     /// <summary>His present deal sets the ask: a club would usually pay a man like him less.</summary>
     public bool HeldByDeal => Least > 0 && Wage == Least;
+
+    /// <summary><see cref="Least"/> as an offer is typed and an ask is printed, to the $10K: a wage cut by a relegation clause ($612,000)
+    /// reads "$0.61M", and an offer of that is one of his present pay.</summary>
+    public long LeastOffer => (long)Math.Round(Least / 10_000.0) * 10_000;
 }
 
 /// <summary>H1043 (run L2): what a man under contract gives up by moving: the pay he holds out for a year, and the years left on it.</summary>
@@ -89,7 +93,7 @@ public static class ContractTalks
         long ask = Math.Max(Round(demand.Wage * give), demand.Least);
         var counter = demand with { Wage = ask };
         bool yearsOk = Math.Abs(years - demand.Years) <= 1 && years >= demand.LeastYears;
-        if (wage >= Math.Max(ask * 0.98, demand.Least) && yearsOk)   // H1043: never under the deal he is on
+        if (wage >= Math.Max(ask * 0.98, demand.LeastOffer) && yearsOk)   // H1043: never under the deal he is on
         {
             round = 0;
             return new TalkReply(true, false, counter, $"{p.Name} accepts: {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}.");
@@ -112,7 +116,7 @@ public static class ContractTalks
     /// </summary>
     public static long LowestAccepted(ContractDemand demand)
     {
-        double least = Math.Max(Round(demand.Wage * (1 - 0.04 * 3)) * 0.98, demand.Least);
+        double least = Math.Max(Round(demand.Wage * (1 - 0.04 * 3)) * 0.98, demand.LeastOffer);
         return (long)Math.Ceiling(least / 10_000) * 10_000;
     }
 

@@ -89,7 +89,7 @@ public sealed partial class TalkViewModel
             years < ask.LeastYears ? ($"No: he wants at least {Drawn.Plural(ask.LeastYears, "year")}", 15, Drawn.Red)   // H1043 (run L2)
             : !yearsOk ? ($"No: he wants about {Drawn.Plural(ask.Years, "year")}", 15, Drawn.Red)
             : atAsk ? ("Yes: it's what he asks", 100, Drawn.Green)
-            : wage < ask.Least ? ("No: less than he'd move for", 12, Drawn.Red)
+            : wage < ask.LeastOffer ? ("No: less than he'd move for", 12, Drawn.Red)
             : share >= 0.9 ? ("Maybe: he may counter", 65, Drawn.Amber)
             : share >= 0.8 ? ("Unlikely: he'll counter", 35, Drawn.Amber)
             : ("Too low: he may walk away", 12, Drawn.Red);
