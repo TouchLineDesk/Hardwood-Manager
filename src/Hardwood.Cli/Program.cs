@@ -1101,7 +1101,7 @@ public static class Program
 
         if (cmd == "selection")
         {
-            // K107 (run 574): what the committee goes by on Selection Sunday: `selection --seed 31 --seasons 6 [--october old|games] [--spread points]`.
+            // K107 (run 574): what the committee goes by on Selection Sunday: `selection --seed 31 --seasons 6 [--october old|games] [--spread points] [--leagues points]`.
             if (!SetCommittee(args)) return 2;
             Console.WriteLine(Hardwood.Core.Audit.SelectionAudit.Run(seed, int.Parse(ArgValue(args, "--seasons") ?? "6")));
             return 0;
@@ -1205,7 +1205,7 @@ public static class Program
     }
 
     /// <summary>K107 (run 574): `--october games` for `madness`, `climb` and `selection`: when October's rating stops counting for the committee ("old": never),
-    /// and `--spread points`.</summary>
+    /// `--spread points` (programs round their league's level) and `--leagues points` (the leagues' own levels; 0: the rule before run 591).</summary>
     private static bool SetCommittee(string[] args)
     {
         if (ArgValue(args, "--october") is { } o)
@@ -1216,6 +1216,7 @@ public static class Program
             Hardwood.Core.College.CollegeWorld.OctoberGoneBy = games;
         }
         if (ArgValue(args, "--spread") is { } sp) Hardwood.Core.College.CollegeWorld.ResultsSpread = double.Parse(sp, System.Globalization.CultureInfo.InvariantCulture);
+        if (ArgValue(args, "--leagues") is { } ls) Hardwood.Core.College.CollegeWorld.LeagueSpread = double.Parse(ls, System.Globalization.CultureInfo.InvariantCulture);
         return true;
     }
 

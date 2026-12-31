@@ -29,8 +29,8 @@ public sealed partial class CollegeWorld
     private static double WinChance(double me, double opp, double edge) => 1 / (1 + Math.Pow(10, (opp - me - edge) / 400));
 
     /// <summary>K107 (run 574): the rating points one certain result by <see cref="GuideMargin"/> is worth on Selection Sunday, as one of a
-    /// season's thirty games (<see cref="ResultsRatings"/>: the scale over the pull of the other results).</summary>
-    public const double ResultWorth = 27;
+    /// season's thirty games (<see cref="ResultsRatings"/>: the scale over the pull of the other results; run 591: measured at 34 against another league, 29 in its own).</summary>
+    public const double ResultWorth = 32;
 
     /// <summary>What a result by <see cref="GuideMargin"/> points moves the committee's rating by the end of the season.</summary>
     private static double Swing(double me, double opp, double edge, bool win) => ResultWorth * ((win ? 1 : 0) - WinChance(me, opp, edge));

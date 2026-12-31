@@ -41,13 +41,19 @@ public static class SelectionAudit
             var pollOut = ranked.Take(20).Where(x => !s.Seeds.ContainsKey(x.id)).Select(x => x.id).ToList();
             var topLow = ranked.Take(5).Where(x => s.Seeds.GetValueOrDefault(x.id, 17) > 3).Select(x => x.id).ToList();
             int off = ranked.Count(x => Math.Abs(s.Seeds.GetValueOrDefault(x.id, 12) - x.Line) >= 3);
-            rows.Add(new double[] { Agree(net, october), Agree(net, strength), Agree(net, margins), outside.Count, robbed.Count, thin.Count, pollOut.Count, topLow.Count, off });
+            // H973 (run 591): the leagues whose champion is a low seed nearly every real March.
+            bool Small(int id) => CollegeWorld.Conferences.First(c => c.Key == cw.ConferenceOf[id]) is { Power: false, Short: not ("Pac-12" or "Mountain West" or "WCC" or "A-10" or "American") };
+            var small = s.ConferenceChampions.Values.Where(Small).ToList();
+            var weak = atLarge.Where(id => strength[id] > 90).ToList();
+            rows.Add(new double[] { Agree(net, october), Agree(net, strength), Agree(net, margins), outside.Count, robbed.Count, thin.Count, pollOut.Count, topLow.Count, off,
+                weak.Count, atLarge.Count(Small), small.Count(id => s.Seeds[id] <= 9) > 0 ? 1 : 0, small.Count(id => s.Seeds[id] <= 7) > 0 ? 1 : 0, small.Count(id => s.Seeds[id] <= 9 && strength[id] > 60) > 0 ? 1 : 0, small.Average(id => s.Seeds[id]), small.Min(id => s.Seeds[id]) });
             if (year < 2029)
             {
                 sb.AppendLine($"\n{year + 1}: at-large outside the power leagues: {string.Join("; ", outside.Select(Say))}");
                 sb.AppendLine($"  26+ wins, top 45 on margins, left out: {string.Join("; ", robbed.Select(Say))}");
                 sb.AppendLine($"  at large, four games over .500 or fewer: {string.Join("; ", thin.Select(Say))}");
                 sb.AppendLine($"  top 20 in the poll, left out: {string.Join("; ", pollOut.Select(Say))}; top 5, below a 3 seed: {string.Join("; ", topLow.Select(id => $"{Say(id)} a {s.Seeds.GetValueOrDefault(id)} seed"))}");
+                sb.AppendLine($"  small leagues' champions on a 10 seed or better: {string.Join("; ", small.Where(id => s.Seeds[id] <= 10).Select(id => $"{Say(id)} a {s.Seeds[id]} seed"))}; at large, below 90th in strength: {string.Join("; ", weak.Select(Say))}");
                 sb.AppendLine($"  1 seeds: {string.Join("; ", s.Seeds.Where(x => x.Value == 1).Select(x => Say(x.Key)))}");
             }
             cw.PlayThroughGrowing(cw.SelectionDay(), new DateOnly(year + 1, 6, 30), sim, rng, seed);
@@ -58,7 +64,8 @@ public static class SelectionAudit
         }
         sb.AppendLine("\n| A season, on average | |\n|---|---|");
         string[] names = { "The committee's order against October's (rank correlation)", "against true strength", "against margins alone", "At-large bids outside the power leagues",
-            "26+ wins and top 45 on margins, left out", "At large at four games over .500 or fewer", "Top 20 in the poll, left out", "Top 5 in the poll, below a 3 seed", "Ranked teams three lines or more from their poll place" };
+            "26+ wins and top 45 on margins, left out", "At large at four games over .500 or fewer", "Top 20 in the poll, left out", "Top 5 in the poll, below a 3 seed", "Ranked teams three lines or more from their poll place",
+            "At large, below 90th in strength", "At large from a small league", "Seasons with a small league's champions on a 9 seed or better", "on a 7 seed or better", "on a 9 seed or better, below 60th in strength", "A small league's champions, mean seed", "the best of them" };
         for (int i = 0; i < names.Length; i++) sb.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"| {names[i]} | {rows.Average(r => r[i]):0.00} |");
         return sb.ToString();
     }
