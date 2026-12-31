@@ -442,7 +442,7 @@ public sealed partial class GameSession
                                        && x.t.Roster.Count > (League.Teams.Contains(x.t) ? League.Finance.RosterMin : GameWorld.RosterMinimum)
                                        // U4 (run 483): a club going down doesn't buy from a club staying up (the Aces bought back the
                                        // rookie they had just sold to Atlanta, for $35.7M, on their way to the G League).
-                                       && !(SummerGoingDown(buyer) && League.Teams.Contains(x.t) && !SummerGoingDown(x.t))
+                                       && !(SummerGoingDown(buyer) && (SummerGoingUp(x.t) || League.Teams.Contains(x.t) && !SummerGoingDown(x.t)))   // H804 (run 597): nor from one coming up
                                        // H319 (run 498): a club doesn't buy back, within a year, the player it sold.
                                        && !SoldLately(x.p, buyer))
                 .OrderByDescending(x => x.p.CurrentAbility + _rng.NextDouble() * 8).Take(6)
