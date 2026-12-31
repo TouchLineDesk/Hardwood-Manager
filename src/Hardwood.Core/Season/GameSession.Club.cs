@@ -147,8 +147,12 @@ public sealed partial class GameSession
     }
 
     /// <summary>Any club's regular-season record in its own league (NABL or abroad).</summary>
+    /// <remarks>H1030 (run B5): in a summer with a national tournament the clubs have changed league while <see cref="Standings"/> is still
+    /// last season's, so a club just promoted has no row there (the Board page crashed on its open job): 0-0, like every club whose
+    /// next season is drawn up.</remarks>
     public TeamRecord RecordOf(Team t) =>
-        League.Teams.Contains(t) ? Standings[t] : World.LeagueOf(t) is { } c ? TableOf(c)[t]
+        League.Teams.Contains(t) ? Standings.Has(t) ? Standings[t] : new TeamRecord { Team = t }
+        : World.LeagueOf(t) is { } c ? TableOf(c)[t]
         : World.College?.Programs.Contains(t) == true ? CollegeRecord(t) : new TeamRecord { Team = t };
 
     /// <summary>Your league's standings (the NABL's, or your overseas league's).</summary>

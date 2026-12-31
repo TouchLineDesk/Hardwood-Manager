@@ -34,7 +34,8 @@ public static class CareerStore
         Put("coaches", SaveFile.ToJson(clubs.ToDictionary(t => t.Id, t => t.CoachName)));
         Put("money", SaveFile.ToJson(clubs.ToDictionary(t => t.Id, t => t.Money)));
         Put("transfers", SaveFile.ToJson(new TransferState(s.TransferLog, s.IncomingBids, s.AgreedFees, s.MyBids, s.TransferTargets, s.DraftBoard, s.WaivedPlayers, s.SummerRosterIds, s.SummerBegan)));
-        Put("digest", SaveFile.ToJson(new DigestState(s.WorldDigest, s.LastDigest, s.WeekResults, s.WeekKnocks, s.WeekRecruiting)));
+        Put("digest", SaveFile.ToJson(new DigestState(s.WorldDigest, s.LastDigest, s.WeekResults, s.WeekKnocks, s.WeekRecruiting,
+            s.JobOpenings, s.WeeklyMarks.Jobs, s.WeeklyMarks.Results)));
         Put("inbox", SaveFile.ToJson(s.InboxSettings));
         Put("head_to_head", SaveFile.ToJson(s.HeadToHeadBook));
         Put("carousel", SaveFile.ToJson(s.Carousel)); // CS9 (run 191); missing before v0.179.0
@@ -88,6 +89,8 @@ public static class CareerStore
             s.WorldDigest.Clear(); s.WorldDigest.AddRange(ds.Items ?? new()); s.LastDigest = ds.Last;
             s.WeekResults.Clear(); s.WeekResults.AddRange(ds.Results ?? new()); s.WeekKnocks.Clear(); s.WeekKnocks.AddRange(ds.Knocks ?? new());
             s.WeekRecruiting.Clear(); s.WeekRecruiting.AddRange(ds.Recruiting ?? new());
+            // H1028 (run B5): openings not told yet, and the days the weekly messages count from; older saves have none.
+            s.JobOpenings.Clear(); s.JobOpenings.AddRange(ds.Openings ?? new()); s.WeeklyMarks = (ds.JobsPosted, ds.ResultsSince);
         }
                 if (Get("coach") is { } coj && SaveFile.FromJson<Coach>(coj) is { } coach) s.Coach = coach;
         if (Get("job") is { } jj && SaveFile.FromJson<JobState>(jj) is { } job) s.Job = job;
@@ -220,4 +223,5 @@ public static class CareerStore
 }
 
 /// <summary>World headlines waiting for the weekly digest.</summary>
-public sealed record DigestState(List<DigestItem>? Items, DateOnly Last, List<string>? Results = null, List<string>? Knocks = null, List<string>? Recruiting = null);
+public sealed record DigestState(List<DigestItem>? Items, DateOnly Last, List<string>? Results = null, List<string>? Knocks = null, List<string>? Recruiting = null,
+    List<string>? Openings = null, DateOnly? JobsPosted = null, DateOnly? ResultsSince = null);

@@ -439,8 +439,7 @@ public sealed partial class BoardViewModel : PageViewModel
             var t = s.FindTeam(v.TeamId)!;
             var vctx = s.ContextOf(t);
             double chance = s.HireChanceFor(t); // H167; H194 (run 182): in work too, as the club decides on it
-            var vrec = s.League.Teams.Contains(t) ? s.Standings[t] : s.World.LeagueOf(t) is { } lc ? s.TableOf(lc)[t]
-                : s.IsCollegeProgram(t) ? s.CollegeRecord(t) : new Hardwood.Core.Season.TeamRecord { Team = t };
+            var vrec = s.RecordOf(t);   // H1030 (run B5): a club just promoted has no row in last season's NBA table
             int id = v.TeamId;
             bool college = s.IsCollegeProgram(t);
             string status = s.WaitingStatus(v) ?? v.Status switch // H124 (run 254): the wait after a sacking
