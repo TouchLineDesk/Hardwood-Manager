@@ -102,6 +102,9 @@ public sealed class Postseason
     private DateOnly? _lastDay;
 
     /// <summary>Is a round part of the third-place tournament (not the title bracket)?</summary>
+    /// <summary>A cup's name inside a sentence (H1065, bug run B10): "You won the third-place tournament", but "the National Cup".</summary>
+    public static string InWords(string cup) => cup == ThirdPlaceName ? cup.ToLowerInvariant() : cup;
+
     public static bool IsThirdPlace(string round) => round.StartsWith("Third-place");
 
     /// <summary>

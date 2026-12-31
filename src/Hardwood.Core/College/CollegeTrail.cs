@@ -533,7 +533,7 @@ public sealed partial class CollegeWorld
         // K15b (run 147): a flip, to you or away from you.
         if (flippedFrom?.Id == me)
             CoachNews.Add(($"{p.Name} decommits", $"{who} has backed out of his commitment to you and committed to {to.FullName} instead. "
-                + $"Interest in you was {r.Interest:0}. A verbal commitment holds only until he signs; keep calling the ones you have."));
+                + $"Interest in you was {r.Interest:0}. A verbal commitment holds only until he signs. Keep calling the ones you have: your assistant leaves committed men to you."));
         else if (flippedFrom != null && to.Id == me)
             CoachNews.Add(($"{p.Name} flips to you", $"{who} has backed out of his commitment to {flippedFrom.FullName} and committed to you. He enrolls in the summer of {r.ClassOf}." + CoachedNote(p.Id, true) + LastPlace(to, p, r.ClassOf)));
         else if (to.Id == me)

@@ -1038,15 +1038,19 @@ public sealed class GameWorld
         return true;
     }
 
+    /// <summary>What a league's third-place winners are paid, and the title of the story that says they won.</summary>
+    internal static long ThirdPlacePrizeOf(WorldCompetition comp) => (long)(Budgets.LeagueRevenue(comp.Profile.SalaryScale) * Postseason.ThirdPlacePrize);
+    internal static string ThirdPlaceTitle(Team winner, WorldCompetition comp) => $"{winner.FullName} win the {comp.Profile.Name}'s {Postseason.ThirdPlaceName}";
+
     /// <summary>The third-place tournament's trophy and prize money (D36c A): a share of the league's revenue, half to the runner-up.</summary>
     private void CrownThirdPlace(WorldCompetition comp, int winner, int runnerUp)
     {
         var s = comp.Season;
         s.ThirdPlaceId = winner; s.ThirdPlaceRunnerUpId = runnerUp;
-        long prize = (long)(Budgets.LeagueRevenue(comp.Profile.SalaryScale) * Postseason.ThirdPlacePrize);
+        long prize = ThirdPlacePrizeOf(comp);
         _teams[winner].Money.Balance += prize;
         _teams[runnerUp].Money.Balance += prize / 2;
-        News.Add(($"{_teams[winner].FullName} win the {comp.Profile.Name}'s {Postseason.ThirdPlaceName}",
+        News.Add((ThirdPlaceTitle(_teams[winner], comp),
             $"{_teams[winner].FullName} beat {_teams[runnerUp].FullName} in the {comp.Profile.Name}'s third-place final and take the trophy and {Franchise.Money(prize)} in prize money."));
     }
 

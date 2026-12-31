@@ -106,12 +106,12 @@ public partial class MainWindow : Window
         ScaleRoot.LayoutTransform = UiScale.Transform(scale);
         bool big = UiScale.Clamp(scale) >= BigTextScale;
         ScaleRoot.Classes.Set("bigText", big);   // H60: smaller tab headers at big text
-        // H97 (run 116): the top bar compacts at big text before it wraps to a second row: an icon-only Assistant toggle
+        // H97 (run 116): the top bar compacts at big text before it wraps to a second row: a shorter Assistant toggle
         // (its tooltip stays), "Watch", no ball mark and tighter spacing. Set here rather than by descendant styles, which
         // would attach a class watcher to every control in the window.
         TopMark.IsVisible = !big;
         WatchLong.IsVisible = !big; WatchShort.IsVisible = big;
-        AssistantLabel.IsVisible = !big;
+        AssistantLabel.Text = big ? "Help" : "Assistant";   // H326 (bug run B10): the bulb alone said nothing
         TopLeft.Spacing = big ? 12 : 18;
         TopRight.Spacing = big ? 4 : 6;   // run 318: 6 at 100% (Cedevita at 1280 px was 4 px over)
         ContinueButton.MinWidth = big ? 96 : 150;

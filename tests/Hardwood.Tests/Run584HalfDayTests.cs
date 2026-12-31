@@ -331,9 +331,9 @@ public class Run584TrophyAndPromiseTests
         var review = Assert.Single(s.Inbox, m => m.Date == night && m.Category == "Board" && m.Body.Contains("Result: "));
         _out.WriteLine(told.Body + "\n" + review.Body);
         Assert.Equal(night, review.Date);
-        Assert.Contains($"The Third-place tournament is in the cabinet: 2-1 over {final.Lower.TheFullName} in the final.", review.Body);
+        Assert.Contains($"The third-place tournament is in the cabinet: 2-1 over {final.Lower.TheFullName} in the final.", review.Body);
         Assert.Contains(s.CoachHonours(), h => h.Text.Contains("Third-place tournament winners with"));
-        Assert.Equal("we win the Third-place tournament", s.TitleWon(told));
+        Assert.Equal("we win the third-place tournament", s.TitleWon(told));
         long before = s.HumanTeam.Money.Balance;
         while (s.Postseason!.Stage == "Conference Finals") s.AdvanceDay();
         Assert.Single(s.Inbox, m => m.Title == title);   // once

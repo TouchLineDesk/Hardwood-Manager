@@ -106,7 +106,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
     public IBrush AssistantBrush => AssistantRecruits ? SquadHeaderModel.SoftAmber : Grey;
     public IBrush AssistantBorder => AssistantRecruits ? SquadHeaderModel.Gold : PillLine;
     public IBrush AssistantBg => AssistantRecruits ? ChipAmberBg : PillBg;
-    public string AssistantTip => "On: each Monday your assistant spends the hours you left unused last week (offers, visits and calls to the seniors who fill a need). "
+    public string AssistantTip => "On: each Monday your assistant spends the hours you left unused last week (offers, visits and calls to the seniors who fill a need). He doesn't call men who have committed to you: until they sign, those calls are yours. "
         + "Off: unspent hours are lost when they refill on Monday.";
     [RelayCommand] private void ToggleAssistant() { AssistantRecruits = !AssistantRecruits; OnPropertyChanged(nameof(AssistantText)); OnPropertyChanged(nameof(AssistantBrush)); OnPropertyChanged(nameof(AssistantBorder)); OnPropertyChanged(nameof(AssistantBg)); }
 
@@ -327,12 +327,15 @@ public sealed partial class RecruitingViewModel : PageViewModel
             open <= 0 && outNow > 0
                 ? new RecruitTile("OFFERS OUT", OffersHeld(outNow), SquadHeaderModel.SoftAmber, "No place left in the class", SquadHeaderModel.Amber,
                     "Your class is full, so the offers still out are held: those prospects can't commit to you unless a place opens.")
+                // H1056 (bug run B10): a commitment lowers the limit under the offers already out: "5 of 4" needs its reason.
+                : outNow > limit ? new RecruitTile("OFFERS OUT", $"{outNow} out", SquadHeaderModel.SoftAmber, $"{outNow - limit} over the limit of {limit}: no new offers yet", SquadHeaderModel.Amber,
+                    "You can have up to your open scholarships plus 3 offers out. A commitment lowered that; the offers already made still stand.")
                 : new RecruitTile("OFFERS OUT", $"{outNow} of {limit}", outNow >= limit && limit > 0 ? SquadHeaderModel.SoftAmber : Grey,
                 leaning > 0 ? $"{leaning} leaning elsewhere" : "Up to open scholarships + 3", leaning > 0 ? SquadHeaderModel.Amber : SquadHeaderModel.Line,
                 "You can have up to your open scholarships plus 3 offers out: not everyone says yes."),
             new("COMMITTED", commits.Count.ToString(), commits.Count > 0 ? SquadHeaderModel.SoftGreen : Grey,
                 commits.Count == 0 ? "Nobody yet" : string.Join(", ", commits.Take(2).Select(p => $"{p.Name} ({p.PrimaryPosition}, {c.Recruits[p.Id].Stars}★)")) + (commits.Count > 2 ? $" +{commits.Count - 2}" : ""),
-                commits.Count > 0 ? SquadHeaderModel.Green : SquadHeaderModel.Line, "Verbal commitments and signatures in the class you're recruiting."),
+                commits.Count > 0 ? SquadHeaderModel.Green : SquadHeaderModel.Line, "Verbal commitments and signatures in the class you're recruiting. Until a man signs another school can still turn him: call him yourself, your assistant doesn't."),
             new("CLASS RANK", our >= 0 ? $"No. {our + 1}" : "–", our is >= 0 and < 25 ? SquadHeaderModel.SoftGreen : our >= 0 ? SquadHeaderModel.SoftAmber : Grey,
                 our >= 0 ? $"{ranking[our].Points} pts · of {ranking.Count}" + (c.RaceMove(me.Id, Year, our + 1, today) is { Length: > 0 } mv ? $" · {mv}" : "") : "No commitments yet", our is >= 0 and < 25 ? SquadHeaderModel.Green : SquadHeaderModel.Amber,
                 "The class rankings: points for each commitment by stars."),

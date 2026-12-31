@@ -26,12 +26,12 @@ public sealed partial class GameSession
         // H341 (run 386): the draft can take a club over the maximum (a G League club at 14 drafted two: 16/15); the season
         // asks you to release someone instead of starting with more than the league allows. Releasing is yours whoever signs.
         if (OverRosterMax is int over and > 0)
-            return $"{HumanTeam.TheFullNameCap} have {have} players signed for next season, {over} over the maximum of {NextSeasonRosterMax} in {NextSeasonLeagueName}. "
+            return $"{HumanTeam.TheFullNameCap} have {have} players signed for next season, {over} over the maximum of {NextSeasonRosterMax} in {Names.Words.TheLeague(NextSeasonLeagueName)}. "
                  + $"Release {(over == 1 ? "one" : over.ToString())} on the Your roster tab before the season can start.";
         if (Delegated.Signings || have >= min) return null;
         int need = min - have;
         string league = NextSeasonLeagueName;
-        return $"{HumanTeam.TheFullNameCap} have {have} players signed for next season and need at least {min} to start it in {league}. "
+        return $"{HumanTeam.TheFullNameCap} have {have} players signed for next season and need at least {min} to start it in {Names.Words.TheLeague(league)}. "
              + $"Sign {need} more on the Free agents tab (a one-year minimum deal that fills the roster always fits the budget)"
              + (waiting.Count == 0 ? "" : waiting.Count == 1 ? " or renew the one man whose contract is up" : $" or renew some of the {waiting.Count} whose contracts are up")
              + ", or let your sporting director make the end-of-summer signings (Staff page, Delegate).";

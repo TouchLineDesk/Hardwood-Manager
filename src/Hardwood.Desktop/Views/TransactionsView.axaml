@@ -15,6 +15,9 @@
     <Style Selector="Button.txMove:disabled /template/ ContentPresenter"><Setter Property="Background" Value="Transparent"/></Style>
     <Style Selector="Button.txRow"><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Padding" Value="8,6"/><Setter Property="CornerRadius" Value="6"/><Setter Property="BorderThickness" Value="1"/><Setter Property="Margin" Value="0,3,0,0"/></Style>
     <Style Selector="Button.txRow:pointerover /template/ ContentPresenter"><Setter Property="Background" Value="#1D222C"/></Style>
+    <Style Selector="TextBlock.fitBelow"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="StackPanel.narrow TextBlock.fitBelow"><Setter Property="IsVisible" Value="True"/></Style>
+    <Style Selector="StackPanel.narrow TextBlock.fitBeside"><Setter Property="IsVisible" Value="False"/></Style>
   </UserControl.Styles>
   <UserControl.Resources>
     <DataTemplate x:Key="StepTemplate" x:DataType="vm:DealStep">
@@ -120,20 +123,20 @@
               </Border>
               <ScrollViewer x:Name="FinderWide" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                 <StackPanel x:Name="FinderTable" Width="800">
-                  <Grid ColumnDefinitions="*,32,42,94,102,106,92,150" Margin="9,0,31,4" x:Name="FinderHead">
+                  <Grid ColumnDefinitions="*,32,42,94,102,106,92,Auto" Margin="9,0,31,4" x:Name="FinderHead">
                     <TextBlock Text="PLAYER" Classes="drawnHead" VerticalAlignment="Bottom"/><TextBlock Grid.Column="1" Text="POS" Classes="drawnHead" VerticalAlignment="Bottom"/>
                     <Button Grid.Column="2" Classes="txSort" VerticalAlignment="Bottom" Command="{Binding SortCommand}" CommandParameter="age" ToolTip.Tip="Sort by age"><TextBlock Text="{Binding AgeHead}" Foreground="{Binding AgeHeadFg}" FontSize="11" FontWeight="ExtraBold"/></Button>
                     <Button Grid.Column="3" Classes="txSort" VerticalAlignment="Bottom" Command="{Binding SortCommand}" CommandParameter="ability" ToolTip.Tip="Sort by ability now"><TextBlock Text="{Binding AbilityHead}" Foreground="{Binding AbilityHeadFg}" FontSize="11" FontWeight="ExtraBold"/></Button>
                     <TextBlock Grid.Column="4" Text="THEIR CLUB" Classes="drawnHead" VerticalAlignment="Bottom"/>
                     <Button Grid.Column="5" Classes="txSort" VerticalAlignment="Bottom" Command="{Binding SortCommand}" CommandParameter="fee" ToolTip.Tip="Sort by the expected fee"><TextBlock Text="{Binding FeeHead}" Foreground="{Binding FeeHeadFg}" FontSize="11" FontWeight="ExtraBold"/></Button>
-                    <TextBlock Grid.Column="6" Text="WOULD HE COME?" Classes="drawnHead" VerticalAlignment="Bottom"/><TextBlock Grid.Column="7" Text="FITS YOU?" Classes="drawnHead" VerticalAlignment="Bottom" Margin="6,0,0,0"/>
+                    <TextBlock Grid.Column="6" Text="WOULD HE COME?" Classes="drawnHead" VerticalAlignment="Bottom"/><TextBlock Grid.Column="7" Text="FITS YOU?" Classes="drawnHead fitBeside" Width="144" VerticalAlignment="Bottom" Margin="6,0,0,0"/>
                   </Grid>
                   <ScrollViewer x:Name="FinderScroll" MaxHeight="560" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" AllowAutoHide="False">
                     <StackPanel Margin="0,0,6,0">
                       <ItemsControl x:Name="FinderRows" ItemsSource="{Binding Rows}">
                         <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:TargetRow">
                           <Button Classes="txRow" Command="{Binding Pick}" CommandParameter="{Binding}" Background="{Binding Bg}" BorderBrush="{Binding Edge}">
-                            <Grid ColumnDefinitions="*,32,42,94,102,106,92,150">
+                            <Grid ColumnDefinitions="*,32,42,94,102,106,92,Auto" RowDefinitions="Auto,Auto">
                               <Grid ColumnDefinitions="26,*">
                                 <c:TeamLogo Team="{Binding Club}" Width="20" Height="20" ShowText="False" ShowRank="False" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                                 <StackPanel Grid.Column="1" Margin="0,0,8,0"><c:WholeWords Size="14" HorizontalAlignment="Left"><c:PlayerLink Wrap="True" UseLayoutRounding="False" Player="{Binding Player}" Text="{Binding Name}" FontWeight="Bold"/></c:WholeWords><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
@@ -144,7 +147,9 @@
                               <Border Grid.Column="4" Background="{Binding StanceBg}" CornerRadius="4" Padding="6,3" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip.Tip="{Binding StanceTip}"><TextBlock Text="{Binding StanceText}" Foreground="{Binding StanceFg}" FontSize="11" FontWeight="Bold"/></Border>
                               <TextBlock Grid.Column="5" Text="{Binding FeeText}" Foreground="{Binding FeeFg}" FontWeight="Bold" VerticalAlignment="Center" ToolTip.Tip="{Binding FeeTip}"/>
                               <TextBlock Grid.Column="6" Text="{Binding Come}" Foreground="{Binding ComeFg}" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" ToolTip.Tip="{Binding ComeTip}"/>
-                              <TextBlock Grid.Column="7" Text="{Binding Fit.Text}" Foreground="{Binding FitFg}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                              <TextBlock Grid.Column="7" Classes="fitBeside" Width="144" Text="{Binding Fit.Text}" Foreground="{Binding FitFg}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                              <!-- H1050 (bug run B10): on a narrow page this column was cut off; there it is a line under the row. -->
+                              <TextBlock Grid.Row="1" Grid.ColumnSpan="8" Classes="fitBelow" Text="{Binding Fit.Text, StringFormat='Fits you: {0}'}" Foreground="{Binding FitFg}" FontSize="12" TextWrapping="Wrap" Margin="26,4,0,0"/>
                             </Grid>
                           </Button>
                         </DataTemplate></ItemsControl.ItemTemplate>

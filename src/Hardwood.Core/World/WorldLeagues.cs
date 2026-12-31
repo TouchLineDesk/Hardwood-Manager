@@ -53,6 +53,10 @@ public static class WorldLeagues
         Start = start ?? (9, 26), RoundDays = days ?? Weekend, TwoDayRounds = twoDay && days == null, RegularEnd = end, More = RealClubs.MoreOf(key),
     };
 
+    /// <summary>H578 (bug run B10): the league's short name where it stands alone. "ABA" is both the Adriatic's ABA League and the American
+    /// Basketball Association of the US third tier, so the Adriatic one keeps its "League".</summary>
+    public static string ShortAlone(CompetitionProfile p) => p.Key == Aba ? $"{p.Short} League" : p.Short;
+
     private static ClubSeed[] Clubs(string country, params (string City, string Name, string Abbr)[] c) =>
         c.Select(x => new ClubSeed(x.City, x.Name, x.Abbr, country)).ToArray();
 

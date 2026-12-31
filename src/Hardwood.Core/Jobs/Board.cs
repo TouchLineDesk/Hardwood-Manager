@@ -1991,7 +1991,10 @@ public static class Board
             // H549 (run 417): a season that went backwards says so, whatever the target did.
             // H603 (run B4): "backwards" is a lower place and no March bid: "3rd in the conference after 1st" as a 1 seed, or "11th after 11th",
             // is a record that slipped.
-            : declined && diff < 0 && (reachedPost || conferencePlace <= lastPlace)
+            // H1047 (bug run B10): nor after the win target was beaten. Western Kentucky, 18-12 against 15 with prestige up, read "went backwards".
+            : declined && diff < 0 && ahead >= 1 && job.Confidence >= ContentLine
+                ? $"{owner} is content: {ahead} {(ahead == 1 ? "win" : "wins")} past the target, though the record slipped from last season: {wins}-{losses}{Slipped()}. AD confidence: {job.Confidence:0}/100."
+            : declined && diff < 0 && (reachedPost || conferencePlace <= lastPlace || wins >= e.TargetWins)
                 ? $"{owner} {(e.Goal == SeasonGoal.Develop ? "wanted to see progress" : "expected more")}, and the record slipped: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."
             : declined && diff < 0
                 ? $"{owner} {(e.Goal == SeasonGoal.Develop ? "wanted to see progress" : "expected more")}, and the program went backwards: {wins}-{losses}{Slipped()}{(wins >= e.TargetWins ? "" : $", short of the {e.TargetWins}-win target")}. AD confidence: {job.Confidence:0}/100."

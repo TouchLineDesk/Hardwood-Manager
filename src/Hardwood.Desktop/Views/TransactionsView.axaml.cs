@@ -7,8 +7,8 @@ namespace Hardwood.Desktop.Views;
 
 public partial class TransactionsView : UserControl
 {
-    /// <summary>The finder's table scrolls sideways below this.</summary>
-    public const double TableMinWidth = 780;
+    /// <summary>Below this the finder's last column ("Fits you?") goes under the row (H1050); below the narrow one the table scrolls sideways.</summary>
+    public const double TableMinWidth = 780, NarrowMinWidth = 630;
     private TransactionsViewModel? _vm;
 
     public TransactionsView()
@@ -17,7 +17,12 @@ public partial class TransactionsView : UserControl
         DataContextChanged += (_, _) => Watch(DataContext as TransactionsViewModel);
         DetachedFromVisualTree += (_, _) => Watch(null);
         // Star columns inside a sideways ScrollViewer are sized by their text: the table needs a width.
-        FinderWide.SizeChanged += (_, e) => FinderTable.Width = Math.Max(TableMinWidth, e.NewSize.Width);
+        FinderWide.SizeChanged += (_, e) =>
+        {
+            bool narrow = e.NewSize.Width < TableMinWidth;
+            FinderTable.Classes.Set("narrow", narrow);
+            FinderTable.Width = Math.Max(narrow ? NarrowMinWidth : TableMinWidth, e.NewSize.Width);
+        };
         AttachedToVisualTree += (_, _) =>
         {
             Watch(DataContext as TransactionsViewModel);

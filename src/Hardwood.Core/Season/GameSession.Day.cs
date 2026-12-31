@@ -250,6 +250,7 @@ public sealed partial class GameSession
         World.PlayThrough(date, _sim);
         PostCoachNews();
         TellLeagueSeason();   // run 472 (L1): your league's champion and awards, before its headline joins the digest
+        LeagueThirdPlaceNight();   // H1045 (bug run B10): your own trophy on the night, not ten days later
         // Day to day the digest keeps its fortnightly rhythm (review #4: posting whenever there was news made it near-daily).
         foreach (var (title, body) in World.News) PostWorld(title, body); MaybePostDigest(now: date == DateOnly.MaxValue);
         World.News.Clear(); World.CollegeTitles.Clear();
@@ -357,7 +358,7 @@ public sealed partial class GameSession
                         $"You finished {rec.Wins}-{rec.Losses}, {Ordinal(place)} in the {HumanTeam.Conference} · {HumanTeam.Division}. " +
                         (seed > 0 ? $"You are in the playoffs as the {HumanTeam.Conference}'s {Ordinal(seed)} seed."
                          : place == 3 ? $"You play in the {Postseason.ThirdPlaceName} with the other seven third-placed teams."
-                         : ourPromo.Challenger != null ? $"You play the promotion playoff against {ourPromo.Challenger.FullName}, the {HumanTeam.Division} winners in {World[UsaPyramid.Tier2].Profile.Name}: best of three, Games 1 and 3 at their place. Win it and you stay up; lose it and you go down at the end of the summer."
+                         : ourPromo.Challenger != null ? $"You play the promotion playoff against {ourPromo.Challenger.FullName}, the {HumanTeam.Division} winners in {Names.Words.TheLeague(World[UsaPyramid.Tier2].Profile.Name)}: best of three, Games 1 and 3 at their place. Win it and you stay up; lose it and you go down at the end of the summer."
                          : "Your season is over."), "League");
                 }
                 else if (InNabl)
@@ -455,6 +456,27 @@ public sealed partial class GameSession
         PostPro($"{w.FullName} win the {Postseason.ThirdPlaceName}",
             $"{w.FullName} beat {l.FullName} {score} in the {Postseason.ThirdFinal} and take the trophy. The prize money, {Franchise.Money(Postseason.ThirdPlacePrizeFor(true))} for the winners and " +
             $"{Franchise.Money(Postseason.ThirdPlacePrizeFor(false))} for the runners-up, is paid when the conference finals are over." + (w == HumanTeam ? " Congratulations: silverware for your club." : ""));
+    }
+
+    /// <summary>H1045 (bug run B10): the same below the NBA, for your own club: Houston FC won the Premier Basketball League's third-place
+    /// tournament, and the review that day didn't name the trophy. The world's story of it came ten days later, with the prize.</summary>
+    private void LeagueThirdPlaceNight()
+    {
+        if (InNabl || InCollege || !Employed || Phase is not (SessionPhase.RegularSeason or SessionPhase.Postseason) || HumanLeague is not { } c || c.Season.Year != League.Season) return;
+        if (c.Season.Series.FirstOrDefault(x => x.Round == Postseason.ThirdFinal) is not { Complete: true } final || final.WinnerId != HumanTeam.Id) return;
+        if (!Coach.CupsWon.Any(x => x.Season == League.Season && x.Cup == Postseason.ThirdPlaceName && x.TeamId == HumanTeam.Id))
+        {
+            if (MyGames().LastOrDefault(g => g.Played && g.Stage == Postseason.ThirdFinal) is not { } last || Job.HiredOn > last.Date) return;
+            string beaten = FindTeam(final.LoserId!.Value)?.TheFullName ?? "their opponents";
+            KeepCup(Postseason.ThirdPlaceName, HumanTeam.Id, final.LoserId.Value, final.Score);
+            if (c.Season.ThirdPlaceId != null && last.Date < Today) return;   // an older save, told since
+            long prize = GameWorld.ThirdPlacePrizeOf(c);
+            Post($"{HumanTeam.FullName} win the {Postseason.ThirdPlaceName}",
+                $"{HumanTeam.TheFullNameCap} beat {beaten} {final.Score} in the {c.Profile.Name}'s {Postseason.ThirdFinal.ToLowerInvariant()} and take the trophy. " +
+                (c.Season.ThirdPlaceId != null ? $"It comes with {Franchise.Money(prize)} in prize money." : $"The prize money, {Franchise.Money(prize)}, is paid when the round is over.") +
+                " Congratulations: silverware for your club.", "League");
+        }
+        World.News.RemoveAll(n => n.Title == GameWorld.ThirdPlaceTitle(HumanTeam, c));   // told already
     }
 
     private void ReportGame(GameResult r, Series? series = null, bool knockout = false)

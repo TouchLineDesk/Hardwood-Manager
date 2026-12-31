@@ -151,6 +151,10 @@ public class BugRun2Tests
                 Assert.Equal(4, tiles.Count); Assert.Single(tiles.Distinct());
                 var rows = tx.GetVisualDescendants().OfType<ItemsControl>().First(i => i.Name == "FinderRows").GetRealizedContainers().First();
                 Assert.True(Avalonia.VisualExtensions.TranslatePoint(rows, new Avalonia.Point(0, rows.Bounds.Height), win)!.Value.Y < h, "the first player is on the first screen");
+                // H1050 (bug run B10): the table is as wide as its place, so "Fits you?" isn't cut; at large text it is a line under the row.
+                var wide = tx.GetVisualDescendants().OfType<Control>().First(v => v.Name == "FinderWide"); var table = tx.GetVisualDescendants().OfType<Control>().First(v => v.Name == "FinderTable");
+                Assert.True(table.Bounds.Width <= wide.Bounds.Width + 1, $"{at}: {table.Bounds.Width} in {wide.Bounds.Width}");
+                Assert.Equal(k > 1, rows.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text?.StartsWith("Fits you: ") == true));
                 vm.Navigate("Home"); Settle(win);
                 Whole(win, "Watch: "); 
                 vm.ShowBoxScore(s.HumanResults.Last().result); Settle(win); Shot(win, $"Box-{at}");

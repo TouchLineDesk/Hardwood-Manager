@@ -103,7 +103,7 @@ public sealed partial class BoardViewModel
         var weeks = job.History.Where(h => h.Date >= august).ToList();
         int back = Math.Min(3, weeks.Count - 1);
         double moved = back > 0 ? weeks[^1].Confidence - weeks[^(1 + back)].Confidence : 0;
-        string move = reviewed ? $"Season review: {Signed(job.Confidence - lastWeek)}"
+        string move = reviewed && WarnedRise(s, job.Confidence - lastWeek) ? "Final warning" : reviewed ? $"Season review: {Signed(job.Confidence - lastWeek)}"
             : weeks.Count == 0 ? "No weekly review yet" : back == 0 ? "One weekly review so far" : Math.Abs(moved) < 0.5 ? $"Steady for {back} week{(back == 1 ? "" : "s")}" : $"{(moved > 0 ? "▲" : "▼")} {Math.Abs(moved):0} in {back} week{(back == 1 ? "" : "s")}";
         if (outlook != null) move += $" · heading to {outlook.Level:0}";
         // H547 (run 404): a confidence still "Stable" but heading for the sack zone isn't drawn green: the tile takes the
@@ -185,7 +185,7 @@ public sealed partial class BoardViewModel
         }
 
         // K95 (run 546): a cup won this season is said here too.
-        if (s.CupsThisSeason() is { Count: > 0 } cups) BoardLine = $"You won the {string.Join(" and the ", cups.Select(c => c.Cup))} this season. " + BoardLine;
+        if (s.CupsThisSeason() is { Count: > 0 } cups) BoardLine = $"You won the {string.Join(" and the ", cups.Select(c => Hardwood.Core.Season.Postseason.InWords(c.Cup)))} this season. " + BoardLine;
 
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";

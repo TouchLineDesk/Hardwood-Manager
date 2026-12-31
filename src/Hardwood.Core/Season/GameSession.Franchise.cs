@@ -112,8 +112,8 @@ public sealed partial class GameSession
             && !(c.Key == Hardwood.Core.World.UsaPyramid.Tier2 && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(World, HumanTeam.Id) is { Complete: false }) ? TierNameAbove(c) : null;
         if (!Employed || InCollege) return "";
         string bank = Franchise.Money(HumanTeam.Money.Balance);
-        return SummerPromotion() is { } up ? $"You go up to {up} with {bank} in the bank. That and the new league's income pay next season's wages: what the owner took doesn't come back."
-            : RelegatedTo() is { } down ? $"You go down to {down} with {bank} in the bank. Down there a season brings in far less, so that is the cushion for the way back."
+        return SummerPromotion() is { } up ? $"You go up to {Names.Words.TheLeague(up)} with {bank} in the bank. That and the new league's income pay next season's wages: what the owner took doesn't come back."
+            : RelegatedTo() is { } down ? $"You go down to {Names.Words.TheLeague(down)} with {bank} in the bank. Down there a season brings in far less, so that is the cushion for the way back."
             : "";
     }
 

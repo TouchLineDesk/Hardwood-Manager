@@ -34,6 +34,10 @@ public sealed partial class GameSession
     /// <summary>The name of the summer tournament holding the summer ("World Cup 2027"), or null. Saved: reads no replay.</summary>
     public string? SummerTournamentTitle => InSummerTournament ? NationalJobState.SummerTitle : null;
 
+    /// <summary>H1051 (bug run B10): your nation's games in the tournament holding the summer, played and to come; empty when none does.</summary>
+    public IReadOnlyList<MyGame> MySummerGames() => NationalJobState.SummerHeldOn is not { } from ? Array.Empty<MyGame>()
+        : MyNationalGames().Where(g => g.Neutral && g.Date >= from).ToList();
+
     /// <summary>Your nation's next game day while the tournament holds the summer (null once you're out). Saved: reads no replay.</summary>
     public DateOnly? SummerNextGameDay => InSummerTournament ? NationalJobState.SummerNextDay : null;
 

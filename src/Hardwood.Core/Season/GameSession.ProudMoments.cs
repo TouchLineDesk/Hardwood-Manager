@@ -34,7 +34,7 @@ public sealed partial class GameSession
         if (m.Category == "League" && m.Title == $"{us} are champions") return $"we win the {Hardwood.Core.Names.Brand.TopShort} title";
         // K95 (run 546): the two US cups, in their own bulletins.
         foreach (string cup in new[] { NationalCup.Name, NbaCup.Name, Postseason.ThirdPlaceName })
-            if (m.Category == "League" && m.Title == $"{us} win the {cup}") return $"we win the {cup}";
+            if (m.Category == "League" && m.Title == $"{us} win the {cup}") return $"we win the {Season.Postseason.InWords(cup)}";
         const string Lead = "You are the ", Tail = " champions.";
         string first = m.Body.Split('\n')[0];
         return m.Category == "Game" && first.StartsWith(Lead, StringComparison.Ordinal) && first.EndsWith(Tail, StringComparison.Ordinal) ? $"we win the {first[Lead.Length..^Tail.Length]}" : null;

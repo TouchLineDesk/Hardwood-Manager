@@ -103,6 +103,8 @@ public sealed partial class TeamViewModel
     [ObservableProperty] private string _standingLine = "";
     [ObservableProperty] private IBrush _standingFg = Drawn.Grey;
     [ObservableProperty] private List<FormBlock> _form = new();
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFormNote))] private string _formNote = "";
+    public bool HasFormNote => FormNote.Length > 0;
     [ObservableProperty] private List<TeamTile> _tiles = new();
     [ObservableProperty] private List<CoreCard> _core = new();
     [ObservableProperty] private string _coreHead = "";
@@ -177,6 +179,8 @@ public sealed partial class TeamViewModel
         (StandingLine, StandingFg) = Standing(home, table, mine);
         // H499 (run 371): a club in Europe plays two competitions: the form and COMING UP show both, the record stays the league's.
         var every = games.Concat(OtherGames(s, t, home)).OrderBy(g => g.Date).ToList();
+        // H1055 (bug run B10): "11-1" stood over ten results with three defeats: the EuroLeague's are among them, so it says so.
+        FormNote = every.Where(g => g.Played).TakeLast(10).Any(g => !games.Contains(g)) ? "Last 10, all competitions" : "";
         Form = every.Where(g => g.Played).TakeLast(10).Select(g =>
         {
             bool win = Won(g);

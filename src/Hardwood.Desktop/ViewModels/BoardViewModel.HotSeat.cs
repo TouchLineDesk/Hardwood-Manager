@@ -73,6 +73,9 @@ public sealed partial class BoardViewModel
         return Geometry.Parse(string.Create(CultureInfo.InvariantCulture, $"M{a.X:0.##},{a.Y:0.##} A190,190 0 0 1 {b.X:0.##},{b.Y:0.##}"));
     }
 
+    /// <summary>H885 (bug run B10): a final warning sets the rating to its line, which lifts a man below it: "Season review: +7" after 5-45.</summary>
+    public static bool WarnedRise(GameSession s, double moved) => moved >= 0.5 && s.Job.WarnedSeason != 0 && s.Job.WarnedSeason == s.League.Season;
+
     private void FillHotSeat(BoardOutlook? outlook, bool reviewed, bool hiredAfter)
     {
         var s = Session;
@@ -98,7 +101,7 @@ public sealed partial class BoardViewModel
             : "The regular season is done. The review comes when your season ends.";
         HsYours = college ? "AD APPROVAL RATING" : "BOARD APPROVAL RATING";
         double moved = x.Before is { } was ? x.Confidence - was : 0;
-        HsMove = Math.Abs(moved) < 0.5 ? "" : $"{(moved > 0 ? "▲" : "▼")} {Math.Abs(moved):0} {(reviewed ? "at the review" : "since last week")}";
+        HsMove = Math.Abs(moved) < 0.5 ? "" : reviewed && WarnedRise(s, moved) ? "Final warning" : $"{(moved > 0 ? "▲" : "▼")} {Math.Abs(moved):0} {(reviewed ? "at the review" : "since last week")}";
 
         var key = (Math.Round(x.Confidence, 1), s.Job.History.Count > 0 ? s.Job.History[^1].Date : (DateOnly?)null);
         bool fresh = _seatOf != s || _seatKey != key;

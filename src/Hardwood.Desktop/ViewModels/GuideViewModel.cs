@@ -214,7 +214,7 @@ public sealed partial class GuideViewModel : ObservableObject
             {
                 Task = t, College = _shell.Session is { Employed: true, InCollege: true },
                 Go = new RelayCommand(() => Go(t)),
-                Dismiss = new RelayCommand(() => { Settings.GuideProgress.Dismissed.Add(t.Key); Settings.Save(); Refresh(); }),
+                Dismiss = new RelayCommand(() => { Settings.GuideProgress.Dismissed.Add(t.Key); Settings.Save(); Refresh(); (_shell.CurrentPage as HomeViewModel)?.Refresh(); }),   // H1057: Home lists the same jobs
             });
         LastGameTitle = advice.LastGameTitle;
         LastGameWhy.Clear();

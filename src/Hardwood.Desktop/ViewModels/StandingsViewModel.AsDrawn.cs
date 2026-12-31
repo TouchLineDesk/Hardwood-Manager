@@ -86,7 +86,7 @@ public sealed partial class StandingsViewModel
     private List<DrawnPill> TierPills() => _tierKeys.Select(k =>
     {
         string full = k == LeagueBook.NablKey ? Hardwood.Core.Names.Brand.TopShort : LeagueBook.Get(Session, k)?.Name ?? k;
-        string? shortName = k == LeagueBook.NablKey ? null : Session.World.Competitions.FirstOrDefault(c => c.Key == k)?.Profile.Short;
+        string? shortName = k == LeagueBook.NablKey ? null : Session.World.Competitions.FirstOrDefault(c => c.Key == k) is { } comp ? Hardwood.Core.World.WorldLeagues.ShortAlone(comp.Profile) : null;
         bool small = Compact && !string.IsNullOrEmpty(shortName) && shortName.Length < full.Length;
         return new DrawnPill(small ? shortName! : full, k == LeagueKey, new RelayCommand(() => ShowLeague(k)), true, small ? full : null);
     }).ToList();

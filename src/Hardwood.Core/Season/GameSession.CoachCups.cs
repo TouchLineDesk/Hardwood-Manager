@@ -42,5 +42,5 @@ public sealed partial class GameSession
         : CoachCups().Where(c => c.Season == League.Season && c.TeamId == HumanTeam.Id).ToList();
 
     /// <summary>The season review's line on them ("The National Cup is in the cabinet: …"), or "".</summary>
-    private string CupReviewLine() => string.Concat(CupsThisSeason().Select(c => $"\nThe {c.Cup} is in the cabinet: {c.Score}{(c.Beaten == "" ? "" : $" over {c.Beaten}")} in the final."));
+    private string CupReviewLine() => string.Concat(CupsThisSeason().Select(c => $"\nThe {Season.Postseason.InWords(c.Cup)} is in the cabinet: {c.Score}{(c.Beaten == "" ? "" : $" over {c.Beaten}")} in the final."));
 }
