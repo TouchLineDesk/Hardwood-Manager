@@ -17,7 +17,8 @@
   </UserControl.Styles>
   <DockPanel>
     <Border x:Name="ClubBanner" DockPanel.Dock="Top" Background="{Binding BannerBrush}" BorderBrush="{Binding AccentBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,10" ClipToBounds="True">
-      <c:SplitPanel Ratio="2.1" StackBelow="900" Gap="18">
+      <!-- H788 (bug run B11): the two halves stay side by side at 1280 px and 130%; stacked, the banner was 300 px tall with an empty middle. -->
+      <c:SplitPanel Ratio="1.5" StackBelow="540" Gap="18">
         <Grid ColumnDefinitions="Auto,*">
           <c:TeamLogo Team="{Binding Team}" Width="78" Height="78" ShowText="False" ShowRank="False" VerticalAlignment="Center" Margin="0,0,16,0" ToolTip.Tip="The club's crest, from your logo pack"/>
           <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">

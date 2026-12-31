@@ -185,7 +185,11 @@ public sealed partial class BoardViewModel
         }
 
         // K95 (run 546): a cup won this season is said here too.
-        if (s.CupsThisSeason() is { Count: > 0 } cups) BoardLine = $"You won the {string.Join(" and the ", cups.Select(c => Hardwood.Core.Season.Postseason.InWords(c.Cup)))} this season. " + BoardLine;
+        // K70 (bug run B11): and the title itself, first ("You won the NBA Cup and the National Cup" under an NBA title).
+        const string champs = " champions";
+        var won = s.SeasonHonours().Where(h => h == "Champions" || h.EndsWith(champs, StringComparison.Ordinal)).Select(h => h == "Champions" ? "league title" : h == "National champions" ? "national title" : h[..^champs.Length] + " title")
+            .Concat(s.CupsThisSeason().Select(c => Hardwood.Core.Season.Postseason.InWords(c.Cup))).ToList();
+        if (won.Count > 0) BoardLine = $"You won the {(won.Count == 1 ? won[0] : string.Join(", the ", won.SkipLast(1)) + " and the " + won[^1])} this season. " + BoardLine;
 
         // The bar's zones: the owner's own sack line at the review, then the moods' 50 and 70.
         ConfidenceOf = $"{job.Confidence:0} / 100";

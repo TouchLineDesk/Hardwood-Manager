@@ -297,7 +297,7 @@
                 <ToggleSwitch x:Name="PlannerSwitch" OnContent="{x:Null}" OffContent="{x:Null}" IsChecked="{Binding DelegateTraining}" MinWidth="0" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Your development coach plans training"/>
                 <c:SplitPanel Grid.Column="1" Ratio="1.3" StackBelow="640" VerticalAlignment="Center">
                   <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="Your development coach plans training" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PlannerTitle" Text="{Binding PlannerTitle}" FontWeight="ExtraBold" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding PlannerText}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
                   </StackPanel>
                   <Border x:Name="GrowTag" Background="{Binding GrowBg}" CornerRadius="4" Padding="8,3" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock Text="{Binding GrowTag}" Foreground="{Binding GrowFg}" FontSize="11" FontWeight="ExtraBold" TextWrapping="Wrap"/></Border>
@@ -321,8 +321,10 @@
                       </Button>
                     </DataTemplate></ItemsControl.ItemTemplate>
                   </ItemsControl>
-                  <!-- The grid is drawn at one size and scaled down to fit (1280 with the assistant open, 130%), so no label is cut. -->
-                  <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
+                  <!-- The grid is drawn at one size and scaled down to fit, so no label is cut. H953 (bug run B11): never under WeekLeast, or its words
+                       were 8 px high at 130%; from there it scrolls sideways (StaffView.axaml.cs). -->
+                  <ScrollViewer x:Name="WeekScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="False">
+                  <Viewbox x:Name="WeekBox" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left">
                     <Grid Width="800" ColumnDefinitions="78,*" RowDefinitions="Auto,Auto,Auto">
                       <ItemsControl Grid.Column="1" ItemsSource="{Binding WeekDays}">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -374,6 +376,7 @@
                       </ItemsControl>
                     </Grid>
                   </Viewbox>
+                  </ScrollViewer>
                   <WrapPanel>
                     <TextBlock Text="READY-MADE WEEKS" Classes="drawnHead" VerticalAlignment="Center" Margin="0,0,8,4"/>
                     <ItemsControl x:Name="ReadyWeeks" ItemsSource="{Binding ReadyWeeks}" IsEnabled="{Binding TrainingManual}" c:Greyed.Reason="{x:Static vm:StaffViewModel.PlannerLock}">

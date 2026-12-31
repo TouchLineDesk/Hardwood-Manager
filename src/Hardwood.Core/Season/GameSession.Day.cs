@@ -274,6 +274,7 @@ public sealed partial class GameSession
         PromotionRaceDay(); // run 476 (L3): the promotion race at 10, 5 and 1 games left
         LoansDay(); // run 488 (L6): loans go back when a season is over (before the summer's business), offers on their days
         ThirdPlaceNight(); // H988 (run 584): before the review, which names the trophy
+        MarchFirstsDay(); // H606 (bug run B11): your first bid on Selection Sunday, your title on the night of the final
         OwnSeasonEndDay(); // U2 (run 478): your review the day your season ends; the college carousel after the national final
         LeagueSeasonEndDay(); // U2 part 2 (run 479): each league's clubs change coach the day its season is complete
         CollegeCalendar(); // CS3 (run 127): the preseason polls and media day, Senior Night

@@ -309,7 +309,7 @@ public sealed class MatchCourt : Control
         if (look != null) ProFloor(ctx, look, court, paint, P, s);
         // The keys in the floor's paint (a campus floor's own lane paint, or bare wood); the lines by league.
         double lane = Markings == CourtMarkings.College ? 12 : 16;
-        var laneColour = look is { PaintedLanes: false } ? (Color?)null : look is { SecondLanes: true } && Luma(trim) < 0.75 ? trim : cs == null ? paint : cs.LaneFill.Length > 0 ? Color.Parse(cs.LaneFill) : (Color?)null;
+        var laneColour = LaneTone(dress, look);
         if (laneColour is { } lc)
         {
             var keyBrush = new SolidColorBrush(Color.FromArgb(230, lc.R, lc.G, lc.B));
@@ -518,6 +518,25 @@ public sealed class MatchCourt : Control
         ctx.DrawGeometry(new SolidColorBrush(Color.FromArgb(a, 255, 255, 255)), null, geo);
     }
 
+    /// <summary>The paint of the keys, or null on bare wood.</summary>
+    private static Color? LaneTone(ArenaDress d, Hardwood.Core.Graphics.FloorLook? look)
+    {
+        if (look is { PaintedLanes: false }) return null;
+        var trim = Color.Parse(d.Trim);
+        if (look is { SecondLanes: true } && Luma(trim) < 0.75) return trim;
+        return d.Court is not { } cs ? Color.Parse(d.Paint) : cs.LaneFill.Length > 0 ? Color.Parse(cs.LaneFill) : null;
+    }
+    /// <summary>H855 (bug run B11): whether a home disc in <paramref name="kit"/> is lost on the floor's own painted lane or border, so it gets the
+    /// thin white ring of the cup nights.</summary>
+    public static bool LostOnLane(ArenaDress? d, Color kit)
+    {
+        if (d == null) return false;
+        static double Apart(Color a, Color b) => Math.Sqrt(Math.Pow(a.R - b.R, 2) + Math.Pow(a.G - b.G, 2) + Math.Pow(a.B - b.B, 2));
+        var look = d.Court == null && d.Broadcast is not { DressesFloor: true, Wood.Length: > 0 } ? d.Look : null;
+        return LaneTone(d, look) is { } lane && Apart(lane, kit) < LaneNear;
+    }
+    public const double LaneNear = 90;
+
     private void DrawFrame(DrawingContext ctx, double s, Func<double, double, Point> P)
     {
         var f = Frame;
@@ -539,6 +558,7 @@ public sealed class MatchCourt : Control
         DrawCall(ctx, f, s, P);
         var shadow = Shadow;
         var ring = Dress?.Broadcast is { Wood.Length: > 0 } ? PaintedRing : null;
+        var homeRing = ring ?? (k.HomeLost ? PaintedRing : null);
         Color homeNum = Luma(HomeKit) < 0.6 ? Colors.White : Color.Parse("#14171C");
         // H462 (run 382): a light away kit takes its trim for the number only if the trim reads on it (the Spurs' silver didn't).
         Color awayNum = Luma(AwayKit) < 0.6 ? Colors.White : AwayNumberOn(AwayKit, AwayTrim);
@@ -579,7 +599,7 @@ public sealed class MatchCourt : Control
                 ctx.DrawEllipse(trim, HandEdge, hand, r * 0.34, r * 0.34);
             }
             // Run 356: on a painted cup floor a thin white ring keeps a blue kit off the blue wood.
-            if (ring != null) ctx.DrawEllipse(null, ring, c, r * 1.16, r * 1.16);
+            if ((home ? homeRing : ring) is { } around) ctx.DrawEllipse(null, around, c, r * 1.16, r * 1.16);
             var who = f.Who[i];
             // Run 541: his rim is his energy: it empties as he tires, amber and red where the panel's bars are (a more
             // orange amber than the panel's, so it isn't taken for a gold trim).
@@ -623,6 +643,8 @@ public sealed class MatchCourt : Control
     /// <summary>The pens and brushes that follow the kits and the disc's size: made once for each, not every frame.</summary>
     private sealed record KitPaints(Color Home, Color HomeT, Color Away, Color AwayT, Color Floor, double R)
     {
+        /// <summary>H855: his own lane hides him.</summary>
+        public bool HomeLost { get; init; }
         public required IBrush HomeFill, AwayFill, HomeArrow, AwayArrow, HomeDot, AwayDot;
         public required IBrush[] HomeTrail, AwayTrail;
         public required IPen HomeEdge, AwayEdge, HomeArms, AwayArms, HolderRing, RimTrack, HomeRim, AwayRim, RimTired, RimWorn, HomeShot, AwayShot, Burst, Rays, BurstEdge, RayEdge, Match, LaneEdge, LaneOpen, LaneShut, MissEdge, HomeMiss, AwayMiss, DotEdge;
@@ -640,6 +662,7 @@ public sealed class MatchCourt : Control
         Color homeArrow = OnFloor(floor, _inner, HomeTrim, HomeKit, Colors.White), awayArrow = OnFloor(floor, _inner, Lift(AwayTrim), AwayTrim, Colors.White);
         return _kit = new KitPaints(HomeKit, HomeTrim, AwayKit, AwayTrim, floor, r)
         {
+            HomeLost = LostOnLane(Dress, HomeKit),
             HomeFill = B(HomeKit), AwayFill = B(AwayKit), HomeArrow = B(homeArrow), AwayArrow = B(awayArrow),
             HomeEdge = Pn(HomeTrim, edge), AwayEdge = Pn(AwayTrim, edge),
             HomeArms = Pn(homeArrow, 0.3, PenLineCap.Round), AwayArms = Pn(awayArrow, 0.3, PenLineCap.Round),   // drawn in disc radii
