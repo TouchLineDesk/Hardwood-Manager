@@ -14,7 +14,7 @@ public partial class ScheduleView : UserControl
     public const double ResultsNeed = 430;
     public const double TilesLeast = 130;
     /// <summary>The least of the side panel, stacked. In a short window (1280 px at 130%) the results give way to it, not the page's edge (bug run B11).</summary>
-    public const double SideLeast = 120;
+    public const double SideLeast = 104;
 
     public ScheduleView()
     {

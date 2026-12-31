@@ -160,7 +160,7 @@ public class BugRun11Tests
             vm.Navigate("Schedule & Results"); Settle(win); Shot(win, $"schedule-{at}");
             var tiles = Named<ListBox>(win, "GameTiles"); var side = Named<ScrollViewer>(win, "SideScroll");
             _out.WriteLine($"{at} tiles {tiles.Bounds.Height:0}, side {side.Bounds.Height:0} to {Top(side, win) + side.Bounds.Height * k:0}");
-            Assert.True(tiny || shell.Extent.Height <= shell.Viewport.Height + 0.5); Reached(side); Reached(tiles); Assert.True(tiles.Bounds.Height >= 100, $"{at}: tiles {tiles.Bounds.Height:0}"); Assert.True(side.Bounds.Height >= 100);
+            Assert.True(tiny || shell.Extent.Height <= shell.Viewport.Height + 0.5); Reached(side); Reached(tiles); Assert.True(tiles.Bounds.Height >= 128, $"{at}: tiles {tiles.Bounds.Height:0}"); Assert.True(side.Bounds.Height >= 100);
             vm.Navigate("Staff & Training"); Settle(win);
             var staff = (StaffViewModel)vm.CurrentPage!;
             var tabs = win.GetVisualDescendants().OfType<TabControl>().First(t => t.Items.OfType<TabItem>().Any(i => Equals(i.Header, "Training plan"))); tabs.SelectedItem = tabs.Items.OfType<TabItem>().First(i => Equals(i.Header, "Training plan")); Settle(win);
