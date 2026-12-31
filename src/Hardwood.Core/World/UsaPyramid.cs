@@ -1009,7 +1009,7 @@ public static class UsaPyramid
                 news.AddRange(TopNews(t2, up, down, fillTop, promotionPlayoffs, Names));
             }
             void UpAndDown(WorldCompetition upper, WorldCompetition lower, List<Team> wentUp, List<Team> wentDown, List<Team> filled) =>
-                news.Add(($"{upper.Profile.Name}: up and down", $"Division winners promoted from {lower.Profile.Name}: {Names(wentUp)}. Last in their divisions, relegated to {lower.Profile.Name}: {Names(wentDown)}." + LevelRecordsNote
+                news.Add(($"{upper.Profile.Name}: up and down", $"Division winners promoted from {Hardwood.Core.Names.Words.TheLeague(lower.Profile.Name)}: {Names(wentUp)}. Last in their divisions, relegated to {Hardwood.Core.Names.Words.TheLeague(lower.Profile.Name)}: {Names(wentDown)}." + LevelRecordsNote
                     + (filled.Count > 0 ? $" {upper.Profile.Name} grows to {NationalSize} clubs: {Names(filled)} also come up." : "")));
             UpAndDown(t2, t3, t3Up, t2Down, fill2);
             UpAndDown(t3, t4, t4Up, t3Down, fill3);
@@ -1055,7 +1055,7 @@ public static class UsaPyramid
                 if (!Season.Postseason.UsesDivisions(nabl) || !nabl.Teams.All(Labeled) || RealLabels(nabl.Teams) != RealWorld.RealWorldData.IsReal(nabl)) RealignTop(nabl, up);
                 news.AddRange(TopNews(t2, up, down, fillTop, promotionPlayoffs, Names));
             }
-            news.Add(($"{t2.Profile.Name}: up and down", $"Division winners promoted from {t3.Profile.Name}: {Names(t3Up)}. Last in their divisions, relegated to {t3.Profile.Name}: {Names(t2Down)}." + LevelRecordsNote
+            news.Add(($"{t2.Profile.Name}: up and down", $"Division winners promoted from {Hardwood.Core.Names.Words.TheLeague(t3.Profile.Name)}: {Names(t3Up)}. Last in their divisions, relegated to {Hardwood.Core.Names.Words.TheLeague(t3.Profile.Name)}: {Names(t2Down)}." + LevelRecordsNote
                 + (fill2.Count > 0 ? $" {t2.Profile.Name} grows to {NationalSize} clubs: {Names(fill2)} also come up." : "")));
             news.Add(($"{t3.Profile.Name}: up and down", $"Promoted: the regional champions {Names(regionalChamps)}" + (otherWinners.Count > 0 ? $", and the best other division winners, {Names(otherWinners)}" : "")
                 + $". Last in their divisions, relegated to their regions: {Names(t3Down)}." + LevelRecordsNote

@@ -78,7 +78,8 @@ public sealed partial class GameSession
 {
     /// <summary>What the local desk calls a club: "Celtics", or the whole name abroad ("Real Madrid").</summary>
     private string Nick(Team t) => t.Name.Length == 0 || Abroad && MyLevel == 0 && !InCollege ? t.FullName : ClubNames.Nick(t);
-    private string The(Team t) => Nick(t) == t.Name && t.Name != t.FullName ? $"the {t.Name}" : Nick(t);
+    /// <summary>H1070 (bug run B12): "the Celtics", but "City" and "United" ("The City lose top spot in the National Road").</summary>
+    private string The(Team t) => Nick(t) == t.Name && t.Name != t.FullName && Team.TakesArticle(t.Name) ? $"the {t.Name}" : Nick(t);
     /// <summary>K97 (run 546): the same on a night against <paramref name="other"/>: "Brooklyn" and "Long Island" when both are the Nets.</summary>
     internal string Nick(Team t, Team? other) => ClubNames.Call(t, other) is var n && n != ClubNames.Nick(t) ? n : Nick(t);
     internal string The(Team t, Team? other) => ClubNames.Call(t, other) is var n && n != ClubNames.Nick(t) ? n : The(t);
