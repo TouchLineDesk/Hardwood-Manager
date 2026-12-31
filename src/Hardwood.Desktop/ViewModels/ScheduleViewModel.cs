@@ -61,11 +61,11 @@ public sealed class GameRow
     /// no reason at all for its missing box score. Its tooltip has the whole sentence.</summary>
     public string BeforeYou { get; init; } = "";
     private bool WasBefore => NotCoached && BeforeYou.Length > 0;
-    /// <summary>The tile's line about the event: its round, and that it was before you came.</summary>
-    public string TileEvent => !WasBefore ? Competition : $"{Game.Stage} · {char.ToLowerInvariant(BeforeYou[0])}{BeforeYou[1..]}";
+    /// <summary>The tile's line about the event: its round (or its name, where the round is only "Regular season"), and that it was before you came.</summary>
+    public string TileEvent => !WasBefore ? Competition : $"{(Game.Stage == "Regular season" ? Competition : Game.Stage)} · {char.ToLowerInvariant(BeforeYou[0])}{BeforeYou[1..]}";
     /// <summary>Visual run V15: a college game's arena, over the tile's own tooltip.</summary>
     public string Arena { get; init; } = "";
-    public string TileTip => (Arena.Length > 0 ? Arena + "\n" : "") + (WasBefore ? $"{TopPerformer} · click to see the head-to-head" : "Click to see the head-to-head · double-click to open the box score");
+    public string TileTip => (Arena.Length > 0 ? Arena + "\n" : "") + (WasBefore ? $"{(HasEvent ? Competition + "\n" : "")}{TopPerformer} · click to see the head-to-head" : "Click to see the head-to-head · double-click to open the box score");
     /// <summary>The big line: "W 112-104" for a result, "Next game" or "To come".</summary>
     public string TileScore => Played ? ResultText : IsNext ? "Next game" : "To come";
     /// <summary>The small line: the top performer for a result; the head-to-head going in for one to come.</summary>

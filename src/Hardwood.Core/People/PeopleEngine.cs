@@ -39,6 +39,8 @@ public sealed class Promise
 /// </summary>
 public static class PeopleEngine
 {
+    /// <summary>The end of a settled request that only reads right while there is a season left (H1037).</summary>
+    public const string SeesItOut = " and will see out the season";
     public const double Neutral = 60;
     /// <summary>K9 (run 165): below this morale a player counts as unhappy in the room (the weekly unhappy spell's line too).</summary>
     public const double UnhappyLine = 38;
@@ -379,7 +381,7 @@ public static class PeopleEngine
                     p.TradeRequested = false; p.UnhappyWeeks = 0; p.Morale = Math.Max(p.Morale, 40); p.ComplaintStage = 0; p.ComplaintDate = null;
                     Boost(p, SettleBoost(p, team, wp, st, finance, today, salaryScale, college), season, "Withdrew his request to leave", today);
                     if (human) events.Add(new(p, team, PeopleEventKind.Settled,
-                        $"{p.Name} has withdrawn his request to leave and will see out the season. He hasn't forgotten; expect the question again in the summer."));
+                        $"{p.Name} has withdrawn his request to leave{SeesItOut}. He hasn't forgotten; expect the question again in the summer."));
                 }
                 // K37 A (run 442): he raises it with you once a spell (it was every fortnight); the next step is the escalation.
                 else if (human && p.Morale < 38 && !p.TradeRequested && p.ComplaintStage == 0 && !settled

@@ -23,6 +23,20 @@ public sealed class WholeWords : Decorator
 
     static WholeWords() => AffectsMeasure<WholeWords>(SizeProperty);
 
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property != ChildProperty) return;
+        if (change.OldValue is Control old) old.PropertyChanged -= ChildChanged;
+        if (change.NewValue is Control now) now.PropertyChanged += ChildChanged;
+    }
+
+    /// <summary>A row used again for another man may measure the same: its words are looked at again all the same.</summary>
+    private void ChildChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == TextBlock.TextProperty || e.Property == PlayerLink.TextProperty || e.Property == PlayerLink.PlayerProperty) InvalidateMeasure();
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         if (Child is { } child && Words() is { Length: > 0 } text)

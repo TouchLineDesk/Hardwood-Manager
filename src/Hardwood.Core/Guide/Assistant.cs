@@ -150,7 +150,7 @@ public static class Assistant
     public static GuideTask HoldCard(GameSession s, Player p)
     {
         var next = s.NextClubGame;
-        string back = p.Injury is { } inj && inj.IsOut(s.Today) ? $" (out until {inj.ReturnDate:MMM d})" : p.OutShort(s.Today) is { Length: > 0 } o ? $" ({o})" : "";
+        string back = p.Injury is { } inj && inj.IsOut(s.Today) ? $" (out until {inj.BackOn(s.Today)})" : p.OutShort(s.Today) is { Length: > 0 } o ? $" ({o})" : "";
         return new($"rotation-hold-{p.Id}", 1, $"Take {p.Name} out of your rotation",
             $"He can't play{back} and is still in the rotation you set{(next != null ? $" for {next.Date:MMM d}" : "")}. The game waits until he's out: "
             + "drag a fit player onto his spot on Rotation, or press Suggest rotation.", "Rotation");

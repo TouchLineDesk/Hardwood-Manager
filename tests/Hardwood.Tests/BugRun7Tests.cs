@@ -79,8 +79,11 @@ public class BugRun7Tests
     {
         var cw = s.World.College!;
         Play(s, () => cw.Season.Games.Any(g => g.Event == CollegeWorld.Madness && g.Round == 2 && g.Played));
-        vm.AfterTick(); vm.Navigate("College");
+        vm.AfterTick(); vm.Navigate("College"); Settle(win);
         var page = (CollegeViewModel)vm.CurrentPage!;
+        // The Top 25's five cards and their schools' names sit in the same control.
+        Assert.True(win.GetVisualDescendants().OfType<WholeWords>().Count(x => x.IsEffectivelyVisible) >= 5);
+        Assert.Empty(SplitWords(win));
         page.Tab = 2;
         var problems = new List<string>(); int codes = 0;
         foreach (var region in MadnessBracket.Regions)
@@ -119,7 +122,9 @@ public class BugRun7Tests
             var sizes = panel.Children.Cast<WholeWords>().Select(w => (w.Size, Now: w.Child!.GetValue(Avalonia.Controls.Documents.TextElement.FontSizeProperty))).ToList();
             Assert.Contains(sizes, x => x.Now < x.Size);
             Assert.Contains(sizes, x => x.Now == x.Size);
-            var one = (WholeWords)panel.Children[0]; one.Width = 400; ((TextBlock)one.Child!).Text = "Massachusetts"; Settle(window);
+            var one = (WholeWords)panel.Children[0]; ((TextBlock)one.Child!).Text = "Massachusetts"; Settle(window);
+            Assert.True(one.Child!.GetValue(Avalonia.Controls.Documents.TextElement.FontSizeProperty) < 12.5);   // new words, looked at again
+            one.Width = 400; Settle(window);
             Assert.Equal(12.5, one.Child!.GetValue(Avalonia.Controls.Documents.TextElement.FontSizeProperty));   // room again: full size again
         }
         finally { window.Close(); }
@@ -138,6 +143,10 @@ public class BugRun7Tests
         Assert.Equal("First round · before you came", tie.TileEvent);
         Assert.Equal("Before you came", game.TileFoot);
         Assert.StartsWith(ScheduleViewModel.NotCoachedText, tie.TileTip.Split('\n')[^1]);
+        Assert.Contains(tie.Competition, tie.TileTip);
+        // A league-phase night in Europe, or a college showcase, has no round to name: the event's own name stays.
+        var abroad = new GameRow { Game = tie.Game with { Stage = "Regular season" }, Competition = "EuroLeague", BeforeYou = ScheduleViewModel.BeforeYouTile };
+        Assert.Equal("EuroLeague · before you came", abroad.TileEvent);
         Assert.All(page.Games.Where(g => !g.Played && g.HasEvent), g => Assert.Equal(g.Competition, g.TileEvent));
         foreach (var words in new[] { tie.TileEvent, game.TileFoot })
         {

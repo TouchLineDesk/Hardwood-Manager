@@ -56,6 +56,8 @@ public sealed partial class GameSession
                 _ => e.Player.Name,
             };
             string body = InCollege ? CollegeWording(e) : e.Text;
+            // H1037 (run B7): in May there is no season left to see out.
+            if (!InCollege && MyGamesDone) body = body.Replace(People.PeopleEngine.SeesItOut, "", StringComparison.Ordinal);
             // K37's leftover (run 220): once the college season is over (the title decided), nobody plays again until the
             // fall, so a minutes complaint isn't posted (a graduating senior "still wants a word" a month after the last
             // game). Text only: the mood itself moves as before.
