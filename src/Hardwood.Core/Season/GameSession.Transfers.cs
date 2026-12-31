@@ -171,9 +171,10 @@ public sealed partial class GameSession
         }
     }
 
-    /// <summary>A club's wage level: 1 in the NABL, its league's scale abroad.</summary>
+    /// <summary>A club's wage level: 1 in the NABL, its league's scale abroad. H804 (run 597): 1 for a club that goes up into the top league this
+    /// summer, so nobody buys the men it has just signed at a tenth of their price.</summary>
     public double ScaleOf(Team t) =>
-        League.Teams.Contains(t) ? 1 : World.Competitions.FirstOrDefault(c => c.Clubs.Contains(t))?.Profile.SalaryScale ?? 0.12;
+        League.Teams.Contains(t) || SummerGoingUp(t) ? 1 : World.Competitions.FirstOrDefault(c => c.Clubs.Contains(t))?.Profile.SalaryScale ?? 0.12;
 
     /// <summary>The summer (the whole offseason) and January.</summary>
     public bool WindowOpen => Phase == SessionPhase.Offseason || Today.Month == 1;
@@ -221,9 +222,13 @@ public sealed partial class GameSession
     /// Why he wouldn't come to your club, before you spend a bid on him: a good player won't drop to a weaker league,
     /// and one far above your league aims higher. Null when he'd talk to you.
     /// </summary>
-    public string? WontCome(Player p) =>
-        FindTeam(p.TeamId ?? 0) is { } seller && seller != HumanTeam
-            ? TalksAreOver(p) ? $"{p.Name}'s agent won't talk to you again this window." : TransferMarket.WontJoin(p, ScaleOf(seller), MySalaryScale, Today) ?? AimsHigher(p) : null;
+    public string? WontCome(Player p) => FindTeam(p.TeamId ?? 0) is { } club ? WontCome(p, club) : null;
+
+    /// <summary>The same for a player whose club is known (the finder asks it a row). H804 (run 597): both leagues are next season's.</summary>
+    public string? WontCome(Player p, Team seller) =>
+        seller == HumanTeam ? null
+            : TalksAreOver(p) ? $"{p.Name}'s agent won't talk to you again this window."
+            : TransferMarket.WontJoin(p, SummerGoingDown(seller) ? Competitions.Get(UsaPyramid.Tier2).SalaryScale : ScaleOf(seller), MyNextLeague().Scale, Today) ?? AimsHigher(p);
 
     /// <summary>
     /// H367 (run 321): his wage against your wage room, before you spend a fee on him. <c>Ask</c> is his opening ask of your
@@ -374,8 +379,7 @@ public sealed partial class GameSession
         int oldRank = 1 + from.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);   // run 521: deadline day's take
         from.Roster.Remove(p);
         if (from == HumanTeam) { PushManGone(p); MoveKept(p); }   // H728 (run 532); K100 (run 558)
-        p.Contract = League.Teams.Contains(to) ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
-                                                 : GameWorld.ContractAt(p, wage, years, Today, ContractStart);
+        p.Contract = NewDeal(p, to, wage, years, Today);
         p.TeamId = to.Id;
         if (to == HumanTeam) TransferTargets.Remove(p.Id);   // run 364: he's yours now, not a target
         p.DraftRightsTeamId = null;
@@ -428,6 +432,7 @@ public sealed partial class GameSession
             if (deals >= maxDeals) break;
             bool nabl = League.Teams.Contains(buyer);
             int max = nabl ? League.Finance.RosterMax : GameWorld.RosterMaximum;
+            if (SummerGoingUp(buyer)) continue;   // H804: its fee budget is still the league below's; it signs free agents
             if (buyer.Roster.Count + AwayOnLoan(buyer) >= max || buyer.Money.TransferBudget < 100_000 || buyer.Roster.Count < 5) continue;   // run 489 (review): players away on loan come back
             double scale = ScaleOf(buyer);
             var sorted = buyer.Roster.Select(p => p.CurrentAbility).OrderByDescending(x => x).ToList();

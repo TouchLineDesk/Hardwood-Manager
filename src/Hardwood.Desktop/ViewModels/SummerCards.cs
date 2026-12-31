@@ -78,6 +78,7 @@ public static class SummerCards
         why.Contains("roster is full", StringComparison.OrdinalIgnoreCase) ? "Roster full"
         : why.Contains("aiming higher", StringComparison.OrdinalIgnoreCase) ? "Aims higher"
         : why.Contains("waiting for its offers", StringComparison.OrdinalIgnoreCase) ? $"Waits for {Hardwood.Core.Names.Brand.TopShort}"
+        : why.Contains("on its way down", StringComparison.OrdinalIgnoreCase) ? "Won't go down"   // H804 (run 597)
         : why.Contains("won't talk to you again", StringComparison.OrdinalIgnoreCase) ? "Talks over"
         : "Can't talk now";
 

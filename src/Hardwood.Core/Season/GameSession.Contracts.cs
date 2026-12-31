@@ -151,6 +151,7 @@ public sealed partial class GameSession
     /// relegation cut (<see cref="MyRelegationFloor"/>).
     public long MyAskingFloor(Player p) => InCollege ? 0
         : InNabl ? MyRelegationFloor(p)
+        : GoingUpToTop ? 0   // H804 (run 597): next season it is a top-league club
         : Math.Max(Math.Max(League.FreeAgents.Contains(p) ? World.SummerAskingFloor(p, ContractDate) : World.AskingFloor(p, ContractDate), MyHomeFloor(p)),
                    MyLadderFloor(p).Floor);
 
@@ -160,7 +161,7 @@ public sealed partial class GameSession
     /// under contract elsewhere can't take the higher tier's offers, as with run 226's summer floor.</summary>
     public (long Floor, string? League) MyLadderFloor(Player p) =>
         InNabl || InCollege || HumanLeague is not { } hl || p.TeamId == HumanTeam.Id || !League.FreeAgents.Contains(p)
-            ? (0, null) : World.LadderFloor(p, hl.Profile, ContractDate);
+            ? (0, null) : World.LadderFloor(p, MyNextLeague().Key is { } next && next != hl.Key ? Competitions.Get(next) : hl.Profile, ContractDate);   // H804: the tier it plays in next season
 
     /// <summary>
     /// Run 255 (H129/K47): what a player asks of your top-league club in a summer it is going down: the floor he'd ask of a
@@ -249,7 +250,7 @@ public sealed partial class GameSession
 
     /// <summary>K1 (run 111): in the top league, a star's deal includes a relegation release clause; the talks say so.</summary>
     public string? ReleaseClauseNote(Player p) =>
-        InNabl && ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(HumanTeam)   // run 338 (H404): not once you're going down
+        (InNabl || GoingUpToTop) && ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(HumanTeam)   // run 338 (H404): not once you're going down
             ? $"His deal will include a relegation release clause: if {HumanTeam.TheFullName} go down, he can leave on a free."
             : null;
 
@@ -360,7 +361,7 @@ public sealed partial class GameSession
 
     /// <summary>Run 365: the NBA's summer before free agency (the contract decisions and, since this run, the draft too: on the
     /// clock you could sign free agents from Transactions before any other club).</summary>
-    public bool FreeAgencyToCome => InNabl && Phase == SessionPhase.Offseason && Offseason?.Phase is OffseasonPhase.ReSigning or OffseasonPhase.Draft;
+    public bool FreeAgencyToCome => (InNabl || GoingUpToTop) && Phase == SessionPhase.Offseason && Offseason?.Phase is OffseasonPhase.ReSigning or OffseasonPhase.Draft;
     public const string FreeAgencyShut = "Free agency opens after your contract decisions and the draft.";
 
     /// <summary>Why you can't talk to this player right now, or null if you can.</summary>
@@ -387,6 +388,7 @@ public sealed partial class GameSession
         // for the NBA).
         if (AimsHigher(p) is { } higher) return higher;
         if (WaitsForTopOffers(p) is { } waits) return waits;
+        if (WontGoDown(p) is { } stays) return stays;
         if (FreeAgencyToCome) return FreeAgencyShut;
         if (!ignoreRoster && RosterFullReason is { } full) return full;
         return null;
@@ -400,19 +402,22 @@ public sealed partial class GameSession
     public string? AimsHigher(Player p)
     {
         if (InNabl || HumanLeague is not { } lg) return null;
+        // H804 (run 597): he weighs the league your club plays in next season, up or down.
+        if (MyNextLeague() is var (key, _) && key == null) return null;
+        string name = key == lg.Key ? lg.Profile.Name : Competitions.Get(key).Name;
         // U4 (run 483, H320): a player of the top league's calibre won't drop below the G League, whatever his age (unless he
         // already plays at this level or below).
-        if (UsaPyramid.BelowSecondTier(lg.Key) && ContractMarket.TopCalibre(p)
-            && !(LeagueLevelOfPlayer(p) is { } at && World.Levels.TryGetValue(lg.Key, out var here) && at <= here))
-            return $"{p.Name} is aiming higher than the {lg.Profile.Name}. A player of his level plays in the {Hardwood.Core.Names.Brand.Top}, the G League or a top league abroad, whatever his age.";
+        if (UsaPyramid.BelowSecondTier(key) && ContractMarket.TopCalibre(p)
+            && !(LeagueLevelOfPlayer(p) is { } at && World.Levels.TryGetValue(key, out var here) && at <= here))
+            return $"{p.Name} is aiming higher than the {name}. A player of his level plays in the {Hardwood.Core.Names.Brand.Top}, the G League or a top league abroad, whatever his age.";
         if (p.Age(Today) >= 31) return null;
-        if (!World.Levels.TryGetValue(lg.Key, out var level)) return null;
+        if (!World.Levels.TryGetValue(key, out var level)) return null;
         // H587 (run 438): a player already in your league (or a weaker one) isn't "aiming higher" than it: Žalgiris's own
         // starters read as too good for the LKL. And a club in the Euro Elite League plays on a bigger stage than its league.
         if (LeagueLevelOfPlayer(p) is { } his && his <= level) return null;
         if (World.Competitions.Any(c => c.Profile.Key == Hardwood.Core.World.Competitions.Elite && c.Season.Participants.Contains(HumanTeam.Id))) level += EliteStageLift;
         double gap = p.CurrentAbility - level;
-        return gap > 22 ? $"{p.Name} is aiming higher than the {lg.Profile.Name}. Players of his level want a stronger league." : null;
+        return gap > 22 ? $"{p.Name} is aiming higher than the {name}. Players of his level want a stronger league." : null;
     }
 
     /// <summary>H587: how much a Euro Elite League place adds to a club's league level when a player weighs whether it's a
@@ -435,9 +440,29 @@ public sealed partial class GameSession
     /// </summary>
     public string? WaitsForTopOffers(Player p)
     {
-        if (InNabl || InCollege || !League.FreeAgents.Contains(p) || !World.WaitsForTopOffers(p)) return null;
+        if (InNabl || InCollege || GoingUpToTop || !League.FreeAgents.Contains(p) || !World.WaitsForTopOffers(p)) return null;
         string top = Hardwood.Core.Names.Brand.Top;
         return $"{p.Name} is good enough for the {top} and is waiting for its offers. If no {top} club has signed him when its free agency ends, he'll listen to yours then, unless a club abroad signs him first or, at 34 or older, he retires.";
+    }
+
+    /// <summary>
+    /// H804 (run 597): your top-league club is going down: a free agent the league's clubs are sure to sign before the summer ends
+    /// (<see cref="ContractMarket.IsPrime"/>, <see cref="ContractMarket.IsStarVeteran"/>) doesn't go down with it, as he doesn't with a
+    /// computer club. The relegated Kings (12-70) could talk to all 25 of the best free agents.
+    /// </summary>
+    private string? WontGoDown(Player p) =>
+        SummerGoingDown(HumanTeam) && (ContractMarket.IsPrime(p, ContractDate) || ContractMarket.IsStarVeteran(p, ContractDate))
+            ? $"{p.Name} won't sign for a club on its way down to the {Competitions.Get(UsaPyramid.Tier2).Name}: a club staying in the {Hardwood.Core.Names.Brand.Top} will have him." : null;
+
+    /// <summary>A new deal with your club or a computer club, as the league it plays in next season writes it. H804 (run 597): a club going
+    /// up into the top league signs top-league deals (no buyout, a star's relegation release); a computer club's is written at the part
+    /// of the wage its promotion raise makes whole (<see cref="UsaPyramid.PromotionRaise"/>).</summary>
+    private Contract NewDeal(Player p, Team to, long wage, int years, DateOnly on)
+    {
+        bool up = SummerGoingUp(to);
+        return League.Teams.Contains(to) || up || to == HumanTeam && GoingUpToTop
+            ? new Contract { Years = years, Salary = up ? (long)(wage / UsaPyramid.PromotionRaise) : wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(to) }
+            : GameWorld.ContractAt(p, wage, years, on, ContractStart);
     }
 
     /// <summary>
@@ -530,7 +555,7 @@ public sealed partial class GameSession
             if (InNabl) Offseason!.ReSign(team, p, years, wage);
             else
             {
-                p.Contract = GameWorld.ContractAt(p, wage, years, ContractDate, ContractStart);
+                p.Contract = NewDeal(p, team, wage, years, ContractDate);
                 World.AwaitingDecision[team.Id].Remove(p);
             }
             // H122 / D81: a player kept over the budget (a young star; in the NBA anyone of yours): the owner raises the budget
@@ -541,8 +566,7 @@ public sealed partial class GameSession
         }
         TransferTargets.Remove(p.Id);   // run 364: he's yours now, not a target
         League.FreeAgents.RemoveAll(x => x.Id == p.Id);   // H28: every entry, never one of two
-        p.Contract = InNabl ? new Contract { Years = years, Salary = wage, StartSeason = ContractStart, RelegationRelease = ContractMarket.AsksForReleaseClause(p) && !SummerGoingDown(team) }
-                            : GameWorld.ContractAt(p, wage, years, ContractDate, ContractStart);
+        p.Contract = NewDeal(p, team, wage, years, ContractDate);
         p.TeamId = team.Id;
         p.DraftRightsTeamId = null;
         team.Roster.RemoveAll(x => x.Id == p.Id && x != p);   // H28: never a stale copy beside him
@@ -550,7 +574,7 @@ public sealed partial class GameSession
         Engine.Lineups.Joined(team, p, Today);   // H328 (run 385): your rotation stays
         People.PeopleEngine.Joined(p);
         if (tie > 0) p.Morale = Math.Min(100, p.Morale + People.CareerTies.MoraleLift(tie));   // D88 A: glad to be here
-        if (InNabl && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
+        if ((InNabl || GoingUpToTop) && Offseason != null) Offseason.Report.FreeAgentSignings.Add((p, team, wage, years));
         if (!quiet) Post($"{p.Name} signs", $"{p.Name} ({p.PrimaryPosition}, {p.Age(ContractDate)}) joins {team.TheFullName}: {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}.", "Roster");
         if (!quiet) TieStoriesOnSigning(p, team, null); // career ties step 2 (run 397): a reunion, coming home
         if (push) SpendPush(p, pot);   // H665 (run 483)

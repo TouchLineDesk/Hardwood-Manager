@@ -330,7 +330,7 @@ public sealed partial class GameSession
                 (long Revenue, long Budget)? moneyBefore = Employed && !InCollege && HumanTeam.Money.Ready ? (HumanTeam.Money.Revenue, HumanTeam.Money.WageBudget) : null;
                 Offseason.DelegateSignings = Delegated.Signings;
                 Offseason.DelegateStaff = Delegated.StaffHiring;
-                if (Employed && InNabl) Offseason.HumanBudgetCap = MySummerBudget;
+                if (Employed && (InNabl || GoingUpToTop)) Offseason.HumanBudgetCap = MySummerBudget;
                 Offseason.HumanAskFloor = Employed && InNabl ? MyRelegationFloor : null;   // run 255: the director meets the same asks
                 Offseason.HumanRosterMin = Employed && InNabl && GoingDown() ? GameWorld.RosterMinimum : null;
                 World.DelegateSignings = Employed && Delegated.Signings;
