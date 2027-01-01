@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -72,8 +73,8 @@ public class Run601RoomTalkTests
         Assert.Null(RoomTalk.Now(s)); Assert.Null(RoomTalk.TopicFor(s, men[0])); Assert.Contains("the locker room needs work", Assistant.Worry(s));
     }
 
-    [AvaloniaFact]
-    public void The_button_opens_him_on_the_Squad_page_with_the_talk_marked()
+    [AvaloniaTheory] [InlineData(1480, 900, 1.0)] [InlineData(1280, 720, 1.3)]
+    public void The_button_opens_him_on_the_Squad_page_with_the_talk_marked(int wide, int high, double text)
     {
         var s = Detroit(); var him = s.HumanTeam.Roster.OrderBy(p => p.Id).ElementAt(4);
         him.Morale = 30; him.ComplaintStage = 1; him.ComplaintDate = s.Today.AddDays(-2);
@@ -82,7 +83,7 @@ public class Run601RoomTalkTests
         MainWindow? w = null;
         try
         {
-            var vm = new MainViewModel(); w = new MainWindow { DataContext = vm, Width = 1480, Height = 900 }; w.Show(); vm.AttachSession(s); vm.Navigate("Home");
+            var vm = new MainViewModel(); w = new MainWindow { DataContext = vm, Width = wide, Height = high }; w.Show(); if (text > 1) { w.ApplyScale(text); w.Width = wide; w.Height = high; } vm.AttachSession(s); vm.Navigate("Home");
             void Settle() { for (int i = 0; i < 4; i++) { Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
             Settle();
             var home = Assert.IsType<HomeViewModel>(vm.CurrentPage); var row = Assert.Single(home.Needs, n => n.Title == $"{him.Name} wants a word");
@@ -93,7 +94,9 @@ public class Run601RoomTalkTests
             Assert.Equal("Talk to him", Assert.Single(vm.Guide.Tasks, t => t.Task.About == him).GoText);
             var say = Assert.Single(squad.Topics, t => t.Suggested);
             Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text == squad.TalkAdvice && t.Text!.StartsWith("I'd "));
-            Assert.Contains(w.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == say.Label && b.Classes.Contains("primary"));
+            var press = Assert.Single(w.GetVisualDescendants().OfType<Button>(), b => b.IsEffectivelyVisible && b.Content as string == say.Label && b.Classes.Contains("primary"));
+            double foot = press.TranslatePoint(new Point(0, press.Bounds.Height), w)!.Value.Y;   // in sight, also where the talks are under the cards
+            Assert.InRange(foot, 60, w.Bounds.Height);
             Assert.Equal(RoomTalk.MinutesTip, squad.Topics.First(t => t.Label == Talks.Label(TalkTopic.PromiseMinutes)).Tip);
             say.Command.Execute(null); Settle();
             Assert.NotEqual("", squad.Reply); Assert.DoesNotContain(vm.Guide.Tasks, t => t.Task.About != null);

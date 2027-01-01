@@ -197,6 +197,11 @@ public sealed partial class SquadViewModel : PageViewModel
     }
     /// <summary>A card was clicked: he's the one in the side panel (talk to him there).</summary>
     public void Pick(MoodRow row) => Selected = row;
+    /// <summary>Run 601: "Talk to him" was pressed somewhere: the page shows his talks at once, also where they sit under the cards.</summary>
+    public void AskTalk() { TalkAsked = true; TalkOpened?.Invoke(); }
+    public event Action? TalkOpened;
+    /// <summary>Kept until a page on screen has shown them (the view may not exist yet).</summary>
+    public bool TalkAsked { get; set; }
     public ObservableCollection<FactorRow> PlayerFactors { get; } = new();
     public ObservableCollection<TalkButton> Topics { get; } = new();
     [ObservableProperty] private string _playerHeadline = "";

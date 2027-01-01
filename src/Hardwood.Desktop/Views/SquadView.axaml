@@ -189,7 +189,7 @@
           </ItemsControl>
         </StackPanel>
       </Border>
-      <Border Classes="panel">
+      <Border x:Name="TalkPanel" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="{Binding TalkTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
           <TextBlock Text="WHAT DO YOU SAY?" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>

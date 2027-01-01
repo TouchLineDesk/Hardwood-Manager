@@ -558,8 +558,7 @@ public sealed partial class InboxViewModel : PageViewModel
             LeaderButton = leaderButton,
             OpenSquadCommand = new RelayCommand(() =>
             {
-                Shell.Navigate("Squad");
-                if (Shell.CurrentPage is SquadViewModel sq && sq.Players.FirstOrDefault(r => r.Player == p) is { } row) sq.Pick(row);
+                Shell.OpenTalk(p);
             }),
             TalkReply = _talkReplies.TryGetValue(m.Id, out var said) ? said : "",
         };

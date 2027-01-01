@@ -333,7 +333,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public void OpenTalk(Player p)
     {
         Navigate("Squad");
-        if (CurrentPage is SquadViewModel sq && sq.Players.FirstOrDefault(r => r.Player == p) is { } row) sq.Pick(row);
+        if (CurrentPage is SquadViewModel sq && sq.Players.FirstOrDefault(r => r.Player == p) is { } row) { sq.Pick(row); sq.AskTalk(); }
     }
 
     // Pages opened from a link (player, team, box score) remember where you came from, so Back returns there.
