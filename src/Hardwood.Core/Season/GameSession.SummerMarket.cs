@@ -44,6 +44,7 @@ public sealed partial class GameSession
     {
         NewWindow();
         SnapFreeAgencyClass();   // run 519: the tracker's top ten, before anyone moves
+        LeagueMarketsSummer(opening: true);   // H1044 (run L3): each league's clubs buy from each other first
         Hardwood.Core.World.WorldMarket.AiMoves(World, Offseason!, ControlledTeamId);
         Offseason.AiFreeAgency(ControlledTeamId);
         AiTransferRound(15); // the summer transfer market (decision #87)

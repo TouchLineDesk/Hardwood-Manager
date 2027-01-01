@@ -27,7 +27,7 @@ public static class DeadlineDay
     /// <summary>The board.</summary>
     /// <param name="Year">The January the window is in.</param>
     /// <param name="DaysLeft">Before: days until Jan 1. Open: days until Jan 31. Day and Shut: 0.</param>
-    /// <param name="Deals">The window's deals, newest first.</param>
+    /// <param name="Deals">The window's deals, newest day first; within a day yours, then your league's, then the rest.</param>
     /// <param name="Alert">The TRANSFER ALERT card: the newest day's deal (yours first, then your league's, then the biggest fee).</param>
     /// <param name="TodayCount">How many deals were done today so far (the computer clubs' deals of a day are done as it ends, so
     /// they show the morning after; yours show at once).</param>
@@ -66,7 +66,8 @@ public static class DeadlineDay
             bool yours = me is { } id && (r.FromTeamId == id || r.ToTeamId == id);
             deals.Add(new Deal(r, find(r.PlayerId), club(r.FromTeamId), club(r.ToTeamId), yours, mine.Contains(r.FromTeamId) || mine.Contains(r.ToTeamId)));
         }
-        deals = deals.OrderByDescending(d => d.Record.Date).ToList();   // stable: the same day keeps newest first
+        // H1044 (run L3): a day can bring thirty deals from every league, so yours and your league's lead it. Stable: the rest keep newest first.
+        deals = deals.OrderByDescending(d => d.Record.Date).ThenByDescending(d => d.Yours).ThenByDescending(d => d.Here).ToList();
         Deal? alert = deals.Count == 0 ? null
             : deals.Where(d => d.Record.Date == deals[0].Record.Date)
                 .OrderByDescending(d => d.Yours).ThenByDescending(d => d.Here).ThenByDescending(d => d.Record.Fee).First();

@@ -407,9 +407,14 @@ public sealed partial class GameSession
         return after;
     }
 
+    /// <summary>How many transfers the log keeps: about two years of them since the leagues' own rounds (H1044; it was 150, for about 20 a
+    /// year). A fee you paid is read from it for two years (<see cref="PaidFor"/>).</summary>
+    internal const int TransferLogMost = 700;
+
     /// <summary>Move a player between clubs: fee paid, new contract, rosters updated, news posted.</summary>
-    private void CompleteTransfer(Player p, Team from, Team to, long fee, long wage, int years)
+    private void CompleteTransfer(Player p, Team from, Team to, long fee, long wage, int years, bool leagueRound = false)
     {
+        bool wanted = TransferTargets.Contains(p.Id) || MyBids.Any(b => b.PlayerId == p.Id && b.Open);
         int oldRank = 1 + from.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);   // run 521: deadline day's take
         from.Roster.Remove(p);
         if (from == HumanTeam) { PushManGone(p); MoveKept(p); }   // H728 (run 532); K100 (run 558)
@@ -435,7 +440,7 @@ public sealed partial class GameSession
         _talks.Remove(p.Id);
         int newRank = 1 + to.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);
         TransferLog.Add(new TransferRecord(Today, p.Id, p.Name, from.Id, from.FullName, to.Id, to.FullName, fee, oldRank, newRank));
-        if (TransferLog.Count > 150) TransferLog.RemoveAt(0);
+        if (TransferLog.Count > TransferLogMost) TransferLog.RemoveAt(0);
         bool ours = from == HumanTeam || to == HumanTeam;
         string why = SummerGoingDown(from) ? $", after {from.FullName} went down" : "";   // H969 (run B2): Dallas sold Cooper Flagg, and no story said why
         bool big = fee >= (League.Teams.Contains(to) ? 15_000_000 : 1_500_000);
@@ -444,10 +449,16 @@ public sealed partial class GameSession
         {
             if (big) PostWorld($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M{why}.");
         }
-        else if (ours || big || HumanLeague?.Clubs.Contains(to) == true || HumanLeague?.Clubs.Contains(from) == true)
+        // H1044 (run L3): the leagues' own rounds are told in the digest (the news budget); a man on your target list, or one you have a bid open for, comes to you.
+        else if (leagueRound && !wanted)
+        {
+            if (big || (InNabl ? League.Teams : HumanLeague?.Clubs)?.Contains(to) == true)
+                PostWorld($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M{why}.");
+        }
+        else if (ours || wanted || big || HumanLeague?.Clubs.Contains(to) == true || HumanLeague?.Clubs.Contains(from) == true)
             Post($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M, "
                 + $"on {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}{why}.", ours ? "Roster" : InCollege ? "League" : "Transactions");
-        if (to == HumanTeam) TieStoriesOnSigning(p, to, from); // career ties step 2 (run 397): a reunion, coming home
+        if (to == HumanTeam && Employed) TieStoriesOnSigning(p, to, from); // career ties step 2 (run 397): a reunion, coming home
     }
 
     /// <summary>
@@ -459,19 +470,20 @@ public sealed partial class GameSession
     {
         var clubs = League.Teams.Concat(World.Competitions.Where(c => c.Profile.Kind != CompetitionKind.Continental).SelectMany(c => c.Clubs))
             .Where(t => t.Id != ControlledTeamId && t.Money.Ready).ToList();
-        var pool = clubs.SelectMany(t => t.Roster.Where(p => p.Contract is { Years: >= 1 } && p.Age(Today) <= 31 && !OnLoan(p) && !LoanOffers.Any(o => o.PlayerId == p.Id)).Select(p => (p, t))).ToList();
+        var moved = MovedThisYear();   // H1044 (run L3): bought within his league this morning, he isn't sold on tonight
+        var pool = clubs.SelectMany(t => t.Roster.Where(p => !moved.Contains(p.Id) && p.DraftRightsTeamId == null && p.Contract is { Years: >= 1 } && p.Age(Today) <= 31 && !OnLoan(p) && !LoanOffers.Any(o => o.PlayerId == p.Id)).Select(p => (p, t))).ToList();
         int deals = 0;
         foreach (var buyer in clubs.OrderBy(_ => _rng.NextDouble()))
         {
             if (deals >= maxDeals) break;
             bool nabl = League.Teams.Contains(buyer);
             int max = nabl ? League.Finance.RosterMax : GameWorld.RosterMaximum;
-            if (SummerGoingUp(buyer)) continue;   // H804: its fee budget is still the league below's; it signs free agents
+            if (SummerGoingUp(buyer) || BidsForYours(buyer)) continue;   // H804: its fee budget is still the league below's; it signs free agents
             if (buyer.Roster.Count + AwayOnLoan(buyer) >= max || buyer.Money.TransferBudget < 100_000 || buyer.Roster.Count < 5) continue;   // run 489 (review): players away on loan come back
             double scale = ScaleOf(buyer);
             var sorted = buyer.Roster.Select(p => p.CurrentAbility).OrderByDescending(x => x).ToList();
             int fifth = sorted[Math.Min(4, sorted.Count - 1)], best = sorted[0];
-            var pick = pool.Where(x => x.t != buyer && x.t.Roster.Contains(x.p) && ScaleOf(x.t) <= scale + 1e-9
+            var pick = pool.Where(x => x.t != buyer && !moved.Contains(x.p.Id) && x.t.Roster.Contains(x.p) && ScaleOf(x.t) <= scale + 1e-9
                                        && x.p.CurrentAbility >= fifth + 4 && x.p.CurrentAbility <= best + 6
                                        && x.t.Roster.Count > (League.Teams.Contains(x.t) ? League.Finance.RosterMin : GameWorld.RosterMinimum)
                                        // U4 (run 483): a club going down doesn't buy from a club staying up (the Aces bought back the
@@ -487,6 +499,7 @@ public sealed partial class GameSession
             if (pick.p == null) continue;
             if (pick.t == HumanTeam) continue; // bids for your players go through IncomingBids
             CompleteTransfer(pick.p, pick.t, buyer, pick.fee, pick.wage.Wage, pick.wage.Years);
+            moved.Add(pick.p.Id);
             deals++;
         }
     }
@@ -518,6 +531,7 @@ public sealed partial class GameSession
             return;
         }
         if (Today.Month == 1 && Today.Day == 15) AiTransferRound(6);
+        if (Today.Month == 1 && Phase != SessionPhase.Offseason) LeagueMarketsJanuaryDay();   // H1044 (run L3)
         if (Employed && !InCollege && _rng.Chance(0.06)) MaybeBidForYourPlayer();
     }
 

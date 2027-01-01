@@ -1920,10 +1920,10 @@ public sealed class GameWorld
     public int StandingOf(Team team) =>
         Competitions.FirstOrDefault(c => c.Clubs.Contains(team)) is { } comp ? ClubOf(comp, team).Standing : 0;
 
-    private static ClubSeed ClubOf(WorldCompetition comp, Team team) =>
+    internal static ClubSeed ClubOf(WorldCompetition comp, Team team) =>
         comp.Profile.Clubs.Concat(comp.Profile.More).FirstOrDefault(c => c.Abbr == team.Abbreviation) ?? new ClubSeed(team.City, team.Name, team.Abbreviation);
 
-    private static string[] LocalsOf(CompetitionProfile profile, ClubSeed club) =>
+    internal static string[] LocalsOf(CompetitionProfile profile, ClubSeed club) =>
         profile.LocalNationalities.Length > 0 ? profile.LocalNationalities : new[] { club.Country ?? "" };
 
     private double Mpg(int playerId)
