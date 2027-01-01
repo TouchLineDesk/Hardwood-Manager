@@ -508,7 +508,7 @@ public static class Assistant
                     + "The rotation plays the best fit in an away man's place; change it on the Rotation page if you prefer.", "Squad");
             }
             bool myTalks = RoomTalk.Applies(s);   // run 601: one card with one man to talk to, and no other about the mood
-            if (myTalks && RoomTalk.Now(s) is { } talk) yield return talk.Card;
+            if (myTalks && RoomTalk.Now(s, progress.Dismissed) is { } talk) yield return talk.Card;
             var unhappy = myTalks ? new List<Player>() : Unhappy(s);
             if (!myTalks && RoomInPieces(s, team) is { } room) yield return room;   // H687 (run 560): it stands in for the next card (OneMoodCard)
             if (unhappy.Count > 0)

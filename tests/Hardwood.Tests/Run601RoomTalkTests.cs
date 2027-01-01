@@ -37,7 +37,7 @@ public class Run601RoomTalkTests
         Assert.Empty(Mood(s)); Assert.Null(RoomTalk.Now(s));
         // Two at the door: the one who took it to his team-mates first, with the day he decides.
         var (first, second) = (men[3], men[1]);
-        foreach (var p in new[] { first, second }) { p.Morale = 30; p.ComplaintStage = 1; p.ComplaintDate = s.Today.AddDays(-3); }
+        foreach (var p in new[] { first, second }) { p.Morale = 30; p.ComplaintStage = 1; p.ComplaintDate = s.Today.AddDays(-3); p.UnhappyWeeks = 5; p.Hidden.Professionalism = 10; }
         first.ComplaintStage = 2;
         var card = Assert.Single(Mood(s));
         Assert.Equal($"{first.Name} has taken it to his team-mates", card.Title); Assert.Same(first, card.About); Assert.Equal("SOON", card.Tag);
@@ -45,6 +45,11 @@ public class Run601RoomTalkTests
         Assert.Equal("2 players want a word", Assistant.Worry(s));
         // Their mood moving doesn't swap them (the first would read as done on Home).
         first.Morale = 34; second.Morale = 20; Assert.Same(first, Assert.Single(Mood(s)).About);
+        // Putting his card away makes room for the next man's.
+        Assert.Same(second, Assert.Single(Assistant.Tasks(s, GuideStage.Experienced, new GuideProgress { Dismissed = { card.Key } }), t => t.About != null).About);
+        // He decides nothing while his mood has come back; a true professional isn't said to give up.
+        first.UnhappyWeeks = 0; Assert.Same(second, Assert.Single(Mood(s)).About); first.UnhappyWeeks = 5;
+        first.Hidden.Professionalism = 15; Assert.DoesNotContain("give up", Assert.Single(Mood(s)).Detail); first.Hidden.Professionalism = 10;
         // The suggestion is the best of the talks without a promise, and looking at it says nothing to him.
         double mood = first.Morale; var say = s.SuggestedTalk(first);
         Assert.NotEqual(TalkTopic.PromiseMinutes, say.Topic); Assert.Equal(mood, first.Morale); Assert.Null(first.LastTalk); Assert.Empty(s.Promises);
@@ -53,6 +58,8 @@ public class Run601RoomTalkTests
         Assert.Equal("a player wants a word", Assistant.Worry(s));
         s.Talk(second, s.SuggestedTalk(second).Topic);
         Assert.Empty(Mood(s)); Assert.Null(Assistant.Worry(s));
+        // One talk doesn't save a man in despair: a week later his card is back.
+        first.Morale = 8; first.LastTalk = s.Today.AddDays(-7); first.ComplaintDate = s.Today.AddDays(-9); Assert.Same(first, Assert.Single(Mood(s)).About);
     }
 
     [Fact]
@@ -65,9 +72,13 @@ public class Run601RoomTalkTests
         Assert.Equal("6 players are unhappy", Assistant.Worry(s));
         s.Talk(card.About!, s.SuggestedTalk(card.About!).Topic);
         Assert.Empty(Mood(s)); Assert.Null(Assistant.Worry(s));   // the month's talk is held
-        // A cold room with nobody unhappy still says so; a coach who runs his own bench keeps his cards.
+        foreach (var p in men) if (p.LastTalk != null) p.LastTalk = s.Today.AddDays(-28);
+        Assert.Single(Mood(s));   // four weeks on, still low
+        // A cold room with one unhappy man: the room is the news. With nobody unhappy still says so; a coach who runs his own bench keeps his cards.
         foreach (var p in men) { p.Morale = 70; p.LastTalk = null; }
-        s.HumanTeam.Chemistry = 30; Assert.StartsWith("The locker room is falling apart", Assert.Single(Mood(s)).Title);
+        s.HumanTeam.Chemistry = 30; men[2].Morale = 45;
+        card = Assert.Single(Mood(s)); Assert.Equal("The mood in the locker room is poor: chemistry 30", card.Title); Assert.StartsWith("1 player is unhappy. ", card.Detail); Assert.DoesNotContain("them all", card.Detail);
+        men[2].Morale = 70; Assert.StartsWith("The locker room is falling apart", Assert.Single(Mood(s)).Title);
         s.HumanTeam.Chemistry = 60; foreach (var p in men.Take(6)) p.Morale = 30;
         s.HumanTeam.Tactic.AssistantRuns = false;
         Assert.Null(RoomTalk.Now(s)); Assert.Null(RoomTalk.TopicFor(s, men[0])); Assert.Contains("the locker room needs work", Assistant.Worry(s));
@@ -77,7 +88,7 @@ public class Run601RoomTalkTests
     public void The_button_opens_him_on_the_Squad_page_with_the_talk_marked(int wide, int high, double text)
     {
         var s = Detroit(); var him = s.HumanTeam.Roster.OrderBy(p => p.Id).ElementAt(4);
-        him.Morale = 30; him.ComplaintStage = 1; him.ComplaintDate = s.Today.AddDays(-2);
+        him.Morale = 30; him.ComplaintStage = 1; him.ComplaintDate = s.Today.AddDays(-2); him.UnhappyWeeks = 2;
         var (path, old) = (AppSettings.FilePath, AppSettings.Current);
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw601-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, SoundOn = false });
         MainWindow? w = null;

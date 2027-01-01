@@ -332,6 +332,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>The Squad page's Morale tab with this man picked: his reasons and the talks.</summary>
     public void OpenTalk(Player p)
     {
+        if (NationActive && Session?.HumanTeam.Roster.Contains(p) == true) DropNation();   // with the switch on your nation, Squad shows its twelve
         Navigate("Squad");
         if (CurrentPage is SquadViewModel sq && sq.Players.FirstOrDefault(r => r.Player == p) is { } row) { sq.Pick(row); sq.AskTalk(); }
     }
