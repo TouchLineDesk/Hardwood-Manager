@@ -154,6 +154,6 @@ public sealed partial class LiveBracketModel : ObservableObject
         string where = Into[column];
         string tip = $"({sl.Seed}) {t?.FullName ?? name}" + (column > 0 ? $": through {where}" : "") + (sl.Out ? ", then knocked out" : "")
                      + (sl.Cinderella ? ". A Cinderella: a double-digit seed in the Sweet 16 or beyond." : ".");
-        return new LiveSlot(sl.Seed.ToString(), name, tag, bg, sl.Mine ? Gold : Brushes.White, ring, sl.Out ? 0.45 : 1, sl.Fresh, sl.Upset, sl.Mine, tip) { Short = name.Length > 11 && t != null ? t.Abbreviation : name };
+        return new LiveSlot(sl.Seed.ToString(), name, tag, bg, sl.Mine ? Gold : Brushes.White, ring, sl.Out ? 0.45 : 1, sl.Fresh, sl.Upset, sl.Mine, tip) { Short = name.Length > 10 && t != null ? t.Abbreviation : name };
     }
 }

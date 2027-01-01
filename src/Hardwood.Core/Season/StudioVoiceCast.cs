@@ -45,7 +45,7 @@ public static class StudioVoiceCast
     public static string GuestVoice(string name)
     {
         var h = 2166136261u;
-        foreach (var c in name.Trim().ToLowerInvariant()) { h ^= c; h *= 16777619u; }
+        foreach (var c in Names.Written.Plain(name.Trim()).ToLowerInvariant()) { h ^= c; h *= 16777619u; }
         h ^= h >> 15; h *= 0x2c1b3c6du; h ^= h >> 12;
         return GuestVoices[(int)(h % (uint)GuestVoices.Count)];
     }

@@ -319,8 +319,8 @@ public static class Board
         for (int k = 0; k < 40; k++)
         {
             string first = side.Pick(firsts), last = side.Pick(lasts), n = $"{first} {last}";
-            if (!Generation.NamePool.SameName(first, last) && !RealWorld.RealNames.IsReal(first, last) && taken?.Invoke(n) != true
-                && Names.Written.Full(country, first, last) is var written && taken?.Invoke(written) != true) return written;   // H275 (run B14)
+            if (!Generation.NamePool.SameName(first, last) && !RealWorld.RealNames.IsReal(first, last) && taken?.Invoke(n) != true)
+                return Names.Written.Full(country, first, last);   // H275 (run B14): drawn and checked plain
         }
         return drawn;
     }
@@ -347,7 +347,7 @@ public static class Board
     /// (by team id) keeps it; the NBA's real coaches and your own are never renamed. Seeded from the team, no shared draw.</summary>
     public static int UniqueBenchNames(IEnumerable<Team> fixedTeams, IEnumerable<Team> renamable, ulong seed, Func<Team, string>? countryOf = null, Func<string, bool>? other = null)
     {
-        var taken = new HashSet<string>(fixedTeams.Select(t => t.Coach?.Name ?? t.CoachName), StringComparer.Ordinal);
+        var taken = new HashSet<string>(fixedTeams.Select(t => t.Coach?.Name ?? t.CoachName), Names.Written.Same);
         int renamed = 0;
         foreach (var t in renamable.OrderBy(t => t.Id))
         {
@@ -2241,11 +2241,11 @@ public static class Board
 /// </summary>
 internal sealed class OwnerNames
 {
-    private readonly HashSet<string> _full = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _full = new(Names.Written.Same);
     private readonly Dictionary<string, HashSet<string>> _lastByCountry = new(StringComparer.Ordinal);
     private const int Tries = 24;
     /// <summary>H939 (run 570): today's professionals, whose names a coach doesn't share.</summary>
-    public HashSet<string> Players { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> Players { get; } = new(Names.Written.Same);
     /// <summary>H939: a name an owner or a player has.</summary>
     public bool Taken(string name) => _full.Contains(name) || Players.Contains(name);
 
@@ -2254,23 +2254,23 @@ internal sealed class OwnerNames
         if (string.IsNullOrEmpty(name)) return;
         _full.Add(name);
         int sp = name.IndexOf(' ');
-        if (sp > 0) Lasts(country).Add(Names.Written.Plain(name[(sp + 1)..]));
+        if (sp > 0) Lasts(country).Add(name[(sp + 1)..]);
     }
 
     /// <summary>H939: a coach's name: no later owner takes the whole of it (his surname stays free).</summary>
     public void HoldFull(string name) => _full.Add(name);
 
     private HashSet<string> Lasts(string country) =>
-        _lastByCountry.TryGetValue(country, out var l) ? l : _lastByCountry[country] = new HashSet<string>(StringComparer.Ordinal);
+        _lastByCountry.TryGetValue(country, out var l) ? l : _lastByCountry[country] = new HashSet<string>(Names.Written.Same);
 
     /// <summary>H721 (run 528): nor a name one of the club's own players has (<paramref name="squad"/>).</summary>
     public string Draw(Rng rng, string country, ulong seed, int teamId, IEnumerable<Player> squad)
     {
-        var players = squad.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var players = squad.Select(p => p.Name).ToHashSet(Names.Written.Same);
         var (firsts, lasts) = Board.OwnerPool(country);
         string first = rng.Pick(firsts), last = rng.Pick(lasts);
         var taken = Lasts(country);
-        bool Used(string f, string l) => $"{f} {l}" is var n && (_full.Contains(n) || players.Contains(n)) || Names.Written.Full(country, f, l) is var w && (_full.Contains(w) || players.Contains(w));
+        bool Used(string f, string l) => $"{f} {l}" is var n && (_full.Contains(n) || players.Contains(n));
         var side = new Rng(seed ^ 0x4F574E45524EUL ^ (ulong)(uint)teamId * 0x9E3779B97F4A7C15UL);
         for (int k = 0; k < Tries && (taken.Contains(last) || Used(first, last) || Generation.NamePool.SameName(first, last)); k++)
         {

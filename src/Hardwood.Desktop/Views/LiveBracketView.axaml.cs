@@ -53,10 +53,10 @@ public partial class LiveBracketView : UserControl
         double edge = narrow ? 24 : 40, w = narrow ? 760 : 1280, inner = w - 2 * edge;
         Board.Width = w; Board.Height = narrow ? 800 : 720;
         LbBox.MaxHeight = narrow ? double.PositiveInfinity : 720;
-        LbHead.Width = narrow ? 400 : 760;
+        LbHead.Width = narrow ? 344 : 760;
         // The line over the title may take two lines beside the two tiles.
         LbKicker.TextWrapping = narrow ? TextWrapping.Wrap : TextWrapping.NoWrap;
-        LbKicker.LetterSpacing = narrow ? 1.5 : 3;
+        LbKicker.LetterSpacing = narrow ? 1 : 3;
         foreach (var c in new Control[] { LbHead, LbBanner, LbColumns, LbFoot }) Canvas.SetLeft(c, edge);
         Canvas.SetRight(LbTiles, edge);
         LbBanner.Width = LbColumns.Width = inner;

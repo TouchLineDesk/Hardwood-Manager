@@ -80,6 +80,14 @@ public static class Written
     /// <summary>Whether a typed word is in a name, marks and capitals aside: "wroclaw" finds Wrocław.</summary>
     public static bool Holds(string name, string typed) => Plain(name).Contains(Plain(typed), StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Names as one when they differ by their marks alone: a set of names in use holds "Kozłowski" against "Kozlowski".</summary>
+    public static IEqualityComparer<string> Same { get; } = new PlainComparer();
+    private sealed class PlainComparer : IEqualityComparer<string>
+    {
+        public bool Equals(string? a, string? b) => ReferenceEquals(a, b) || a != null && b != null && string.Equals(Plain(a), Plain(b), StringComparison.Ordinal);
+        public int GetHashCode(string name) => Plain(name).GetHashCode(StringComparison.Ordinal);
+    }
+
     private static string Fold(string name, char keep)
     {
         int i = 0;
@@ -88,7 +96,7 @@ public static class Written
         var sb = new StringBuilder(name.Length);
         foreach (char c in name)
         {
-            if (c <= keep) { sb.Append(c); continue; }
+            if (c <= keep || char.IsSurrogate(c)) { sb.Append(c); continue; }   // half an emoji can't be taken apart
             switch (c)
             {
                 case 'ł': sb.Append('l'); continue;

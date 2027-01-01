@@ -47,6 +47,11 @@ public class BugRun14Tests
         Assert.True(Written.Holds("Śląsk Wrocław", "wroclaw"));   // the start page's and the call-up's search
         Assert.True(Written.Holds("Nikola Jokić", "JOKI"));
         Assert.False(Written.Holds("Śląsk Wrocław", "krakow"));
+        // Review: half an emoji used to throw, in a search, a save's name, a logo folder and a name pack.
+        Assert.False(Written.Holds("Fenerbahçe", "🏀"));
+        Assert.Equal("🏀 Kozlowski", Written.Plain("🏀 Kozłowski"));
+        Assert.Equal("slask", LogoPack.Key("Śląsk 🏀"));
+        Assert.Contains("Darío Torres", new HashSet<string>(Written.Same) { "Dario Torres" });
 
         var world = RealWorldData.NewWorld(31, 2026).World;
         var poles = world.Players.Where(p => p.Nationality == "Poland").ToList();

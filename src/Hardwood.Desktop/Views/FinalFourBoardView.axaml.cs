@@ -118,7 +118,7 @@ public partial class FinalFourBoardView : UserControl
         {
             bits[i].RenderTransform = spins[i];
             bits[i].RenderTransformOrigin = RelativePoint.Center;
-            if (bits[i].DataContext is ConfettiBit b) Canvas.SetLeft(bits[i].GetVisualParent() as Control ?? bits[i], b.X);
+            if (bits[i].DataContext is ConfettiBit b) Canvas.SetLeft(bits[i].GetVisualParent() as Control ?? bits[i], b.X * Board.Width / 1280);
         }
         double length = stage == 2 ? 6800 : 900;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, (_, _) =>
