@@ -135,7 +135,7 @@ public class Run547CallAPlayTests
         foreach (var scheme in Enum.GetValues<DefensiveScheme>())
         {
             them.Tactic.Scheme = scheme;
-            var (a, b) = (FloorSide.Of(us, live.HomeOnCourt.ToList(), live.EnergyOf, false), FloorSide.Of(them, live.AwayOnCourt.ToList(), live.EnergyOf, false));
+            var (a, b) = (FloorSide.Of(us, them, live.HomeOnCourt.ToList(), live.EnergyOf, false), FloorSide.Of(them, us, live.AwayOnCourt.ToList(), live.EnergyOf, false));
             foreach (var play in PlayCalling.All)
             foreach (var man in live.HomeOnCourt)
             {

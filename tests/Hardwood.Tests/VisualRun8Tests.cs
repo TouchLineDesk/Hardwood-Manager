@@ -198,9 +198,15 @@ public class VisualRun8Tests
         AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json"); AppSettings.Use(new AppSettings { AutoPortraits = false, StudioShow = false, PixelMatch = true, UiScale = scale });
         try
         {
-            var s = GameSession.NewGame(2026, RealWorldData.NewWorld(2026, 2026).World.College!.Programs is var all && school.Length > 0 ? all.First(p => p.City == school).Id : Weak(), null); int days = 0;
+            // Logic run L5: with no school named, the next weakest when a side's own season has no such night (who is ranked when is the season's luck).
+            var sides = school.Length > 0 ? new List<int> { RealWorldData.NewWorld(2026, 2026).World.College!.Programs.First(p => p.City == school).Id } : Weak(); int side = 0, days = 0;
+            var s = GameSession.NewGame(2026, sides[0], null);
             bool Good() { if (s.World.College!.GameOn(s.HumanTeam.Id, s.Today) is not { Played: false } g || g.HomeId != s.HumanTeam.Id) return false; var away = s.World.College.Program(g.AwayId)!; return wanted(s, ArenaNight.For(s, s.HumanTeam, away, g, LiveGameViewModel.DressFor(s, s.HumanTeam, away, g))); }
-            while (!Good()) { s.AdvanceDay(); Assert.True(++days < 200, "no such night"); }
+            while (!Good())
+            {
+                s.AdvanceDay(); if (++days < 200) continue;
+                Assert.True(++side < sides.Count, "no such night"); s = GameSession.NewGame(2026, sides[side], null); days = 0;
+            }
             var (live, played) = s.BeginLiveDay(); var vm = new MainViewModel(); var w = window = new MainWindow { DataContext = vm, Width = width, Height = 900 }; w.Show(); vm.AttachSession(s); var page = new LiveGameViewModel(vm, live!, played) { PauseAtBreaks = false }; vm.InLiveGame = true; vm.CurrentPage = page;
             void Settle() { for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); } }
             void Shot(string what) { Settle(); if (Dir is not { } dir) return; Directory.CreateDirectory(dir); using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(width * 2, 1800), new Vector(192, 192)); f.Render(w); f.Save(Path.Combine(dir, $"v8-{name}-{what}-{width}.png")); }
@@ -210,8 +216,8 @@ public class VisualRun8Tests
         }
         finally { window?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
-    /// <summary>The weakest side of Kentucky's conference: unranked, with several of the best coming to it.</summary>
-    private static int Weak() { var cw = RealWorldData.NewWorld(2026, 2026).World.College!; string conf = cw.ConferenceOf[cw.Programs.First(p => p.City == "Kentucky").Id]; return cw.Programs.Where(p => cw.ConferenceOf[p.Id] == conf).OrderBy(p => p.Roster.Sum(x => x.CurrentAbility)).ThenBy(p => p.Id).First().Id; }
+    /// <summary>The four weakest sides of Kentucky's conference, weakest first: unranked, with several of the best coming to it.</summary>
+    private static List<int> Weak() { var cw = RealWorldData.NewWorld(2026, 2026).World.College!; string conf = cw.ConferenceOf[cw.Programs.First(p => p.City == "Kentucky").Id]; return cw.Programs.Where(p => cw.ConferenceOf[p.Id] == conf).OrderBy(p => p.Roster.Sum(x => x.CurrentAbility)).ThenBy(p => p.Id).Take(4).Select(p => p.Id).ToList(); }
     private static void Paint(PixelCourt court) { for (int i = 0; i < 3; i++) Avalonia.Threading.Dispatcher.UIThread.RunJobs(); using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)court.Bounds.Width, (int)court.Bounds.Height)); f.Render(court); }
 
     [AvaloniaTheory]

@@ -252,9 +252,10 @@ public sealed partial class TacticsViewModel
         var on = next?.Date ?? Session.Today;
         var rot = CoachAi.Rotation(Me, on);
         var shown = ShownScheme;
+        var lvl = Lvl;
         SchemeCards = Schemes.Select(o =>
         {
-            var why = Hardwood.Core.Model.Systems.Reasons(o.Scheme!.Value, rot, Lvl);
+            var why = Hardwood.Core.Model.Systems.Reasons(o.Scheme!.Value, rot, lvl);
             var top = why.FirstOrDefault();
             string reason = o.Scheme == DefensiveScheme.Man ? "The baseline: asks nothing special" : top == null ? "" : Compact(Short(top.Text));
             var col = o.Scheme == DefensiveScheme.Man || top == null || Math.Abs(top.Effect) < 0.025 ? Controls.StatChip.Muted

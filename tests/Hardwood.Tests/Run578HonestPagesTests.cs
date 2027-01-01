@@ -84,9 +84,13 @@ public class Run578HonestPagesTests
     [Fact]
     public void Winning_the_conference_is_told_once_and_kept()
     {
-        var s = College("Gonzaga", 125); var c = s.World.College!; int me = s.HumanTeam.Id; string conf = s.MyConference!.Short, key = s.MyConference.Key;
-        int g = 0; DateOnly? sure = null;
-        while (!c.Season.Selected && g++ < 260) { s.AdvanceDay(); if (sure == null && c.ConferenceWinners(key).Contains(me)) sure = s.Today; }
+        // Logic run L5: the first of a few seasons he wins (on 125 they now finish 9-7): the rule is about how a title is told, not who wins it.
+        GameSession s = null!; CollegeWorld c = null!; int me = 0, g = 0; string conf = "", key = ""; DateOnly? sure = null;
+        for (ulong seed = 125; seed < 133 && sure == null; seed++)
+        {
+            s = College("Gonzaga", seed); c = s.World.College!; me = s.HumanTeam.Id; conf = s.MyConference!.Short; key = s.MyConference.Key; g = 0;
+            while (!c.Season.Selected && g++ < 260) { s.AdvanceDay(); if (sure == null && c.ConferenceWinners(key).Contains(me)) sure = s.Today; }
+        }
         var (w, l) = c.ConferenceRecord(me);
         _out.WriteLine($"{conf}: {w}-{l}, certain on {sure}");
         Assert.NotNull(sure);

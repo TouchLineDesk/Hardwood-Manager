@@ -135,7 +135,7 @@ public sealed partial class LiveGameViewModel
         double Energy(Player p) => LineShown(r.Home.Team.Roster.Contains(p) ? r.Home : r.Away, p).Energy;
         FloorSide Side(Team t, List<Player> five, bool late)
         {
-            var side = FloorSide.Of(t, five, Energy, _live.Rules.OneAndOne);
+            var side = FloorSide.Of(t, t == Us ? Them : Us, five, Energy, _live.Rules.OneAndOne);
             if (!playing || !late || t.Tactic.Presets.FirstOrDefault(p => p.Name == t.Tactic.LateGamePreset) is not { } preset) return side;
             var tac = new Tactic { Roles = t.Tactic.Roles, StarStopperId = t.Tactic.StarStopperId, Levers = t.Tactic.Levers };
             preset.ApplyTo(tac);

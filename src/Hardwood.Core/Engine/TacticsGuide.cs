@@ -72,7 +72,7 @@ public static class TacticsGuide
             "Each system and scheme needs a few things (a ball handler and a roll man, shooters, a rim protector …). Hover over a choice to see them, and your player who supplies each.",
             college
                 ? "The stars compare your nine best healthy players with an average college rotation: 2½ stars is average, 5 is about the best in fifty."
-                : "The stars compare your nine best healthy players with an average pro rotation: 2½ stars is average, 5 is about the best in fifty.",
+                : "The stars compare your nine best healthy players with an average rotation in your league: 2½ stars is average, 5 is about the best in fifty. Before a game against a stronger league's club they use that league, as the game does.",
             "In a game, fit is measured on the five on the floor, so a bench unit can fit worse than your starters.",
             "Fit measures how good your players are at those things, so a strong roster fits most systems well. Pick the one it fits best.",
             "Balanced and man-to-man are the baseline: no fit bonus or penalty, and no matchup edge either way.",
@@ -182,7 +182,8 @@ public static class TacticsGuide
         names.Count == 0 ? "" : (space ? " " : "") + $"{label}: {string.Join(", ", names)}.";
 
     /// <summary>The best fit for this rotation (what "Assistant: set up for me" would set; H426, run 374: not the assistant's plan for a game, which follows the opponent and his Coaching) and the reason that weighs most.</summary>
-    public static string AssistantPick(IReadOnlyCollection<Player> rot, FitLevel level)
+    /// <param name="ownLeague">H1077 (run L5): the next game is read on a stronger league's scale, so the line says that it speaks of league games.</param>
+    public static string AssistantPick(IReadOnlyCollection<Player> rot, FitLevel level, bool ownLeague = false)
     {
         if (rot.Count == 0) return "";
         var s = CoachAi.BestSystem(rot, null, level); var d = CoachAi.BestScheme(rot, null, level);
@@ -191,7 +192,7 @@ public static class TacticsGuide
         static string Why(IEnumerable<Systems.FitReason> rs, string none) => rs.FirstOrDefault(r => r.Effect > 0) is { } r
             ? $" ({char.ToLowerInvariant(r.Text[0])}{r.Text[1..].Replace(" (", ", ").TrimEnd(')')})" : none;
         string noScheme = level.College ? " (he leans to man-to-man, as most programs do)" : " (no scheme suits it better than the baseline)";
-        return $"On paper this roster suits {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot, level), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
+        return $"{(ownLeague ? "For league games" : "On paper")} this roster suits {Systems.Name(s).ToLower()}{Why(Systems.Reasons(s, rot, level), s == OffensiveSystem.Balanced ? " (no system suits it better than the baseline)" : " (it fits least badly)")} "
                + $"and {Systems.Name(d).ToLower()}{Why(Systems.Reasons(d, rot, level), d == DefensiveScheme.Man ? noScheme : " (it fits least badly)")}.";
     }
 }

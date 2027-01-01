@@ -20,6 +20,15 @@ public class ContinentalDrawTests
         return GameSession.NewGame(seed, me.Id, null);
     }
 
+    /// <summary>A world ranking on file, as every career has by 2029. These careers jump there from 2026: with none, each event seeds its
+    /// nations by their strength on its own day, and two all but level (Belgium and Czechia on seed 31, logic run L5) can change places
+    /// between April and the summer.</summary>
+    private static void SaveRanking(GameSession s, DateOnly day)
+    {
+        var h = s.World.International;
+        foreach (var (code, points) in FibaRanking.Current(h, NationalTeams.For(s, day))) h.Ranking[code] = points;
+    }
+
     [Fact]
     public void The_draw_keeps_pots_and_group_sizes_and_is_the_same_from_the_same_stream()
     {
@@ -49,6 +58,7 @@ public class ContinentalDrawTests
         {
             var lived = Career(seed);
             var day = TournamentDraws.DayIn(2029)!.Value;
+            SaveRanking(lived, day);
             DrawAndCeremonyTests.SetToday(lived, day);
             lived.MakeDraws(2029, post: false);
             var drawn = lived.UpcomingDraws().ToDictionary(d => d.Key, d => d.Groups.Select(g => g.ToList()).ToList());
@@ -59,6 +69,7 @@ public class ContinentalDrawTests
             }
             // A career that never lived the draw's day plays the same groups.
             var skipped = Career(seed);
+            SaveRanking(skipped, day);
             lived.PlayInternationalOverSummer(new DateOnly(2029, 5, 8), new DateOnly(2029, 10, 14));
             skipped.PlayInternationalOverSummer(new DateOnly(2029, 5, 8), new DateOnly(2029, 10, 14));
             var a = lived.World.International.Continentals.Where(c => c.Year == 2029).ToList();

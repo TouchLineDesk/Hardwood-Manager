@@ -751,7 +751,7 @@ public sealed class GameSimulator
             var t = us.Team.Tactic;
             if (t.Auto || !t.HalftimeAdjust || (t.KeepSystem && !t.AssistantPlans)) return null;   // K52: "keep my system" keeps it all game
             // Both benches read what the other ran in the first half, even when the other's own read is already on.
-            if (Read(us, them.LiveRead?.Own ?? (them.Team.Tactic.System, them.Team.Tactic.Scheme), _rules.OneAndOne) is not var (sys, sch)) return null;
+            if (Read(us, them, them.LiveRead?.Own ?? (them.Team.Tactic.System, them.Team.Tactic.Scheme), _rules.OneAndOne) is not var (sys, sch)) return null;
             return sys == t.System && sch == t.Scheme ? null : (sys, sch);
         }
 
@@ -813,16 +813,16 @@ public sealed class GameSimulator
         /// The assistant's read of the other bench (#268): the counter to what they are really running, for the players
         /// still able to play (the best nine dressed, fouled-out players left out). Null with nobody to play. A pure read.
         /// </summary>
-        private static (OffensiveSystem system, DefensiveScheme scheme)? Read(Side us, (OffensiveSystem System, DefensiveScheme Scheme) theirs, bool college)
+        private static (OffensiveSystem system, DefensiveScheme scheme)? Read(Side us, Side them, (OffensiveSystem System, DefensiveScheme Scheme) theirs, bool college)
         {
             var rot = us.Dressed.Where(p => !us.Line(p).FouledOut).OrderByDescending(p => p.CurrentAbility).Take(9).ToList();
             if (rot.Count == 0) return null;
-            return CoachAi.Counter(rot, theirs.System, theirs.Scheme, FitLevel.Of(us.Team, college));
+            return CoachAi.Counter(rot, theirs.System, theirs.Scheme, FitLevel.Between(us.Team, them.Team, college));   // H1077 (run L5): on the scale the game is played on
         }
 
         /// <summary>The halftime read for one side, the same one Continue applies (D75 A, run 69). Draws no random numbers.</summary>
         public (OffensiveSystem system, DefensiveScheme scheme)? HalftimeRead(bool home) =>
-            Read(home ? _home : _away, ((home ? _away : _home).Team.Tactic.System, (home ? _away : _home).Team.Tactic.Scheme), _rules.OneAndOne);
+            Read(home ? _home : _away, home ? _away : _home, ((home ? _away : _home).Team.Tactic.System, (home ? _away : _home).Team.Tactic.Scheme), _rules.OneAndOne);
 
         /// <summary>#1064: the coach watching live asks for a timeout at the next dead ball. False with none left.</summary>
         public bool RequestTimeout(bool home)
@@ -1341,8 +1341,12 @@ public sealed class GameSimulator
             static long Key(Player[] five) { long k = 0; foreach (var p in five) k += (long)p.Id * 2654435761L; return k; }
             int tac = (int)off.Tac.System * 16 + (int)def.Tac.Scheme;
             var key = (Key(off.OnCourt), Key(def.OnCourt), tac);
-            if (!_fitCache.TryGetValue(key, out var v)) _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, off.Team.FitLeague, def.Team.FitLeague)
-                + Familiarity.Logit(off.Known, off.Tac.System, def.Known, def.Tac.Scheme, _cfg);   // K52 (run 463)
+            if (!_fitCache.TryGetValue(key, out var v))
+            {
+                double? level = FitLevel.Shared(off.Team.FitLeague, def.Team.FitLeague);   // H1077 (run L5): one scale for both sides
+                _fitCache[key] = v = Tactics.FitLogit(off.Tac, def.Tac, off.OnCourt, def.OnCourt, _cfg, _rules.OneAndOne, level, level)
+                    + Familiarity.Logit(off.Known, off.Tac.System, def.Known, def.Tac.Scheme, _cfg);   // K52 (run 463)
+            }
             return v;
         }
         private double _fitLogit;

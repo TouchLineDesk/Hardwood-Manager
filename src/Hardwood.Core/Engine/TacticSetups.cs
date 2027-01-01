@@ -89,7 +89,7 @@ public static class TacticSetups
     public static List<TacticSetup> Suggest(Team team, Team? opp, DateOnly? on, bool college = false, double paceNormal = Paces.Nba)
     {
         var rot = CoachAi.Rotation(team, on);
-        var level = FitLevel.Of(team, college);   // H517 (run 410): against this club's own league
+        var level = FitLevel.Between(team, opp, college);   // H517 (run 410): against this club's own league; H1077 (run L5): or the next opponent's, when that is the stronger
         var five = StartingFive(team, on);
         var read = opp == null ? null : MatchupRead.Of(team, opp, on, college);
         double Edge(OffensiveSystem s, DefensiveScheme d) => read?.Edge(s, d) ?? 0;

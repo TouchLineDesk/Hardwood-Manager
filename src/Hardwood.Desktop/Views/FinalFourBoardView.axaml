@@ -21,7 +21,7 @@
                     <Border DockPanel.Dock="Right" IsVisible="{Binding HasTag}" Background="#F2B632" CornerRadius="4" Padding="6,2" VerticalAlignment="Center">
                       <TextBlock Text="{Binding Tag}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
                     </Border>
-                    <TextBlock Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Ink}" Opacity="0.85" TextTrimming="CharacterEllipsis"/>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Ink}" Opacity="0.85"/></Viewbox>
                   </DockPanel>
                   <TextBlock Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="36" LineHeight="38" Foreground="{Binding Ink}"
                              TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
