@@ -102,7 +102,7 @@ public static class FirstMonth
                     ? new(key, "See who we're recruiting", $"{spots} A few high-school players have us on their list already. {(c.OffersOut(team, cls) >= c.OfferLimit(team, cls) ? "See who has our offers, and call the ones you like." : "See who they are, and offer a place to the ones you like.")}", "Recruiting", "Open Recruiting")
                     : new(key, "Call your first recruit", $"{spots} Pick a high-school player from the list and call him: the ones you win over now join the team next season. "
                         + (staffRecruits ? "I use the recruiting hours you leave." : "You can also leave it to me."), "Recruiting", "Open Recruiting", "Leave it to my assistant")
-                        { Here = "Pick a name from the list. Then go down his page to \"Recruit him\" and press \"Offer a scholarship\" or \"Call him\". Nobody can join us without an offer." };
+                        { Here = "Pick a name from the list. Under his name, at \"Recruit him\", press \"Offer a scholarship\" or \"Call him\". Nobody can join us without an offer." };
             case Grow:
                 return games >= ChoicesGone || FirstWeek.Items(s, marks).First(i => i.Step == FirstWeekStep.Practice).Done ? null
                     : new(key, "Choose what your players work on", "Young players improve a little every month of the season. Choose what each one works on, or let the coaches plan it for you.", "Staff & Training", "Choose yourself", "Let the coaches plan it");

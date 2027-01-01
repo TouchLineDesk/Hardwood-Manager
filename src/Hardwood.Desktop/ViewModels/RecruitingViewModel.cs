@@ -86,10 +86,13 @@ public sealed partial class RecruitingViewModel : PageViewModel
     [ObservableProperty] private string _reply = "";
     public bool IsOpen => ClosedText.Length == 0;
     public bool HasEmpty => EmptyText.Length > 0;
-    public bool HasReply => Reply.Length > 0;
+    /// <summary>Run 599: the line over the buttons: what he answered, and until you do something what an offer and a call are for.</summary>
+    public string Answer => Reply.Length > 0 ? Reply : Hint;
+    public bool HasAnswer => Answer.Length > 0;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Answer)), NotifyPropertyChangedFor(nameof(HasAnswer))] private string _hint = "";
     partial void OnClosedTextChanged(string value) => OnPropertyChanged(nameof(IsOpen));
     partial void OnEmptyTextChanged(string value) => OnPropertyChanged(nameof(HasEmpty));
-    partial void OnReplyChanged(string value) => OnPropertyChanged(nameof(HasReply));
+    partial void OnReplyChanged(string value) { OnPropertyChanged(nameof(Answer)); OnPropertyChanged(nameof(HasAnswer)); }
     /// <summary>H955 (run 576): the list is settled for this visit: a visit opens on your board, or on "Best fits" while it is empty. A list you
     /// picked yourself stays until the next class.</summary>
     private bool _viewSettled, _viewPicked;
@@ -172,7 +175,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
     public override void Refresh() => Fill();
 
     /// <summary>Pick a prospect on the board: he shows on the right, the page stays.</summary>
-    public void Pick(Player p) { Picked = p; Reply = ""; Fill(); }
+    public void Pick(Player p) { Picked = p; Reply = ""; Fill(); PickOpened?.Invoke(); }
+    /// <summary>Run 599: the view brings the man just picked into sight (on a narrow page he is under the list).</summary>
+    public event Action? PickOpened;
 
     [RelayCommand] private void OpenProfile() { if (Picked is { } p) Shell.ShowPlayerCard(p); }
     [RelayCommand] private void OpenCollegeRecruiting() => Shell.Navigate("College");
@@ -383,7 +388,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
 
     private void ClearCurrent()
     {
-        CurPlayer = null; CurStarsOn = CurStarsOff = CurRanks = CurBio = CurYouth = CurYouthTip = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = "";
+        CurPlayer = null; CurStarsOn = CurStarsOff = CurRanks = CurBio = CurYouth = CurYouthTip = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = Hint = "";
         Schools = Array.Empty<RecruitSchoolLine>(); Weighs = Array.Empty<RecruitWeighLine>(); Actions = Array.Empty<RecruitActionButton>(); Log = Array.Empty<string>();
     }
 
@@ -540,6 +545,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
                     null, hours, () => Session.BookVisitProspect(p, day), "Visit booked"));
             }
         Actions = acts;
+        Hint = closed != null || open <= 0 || done ? ""
+            : offered ? "He has your offer. Calls and visits raise his interest until he decides."
+            : "He can only choose you once he has your offer. Calls and visits raise his interest.";
         Log = _logs.TryGetValue(p.Id, out var lg) ? lg.ToList() : Array.Empty<string>();
     }
 
