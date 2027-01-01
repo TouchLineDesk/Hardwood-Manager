@@ -80,6 +80,7 @@ public static class SelfCheck
         }
         catch (Exception e)
         {
+            CrashReport.Write(e);   // caught here, so it never reaches the handler a player's crash does
             Say($"CRASHED at \"{_step}\": {e}");
             return Failed;
         }

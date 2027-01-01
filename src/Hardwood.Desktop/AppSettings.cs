@@ -83,6 +83,9 @@ public sealed class AppSettings
     public string SquadView { get; set; } = "Overview";
     public List<ViewModels.SavedSquadView> SquadViews { get; set; } = new();
 
+    /// <summary>S2 (run 607): the last crash report opened or dismissed on the start screen.</summary>
+    public string CrashSeen { get; set; } = "";
+
     public static string DefaultFaceFolder() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "FMNEWGANv2");
 
