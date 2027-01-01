@@ -117,17 +117,17 @@ public static class ProgramBuilding
 
     /// <summary>K91 (run 569): the project the fund covers today, or null: the arena first (twice the appeal a level), else the practice
     /// gym. Reads only: books nobody has opened yet are read as they will be seeded.</summary>
-    public static (FacilityKind Kind, int Level, long Cost)? Affordable(Team t, double prestige)
+    public static (FacilityKind Kind, int Level, long Cost)? Affordable(Team t, double prestige) =>
+        AffordableOf(t, prestige, FacilityKind.Arena) ?? AffordableOf(t, prestige, FacilityKind.Practice);
+
+    /// <summary>The next level of one building, if the fund covers it today. Reads only.</summary>
+    public static (FacilityKind Kind, int Level, long Cost)? AffordableOf(Team t, double prestige, FacilityKind k)
     {
         var b = t.Money.Program;
         if (b.Ready && b.Pending != null) return null;
         long fund = FundOf(t, prestige) - NewArena.Pledged(b);   // run 575: what a new arena has no claim on
-        foreach (var k in new[] { FacilityKind.Arena, FacilityKind.Practice })
-        {
-            int level = b.Ready ? t.Money.Facilities.Get(k).Level : SeedLevel(prestige);
-            if (level < 5 && Cost(k, level) <= fund) return (k, level + 1, Cost(k, level));
-        }
-        return null;
+        int level = b.Ready ? t.Money.Facilities.Get(k).Level : SeedLevel(prestige);
+        return level < 5 && Cost(k, level) <= fund ? (k, level + 1, Cost(k, level)) : null;
     }
 
     /// <summary>Levels built past the seeded ones.</summary>

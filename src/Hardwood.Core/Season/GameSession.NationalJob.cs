@@ -25,7 +25,7 @@ public sealed partial class GameSession
             job.OpenJobs = NationalJob.Vacancies(NationalTeams.Ranked(this), Seed, job.OpenYear, sackedBy).Select(t => t.Nation.Code).ToList();
         }
         if (job.Offers.RemoveAll(o => o.Expires <= Today) > 0 && job.Offers.Count == 0 && job.Code == null)
-            Post("National team offers lapsed", "The federations that called have moved on. Others may call next October.", "World");
+            Post("National team offers lapsed", "The federations that called have moved on. It costs you nothing, and others may call next October.", "World");
         if (Today < NationalJob.OfferDate(Today.Year) || job.LastOfferYear >= Today.Year) return;
         job.LastOfferYear = Today.Year;
         if (job.Code != null) return;
@@ -36,11 +36,13 @@ public sealed partial class GameSession
         job.Offers.AddRange(offers);
         string list = string.Join("\n", offers.Select(o => $"• {o.Name}, No. {o.Rank} in the FIBA world ranking"));
         Post(offers.Count == 1 ? $"{offers[0].Name} want you as head coach" : "National teams want you as head coach",
-            $"{(offers.Count == 1 ? "A federation has" : $"{offers.Count} federations have")} asked whether you'll coach their national team alongside "
+            $"{(offers.Count == 1 ? "A country's basketball federation asks whether you'll coach its national team" : $"{offers.Count} countries' basketball federations ask whether you'll coach their national team")} as a second job, beside "
             + (Employed ? $"your job at {HumanTeam.TheFullName}" : "whatever club job comes next") + $":\n\n{list}\n\n"
-            + $"Club seasons don't stop: you pick the twelve for the qualifying windows and the summer tournaments, and the club keeps its own schedule. "
-            + $"Federations call by reputation (yours is {Coach.Reputation:0}/100), so the smaller nations come first. "
-            + $"Answer on the International page by {offers[0].Expires:MMM d}.", "World");
+            // Run 603: in a new career this came on the second day, and nothing said what it is or that it can be left alone.
+            + "What it means: a few times a year you pick twelve players for that country's games, and in some summers for a tournament." + (Employed ? " Your club's season goes on as usual." : "") + "\n\n"
+            + $"You don't have to answer. Saying no costs nothing, and federations call every October{(Employed && Job.HiredSeason == League.Season ? ", so in your first season here it's fine to let this one go" : "")}. "
+            + $"They choose by reputation: yours is {Coach.Reputation:0} of 100, so the smaller nations come first.\n\n"
+            + $"If you want {(offers.Count == 1 ? "it" : "one of them")}, accept on the International page by {offers[0].Expires:MMM d}.", "World");
     }
 
     /// <summary>I6a: take a federation's offer. You start with the federation's own twelve as your picks.</summary>
