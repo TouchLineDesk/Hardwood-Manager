@@ -55,13 +55,14 @@
                     <StackPanel Spacing="4">
                       <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="12.5"/>
-                        <Button Grid.Column="1" Classes="nav" Padding="2" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" ToolTip.Tip="Hide this">
+                        <Button Grid.Column="1" Classes="nav" Padding="2" Command="{Binding Dismiss}" IsVisible="{Binding CanDismiss}" ToolTip.Tip="{Binding DismissTip}">
                           <c:Icon Kind="X" Width="12" Height="12"/>
                         </Button>
                       </Grid>
                       <TextBlock Text="{Binding Tag}" IsVisible="{Binding HasTag}" Foreground="{DynamicResource HwAccentBrush}" FontSize="9.5" FontWeight="Bold" LetterSpacing="1"/>
                       <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Classes="muted" FontSize="11.5"/>
-                      <Button Content="{Binding GoText}" Command="{Binding Go}" HorizontalAlignment="Left" Padding="8,2" FontSize="11.5" Margin="0,2,0,0"/>
+                      <Button Content="{Binding GoText}" Command="{Binding Go}" IsVisible="{Binding HasGo}" HorizontalAlignment="Left" Padding="8,2" FontSize="11.5" Margin="0,2,0,0"/>
+                      <Button Content="{Binding HandText}" Command="{Binding Hand}" IsVisible="{Binding HasHand}" HorizontalAlignment="Left" Padding="8,2" FontSize="11.5"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate>

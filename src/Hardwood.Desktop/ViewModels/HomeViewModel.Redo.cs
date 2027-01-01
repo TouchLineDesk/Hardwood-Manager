@@ -144,6 +144,7 @@ public sealed partial class HomeViewModel
     {
         Tiles.Clear(); Last5.Clear(); Needs.Clear(); Compare.Clear(); Headlines.Clear(); Stand.Clear(); StandModes.Clear(); Legend.Clear();
         BuildNews(s);
+        RefreshStep(s);
         if (!s.Employed)
         {
             HomeHeadline = Subline; HomeHeadlineBrush = Muted2; ShowNext = false; StandCaption = ""; RaceLine = "";
@@ -291,7 +292,8 @@ public sealed partial class HomeViewModel
         // 2. The assistant's list (minus its first-steps tour and the questions, which are above).
         var progress = AppSettings.Current.GuideProgress;
         var all = Hardwood.Core.Guide.Assistant.OneMoodCard(Hardwood.Core.Guide.Assistant.Tasks(s, Hardwood.Core.Guide.GuideStage.Experienced, progress), t => !progress.Dismissed.Contains(t.Key))
-            .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !(callUp && t.Key.StartsWith("callup-")) && !progress.Dismissed.Contains(t.Key)).OrderBy(t => t.Priority).ToList();
+            .Where(t => t.Priority < 50 && !t.Key.StartsWith("decision-") && !(callUp && t.Key.StartsWith("callup-")) && !progress.Dismissed.Contains(t.Key))
+            .Where(t => NextStep == null || !Hardwood.Core.Guide.Assistant.OfStep(t, NextStep)).OrderBy(t => t.Priority).ToList();
         foreach (var t in all.Skip(5)) seen.Add(t.Key);   // review (run 343): pushed out of the top five is not "Done"
         foreach (var t in all.Take(5))
         {
@@ -330,14 +332,16 @@ public sealed partial class HomeViewModel
         if (questions == 0 && !callUp && hurtIn == null && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
         // H690 (run 556): the assistant's own headline for a star out of the playoffs or a promotion playoff, not "when you have time".
         else if (questions == 0 && !callUp && hurtIn == null && Hardwood.Core.Guide.Assistant.GameNews(s, all) is { } news) { HomeHeadline = news; HomeHeadlineBrush = SoftAmber; }
+        // Run 598: a first month's step is the one thing to do; a worry or an urgent line above still speaks first.
+        if (NextStep != null && hurtIn == null && HomeHeadlineBrush == SoftGreen) HomeHeadline = "Your next step is below.";
         if (Needs.Count == 0) Needs.Add(Clear());
     }
 
     /// <summary>The one row when nothing is open, in the button's own words (H654, run B4).</summary>
     private NeedItem Clear() => new()
     {
-        Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = Shell.PlayOnLine.Length > 0 ? "Nothing needs you" : "The game waits for you", Sub = Shell.PlayOnLine.Length > 0 ? Shell.PlayOnLine : Shell.HeldLine,
-        Button = "Continue", ButtonBg = Gold, ButtonFg = GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on",
+        Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = NextStep != null ? "Nothing else needs you" : Shell.PlayOnLine.Length > 0 ? "Nothing needs you" : "The game waits for you", Sub = Shell.PlayOnLine.Length > 0 ? Shell.PlayOnLine : Shell.HeldLine,
+        Button = "Continue", ButtonBg = NextStep != null ? ChipBg : Gold, ButtonFg = NextStep != null ? Ink : GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on",
     };
     public void SayClear() { if (Needs.Count == 1 && Needs[0].Tag == "CLEAR") Needs[0] = Clear(); }
 

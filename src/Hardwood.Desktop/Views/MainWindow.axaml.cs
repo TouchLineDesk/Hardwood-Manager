@@ -14,6 +14,8 @@ public partial class MainWindow : Window
         UiScale.Changed += ApplyScale;
         // Run 369: 150% and 175% need a wide window; a narrower one shows the biggest size that fits.
         SizeChanged += (_, e) => { if (e.WidthChanged && _asked > UiScale.Always) ApplyScale(_asked); };
+        SizeChanged += (_, e) => { if (e.WidthChanged) SayRoom(); };
+        DataContextChanged += (_, _) => SayRoom();
         // The top bar's buttons drop to a second row when they'd otherwise cover the team name (roadmap 1).
         _topReflow = Controls.Reflow.Watch(TopBar, TopLeft, TopRight);
         PageScroll.PropertyChanged += (_, e) =>
@@ -128,7 +130,12 @@ public partial class MainWindow : Window
         // H97 (run 116): a text size changed during a live game folds or opens the assistant then. (Hooked here, not in the
         // view model, so the static event never keeps a closed career's world alive.)
         if (DataContext is ViewModels.MainViewModel vm) vm.Guide.LiveGame(vm.InLiveGame, scale);
+        _shown = scale; SayRoom();
     }
+
+    private double _shown = 1;
+    /// <summary>Run 598: whether a wide page fits beside the assistant's panel.</summary>
+    private void SayRoom() { if (DataContext is ViewModels.MainViewModel vm) vm.Guide.Roomy = Bounds.Width / _shown >= 1400; }
 
     private double _asked = 1;
 

@@ -59,6 +59,25 @@
         </ItemsControl.ItemTemplate>
       </ItemsControl>
 
+      <!-- Run 598: a college coach's first month: one next step, why it matters, and the button that does it. -->
+      <Border x:Name="StepPanel" Classes="panel" IsVisible="{Binding HasStep}" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource HwAccentBrush}" Padding="16,12">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+            <c:Icon Kind="Flag" Width="16" Height="16" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="YOUR NEXT STEP" FontWeight="SemiBold" FontSize="12" LetterSpacing="1" Margin="6,0,10,0" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" x:Name="StepCount" Text="{Binding StepCountText}" Classes="muted" FontSize="12" VerticalAlignment="Center"/>
+            <Button Grid.Column="3" x:Name="StepHide" Classes="nav" Padding="6,2" Content="Hide these steps" FontSize="12" Command="{Binding HideStepsCommand}" ToolTip.Tip="No more steps in this job. Settings can bring them back"/>
+          </Grid>
+          <TextBlock x:Name="StepTitle" Text="{Binding StepTitleText}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap"/>
+          <TextBlock x:Name="StepWhy" Text="{Binding StepWhyText}" FontSize="13.5" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"/>
+          <WrapPanel Margin="0,2,0,0">
+            <Button x:Name="StepDo" Classes="primary" Content="{Binding StepButtonLabel}" Command="{Binding DoStepCommand}" Margin="0,0,8,4"/>
+            <Button x:Name="StepHand" Content="{Binding StepHandOffLabel}" Command="{Binding HandStepCommand}" IsVisible="{Binding HasStepHand}" Margin="0,0,8,4"/>
+            <Button x:Name="StepSkip" Classes="nav" Content="Skip" Command="{Binding SkipStepCommand}" Margin="0,0,0,4" ToolTip.Tip="On to the next step"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
       <!-- Run 307 (Danny's note D, slice T4): the first week. Three cards, each one press to open its page or one press to
            hand it to the staff; sentences in the tooltips and the "?". -->
       <Border x:Name="FirstWeekPanel" Classes="panel" IsVisible="{Binding ShowFirstWeek}" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource HwAccentBrush}">

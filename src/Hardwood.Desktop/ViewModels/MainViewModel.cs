@@ -835,6 +835,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (NationActive && !nation) DropNation();   // the page is the club's
         if (Session!.Phase != SessionPhase.Offseason) Session.OpenMatchDay();
         Open(new PreGameViewModel(this, nation));
+        Guide.Refresh();   // run 598: the game-day step says what to press here
     }
 
     [RelayCommand] private void GoBoard() => Navigate(Session is { Employed: true, InCollege: true } ? "Program" : "Board");

@@ -29,7 +29,8 @@ public sealed partial class StaffViewModel
     {
         OnPropertyChanged(nameof(ShowTiles)); OnPropertyChanged(nameof(TabLine));
         if (value != TrainingTab || !Session.Employed) return;
-        if (Hardwood.Core.Guide.FirstWeek.Visited(Session, "Training", AppSettings.Current.GuideProgress)) AppSettings.Current.Save();
+        if (Hardwood.Core.Guide.FirstWeek.Visited(Session, "Training", AppSettings.Current.GuideProgress)
+            | Hardwood.Core.Guide.FirstMonth.Visited(Session, "Training", AppSettings.Current.GuideProgress)) { AppSettings.Current.Save(); Shell.Guide.Refresh(); }   // run 598
     }
     /// <summary>H331 (run 312): the page's summary tiles show on the Overview only.</summary>
     /// <summary>Run 368: the line beside the page's title is the open tab's.</summary>

@@ -73,8 +73,8 @@ public sealed partial class CoachAttrRow : ObservableObject
     public bool CanDown => Value > Hardwood.Core.Jobs.Coach.MinAttr;
     public string UpWhy => Value >= Hardwood.Core.Jobs.Coach.MaxAttr ? "Greyed out: 20 is the most" : "Greyed out: no points left. Lower another rating first";
     public string DownWhy => "Greyed out: 5 is the least";
-    [RelayCommand(CanExecute = nameof(CanUp))] private void Up() { if (CanUp) { Value++; Owner.CoachChanged(); } }
-    [RelayCommand(CanExecute = nameof(CanDown))] private void Down() { if (CanDown) { Value--; Owner.CoachChanged(); } }
+    [RelayCommand(CanExecute = nameof(CanUp))] private void Up() { if (CanUp) { Value++; Owner.RatingMoved(); } }
+    [RelayCommand(CanExecute = nameof(CanDown))] private void Down() { if (CanDown) { Value--; Owner.RatingMoved(); } }
     public void Recheck() { UpCommand.NotifyCanExecuteChanged(); DownCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(UpWhy)); }
 }
 
@@ -107,15 +107,27 @@ public sealed partial class StartViewModel : ViewModelBase
     public List<Hardwood.Core.Jobs.CoachLicence> Licences { get; } = Enum.GetValues<Hardwood.Core.Jobs.CoachLicence>().ToList();
     [ObservableProperty] private Hardwood.Core.Jobs.CoachBackground _coachBackground = Hardwood.Core.Jobs.CoachBackground.None;
     [ObservableProperty] private Hardwood.Core.Jobs.CoachLicence _coachLicence = Hardwood.Core.Jobs.CoachLicence.B;
-    partial void OnCoachBackgroundChanged(Hardwood.Core.Jobs.CoachBackground value) => CoachChanged();
-    partial void OnCoachLicenceChanged(Hardwood.Core.Jobs.CoachLicence value) => CoachChanged();
+    partial void OnCoachBackgroundChanged(Hardwood.Core.Jobs.CoachBackground value) { ShareOut(); CoachChanged(); }
+    partial void OnCoachLicenceChanged(Hardwood.Core.Jobs.CoachLicence value) { ShareOut(); CoachChanged(); }
     public ObservableCollection<CoachAttrRow> CoachAttrs { get; } = new();
     public int PointsLeft => Hardwood.Core.Jobs.Coach.Budget(CoachBackground, CoachLicence) - CoachAttrs.Sum(r => r.Value);
+    /// <summary>Run 598: until you change a rating yourself the points are spent for you, evenly: "Start career" was greyed out on the last
+    /// step for four points nobody had mentioned.</summary>
+    private bool _ratingsMine, _sharing;
+    private void ShareOut()
+    {
+        if (_ratingsMine || _sharing || CoachAttrs.Count == 0) return;
+        _sharing = true;
+        try { Spread(_focus); } finally { _sharing = false; }
+    }
     public void CoachChanged()
     {
         foreach (var r in CoachAttrs) r.Recheck();
         CoachDrawn();
     }
+
+    /// <summary>A − or a + was pressed: the ratings are yours from here.</summary>
+    public void RatingMoved() { _ratingsMine = true; CoachChanged(); }
 
     /// <summary>A career never starts over the points budget: the highest ratings come down first (the button is greyed before that).</summary>
     private void TrimCoach()
@@ -155,6 +167,7 @@ public sealed partial class StartViewModel : ViewModelBase
         Hardwood.Core.Names.Brand.Real = true;   // every career is the real world; the preview used to set this as it was built
         Controls.CollegeRank.Of = null;   // the last career's poll doesn't rank the clubs on this screen
         RefreshCareers();
+        ShareOut();
         CoachChanged();
     }
 

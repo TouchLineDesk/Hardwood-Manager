@@ -141,15 +141,19 @@ public class Run369StartSettingsTests
         Assert.True(clemson.Picked); Assert.Single(start.Teams, t => t.Picked);
 
         start.NextStepCommand.Execute(null); d.Settle();
-        Assert.Equal("4 of 74 points left", start.PointsText);
+        Assert.Equal("All 74 points used", start.PointsText);   // run 598: shared out until you change one yourself
+        start.CoachAttrs[0].DownCommand.Execute(null);
+        Assert.Equal("1 of 74 points left", start.PointsText);
         start.Step = 4; d.Settle();
         Assert.False(d.Named<Button>("StartCareer").IsEffectivelyEnabled);
-        Assert.Contains("spend your 4 coaching points", ToolTip.GetTip(d.Named<Button>("StartCareer")) as string);
+        Assert.Contains("spend your 1 coaching point first", ToolTip.GetTip(d.Named<Button>("StartCareer")) as string);
         start.Step = 3;
         start.BackgroundCards[3].Go.Execute(null); start.LicenceCards[3].Go.Execute(null);
         Assert.Equal(91, start.PointsBudget);
         foreach (var p in start.Presets) { p.Go.Execute(null); Assert.Equal(0, start.PointsLeft); Assert.All(start.CoachAttrs, a => Assert.InRange(a.Value, 5, 20)); Assert.All(start.CoachAttrs, a => Assert.False(a.UpCommand.CanExecute(null))); }
         d.Settle(); d.Sizes("step3");
+        start.LicenceCards[0].Go.Execute(null); Assert.Equal(0, start.PointsLeft); start.LicenceCards[3].Go.Execute(null);
+        start.CoachAttrs[0].DownCommand.Execute(null); start.CoachAttrs[0].UpCommand.Execute(null);   // yours from here
         start.LicenceCards[0].Go.Execute(null);
         Assert.Equal("12 points over: lower something", start.PointsText);
         Assert.False(start.CanStart);

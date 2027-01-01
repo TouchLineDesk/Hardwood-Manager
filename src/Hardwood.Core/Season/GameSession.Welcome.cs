@@ -52,7 +52,7 @@ public sealed partial class GameSession
             _ => $"You have {open} scholarships open in the Class of {cls}.",
         };
         return $"\n\nRecruiting: {spots} Signing day is {CollegeWorld.SigningDay(cls):MMMM d}. You have {CollegeWorld.WeeklyHours} coach hours a week: "
-            + "the first-week guide on the College page (Recruiting) walks you through a pitch, an offer and a visit. A prospect can only commit to you once you've offered. "
+            + "the Recruiting page shows who could pick you, with the buttons to offer, call and visit. A prospect can only commit to you once you've offered. "
             + "Your assistant spends any hours you leave unused (Staff page, delegation).";
     }
 
