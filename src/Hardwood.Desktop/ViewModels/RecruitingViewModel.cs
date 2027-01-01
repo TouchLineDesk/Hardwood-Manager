@@ -416,7 +416,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
                   + $". He knows you: your program's appeal with him is {coached:0} higher (up to +{CollegeWorld.MaxCoachedEdge:0}: {CollegeWorld.CoachedFirst:0} for a youth event, 1 for each more, 1 for a medal together)."
                 : "");
         var k = CollegeWorld.PriorityOf(p);
-        CurProjection = $"Potential {c.Ceiling(p)} by 22 (the services say {r.Projection}) · cares most about {CollegeWorld.PriorityShort(k)} (★)";
+        CurProjection = $"Potential {c.Ceiling(p)} by 22 (exact; the recruiting services guess {r.Projection}) · cares most about {CollegeWorld.PriorityShort(k)} (★)";
         CurProjectionBrush = SquadHeaderModel.Muted;
 
         // Your standing and his schools (the outlook's own 2,000 draws).

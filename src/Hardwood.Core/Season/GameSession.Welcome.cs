@@ -219,8 +219,7 @@ public sealed partial class GameSession
         var text = string.Join(" ", lines) + "\n\n" + CollegeFirstGameLine("") + (AssistantRunsGames ? " " + RunsFromTheStart : "");
         text += CollegeRecruitingLine();
         if (World.College?.IsReal == true)
-            text += $"\n\nThe world is real: every Division I program in its 2026-27 conference, with its real name, colours and tournament history (checked {Hardwood.Core.RealWorld.RealColleges.Checked}). "
-                + "The college players and coaches are made up; the pros your graduates join are the real ones (the History and Leagues pages).";
+            text += "\n\nThe colleges, their conferences and their history are real, and so are the NBA's players. The college players and coaches are made up.";
         if (LeftOutLine() is { } gone) text += "\n\n" + gone;
         return text;
     }

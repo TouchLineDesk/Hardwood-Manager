@@ -181,9 +181,11 @@ public sealed partial class InboxViewModel : PageViewModel
     [ObservableProperty] private bool _settingsOpen;
     [RelayCommand] private void ToggleSettings() => SettingsOpen = !SettingsOpen;
 
-    private bool _newVisit;
-    /// <summary>K77 (run 501): the shell opened the Inbox from another page; the next refresh picks its first message afresh.</summary>
-    public void NewVisit() => _newVisit = true;
+    private bool _newVisit, _opened;
+    /// <summary>K77 (run 501): the shell opened the Inbox from another page; the next refresh picks its first message afresh.
+    /// Run 603: not on the first visit. The page has just picked its message as it was made, and picking again went on to the second: in a new
+    /// career the welcome letter was marked read, and its step done, without ever being shown.</summary>
+    public void NewVisit() { _newVisit = _opened; _opened = true; }
 
     /// <summary>Run 343: open the Inbox on one message (Home's "Answer", the held Continue).</summary>
     public void ShowMessage(int messageId)

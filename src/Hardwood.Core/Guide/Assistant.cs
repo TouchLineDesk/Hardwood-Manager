@@ -208,6 +208,35 @@ public static class Assistant
         return null;
     }
 
+    /// <summary>Run 603: a standing reminder that has had its days this phase. Home asks, so it goes quiet there when the panel does ("The booster
+    /// fund covers a better arena" sat on Home every day from Nov 8). Reads only.</summary>
+    public static bool ReminderQuiet(GameSession s, GuideTask t, GuideProgress progress) =>
+        ReminderSlot(s, t) is { } slot && progress.NoteDays.GetValueOrDefault(slot) >= MaxReminderDays && progress.NoteLastDay.GetValueOrDefault(slot) != s.Today.DayNumber;
+
+    private static bool GymToo(Team team, double prestige, FacilityKind first) =>
+        first == FacilityKind.Arena && College.ProgramBuilding.AffordableOf(team, prestige, FacilityKind.Practice) != null;
+
+    private static string FundTitle(Team team, double prestige, FacilityKind first) =>
+        $"We can afford a better {(first == FacilityKind.Practice ? "practice gym" : GymToo(team, prestige, first) ? "arena or practice gym" : "arena")}";
+
+    /// <summary>Run 603 (Danny's first session): whether it's a good idea comes first, because Home shows only the first sentence; then what each
+    /// building does and costs.</summary>
+    private static string FundWords(GameSession s, Team team, double prestige, (FacilityKind Kind, int Level, long Cost) build)
+    {
+        static string M(long v) => College.ProgramBuilding.Money(v);
+        static string Gym(long cost) => $"a better practice gym costs {M(cost)}, makes players grow faster and brings +{College.ProgramBuilding.GymAppeal:0} recruiting appeal";
+        string lead = s.ProgramBuildsNow ? "Worth doing now: what we order before the season's first game is ready for it."
+            : "Worth doing, and there's no hurry: what we order this season opens next summer.";
+        // With the gym at its best a brand-new arena can be the better use (its own card weighs it), so this one doesn't say "worth doing".
+        if (build.Kind == FacilityKind.Arena && team.Money.Program.Ready && team.Money.Facilities.Practice.Level >= 5 && College.NewArena.SaveBlocked(s.World.College!, team) == null)
+            lead = "One way to spend it; saving for a brand-new arena is the other.";
+        var gym = College.ProgramBuilding.AffordableOf(team, prestige, FacilityKind.Practice);
+        string what = build.Kind == FacilityKind.Practice ? Gym(build.Cost) + "."
+            : $"a better arena costs {M(build.Cost)} and brings +{College.ProgramBuilding.ArenaAppeal:0} recruiting appeal"
+              + (gym is { } g ? $"; {Gym(g.Cost)}. One project at a time." : ".");
+        return $"{lead} The booster fund holds {M(College.ProgramBuilding.FundOf(team, prestige))}: {what}";
+    }
+
     private static bool ReminderDue(GameSession s, GuideTask t, GuideProgress progress, int day)
     {
         if (ReminderSlot(s, t) is not { } slot) return true;
@@ -561,11 +590,7 @@ public static class Assistant
         if (s.HasProgramBuilding && !FirstWeek.Owns(s, progress)
             && s.World.College!.Prestige.GetValueOrDefault(team.Id, 50) is var prestige && College.ProgramBuilding.Affordable(team, prestige) is { } build)
             yield return new($"fund-{s.Seed}-{team.Id}-{build.Kind}-{build.Level}", FundPriority,
-                $"The booster fund covers a better {(build.Kind == FacilityKind.Arena ? "arena" : "practice gym")}",
-                $"It holds {College.ProgramBuilding.Money(College.ProgramBuilding.FundOf(team, prestige))}, and level {build.Level} costs {College.ProgramBuilding.Money(build.Cost)}: "
-                + (build.Kind == FacilityKind.Arena ? $"+{College.ProgramBuilding.ArenaAppeal:0} recruiting appeal. "
-                    : $"players grow faster, and +{College.ProgramBuilding.GymAppeal:0} recruiting appeal. ")
-                + (s.ProgramBuildsNow ? "Order it now and it's ready for the season." : "Ordered now, it opens next summer."), "Program");
+                FundTitle(team, prestige, build.Kind), FundWords(s, team, prestige, build), "Program");
 
         // Run 575: the new arena. The day the boosters would back one when nothing else is left to build, and the day the fund can break ground.
         if (s.HasProgramBuilding && !FirstWeek.Owns(s, progress) && team.Money.Program.Ready)
@@ -677,8 +702,13 @@ public static class Assistant
         int from = s.Today.DayNumber - WorthReadingDays;
         return s.Inbox.Where(m => !m.Read && m.Date.DayNumber >= from && m.Category is "Board" or "Medical" or "Transactions" or "Squad" or "Staff")
             .Where(m => m.Title != GameSession.WindowEveTitle || s.Today.DayNumber <= m.Date.DayNumber + 1)   // H719 (run B6): the night before the window shut is no news once it has
+            .Where(m => !InTheLetter(s, m))
             .OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).ToList();
     }
+
+    /// <summary>Run 603: a new college career's goal comes twice on its first day, and the welcome letter has it: the second message isn't a second thing to do.</summary>
+    private static bool InTheLetter(GameSession s, InboxMessage m) => s.InCollege && m.Date == s.Job.HiredOn && m.Title.StartsWith("Expectations for ", StringComparison.Ordinal)
+        && s.Inbox.Any(x => x.Date == m.Date && x.Title == "Welcome to the job");
 
     /// <summary>How far back unread mail still counts as worth reading.</summary>
     public const int WorthReadingDays = 14;
@@ -696,6 +726,7 @@ public static class Assistant
     /// he sits is told as his call (its own key, so a dismissed "tired" line doesn't hide it).</summary>
     private static IEnumerable<GuideTask> TiredStarters(GameSession s, Team team, IReadOnlyList<int> starters, DateOnly today)
     {
+        if (s.InCollege && team.AssistantRunsGames) yield break;   // run 603: he sets the minutes, nobody is rested in college, and there is nothing for the coach to do
         if (s.NextClubGame is not { } nextGame || nextGame.Date > today.AddDays(1)) yield break;
         var tired = starters.Select(id => team.Roster.FirstOrDefault(p => p.Id == id)).OfType<Player>()
             .Where(p => p.PlaysFor(team, nextGame.Date) && s.ShowsTired(p, nextGame.Date))   // review: not a man hurt or away (his own card says so)

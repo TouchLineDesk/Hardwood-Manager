@@ -11,11 +11,11 @@ https://claude.ai/artifact/9MjakW3Aqhy7hqiZgrHF3r. The next build run reads them
 - Saves live in `Documents\Hardwood Manager`. Keep the file: every later build is tested against a launch-build save.
 
 ## Starting the career (two minutes)
-1. On the start screen, set **League** (top right) to **College basketball**.
-2. Pick your program in the list. Blue bloods (Duke, North Carolina, Kentucky) start near the top; a mid-major is a
-   rebuild with a patient AD.
-3. Fill in your coach on the left (name, age, background, licence). Leave the seed as it is or press Random.
-4. Press **Start career with selected team**.
+1. Press **New career**. **College basketball** is already chosen; press **Next: your team**.
+2. Type your program in the search box (Oakland, Detroit Mercy) and pick it. Blue bloods (Duke, North Carolina, Kentucky)
+   start near the top; a small program is a rebuild with a patient AD.
+3. Name your coach (he starts at 32; his ratings are shared out for you), then press **Next: your world**.
+4. Leave that page as it is and press **Start career**. Your assistant runs the games unless you take them over on Tactics.
 
 ## What to expect in the first hour
 - **The Welcome** is the first inbox message: your program, the AD, the season goal, your rival, the first game and how

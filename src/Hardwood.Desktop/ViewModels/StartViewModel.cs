@@ -98,10 +98,11 @@ public sealed partial class StartViewModel : ViewModelBase
     public ObservableCollection<TeamChoice> Teams { get { EnsurePreview(); return _teams; } }
 
     // Your coach (decision #70)
+    private const int DefaultAge = 32;
     [ObservableProperty] private string _coachFirst = "Alex";
     [ObservableProperty] private string _coachLast = "Morgan";
     [ObservableProperty] private string _coachNationality = "USA";
-    [ObservableProperty] private decimal? _coachAge = 42;
+    [ObservableProperty] private decimal? _coachAge = DefaultAge;   // run 603: 42 before; a first head-coaching job. It only shows on his profile
     public List<string> Nationalities { get; } = new() { "USA", "Canada", "Spain", "France", "Serbia", "Greece", "Lithuania", "Turkey", "Australia", "Italy", "Germany", "Argentina", "Brazil", "Nigeria", "China", "Slovenia" };
     public List<Hardwood.Core.Jobs.CoachBackground> Backgrounds { get; } = Enum.GetValues<Hardwood.Core.Jobs.CoachBackground>().ToList();
     public List<Hardwood.Core.Jobs.CoachLicence> Licences { get; } = Enum.GetValues<Hardwood.Core.Jobs.CoachLicence>().ToList();
@@ -140,7 +141,7 @@ public sealed partial class StartViewModel : ViewModelBase
         FirstName = string.IsNullOrWhiteSpace(CoachFirst) ? "Alex" : CoachFirst.Trim(),
         LastName = string.IsNullOrWhiteSpace(CoachLast) ? "Morgan" : CoachLast.Trim(),
         Nationality = CoachNationality,
-        BirthDate = new DateOnly(2026 - (int)(CoachAge ?? 42), 6, 1),
+        BirthDate = new DateOnly(2026 - (int)(CoachAge ?? DefaultAge), 6, 1),
         Background = CoachBackground,
         Licence = CoachLicence,
         Attributes = CoachAttrs.ToDictionary(r => r.Attr, r => r.Value),
