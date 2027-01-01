@@ -53,7 +53,7 @@ dotnet publish src/Hardwood.Desktop -c Release -r win-x64 --self-contained true 
 
 The version is the one line in `VERSION`. When a change to it is merged into `main`, GitHub builds the Windows zip, starts the program in it and plays a few days, and publishes the release only if that works.
 
-You can run the same check yourself. It uses only the folder you name, which must be new or empty:
+You can run the same check yourself. It saves only in the folder you name, which must be new or empty, so your careers are safe:
 
 ```bash
 HardwoodManager.exe --self-check C:\Temp\hardwood-check

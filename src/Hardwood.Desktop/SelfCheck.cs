@@ -23,7 +23,10 @@ namespace Hardwood.Desktop;
 /// <para>It writes <c>self-check.txt</c> and pictures into the folder and ends with exit code 0 (passed), 1 (a step
 /// failed or the game crashed), 2 (the folder can't be used) or 3 (it hung). <c>tools/ci/start-check.ps1</c> runs it on
 /// Windows for every PR and, in <c>release.yml</c>, on the zip before it is published.</para>
-/// <para>Settings, the error log and the career stay in the folder, so it never touches a player's own.</para>
+/// <para>Settings, the error log and the career are written in the folder, so it never changes a player's own. Name, logo and
+/// face packs are still read from where the player keeps them (a build machine has none).</para>
+/// <para>Its pictures are drawn by the game, not taken from the screen: they can't show a graphics driver's fault.
+/// <c>start-check.ps1</c> takes one of the real screen, for a person to look at.</para>
 /// </summary>
 public static class SelfCheck
 {
@@ -91,6 +94,8 @@ public static class SelfCheck
         {
             await Play((MainWindow)desktop.MainWindow!);
             Step("closing the window");
+            // Closing saves too, but says nothing when that fails: so save here first, and ask.
+            if (!((MainViewModel)desktop.MainWindow!.DataContext!).SaveOnLeave()) throw new CheckFailed("the career couldn't be saved on closing");
             _result = Passed;
             desktop.MainWindow!.Close();   // as a player leaves: it saves, and the program ends by itself
         }
@@ -179,11 +184,11 @@ public static class SelfCheck
         Step("saving and leaving to the main menu");
         vm.Navigate("Home");
         await Settle();
-        var was = (Day(s), s.HumanTeam.FullName, Record(s), s.HumanTeam.Roster.Count, s.Inbox.Count);
         var menu = win.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible && ReferenceEquals(b.Command, vm.BackToStartCommand))
             ?? throw new CheckFailed("there is no Main menu button");
         Push(menu, "Main menu");
         await Until(() => Button(win, "ContinueCareer") != null, "the saved career on the start screen", 30);
+        var was = (Day(s), s.HumanTeam.FullName, Record(s), s.HumanTeam.Roster.Count, s.Inbox.Count);   // after the save, which can post the day's last news
         await Settle();
 
         Step("loading the career");

@@ -9,11 +9,26 @@ param(
 $ErrorActionPreference = 'Stop'
 $Program = (Resolve-Path $Program).Path
 $Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
-if (Test-Path $Out) { Remove-Item $Out -Recurse -Force }
+if (Test-Path $Out) {
+    # Only an earlier check's folder is cleared: any other could hold somebody's careers.
+    if ((Get-ChildItem $Out -Force) -and -not (Test-Path (Join-Path $Out 'self-check.txt'))) { throw "$Out isn't empty and isn't an earlier check's folder." }
+    Remove-Item $Out -Recurse -Force
+}
 
 $run = Start-Process -FilePath $Program -ArgumentList @('--self-check', "`"$Out`"") -PassThru
 $null = $run.Handle   # without this, ExitCode is empty once the program has ended
-$ended = $run.WaitForExit($Minutes * 60 * 1000)
+$ended = $run.WaitForExit(20 * 1000)
+if (-not $ended) {
+    # What the screen really shows, to look at. It never fails the check.
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $shot = [System.Drawing.Bitmap]::new($area.Width, $area.Height)
+        [System.Drawing.Graphics]::FromImage($shot).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+        $shot.Save((Join-Path $Out 'screen.png'))
+    } catch { Write-Host "(no picture of the screen: $_)" }
+    $ended = $run.WaitForExit($Minutes * 60 * 1000)
+}
 if (-not $ended) { $run.Kill($true) }
 
 $report = Join-Path $Out 'self-check.txt'
