@@ -285,10 +285,11 @@ public class Run579AssistantRunsGamesTests
                 Settle();
                 Assert.True(page.AssistantRuns); Assert.Equal("Take over", page.BenchTip.Button);
                 Assert.True(page.IsSubs); Assert.False(page.IsCalls);   // run 604: it opens on your players, not on the plan he runs
-                page.Open("calls"); Settle(); Assert.Null(Part("TakeOverPanel"));
+                Assert.Null(Part("TakeOverPanel"));
                 Look(college ? "live-college" : "live");
-                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();      // no bench row here: the Tactics tab has the button
-                Assert.False(page.BenchShown); Assert.NotNull(Part("TakeOverButton"));
+                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();      // no bench row here: the panel has the button, whichever tab is open (run 604)
+                Assert.False(page.BenchShown); Assert.True(page.IsSubs); Assert.NotNull(Part("TakeOverButton"));
+                page.Open("calls"); Settle(); Assert.NotNull(Part("TakeOverButton")); Look((college ? "live-college" : "live") + "-tactics-130");
                 w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
                 page.BenchTip.Go.Execute(null); Settle();
                 Assert.False(s.AssistantRunsGames); Assert.False(page.AssistantRuns); Assert.NotEqual("Take over", page.BenchTip.Button);

@@ -9,7 +9,7 @@ public sealed partial class LiveGameViewModel
     /// <summary>Your assistant runs this side's games: the row says so, and he offers you no changes to press.</summary>
     public bool AssistantRuns => !Watching && Us.AssistantRunsGames;
 
-    /// <summary>The bench row has no room on a narrow screen (or is hidden): then the Tactics tab carries the button.</summary>
+    /// <summary>The bench row has no room on a narrow screen (or is hidden): then the panel carries the button, over every tab.</summary>
     public bool TakeOverInPanel => AssistantRuns && !BenchShown && !Complete;
 
     /// <summary>You run it from the next possession, with your own plan and rotation, and the games after it too. What was put on for
