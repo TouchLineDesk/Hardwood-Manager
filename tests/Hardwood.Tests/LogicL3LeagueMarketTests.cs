@@ -37,8 +37,17 @@ public class LogicL3LeagueMarketTests
         // A man you have agreed a fee for is yours to talk to: nobody takes him meanwhile.
         var held = s.League.Teams.Where(t => t != s.HumanTeam).SelectMany(t => t.Roster).Where(p => p.CurrentAbility is >= 100 and <= 120).Take(60).ToList();
         foreach (var p in held) s.AgreedFees[p.Id] = 1_000_000;
+        // A stashed pick isn't for sale, and a club that has bid for one of yours keeps its money and its place for him.
+        var stashed = s.World[UsaPyramid.Tier2].Clubs.SelectMany(t => t.Roster).Where(p => p.Age(s.Today) <= 27).ToList();
+        foreach (var p in stashed) p.DraftRightsTeamId = s.HumanTeam.Id;
+        var bidders = s.World.Competitions.First(c => c.Key == "esp").Clubs.Select(t => t.Id).ToHashSet();
+        foreach (int id in bidders) s.IncomingBids.Add(new IncomingBid { PlayerId = s.HumanTeam.Roster[0].Id, FromTeamId = id, Fee = 1, Expires = new DateOnly(2027, 1, 31) });
         int before = s.TransferLog.Count;
         s.AdvanceDay();   // the 8th
+        Assert.All(stashed, p => Assert.Equal(s.HumanTeam.Id, p.DraftRightsTeamId));
+        foreach (var p in stashed) p.DraftRightsTeamId = null;
+        Assert.DoesNotContain(s.TransferLog.Skip(before), r => bidders.Contains(r.ToTeamId));
+        s.IncomingBids.Clear();
         var day = s.TransferLog.Skip(before).ToList();
         Assert.True(day.Count >= 15, $"{day.Count} deals");
         foreach (var r in day)
@@ -85,13 +94,16 @@ public class LogicL3LeagueMarketTests
         for (int i = 0; i < 400 && s.Phase != SessionPhase.Offseason; i++) s.AdvanceDay();
         for (int i = 0; i < 12 && s.Offseason!.Phase != OffseasonPhase.FreeAgency; i++) { foreach (var x in s.MyExpiring.ToList()) s.ReleaseExpiring(x); s.AdvanceOffseason(); }
         var relegated = s.RelegationSold.Select(x => x.Player.Id).Concat(s.RelegationLeft.Select(x => x.Player.Id)).ToHashSet();
-        var summer = s.TransferLog.Where(r => r.Date.Month >= 6 && r.Date.Year == s.Today.Year && !relegated.Contains(r.PlayerId)).ToList();
+        var summer = s.TransferLog.Where(r => r.Fee > 0 && r.Date.Month >= 6 && r.Date.Year == s.Today.Year && !relegated.Contains(r.PlayerId)).ToList();
         var nba = summer.Where(r => LeagueOf(s, r.FromTeamId) == "top" && LeagueOf(s, r.ToTeamId) == "top").ToList();
         foreach (var r in nba) _out.WriteLine($"{r.Player}: {r.From} (No. {r.OldRank}) to {r.To} (No. {r.NewRank}), {r.Fee / 1e6:F1}M");
         Assert.InRange(nba.Count, 2, 11);
         Assert.All(nba, r => Assert.False(s.SummerGoingDown(s.FindTeam(r.ToTeamId)!)));
         Assert.True(summer.Count > 80, $"{summer.Count}");
+        Assert.Equal(summer.Count, summer.Select(r => r.PlayerId).Distinct().Count());   // nobody is sold on the same summer
+        int opened = s.TransferLog.Count;
         s.AdvanceOffseason();
+        Assert.True(s.TransferLog.Count >= opened + 25, $"{s.TransferLog.Count - opened} in the window's last days");
         foreach (var t in s.League.Teams.Where(t => t != s.HumanTeam)) Assert.InRange(t.Roster.Count, s.League.Finance.RosterMin, s.League.Finance.RosterMax);
         foreach (var t in s.World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic).SelectMany(c => c.Clubs).Where(t => t != s.HumanTeam))
         {

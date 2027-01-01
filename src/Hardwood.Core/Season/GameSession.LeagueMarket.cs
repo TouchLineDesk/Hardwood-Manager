@@ -8,7 +8,7 @@ namespace Hardwood.Core.Season;
 /// leagues"): in the summer and in January, computer clubs buy from the other clubs of their own league, in every pro league. A
 /// fee, then a contract: no trades. Before, one round of deals served the whole world (<see cref="AiTransferRound"/>, still
 /// there, for moves between leagues), and no NBA club that stayed up ever sold a man.
-/// Each league's rounds draw from a stream of their own, so they move no other draw.
+/// Each league's rounds draw from a stream of their own and take nothing from the session's.
 /// </summary>
 public sealed partial class GameSession
 {
@@ -44,10 +44,16 @@ public sealed partial class GameSession
         else LeagueMarkets(ClubsPerSummerDeal, 2, 3, summer: true);
     }
 
+    /// <summary>One move a man a year between computer clubs: nobody is sold on, or back to the club that sold him (H319).</summary>
+    private HashSet<int> MovedThisYear() =>
+        TransferLog.Where(r => r.Date > Today.AddDays(-365) && r.Date <= Today).Select(r => r.PlayerId).ToHashSet();
+
+    /// <summary>A club whose bid for one of your players is on the table keeps the money and the place for him.</summary>
+    private bool BidsForYours(Team t) => IncomingBids.Any(b => b.FromTeamId == t.Id);
+
     private void LeagueMarkets(int clubsPerDeal, int part, int parts, bool summer, int? keep = null)
     {
-        // One move a man a year: nobody is sold on, or back to the club that sold him (H319).
-        var moved = TransferLog.Where(r => r.Date > Today.AddDays(-365) && r.Date <= Today).Select(r => r.PlayerId).ToHashSet();
+        var moved = MovedThisYear();
         LeagueMarket(null, League.Teams.ToList(), clubsPerDeal, part, parts, summer, moved, keep);
         foreach (var comp in World.Competitions.Where(c => c.Profile.Kind == CompetitionKind.Domestic))
             LeagueMarket(comp, comp.Clubs.ToList(), clubsPerDeal, part, parts, summer, moved, keep);
@@ -76,7 +82,7 @@ public sealed partial class GameSession
         HashSet<Team> bought = new(), sold = new(), again = new();
         while (deals > 0 && queue.TryDequeue(out var buyer))
         {
-            if (bought.Contains(buyer) || buyer.Money.Embargo || buyer.Roster.Count < 5 || buyer.Roster.Count + AwayOnLoan(buyer) >= max) continue;
+            if (bought.Contains(buyer) || buyer.Money.Embargo || BidsForYours(buyer) || buyer.Roster.Count < 5 || buyer.Roster.Count + AwayOnLoan(buyer) >= max) continue;
             long purse = Math.Min(buyer.Money.TransferBudget, buyer.Money.Balance);   // a fee never puts a club in debt
             if (purse <= 0) continue;
             long room = Budgets.Room(buyer);
@@ -109,6 +115,7 @@ public sealed partial class GameSession
     {
         if (p.Contract is not { Years: >= 1 } c || p.Age(Today) > (summer ? OldestInSummer : OldestInJanuary)) return false;
         if (summer && c.StartSeason > League.Season) return false;   // he signed this summer
+        if (p.DraftRightsTeamId != null) return false;   // a stashed pick: a sale would end his NBA club's rights to him
         if (moved.Contains(p.Id) || OnLoan(p) || AgreedFees.ContainsKey(p.Id) || LoanOffers.Any(o => o.PlayerId == p.Id)) return false;
         if (!summer && p.Injury is { } hurt && hurt.DaysOut(Today) >= 30) return false;   // H942: he'd miss the run-in he is bought for
         if (TransferMarket.Stance(p, club).Stance == TransferStance.WontSell) return false;
