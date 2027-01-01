@@ -20,6 +20,10 @@ public sealed record GuideTask(string Key, int Priority, string Title, string De
     public bool DueToday { get; init; }
     /// <summary>Run 598: the first month's step this card stands for, with its own buttons (null: any other card).</summary>
     public FirstMonthStep? Step { get; init; }
+    /// <summary>Run 601: the player the card is about: its button opens the Squad page at him (null: the page as it is).</summary>
+    public Player? About { get; init; }
+    /// <summary>Run 601: the button's own words ("" goes by the page).</summary>
+    public string Button { get; init; } = "";
     /// <summary>H388 (bug run B13): the one word for how pressing a task is. Home's list and the assistant's card both read it: Home said
     /// SOON beside the card's NEEDS YOU for the same thing.</summary>
     public string Tag => Key.StartsWith("scout-", StringComparison.Ordinal) ? "GAME" : Step != null ? "INFO" : Priority <= 10 || DueToday ? "URGENT" : NeedsYou ? "SOON" : "INFO";
@@ -94,7 +98,8 @@ public static class Assistant
     {
         var stage = StageFor(level, progress);
         int day = s.Today.DayNumber;
-        var tasks = OneMoodCard(Tasks(s, stage, progress), t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).Where(t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).OrderBy(t => t.Priority).ToList();
+        // Run 601: the card about one unhappy man is on Home's own list, so on Home the panel doesn't say it again.
+        var tasks = OneMoodCard(Tasks(s, stage, progress).Where(t => page != "Home" || t.About == null), t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).Where(t => !progress.Dismissed.Contains(t.Key) && ReminderDue(s, t, progress, day)).OrderBy(t => t.Priority).ToList();
         // H686 (run 512): what holds Continue is the panel's first card, with the reason. Before, "One thing needs you before we
         // play on" sat over "The board is losing patience" alone, and nothing said why Clarkson had to come out.
         if (rotationHolds && heldBy != null)
@@ -151,7 +156,7 @@ public static class Assistant
         if (s.MyGamesDone || team.Roster.Count == 0) return null;
         // The Squad page's count and Home's: an unhappy man reads under 50.
         // K37 A: a man who has soured for the season has said his piece.
-        var low = team.Roster.Where(p => People.PeopleEngine.MoraleShown(p.Morale) < 50 && !s.CollegeCareerOver(p) && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today)).OrderBy(p => p.Morale).ThenBy(p => p.Id).ToList();
+        var low = Low(s, team);
         bool cold = team.Chemistry < RoomLine;
         if (!cold && low.Count < RoomUnhappy) return null;
         var worst = People.PeopleEngine.ChemistryFactors(team, s.InCollege).Where(f => f.effect <= -2).OrderBy(f => f.effect).Take(2)
@@ -163,6 +168,10 @@ public static class Assistant
             + (low.Count > 0 ? "Unhappy players play below themselves. Talk to them on the Squad page: it shows why, and a promise helps if you can keep it."
                 : "A room like that costs you on the floor. The Squad page shows each man's mood and what moves it."), "Squad");
     }
+
+    /// <summary>The men a room's card counts, the unhappiest first.</summary>
+    internal static List<Player> Low(GameSession s, Team team) => team.Roster.Where(p => People.PeopleEngine.MoraleShown(p.Morale) < 50 && !s.CollegeCareerOver(p)
+        && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today)).OrderBy(p => p.Morale).ThenBy(p => p.Id).ToList();
 
     /// <summary>H686 (run 512): the card for a hurt player left in the rotation you set (it holds Continue). Never dismissed.</summary>
     public static GuideTask HoldCard(GameSession s, Player p)
@@ -307,6 +316,7 @@ public static class Assistant
     /// Nothing needs you" sat beside "The board is losing patience" and beside four unhappy men. Null when all is well.</summary>
     public static string? Worry(GameSession s) => !s.Employed ? null
         : s.Job.Confidence < BoardPatienceLine && !s.GoalStillAlive ? s.InCollege ? "the athletic director is losing patience" : "the board is losing patience"
+        : RoomTalk.Applies(s) ? RoomTalk.Now(s)?.Worry
         : RoomInPieces(s, s.HumanTeam) != null ? "the locker room needs work"
         : s.Phase != SessionPhase.Offseason && Unhappy(s) is { Count: > 0 } low ? $"{(low.Count == 1 ? "a man is" : $"{low.Count} men are")} unhappy"
         : null;
@@ -497,8 +507,10 @@ public static class Assistant
                         : $"FIBA window: {(duty.Count == 1 ? "he misses" : "they miss")} {missed} game{(missed == 1 ? "" : "s")} of ours. ")
                     + "The rotation plays the best fit in an away man's place; change it on the Rotation page if you prefer.", "Squad");
             }
-            var unhappy = Unhappy(s);
-            if (RoomInPieces(s, team) is { } room) yield return room;   // H687 (run 560): it stands in for the next card (OneMoodCard)
+            bool myTalks = RoomTalk.Applies(s);   // run 601: one card with one man to talk to, and no other about the mood
+            if (myTalks && RoomTalk.Now(s, progress.Dismissed) is { } talk) yield return talk.Card;
+            var unhappy = myTalks ? new List<Player>() : Unhappy(s);
+            if (!myTalks && RoomInPieces(s, team) is { } room) yield return room;   // H687 (run 560): it stands in for the next card (OneMoodCard)
             if (unhappy.Count > 0)
                 yield return new($"morale-{string.Join('.', unhappy.Select(p => p.Id))}", 15, $"{Names(unhappy.Take(2))} {(unhappy.Count == 1 ? "is" : "are")} unhappy",
                     s.InCollege

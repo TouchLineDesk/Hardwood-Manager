@@ -189,14 +189,18 @@
           </ItemsControl>
         </StackPanel>
       </Border>
-      <Border Classes="panel">
+      <Border x:Name="TalkPanel" Classes="panel">
         <StackPanel Spacing="8">
           <TextBlock Text="{Binding TalkTitle}" Classes="h2" Margin="0" TextWrapping="Wrap"/>
           <TextBlock Text="WHAT DO YOU SAY?" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
-          <ItemsControl ItemsSource="{Binding Topics}">
+          <StackPanel x:Name="TalkAdvice" Spacing="2" IsVisible="{Binding TalkAdvice, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock Text="Your assistant" Classes="muted" FontSize="11.5"/>
+            <TextBlock Text="{Binding TalkAdvice}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <ItemsControl x:Name="Talks" ItemsSource="{Binding Topics}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:TalkButton">
-                <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" Margin="0,0,0,6"
+                <Button Content="{Binding Label}" Command="{Binding Command}" Classes.primary="{Binding Suggested}" Padding="10,6" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" Margin="0,0,0,6"
                         HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" FontWeight="SemiBold"/>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

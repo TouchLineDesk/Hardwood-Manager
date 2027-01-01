@@ -374,11 +374,7 @@ public sealed partial class RosterViewModel
         };
     }
 
-    private void TalkTo(Player p)
-    {
-        Shell.Navigate("Squad");
-        if (Shell.CurrentPage is SquadViewModel sq && sq.Players.FirstOrDefault(r => r.Player == p) is { } r) sq.Selected = r;
-    }
+    private void TalkTo(Player p) => Shell.OpenTalk(p);
 
     /// <summary>Fills each row's Squad cells and rebuilds the header and pills (called at the end of Refresh).</summary>
     private void RefreshSquad(Team team)

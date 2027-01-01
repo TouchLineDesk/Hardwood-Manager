@@ -63,6 +63,8 @@ public sealed class TalkButton
     public required IRelayCommand Command { get; init; }
     /// <summary>Why the topic can't be raised now (greyed out with this as its tooltip, review #14 bug #7), or what it does.</summary>
     public string Tip { get; init; } = "";
+    /// <summary>Run 601: the talk your assistant would hold with him.</summary>
+    public bool Suggested { get; init; }
 }
 
 public sealed class FactorRow
@@ -195,12 +197,19 @@ public sealed partial class SquadViewModel : PageViewModel
     }
     /// <summary>A card was clicked: he's the one in the side panel (talk to him there).</summary>
     public void Pick(MoodRow row) => Selected = row;
+    /// <summary>Run 601: "Talk to him" was pressed somewhere: the page shows his talks at once, also where they sit under the cards.</summary>
+    public void AskTalk() { TalkAsked = true; TalkOpened?.Invoke(); }
+    public event Action? TalkOpened;
+    /// <summary>Kept until a page on screen has shown them (the view may not exist yet).</summary>
+    public bool TalkAsked { get; set; }
     public ObservableCollection<FactorRow> PlayerFactors { get; } = new();
     public ObservableCollection<TalkButton> Topics { get; } = new();
     [ObservableProperty] private string _playerHeadline = "";
     [ObservableProperty] private string _playerScore = "";
     [ObservableProperty] private string _reply = "";
     [ObservableProperty] private string _talkNote = "";
+    /// <summary>Run 601: which talk your assistant would hold with an unhappy man, and why ("" when he has nothing to add).</summary>
+    [ObservableProperty] private string _talkAdvice = "";
     [ObservableProperty] private string _promisesText = "";
     [ObservableProperty] private IReadOnlyList<Hardwood.Desktop.Controls.LineSeries>? _trend;
     [ObservableProperty] private string[]? _trendLabels;
@@ -346,7 +355,7 @@ public sealed partial class SquadViewModel : PageViewModel
         PlayerFactors.Clear(); Topics.Clear();
         // The grid can clear its selection when it first binds: show the unhappiest player rather than nothing.
         var p = Selected?.Player ?? Players.FirstOrDefault()?.Player;
-        if (p == null) { PlayerHeadline = ""; PlayerScore = ""; TalkTitle = "Talk to him"; return; }
+        if (p == null) { PlayerHeadline = ""; PlayerScore = ""; TalkAdvice = ""; TalkTitle = "Talk to him"; return; }
         TalkTitle = $"Talk to {p.Name}";
         var st = Session.MoodStats(p); // H258: no minutes reason once a senior's college career is over
         // Bug list #14: the score is its own unwrapped text, so "(61/100)" never breaks mid-number in the narrow panel.
@@ -355,10 +364,13 @@ public sealed partial class SquadViewModel : PageViewModel
         foreach (var (r, e) in PeopleEngine.Factors(p, Session.HumanTeam, WinPct, st, Session.League.Finance, Session.Today, Session.HumanLeague?.Profile.SalaryScale ?? 1, Session.InCollege).OrderBy(x => x.effect))
             PlayerFactors.Add(new FactorRow { Reason = r, Effect = e });
         var blocked = Talks.Unavailable(p, Session.Today);
+        TalkTopic? suits = blocked == null ? Hardwood.Core.Guide.RoomTalk.TopicFor(Session, p) : null;
+        TalkAdvice = suits is { } say ? $"I'd {Hardwood.Core.Guide.RoomTalk.Say(say)}." : "";
         foreach (var topic in Talks.Available(p, Session.InCollege))
         {
             var t = topic;
-            Topics.Add(new TalkButton { Label = Talks.Label(t), Command = new RelayCommand(() => Talk(p, t), () => blocked == null), Tip = blocked ?? $"Talk to {p.Name.Split(' ').Last()}" });
+            Topics.Add(new TalkButton { Label = Talks.Label(t), Command = new RelayCommand(() => Talk(p, t), () => blocked == null), Suggested = t == suits,
+                Tip = blocked ?? (t == TalkTopic.PromiseMinutes && Session.AssistantRunsGames ? Hardwood.Core.Guide.RoomTalk.MinutesTip : $"Talk to {p.Name.Split(' ').Last()}") });
         }
         if (Session.InCollege)
         {
@@ -380,5 +392,6 @@ public sealed partial class SquadViewModel : PageViewModel
         var r = Session.Talk(p, topic);
         Reply = r.Reply;
         Refresh();
+        Shell.Guide.Refresh();   // run 601: the card that sent you to him goes, and the next man's comes
     }
 }
