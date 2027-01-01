@@ -407,9 +407,14 @@ public sealed partial class GameSession
         return after;
     }
 
+    /// <summary>How many transfers the log keeps: about two years of them since the leagues' own rounds (H1044; it was 150, for about 20 a
+    /// year). A fee you paid is read from it for two years (<see cref="PaidFor"/>).</summary>
+    internal const int TransferLogMost = 700;
+
     /// <summary>Move a player between clubs: fee paid, new contract, rosters updated, news posted.</summary>
-    private void CompleteTransfer(Player p, Team from, Team to, long fee, long wage, int years)
+    private void CompleteTransfer(Player p, Team from, Team to, long fee, long wage, int years, bool leagueRound = false)
     {
+        bool wanted = TransferTargets.Contains(p.Id);
         int oldRank = 1 + from.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);   // run 521: deadline day's take
         from.Roster.Remove(p);
         if (from == HumanTeam) { PushManGone(p); MoveKept(p); }   // H728 (run 532); K100 (run 558)
@@ -435,7 +440,7 @@ public sealed partial class GameSession
         _talks.Remove(p.Id);
         int newRank = 1 + to.Roster.Count(q => q != p && q.CurrentAbility > p.CurrentAbility);
         TransferLog.Add(new TransferRecord(Today, p.Id, p.Name, from.Id, from.FullName, to.Id, to.FullName, fee, oldRank, newRank));
-        if (TransferLog.Count > 150) TransferLog.RemoveAt(0);
+        if (TransferLog.Count > TransferLogMost) TransferLog.RemoveAt(0);
         bool ours = from == HumanTeam || to == HumanTeam;
         string why = SummerGoingDown(from) ? $", after {from.FullName} went down" : "";   // H969 (run B2): Dallas sold Cooper Flagg, and no story said why
         bool big = fee >= (League.Teams.Contains(to) ? 15_000_000 : 1_500_000);
@@ -444,7 +449,13 @@ public sealed partial class GameSession
         {
             if (big) PostWorld($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M{why}.");
         }
-        else if (ours || big || HumanLeague?.Clubs.Contains(to) == true || HumanLeague?.Clubs.Contains(from) == true)
+        // H1044 (run L3): the leagues' own rounds are told in the digest (the news budget); a man on your target list comes to you.
+        else if (leagueRound && !wanted)
+        {
+            if (big || HumanLeague?.Clubs.Contains(to) == true)
+                PostWorld($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M{why}.");
+        }
+        else if (ours || wanted || big || HumanLeague?.Clubs.Contains(to) == true || HumanLeague?.Clubs.Contains(from) == true)
             Post($"Transfer: {p.Name} to {to.FullName}", $"{p.Name} ({p.PrimaryPosition}, {p.Age(Today)}) moves from {from.FullName} to {to.FullName} for ${fee / 1e6:F2}M, "
                 + $"on {Budgets.Wage(wage)} a year for {years} year{(years == 1 ? "" : "s")}{why}.", ours ? "Roster" : InCollege ? "League" : "Transactions");
         if (to == HumanTeam) TieStoriesOnSigning(p, to, from); // career ties step 2 (run 397): a reunion, coming home
@@ -518,6 +529,7 @@ public sealed partial class GameSession
             return;
         }
         if (Today.Month == 1 && Today.Day == 15) AiTransferRound(6);
+        if (Today.Month == 1 && Phase != SessionPhase.Offseason) LeagueMarketsJanuaryDay();   // H1044 (run L3)
         if (Employed && !InCollege && _rng.Chance(0.06)) MaybeBidForYourPlayer();
     }
 
