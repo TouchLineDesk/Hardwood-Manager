@@ -390,7 +390,7 @@ public sealed partial class MainViewModel : ViewModelBase
     /// <summary>The pre-game show for your next game, opened from Home ahead of the day (#446).</summary>
     public void ShowStudio()
     {
-        if (Session?.NextMyGame is not { } next) return;
+        if (Session?.NextClubGame is not { } next) return;   // H1094 (bug run B16): a playoff game too, as Home's card has it
         var (home, away) = next.Home ? (Session.HumanTeam, next.Opponent) : (next.Opponent, Session.HumanTeam);
         Open(new StudioShowViewModel(this, null, new(), Session.BuildStudioShow(home, away, next.Date)));
     }

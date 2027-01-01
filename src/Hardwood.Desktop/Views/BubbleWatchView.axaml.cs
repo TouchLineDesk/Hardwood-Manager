@@ -35,6 +35,9 @@ public partial class BubbleWatchView : UserControl
         LayoutUpdated += (_, _) => Due();
         Lay(false);
         SizeChanged += (_, e) => Lay(e.NewSize.Width < NarrowBelow);
+        // H1099 (bug run B16): narrow, what stands under the title follows how tall the title is and whether the night has a banner.
+        BwHead.SizeChanged += (_, _) => { if (Narrow) Place(); };
+        BwBanner.PropertyChanged += (_, e) => { if (Narrow && e.Property == IsVisibleProperty) Place(); };
         // Wide, the board fits the page as before; narrow, it fills the width and the page scrolls.
         BoardScroll.SizeChanged += (_, _) => FitHeight();
     }
@@ -51,20 +54,29 @@ public partial class BubbleWatchView : UserControl
     {
         if (_laid && narrow == Narrow) return;
         _laid = true; Narrow = narrow;
+        Place();
+    }
+
+    private void Place()
+    {
+        bool narrow = Narrow;
         double w = narrow ? 800 : 1280, inner = w - 96;
-        // Narrow, the kicker may take two lines (the days box keeps the right), so the rest moves down 40.
-        double dy = narrow ? 40 : 0;
+        // H1099: narrow, the date line has the board's whole width and the days box stands beside the title under it. It used to keep the right
+        // of both, and the date ran into it. The rest starts under the title, with no gap kept for a banner that isn't there.
+        double head = BwHead.Bounds.Height > 0 ? BwHead.Bounds.Height : 76;
+        double dy = narrow ? 30 + head + 10 - 112 : 0;
         Board.Width = w;
-        BwHead.Width = narrow ? 440 : 860;
+        BwHead.Width = narrow ? inner : 860;
+        Canvas.SetTop(BwDays, narrow ? 30 + head - (BwDays.Bounds.Height > 0 ? BwDays.Bounds.Height : 66) : 44);   // its foot level with the title's
         BwKicker.TextWrapping = narrow ? Avalonia.Media.TextWrapping.Wrap : Avalonia.Media.TextWrapping.NoWrap;
         BwKicker.TextTrimming = narrow ? Avalonia.Media.TextTrimming.None : Avalonia.Media.TextTrimming.CharacterEllipsis;
         BwBanner.Width = inner;
         Canvas.SetTop(BwBanner, 112 + dy);
         BwBannerText.MaxWidth = narrow ? 470 : 980;
         // Run 562: a stolen bid's banner takes three lines on the narrow board, and the rest moves down with it.
-        double tall = narrow ? 18 : 0;
+        double tall = !narrow ? 0 : BwBanner.IsVisible ? 18 : -60;
         BwBannerText.MaxLines = narrow ? 3 : 2;
-        BwBanner.Height = 48 + tall;
+        BwBanner.Height = narrow ? 66 : 48;
         dy += tall;
         Body.Width = narrow ? inner + 16 : 1200;
         Body.Height = narrow ? 644 : 318;

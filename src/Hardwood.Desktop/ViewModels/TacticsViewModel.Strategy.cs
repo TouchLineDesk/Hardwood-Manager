@@ -202,7 +202,27 @@ public sealed partial class TacticsViewModel
         }
     }
     /// <summary>H426 (run 374): a plan that suits nobody needs its reason on the page, not only in the tooltip.</summary>
-    private string MisreadNote => ForNation || CoachAi.AssistantCoaching(Me) is var c && c >= 15 ? "" : $" Coaching {c}: {CoachAi.CoachingWord(c).Split(", ")[^1]}.";
+    private string MisreadNote
+    {
+        get
+        {
+            int c = CoachAi.AssistantCoaching(Me);
+            string read = CoachAi.CoachingWord(c).Split(", ")[^1];
+            // H894 (bug run B16): his system can be the one the page rates worst, and the banner didn't say why.
+            if (BetterSystem() is { } better)
+                return $" {better} suits these players better" + (ForNation || c >= 15 ? ", but he picked this one for the opponent." : $": at Coaching {c} he {read}.");
+            return ForNation || c >= 15 ? "" : $" Coaching {c}: {read}.";
+        }
+    }
+    /// <summary>H894: the system that suits the men who play by a full star or more over the one he has picked; null when there is none.</summary>
+    private string? BetterSystem()
+    {
+        var rot = CoachAi.Rotation(Me, NextGame?.Date ?? Session.Today);
+        if (rot.Count == 0) return null;
+        double Fit(OffensiveSystem x) => Hardwood.Core.Model.Systems.Fit(x, rot, Lvl);
+        var best = Enum.GetValues<OffensiveSystem>().OrderByDescending(Fit).First();
+        return Fit(best) - Fit(ShownSystem) >= 0.2 ? Hardwood.Core.Model.Systems.Name(best) : null;
+    }
     public string AssistantBannerTip => HisRatingLine + (RunsGames
         ? RunsTip
         : Tac.Own == null

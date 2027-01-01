@@ -190,11 +190,12 @@ public sealed partial class TransactionsViewModel : PageViewModel
     {
         var s = Session; var squad = Squad();
         Ours.Clear();
-        bool atMin = s.HumanTeam.Roster.Count <= s.MyRosterMin;
+        bool season = s.RosterMinimumHolds;   // H1091 (bug run B16): in the summer the page releases whom the summer page does
+        bool atMin = season && s.HumanTeam.Roster.Count <= s.MyRosterMin;
         foreach (var p in s.HumanTeam.Roster.OrderBy(p => p.CurrentAbility))
         {
             var slot = Enum.GetValues<Position>().Where(x => squad.StarterAt(x) == p).Select(x => (Position?)x).FirstOrDefault();
-            string? why = atMin ? $"You need at least {s.MyRosterMin} players." : slot is { } at ? $"He's your starting {at}. Release is for players outside your five." : null;
+            string? why = atMin ? $"You need at least {s.MyRosterMin} players." : season && slot is { } at ? $"He's your starting {at}. Release is for players outside your five." : null;
             Ours.Add(new ReleaseRow
             {
                 Player = p, Sub = $"{p.PrimaryPosition} · {p.Age(s.Today)}", CA = p.CurrentAbility.ToString(), PA = p.PotentialAbility.ToString(),
@@ -227,7 +228,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
         if (PendingWaive is not { } row) return;
         PendingWaive = null;
         // H44 (run 81): the rules live in GameSession.Waive (closed out of work and at a college program).
-        if (Session.Waive(row.Player) is { } why) { WaiveStatus = why; return; }
+        if (Session.Waive(row.Player, ignoreMinimum: !Session.RosterMinimumHolds) is { } why) { WaiveStatus = why; return; }
         WaiveStatus = $"Released {row.Name}.";
         Update();
     }

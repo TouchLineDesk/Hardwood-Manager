@@ -349,7 +349,8 @@ public static class Assistant
 
     /// <summary>The unhappy men a card names. K37 A (run 442): not a player who has soured for the season (he said his piece; the inbox told you
     /// once). H258: nor a senior whose career is over.</summary>
-    private static List<Player> Unhappy(GameSession s) => s.HumanTeam.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p)
+    private static List<Player> Unhappy(GameSession s) => s.InCollege && s.MyGamesDone ? new()   // H1096 (bug run B16): no minutes to talk about before the autumn
+        : s.HumanTeam.Roster.Where(p => p.Morale < 35 && !s.CollegeCareerOver(p)
         && !(p.BoostReason == People.PeopleEngine.SouredReason && p.BoostUntil > s.Today)).OrderBy(p => p.Morale).ToList();
 
     private static string Headline(GameSession s, List<GuideTask> tasks, bool rotationHolds, bool firstWeek = false)
@@ -613,7 +614,7 @@ public static class Assistant
                 $"{string.Join(", ", ending.Select(x => x.Name))}. Extend on the Staff & Training page or they leave when the season ends.", "Staff & Training");
 
         // ---- the press room and the locker room (people part 2)
-        foreach (var d in s.OpenDecisions.Take(1))
+        foreach (var d in s.OpenDecisions.Where(d => !s.NoGameToHold(d)).Take(1))
             yield return new($"decision-{d.Id}", 18, d.Title,
                 $"Answer it in the Inbox: the game waits for your answer. Each answer shows what it will do.", "Inbox") { DueToday = QuestionDueToday(s, d) };
 

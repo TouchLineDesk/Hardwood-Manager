@@ -62,6 +62,8 @@ public sealed partial class GameSession
             // fall, so a minutes complaint isn't posted (a graduating senior "still wants a word" a month after the last
             // game). Text only: the mood itself moves as before.
             if (InCollege && e.Kind == People.PeopleEventKind.WantsTalk && World.College?.Season.ChampionId != null) continue;
+            // H1096 (bug run B16): nor the next steps of a complaint (the dressing room, making his peace, souring), once your own games are over.
+            if (InCollege && MyGamesDone && e.Kind is People.PeopleEventKind.WantsTalk or People.PeopleEventKind.Escalated or People.PeopleEventKind.Settled or People.PeopleEventKind.Soured) continue;
             if (TooLateToTell(e)) continue;
             // H836 (run 550): nor the monthly word from a dressing room with no game left to play.
             if (InCollege && e.Kind == People.PeopleEventKind.DressingRoom && MyGamesDone) continue;

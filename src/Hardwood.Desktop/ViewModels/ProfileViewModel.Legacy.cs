@@ -36,6 +36,7 @@ public sealed partial class ProfileViewModel
     [ObservableProperty] private string _formerMore = "";
     [ObservableProperty] private List<HallCaseRow> _hallCaseRows = new();
     [ObservableProperty] private bool _hasHallCases;
+    [ObservableProperty] private bool _hasCollegePast = true;
     [ObservableProperty] private List<CoachingRow> _coachingRows = new();
     [ObservableProperty] private bool _hasCoachingRows;
     // Run 493 (L9): the climb.
@@ -59,7 +60,9 @@ public sealed partial class ProfileViewModel
         int top = former.Count(x => x.Level == 0), pros = former.Count(x => x.Level is 0 or 1), drafted = former.Count(x => x.Player.Draft != null);
         int halls = former.Count(x => x.Hall.Length > 0);
         string topName = Hardwood.Core.Names.Brand.TopShort;
-        LegacyFacts = new()
+        // H1095 (bug run B16): for a coach who never had a college job the counts are all 0 and can't be anything else: one line instead.
+        HasCollegePast = s.InCollege || former.Count > 0 || cw?.MyCareer.Seasons.Count > 0;
+        LegacyFacts = !HasCollegePast ? new() : new()
         {
             new("PLAYED FOR YOU", former.Count.ToString(), Drawn.Ink, "Players you coached in college, counted by your finished seasons at their program. Your roster today isn't counted."),
             new(topName.ToUpperInvariant(), top.ToString(), top > 0 ? Drawn.Gold : Drawn.Ink, $"Of them, on a {topName} roster today."),
@@ -77,6 +80,7 @@ public sealed partial class ProfileViewModel
         FormerMore = former.Count > FormerShown ? $"And {former.Count - FormerShown} more." : "";
         FormerEmpty = former.Count > 0 ? ""
             : cw == null ? "This world has no college game: the players you coach in college are listed here."
+            : !HasCollegePast ? "This list starts with a college job: everyone who plays for you there is kept here, with where he is now."
             : cw.MyCareer.Seasons.Count == 0 ? "Your players are listed here from your first finished college season."
             : "None of your former players are on record yet: they're listed once they leave your program.";
 

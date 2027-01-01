@@ -256,13 +256,16 @@ public sealed partial class ProfileViewModel
         var honours = s.CoachHonours();
         int playoffs = c.SeasonLog.Count(x => !x.College && x.HadPlayoffs && x.Achieved >= SeasonGoal.Playoffs), finals = c.SeasonLog.Count(x => !x.College && x.HadPlayoffs && x.Achieved >= SeasonGoal.Finals);
         int lateBid = cw != null && s.CoachingThisCollegeSeason && !book.Seasons.Any(x => x.Year == s.League.Season) && cw.SeedOf(s.HumanTeam.Id) > 0 ? 1 : 0;
+        // H1103 (bug run B16): "0 trips" stood beside a first-round series; this season's counts from its first playoff game, as a bid does above.
+        int lateTrip = !college && s.Employed && s.InNabl && s.Phase == SessionPhase.Postseason && !s.ReviewedThisSeason && s.HumanSeries is { } series
+            && !series.Round.Contains("Play-In", StringComparison.Ordinal) && !Postseason.IsThirdPlace(series.Round) ? 1 : 0;
         int nationalFinals = book.Seasons.Count(x => x.Reached >= 6);
         Facts = new()
         {
             new("SEASONS", seasons.ToString(), Drawn.Ink, s.BetweenSeasons ? "The new one counts once it starts." : "Counting this one."),
             new(whole ? s.Employed && s.Abroad && !college ? "LEAGUE RECORD" : "RECORD" : "RECORD, LISTED SEASONS", tw + tl == 0 ? "0-0" : $"{tw}-{tl} · {Drawn.Pct(tw, tl)}", tw > tl ? Drawn.Green : tw < tl ? Drawn.Red : Drawn.Ink, whole ? "Every season in the list on the next tab, this one included." : "Only the seasons this save kept a record for: they're listed on the next tab."),
             college ? new("MARCH", $"{Drawn.Plural(book.Bids + lateBid, "bid")} · {Drawn.Plural(nationalFinals, "final")}", Drawn.Ink, "NCAA tournaments and national finals.")
-                    : new("PLAYOFFS", $"{Drawn.Plural(playoffs, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs and finals, counted at each review."),
+                    : new("PLAYOFFS", $"{Drawn.Plural(playoffs + lateTrip, "trip")} · {Drawn.Plural(finals, "final")}", Drawn.Ink, "Seasons that reached the playoffs, this one included, and finals, counted at each review."),
             new("HONOURS", honours.Count.ToString(), honours.Count > 0 ? Drawn.Gold : Drawn.Ink, "Titles, promotions, cups, finals, Coach of the Year awards and medals with a national team."),
         };
 

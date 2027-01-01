@@ -318,7 +318,7 @@
             </StackPanel>
           </Border>
           <StackPanel Spacing="12">
-            <Border x:Name="HallCasePanel" Classes="recruitCard" BorderBrush="#5A4520" Padding="12">
+            <Border x:Name="HallCasePanel" IsVisible="{Binding HasCollegePast}" Classes="recruitCard" BorderBrush="#5A4520" Padding="12">
               <StackPanel Spacing="8">
                 <TextBlock Text="YOUR HALL OF FAME CASE" Classes="drawnHead" Foreground="#F0C56A" ToolTip.Tip="A program puts a coach in its Hall of Fame when he leaves, by one rule for every coach."/>
                 <TextBlock Text="Your case at each program you coach is kept here from your first finished college season." Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !HasHallCases}"/>
