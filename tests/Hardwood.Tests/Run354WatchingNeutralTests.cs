@@ -169,7 +169,9 @@ public class Run354WatchingNeutralTests
         {
             var (vm, w) = Career(); window = w;
             var s = vm.Session!;
-            var quick = GameSession.NewGame(2026, s.HumanTeam.Id, null);
+            // Run 598: the start screen shares out a new coach's points, so the other career gets the same man (his ratings reach the games).
+            var quick = GameSession.NewGame(2026, s.HumanTeam.Id, null, coach: new StartViewModel(new MainViewModel()).BuildCoach());
+            Assert.Equal(s.Coach.Attributes, quick.Coach.Attributes);
             quick.HumanTeam.Tactic.Auto = false;
             void Settle() { for (int i = 0; i < 3; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); window!.UpdateLayout(); } }
             void Snap(string name) { if (dir != null) { Settle(); using var f = window!.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, name)); } }
