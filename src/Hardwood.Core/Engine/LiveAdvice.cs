@@ -9,7 +9,9 @@ public enum AdviceTag { Now, Good, Ok, Poor }
 /// <param name="Known">The side's familiarity with systems and schemes as it stood at tip-off.</param>
 public sealed record FloorSide(IReadOnlyList<Player> Five, Tactic Tactic, Func<Player, double> Energy, FitLevel Level, Tactic Known)
 {
-    public static FloorSide Of(Team t, IReadOnlyList<Player> five, Func<Player, double> energy, bool college) => new(five, t.Tactic, energy, FitLevel.Of(t, college), t.Tactic);
+    /// <param name="against">The other side: the engine reads both on one scale (<see cref="FitLevel.Between"/>, H1077).</param>
+    public static FloorSide Of(Team t, Team against, IReadOnlyList<Player> five, Func<Player, double> energy, bool college) =>
+        new(five, t.Tactic, energy, FitLevel.Between(t, against, college), t.Tactic);
 }
 
 /// <summary>

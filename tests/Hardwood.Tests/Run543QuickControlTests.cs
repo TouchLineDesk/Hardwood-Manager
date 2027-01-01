@@ -341,7 +341,7 @@ public class Run543QuickControlTests
             while (g.Step())
                 if (ask)
                 {
-                    var (x, y) = (FloorSide.Of(a, g.HomeOnCourt, g.EnergyOf, false), FloorSide.Of(b, g.AwayOnCourt, g.EnergyOf, false));
+                    var (x, y) = (FloorSide.Of(a, b, g.HomeOnCourt, g.EnergyOf, false), FloorSide.Of(b, a, g.AwayOnCourt, g.EnergyOf, false));
                     foreach (var o in Enum.GetValues<OffensiveSystem>()) LiveAdvice.Offence(x, y, b.Tactic.Scheme, a.Tactic.System, o, g.Config, false);
                     LiveAdvice.Sub(x, x.Five[0], a.Roster.First(p => !x.Five.Contains(p)), y, g.Config, false);
                 }

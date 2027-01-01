@@ -131,7 +131,7 @@ public class Run563UnicornTests
         Assert.Equal(cfg.UnicornPassEdge, Unicorns.Edge(five, den.Tactic, mate, cfg));
         Assert.Equal(0, Unicorns.Edge(five, den.Tactic, jokic, cfg));
         Assert.Equal(0, Unicorns.Edge(five.Where(p => p != jokic).ToList(), den.Tactic, mate, cfg));
-        FloorSide Side(Team t, List<Player> men) => FloorSide.Of(t, men, _ => 1.0, false);
+        FloorSide Side(Team t, List<Player> men) => FloorSide.Of(t, t == den ? opp : den, men, _ => 1.0, false);
         double Finds(Player p) => new LiveAdvice.PlayBench(Side(den, five), Side(opp, theirs), cfg, false).Gain(CalledPlay.PostUp, p, 0).Finds;
         Assert.True(Finds(jokic) > 0); Assert.Equal(0, Finds(mate));
         Assert.Contains("passes like a point guard", CoachAi.ScoutingReport(opp, den, null));

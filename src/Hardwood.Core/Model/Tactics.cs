@@ -367,6 +367,15 @@ public readonly record struct FitLevel(double? League = null, bool College = fal
     /// <summary>A team's level: college, or its league's (<see cref="Team.FitLeague"/>, set by the world).</summary>
     public static FitLevel Of(Team? team, bool college) => college ? new(null, true) : new(team?.FitLeague);
 
+    /// <summary>H1077 (run L5): the one scale a game is played on, the stronger league's of the two; null, the NBA's, when
+    /// either side has no league level. Each club used to be read on its own league's, so the weaker league's club got 2 to 3
+    /// points for suiting its system by an easier standard. Inside a league the two are the same.</summary>
+    public static double? Shared(double? a, double? b) => a is { } x && b is { } y ? Math.Max(x, y) : null;
+
+    /// <summary>The level both sides of this game are read on (<see cref="Shared"/>): by the engine, by the coaches who plan for it
+    /// and by every page about it. With no opponent, the team's own.</summary>
+    public static FitLevel Between(Team team, Team? opp, bool college) => opp == null || college ? Of(team, college) : new(Shared(team.FitLeague, opp.FitLeague));
+
     /// <summary>The mean rotation CA of a league made with this strength offset
     /// (<see cref="World.CompetitionProfile.StrengthOffset"/>): fitted on the same 27 leagues, residual SD 1.7.</summary>
     public static double LevelOf(int strengthOffset) => Math.Round(110.78 + 0.816 * strengthOffset, 1);

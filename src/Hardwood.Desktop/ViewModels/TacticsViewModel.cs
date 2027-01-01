@@ -373,8 +373,9 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     private Tactic Tac => Me.Tactic;
     private bool College => Session.InCollege && !ForNation;
-    /// <summary>H517 (run 410): fits on this page against the club's own league (the NBA's for the NBA and a nation).</summary>
-    private FitLevel Lvl => FitLevel.Of(Me, College);
+    /// <summary>H517 (run 410): fits on this page against the club's own league (the NBA's for the NBA and a nation),
+    /// or the next opponent's when that league is the stronger (H1077, run L5): the scale the game will be played on.</summary>
+    private FitLevel Lvl => FitLevel.Between(Me, NextGame?.Opponent, College);
     /// <summary>H357 (run 391): the engine's rest rule for the opponent's five in a pro game (none in college).</summary>
     private Hardwood.Core.Engine.EngineConfig? Rest => Session.InCollege ? null : Hardwood.Core.Engine.EngineConfig.Default;
     /// <summary>N1 (run 323): the team this page shows: your club, or your national team when the top bar's switch is on it.</summary>

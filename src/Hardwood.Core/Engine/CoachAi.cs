@@ -116,12 +116,13 @@ public static class CoachAi
     /// or manual: from film when it has run the same thing <see cref="FilmReadGames"/> games running, otherwise from
     /// its personnel (the system and scheme its players suit). Nobody sees the other bench's game plan before tip-off.
     /// </summary>
-    public static (OffensiveSystem system, DefensiveScheme scheme) Expected(Team opp, DateOnly? on, bool college = false)
+    /// <param name="against">H1077 (run L5): who they play, so what suits them is read on that game's scale (<see cref="FitLevel.Between"/>).</param>
+    public static (OffensiveSystem system, DefensiveScheme scheme) Expected(Team opp, DateOnly? on, bool college = false, Team? against = null)
     {
         var t = opp.Tactic;
         var oppRot = Rotation(opp, on);
-        var sys = Repeated(t.RecentSystems) ?? (oppRot.Count > 0 ? BestSystem(oppRot, null, FitLevel.Of(opp, college), opp.Lean) : t.System);
-        var sch = Repeated(t.RecentSchemes) ?? (oppRot.Count > 0 ? BestScheme(oppRot, null, FitLevel.Of(opp, college), opp.Lean) : t.Scheme);
+        var sys = Repeated(t.RecentSystems) ?? (oppRot.Count > 0 ? BestSystem(oppRot, null, FitLevel.Between(opp, against, college), opp.Lean) : t.System);
+        var sch = Repeated(t.RecentSchemes) ?? (oppRot.Count > 0 ? BestScheme(oppRot, null, FitLevel.Between(opp, against, college), opp.Lean) : t.Scheme);
         return (sys, sch);
     }
 
@@ -146,7 +147,8 @@ public static class CoachAi
         if (rot.Count == 0) return (team.Tactic.System, team.Tactic.Scheme);
         var (theirSystem, theirScheme) = TheirPlan(opp, team, on, college);
         var miss = Misses(team, opp, on);
-        var sys = RankSystems(rot, theirScheme, FitLevel.Of(team, college), team.Lean); var sch = RankSchemes(rot, theirSystem, FitLevel.Of(team, college), team.Lean);
+        var lvl = FitLevel.Between(team, opp, college);   // H1077 (run L5): a plan for the scale the game is played on
+        var sys = RankSystems(rot, theirScheme, lvl, team.Lean); var sch = RankSchemes(rot, theirSystem, lvl, team.Lean);
         return (sys[miss.WrongSystem ? Pick(sys.Count, miss.SystemPick) : 0], sch[miss.WrongScheme ? Pick(sch.Count, miss.SchemePick) : 0]);
     }
 
@@ -177,20 +179,20 @@ public static class CoachAi
     /// read this one function.</remarks>
     public static (OffensiveSystem system, DefensiveScheme scheme) TheirPlan(Team opp, Team us, DateOnly? on, bool college = false)
     {
-        var read = Expected(opp, on, college);
+        var lvl = FitLevel.Between(opp, us, college);
+        var read = Expected(opp, on, college, us);
         if (us.Eye == null) return read;
         var oppRot = Rotation(opp, on);
         if (oppRot.Count == 0) return read;
         // The counter they plan (what PlanFor picks for a bench without an eye: this team as it is scouted).
         if (opp.Eye == null && (opp.Tactic.Auto || opp.Tactic.AssistantPlans) && Rotation(us, on).Count > 0)
         {
-            var (mySystem, myScheme) = Expected(us, on, college);
-            var lvl = FitLevel.Of(opp, college);
+            var (mySystem, myScheme) = Expected(us, on, college, opp);
             read = (RankSystems(oppRot, myScheme, lvl, opp.Lean)[0], RankSchemes(oppRot, mySystem, lvl, opp.Lean)[0]);
         }
         var miss = Misses(us, opp, on);
         if (!miss.Misread) return read;
-        var sys = RankSystems(oppRot, null, FitLevel.Of(opp, college), opp.Lean); var sch = RankSchemes(oppRot, null, FitLevel.Of(opp, college), opp.Lean);
+        var sys = RankSystems(oppRot, null, lvl, opp.Lean); var sch = RankSchemes(oppRot, null, lvl, opp.Lean);
         return (miss.MisreadSystem ? Wrong(sys, read.system, miss.ReadPick) : read.system, miss.MisreadScheme ? Wrong(sch, read.scheme, 1 - miss.ReadPick) : read.scheme);
 
         // What their roster suits best, or when that is the right answer another of its choices.

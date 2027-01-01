@@ -629,7 +629,7 @@ public static class Program
                     if (opp == us) continue;
                     var (theirSys, theirSch) = CoachAi.PlanFor(opp, us, null, college);
                     var best = CoachAi.PlanFor(us, opp, null, college);
-                    var lvl = FitLevel.Of(us, college);
+                    var lvl = FitLevel.Between(us, opp, college);
                     var worst = (CoachAi.RankSystems(rot, theirSch, lvl)[^1], CoachAi.RankSchemes(rot, theirSys, lvl)[^1]);
                     var byFit = (CoachAi.RankSystems(rot, null, lvl)[0], CoachAi.RankSchemes(rot, null, lvl)[0]);
                     double Net(OffensiveSystem s, DefensiveScheme d) =>
@@ -690,7 +690,7 @@ public static class Program
                         if (floor.Count != 5 || their.Count != 5) continue;
                         var box = home ? live.Result.Home : live.Result.Away;
                         var bench = which != "plans" && trips - subsAt >= LiveAdvice.Rest && !live.LineupPending(us) ? us.Roster.Where(p => !floor.Contains(p) && !box.LineFor(p).FouledOut).ToList() : new List<Player>();
-                        if (LiveAdvice.Best(FloorSide.Of(us, floor, live.EnergyOf, college), FloorSide.Of(them, their, live.EnergyOf, college), bench, which != "subs" && trips - planAt >= LiveAdvice.Rest, live.Config, college) is not { } tip) continue;
+                        if (LiveAdvice.Best(FloorSide.Of(us, them, floor, live.EnergyOf, college), FloorSide.Of(them, us, their, live.EnergyOf, college), bench, which != "subs" && trips - planAt >= LiveAdvice.Rest, live.Config, college) is not { } tip) continue;
                         took++;
                         if (tip.In != null) { live.RequestLineup(us, floor.Select(x => x == tip.Out ? tip.In : x)); subsAt = trips; }
                         else { (us.Tactic.System, us.Tactic.Scheme) = (tip.System ?? us.Tactic.System, tip.Scheme ?? us.Tactic.Scheme); planAt = trips; }
@@ -737,7 +737,7 @@ public static class Program
                             var floor = (home ? live.HomeOnCourt : live.AwayOnCourt).ToList(); var their = (home ? live.AwayOnCourt : live.HomeOnCourt).ToList();
                             if (floor.Count == 5 && their.Count == 5 && (every || gap > 0 ? follow : (afterOurs || live.Result.Elapsed < full - 120) && live.PlayRead(us) < 0.25))
                             {
-                                var a = FloorSide.Of(us, floor, live.EnergyOf, college); var b = FloorSide.Of(them, their, live.EnergyOf, college);
+                                var a = FloorSide.Of(us, them, floor, live.EnergyOf, college); var b = FloorSide.Of(them, us, their, live.EnergyOf, college);
                                 var read = new LiveAdvice.PlayBench(a, b, live.Config, college);
                                 var all = PlayCalling.All.SelectMany(p => floor.Select(m => (P: p, M: m, G: read.Gain(p, m, live.PlayRead(us)).Total))).OrderByDescending(x => x.G).ToList();
                                 if (every || gap > 0)
@@ -827,7 +827,7 @@ public static class Program
                     if (on == null && t > 0 && t < full - window - 60 && Math.Abs(For() - Against()) < 20)
                     {
                         var floor = (home ? live.HomeOnCourt : live.AwayOnCourt).ToList(); var their = (home ? live.AwayOnCourt : live.HomeOnCourt).ToList();
-                        var a = FloorSide.Of(us, floor, live.EnergyOf, college); var b = FloorSide.Of(them, their, live.EnergyOf, college);
+                        var a = FloorSide.Of(us, them, floor, live.EnergyOf, college); var b = FloorSide.Of(them, us, their, live.EnergyOf, college);
                         string kind = rng.Pick(kinds);
                         var tac = us.Tactic;
                         var choices = new List<(string What, double Gain, Func<Action?> Do)>();
