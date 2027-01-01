@@ -3,6 +3,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hardwood.Core;
+using Hardwood.Core.College;
 using Hardwood.Core.Guide;
 using Hardwood.Core.Model;
 using Hardwood.Core.People;
@@ -42,6 +43,48 @@ public class Run602WinterTests
         Assert.Contains("Horizon", At(FirstMonth.Conference).Why); Assert.Contains("March Madness", At(FirstMonth.Conference).Why);
         Assert.Contains("Detroit", At(FirstMonth.Rival).Title);
         Assert.Contains("April 15", At(FirstMonth.Class).Why);
+        Assert.Contains("everyone starts level", At(FirstMonth.Conference).Why);
+        // February and March: always something, and from Selection Sunday the bracket tells the rest.
+        var sunday = MarchCalendar.SelectionSunday(2026);
+        while (s.Today < sunday && !s.MyGamesDone) { Assert.NotEmpty(ComingUp.For(s, p, GuideLevel.Auto)); Play(s, s.Today.AddDays(1)); }
+        Assert.Empty(ComingUp.For(s, p, GuideLevel.Auto));
+    }
+
+    [Fact]
+    public void The_steps_are_true_for_every_program()
+    {
+        // Kentucky has three rivals: the step is about the one the welcome letter names.
+        var s = GameSession.NewGame(2026, Id("Kentucky"), null, assistantRuns: true); var c = s.World.College!;
+        Assert.Equal("Louisville", c.Program(FirstMonth.RivalId(s)!.Value)!.City); Assert.Contains("Louisville", s.RivalLine());
+        // A conference of odd size gives a team a day off each round: the one that sits out the first isn't told that everybody starts level.
+        var odd = c.Season.Games.Where(g => g.Stage == "Conference").GroupBy(g => c.ConferenceOf[g.HomeId]).Select(g => (Key: g.Key, First: g.Min(x => x.Date), Teams: c.InConference(g.Key).ToList(), Games: g.ToList()))
+            .First(x => x.Teams.Any(t => !x.Games.Any(g => g.Date == x.First && (g.HomeId == t.Id || g.AwayId == t.Id))));
+        int late = odd.Teams.First(t => !odd.Games.Any(g => g.Date == odd.First && (g.HomeId == t.Id || g.AwayId == t.Id))).Id;
+        var w = GameSession.NewGame(2026, late, null, assistantRuns: true); var q = new GuideProgress();
+        Play(w, FirstMonth.FirstConferenceGame(w.MyGames())!.Date.AddDays(-2));
+        FirstMonthStep? step = null; for (int i = 0; i < 12 && FirstMonth.Current(w, q, GuideLevel.Auto) is { } x; i++) { if (x.Key == FirstMonth.Conference) step = x; FirstMonth.Finish(w, x.Key, q); }
+        Assert.StartsWith("Our first conference game is", step!.Title); Assert.DoesNotContain("starts level", step.Why);
+    }
+
+    [Fact]
+    public void A_recruit_who_has_not_signed_can_still_change_his_mind()
+    {
+        var s = Oakland(); var p = new GuideProgress(); Play(s, new DateOnly(2026, 11, 25)); var c = s.World.College!; int cls = c.RecruitingClass(s.Today);
+        string Class() { for (int i = 0; i < 12 && FirstMonth.Current(s, p, GuideLevel.Auto) is { } x; i++) { if (x.Key == FirstMonth.Class) return x.Title + " " + x.Why; FirstMonth.Finish(s, x.Key, p); } return ""; }
+        foreach (var r in c.Recruits.Values.Where(r => r.CourtedBy == s.HumanTeam.Id)) r.Offered = false;
+        foreach (var r in c.Recruits.Values.Where(r => r.CommittedTo == s.HumanTeam.Id)) r.CommittedTo = null;
+        Assert.Contains("nobody can pick us without one", Class());
+        var man = c.ClassOf(cls).First(x => c.Recruits[x.Id].CommittedTo == null); var rec = c.Recruits[man.Id];
+        rec.CommittedTo = s.HumanTeam.Id; rec.CommittedOn = new DateOnly(2026, 11, 20); Assert.DoesNotContain("change his mind", Class()); Assert.Contains(man.Name, Class());
+        rec.CommittedOn = new DateOnly(2026, 11, 23); Assert.Contains("He hasn't signed yet, so he can still change his mind until April 15", Class());
+        // Opened from the sidebar, the step is done.
+        Assert.True(FirstMonth.Visited(s, "Recruiting", p)); Assert.DoesNotContain("signed", Class());
+    }
+
+    [Fact]
+    public void Hidden_steps_hide_the_dates_too()
+    {
+        var s = Oakland(); var p = new GuideProgress(); Play(s, new DateOnly(2026, 11, 24)); Assert.NotEmpty(ComingUp.For(s, p, GuideLevel.Auto));
         // Hidden is hidden, and a coach who asked for less help gets neither.
         Assert.Empty(ComingUp.For(s, p, GuideLevel.StrategyOnly));
         FirstMonth.Hide(s, p); Assert.Empty(ComingUp.For(s, p, GuideLevel.Auto));
@@ -70,6 +113,14 @@ public class Run602WinterTests
             Assert.Contains(win.GetVisualDescendants().OfType<DataGridColumnHeader>(), h => h.IsEffectivelyVisible && h.Content as string == "THIS SEASON");
             var up = s.HumanTeam.Roster.First(x => GameSession.GrownThisSeason(x) > 0);
             Assert.Equal($"+{GameSession.GrownThisSeason(up)}", squad.Rows.First(r => r.Player == up).Squad!.Grown);
+            // The rival: the button goes on to the morning of his game, then opens it, and on that page the panel tells what to press.
+            Play(s, new DateOnly(2027, 1, 12)); vm.AfterTick(); vm.Navigate("Home"); Settle(); home = (HomeViewModel)vm.CurrentPage!;
+            for (int i = 0; i < 9 && home.NextStep is { Key: not FirstMonth.Rival }; i++) { home.SkipStepCommand.Execute(null); Settle(); }
+            Assert.Equal("Today: our rival, Detroit Mercy", home.NextStep!.Title); Assert.Equal("Open the game", home.NextStep.Button);
+            vm.ContinueCommand.Execute(null); Settle(); Assert.IsType<PreGameViewModel>(vm.CurrentPage);
+            Assert.False(vm.Guide.Tasks[0].HasGo); Assert.Contains("Watch live", vm.Guide.Tasks[0].Detail);
+            vm.Navigate("Home"); Settle(); ((HomeViewModel)vm.CurrentPage!).DoStepCommand.Execute(null); Settle(); Assert.IsType<PreGameViewModel>(vm.CurrentPage);
+            vm.Navigate("Home"); Settle(); Assert.NotEqual(FirstMonth.Rival, ((HomeViewModel)vm.CurrentPage!).NextStep?.Key);
             vm.Navigate("Home"); Settle(); ((HomeViewModel)vm.CurrentPage!).HideStepsCommand.Execute(null); Settle();
             Assert.Null(Part("ComingPanel"));
         }

@@ -69,7 +69,7 @@ public static class FirstMonth
     private static readonly string[] Order = { GameDay, Letter, Squad, Recruit, Grow, Play, Signing, Rival, Conference, Boss, Class, GrownDecember, GrownJanuary, Grown };
     private static readonly string[] Winter = { Class, GrownDecember, GrownJanuary, Conference, Rival };
     /// <summary>A step that has done its work once its button is pressed, whatever page it opens.</summary>
-    public static bool DoneWhenPressed(string key) => key == Grown || Winter.Contains(key);
+    public static bool DoneWhenPressed(string key) => key != Rival && (key == Grown || Winter.Contains(key));   // the rival's is done once his game is opened
 
     /// <summary>The steps of autumn go by New Year (they speak of November), the winter's by February, and all of them once the season is done.</summary>
     private static bool Over(GameSession s) => s.Today >= new DateOnly(s.League.Season + 1, 2, 1) || s.MyGamesDone;
@@ -121,7 +121,7 @@ public static class FirstMonth
                     : new(key, $"Play on to your first game, {Day(next.Date)}", $"We play {Where(next)}. Nothing else has to be done before then, so skip the quiet days. I'll stop if something needs you.", null, "Go to game day");
             case GameDay:
                 return games > 0 || next == null || next.Date != today ? null
-                    : new(key, "Your first game is today", $"We play {Where(next)}. I've set the lineup and the plan, and I make the subs. With \"Watch games\" ticked at the top you can follow it live; without it you just get the result.", null, "Open the game") { Here = "Press \"Watch live\" to see it on the court, or \"Simulate to the result\" for the score. I run the bench either way." };
+                    : new(key, "Your first game is today", $"We play {Where(next)}. I've set the lineup and the plan, and I make the subs. With \"Watch games\" ticked at the top you can follow it live; without it you just get the result.", null, "Open the game") { Here = WatchOrSkip };
             case Signing:
                 if (!s.TrailOpen || today < CollegeWorld.EarlySigningStart(cls).AddDays(-3) || today > CollegeWorld.EarlySigningEnd(cls) || now.Open <= 0) return null;
                 int offers = c.OffersOut(team, cls);
@@ -146,22 +146,38 @@ public static class FirstMonth
                 var won = c.ClassOf(cls).Where(p => c.Recruits[p.Id].CommittedTo == team.Id).OrderBy(p => c.Recruits[p.Id].Rank).ToList();
                 if (won.Count == 0 && now.Open == 0) return null;
                 string names = won.Count switch { 0 => "", 1 => won[0].Name, 2 => $"{won[0].Name} and {won[1].Name}", _ => $"{won[0].Name}, {won[1].Name} and {won.Count - 2} more" };
-                string left = now.Open == 0 ? "Every place for next season is taken." : $"{now.Open} {(now.Open == 1 ? "place is" : "places are")} still open. Recruits can pick a school in any week until {CollegeWorld.SigningDay(cls).ToString("MMMM d", CultureInfo.InvariantCulture)}, and most who are left decide in March and April, so keep calling the ones you like.";
+                string signing = CollegeWorld.SigningDay(cls).ToString("MMMM d", CultureInfo.InvariantCulture);
+                string next2 = c.OffersOut(team, cls) == 0 ? "We have no offers out, and nobody can pick us without one: offer a place to the ones you like."
+                    : staffRecruits ? "Call the ones you like best yourself; I use the hours you leave." : "Keep calling the ones you like.";
+                string left = now.Open == 0 ? "Every place for next season is taken." : $"{now.Open} {(now.Open == 1 ? "place is" : "places are")} still open. Recruits can pick a school in any week until {signing}, and most who are left decide in March and April. {next2}";
+                // A man who picked us after the early period hasn't signed: another school can still turn him.
+                int unsigned = won.Count(p => !CollegeWorld.Signed(c.Recruits[p.Id], today));
+                string sure = unsigned == 0 ? "" : unsigned == won.Count ? $" {(unsigned == 1 ? "He hasn't" : "They haven't")} signed yet, so {(unsigned == 1 ? "he" : "they")} can still change {(unsigned == 1 ? "his mind" : "their minds")} until {signing}." : $" {unsigned} of them {(unsigned == 1 ? "hasn't" : "haven't")} signed yet and can still change {(unsigned == 1 ? "his mind" : "their minds")} until {signing}.";
                 return won.Count == 0
                     ? new(key, "Nobody has picked us yet, and there's time", left, "Recruiting", "Open Recruiting")
-                    : new(key, won.Count == 1 ? "One recruit has picked us" : $"{won.Count} recruits have picked us", $"{names} {(won.Count == 1 ? "joins" : "join")} the team next season. {left}", "Recruiting", "See your recruits");
+                    : new(key, won.Count == 1 ? "One recruit has picked us" : $"{won.Count} recruits have picked us", $"{names} {(won.Count == 1 ? "wants" : "want")} to play for us next season.{sure} {left}", "Recruiting", "See your recruits");
             case Conference:
-                if (FirstConferenceGame(s) is not { } first || first.Date < today || first.Date.DayNumber - today.DayNumber > 7 || s.MyConference is not { } conf) return null;
+                if (FirstConferenceGame(s.MyGames()) is not { } first || first.Date < today || first.Date.DayNumber - today.DayNumber > 7 || s.MyConference is not { } conf) return null;
                 int places = c.TournamentPlaces(conf.Key), members = s.MyStandings.All().Count;
-                return new(key, $"Conference play starts {(first.Date == today ? "today" : Day(first.Date))}",
-                    $"From here we play the other teams of our own league, the {conf.Short}, and everyone starts level again. {(places < members ? $"The best {places} of {members} go to its tournament in March" : "Everyone goes to its tournament in March")}. Win that, and we're in March Madness, whatever our record is.", "Standings", "See the table");
+                return new(key, $"Our first conference game is {(first.Date == today ? "today" : Day(first.Date))}",
+                    $"From here we play the other teams of our own league, the {conf.Short}{(LevelStart(c, conf.Key, first.Date) ? ", and everyone starts level again" : "")}. {(places < members ? $"The best {places} of {members} go to its tournament in March" : "Everyone goes to its tournament in March")}. Win that, and we're in March Madness, whatever our record is.", "Standings", "See the table");
             case Rival:
-                if (games == 0 || next?.Rivalry is not { } rivalry || next.Date < today || next.Date.DayNumber - today.DayNumber > 7) return null;
+                if (games == 0 || next?.Rivalry is not { } rivalry || next.Opponent.Id != RivalId(s) || next.Date < today || next.Date.DayNumber - today.DayNumber > 7) return null;
                 string series = c.SeriesLine(team.Id, next.Opponent.Id) is { } line ? $"{line}." : "It's your first meeting as coach here.";
-                return new(key, $"{(next.Date == today ? "Today" : "Next game")}: our rival, {next.Opponent.City}", $"{(next.Date == today ? "We" : $"On {Day(next.Date)} we")} play {Where(next)}, {rivalry.Label}. {series} With \"Watch games\" ticked at the top you can follow it live.", null, next.Date == today ? "Open the game" : "Go to game day");
+                return new(key, $"{(next.Date == today ? "Today" : "Next game")}: our rival, {next.Opponent.City}", $"{(next.Date == today ? "We" : $"On {Day(next.Date)} we")} play {Where(next)}, {rivalry.Label}. {series} With \"Watch games\" ticked at the top you can follow it live.", null, next.Date == today ? "Open the game" : "Go to game day")
+                    { Here = next.Date == today ? WatchOrSkip : "" };
             default: return null;
         }
     }
+
+    /// <summary>Nobody in the conference has played a conference game before that day (an odd-sized one gives a team a day off each round).</summary>
+    private static bool LevelStart(CollegeWorld c, string conference, DateOnly day) =>
+        !c.Season.Games.Any(g => g.Stage == "Conference" && g.Date < day && c.ConferenceOf.GetValueOrDefault(g.HomeId) == conference);
+
+    /// <summary>The rival the welcome letter names; a program can have several, and an in-state neighbour isn't all of them.</summary>
+    internal static int? RivalId(GameSession s) => s.World.College!.RivalsOf(s.HumanTeam.Id).Select(r => (int?)r.RivalId).FirstOrDefault();
+
+    private const string WatchOrSkip = "Press \"Watch live\" to see it on the court, or \"Simulate to the result\" for the score. I run the bench either way.";
 
     /// <summary>"A +2, B +1, C +1 and 4 more": who has gained ability since the season began, or null while nobody has.</summary>
     private static string? Better(Model.Team team)
@@ -171,7 +187,7 @@ public static class FirstMonth
     }
 
     /// <summary>The first game in your own conference, or null once it is played.</summary>
-    internal static MyGame? FirstConferenceGame(GameSession s) => s.MyGames().Where(g => g.Group == ScheduleFilter.Conference).MinBy(g => g.Date) is { Played: false } first ? first : null;
+    internal static MyGame? FirstConferenceGame(IEnumerable<MyGame> mine) => mine.Where(g => g.Group == ScheduleFilter.Conference).MinBy(g => g.Date) is { Played: false } first ? first : null;
 
     /// <summary>This job's welcome letter: "Welcome to the job" in a new career, "Welcome to ..." the club after a move.</summary>
     public static InboxMessage? LetterOf(GameSession s) => s.Inbox.Where(m => m.Date >= s.Job.HiredOn && m.Category == "Board" && m.Title.StartsWith("Welcome to ", StringComparison.Ordinal)).MinBy(m => m.Id);
@@ -193,7 +209,8 @@ public static class FirstMonth
             case "Roster": Open(Squad, Done(Squad)); break;
             case "Training": Open(Grow, Done(Grow)); break;
             case "Program": Open(Boss, Done(Boss)); break;
-            case "Recruiting": Open(Recruit, Seen(Recruit)); Open(Signing, Done(Signing)); break;
+            case "Recruiting": Open(Recruit, Seen(Recruit)); Open(Signing, Done(Signing)); Open(Class, Done(Class)); break;
+            case "Standings" or "College standings": Open(Conference, Done(Conference)); break;
         }
         if (add.Count == 0) return false;
         FirstWeek.Marks(s, progress).UnionWith(add);

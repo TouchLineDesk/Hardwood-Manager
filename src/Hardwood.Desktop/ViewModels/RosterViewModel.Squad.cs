@@ -219,12 +219,12 @@ public sealed partial class RosterViewModel
     public static readonly SquadColumn[] Catalogue =
     {
         new("slot", "SLOT", "Slot"), new("name", "PLAYER", "Player"), new("pos", "POS", "Pos"), new("yr", "YR", "Class"), new("age", "AGE", "Age"),
-        new("ht", "HT", "Height"), new("ca", "ABILITY", "Ability"), new("pa", "POTENTIAL", "Potential"), new("mood", "MOOD", "Mood"),
+        new("ht", "HT", "Height"), new("ca", "ABILITY", "Ability"), new("pa", "POTENTIAL", "Potential"), new("grow", "ROOM TO GROW", "Room to grow"),
+        new("grown", "THIS SEASON", "Growth this season"), /* run 602 */ new("mood", "MOOD", "Mood"),
         new("status", "STATUS", "Status"), new("gp", "GP", "GP"), new("min", "MIN", "Min"), new("pts", "PTS", "Pts"), new("reb", "REB", "Reb"),
         new("ast", "AST", "Ast"), new("fg", "FG%", "FG%"), new("sho", "SHO", "Shooting"), new("ply", "PLY", "Playmaking"), new("def", "DEF", "Defence"),
         new("men", "MEN", "Mental"), new("phy", "PHY", "Physical"), new("wage", "WAGE", "Wage"), new("deal", "DEAL ENDS", "Deal ends"),
-        new("role", "SQUAD ROLE", "Squad role"), new("grow", "ROOM TO GROW", "Room to grow"),
-        new("grown", "THIS SEASON", "Growth this season"),   // run 602
+        new("role", "SQUAD ROLE", "Squad role"),
     };
 
     /// <summary>The built-in views (Danny's four). College swaps the wage for the class year.</summary>

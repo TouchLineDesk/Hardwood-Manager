@@ -13,8 +13,12 @@ public sealed partial class MainViewModel
         switch (step.Key)
         {
             case FirstMonth.Play: _ = SimToGameDay(); return;
-            case FirstMonth.Rival when !StopsToday(s): _ = SimToGameDay(); return;
             case FirstMonth.Rival:
+                if (CurrentPage is PreGameViewModel) return;
+                // Done once his game is opened; your nation's game on the way is opened first, and the step stays.
+                if (s.NextMyGame?.Date == s.Today) { FirstMonth.Finish(s, step.Key, AppSettings.Current.GuideProgress); AppSettings.Current.Save(); }
+                if (StopsToday(s)) ContinueCommand.Execute(null); else _ = SimToGameDay();
+                return;
             case FirstMonth.GameDay:
                 if (CurrentPage is not PreGameViewModel) ContinueCommand.Execute(null);
                 return;
