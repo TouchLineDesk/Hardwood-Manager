@@ -15,12 +15,14 @@ public sealed record GuideTask(string Key, int Priority, string Title, string De
 {
     /// <summary>H388: whether the panel tags this task NEEDS YOU. Unread mail is worth reading but holds nothing (the Inbox says
     /// "Nothing waiting on you"), so it ranks among the soon tasks without the tag.</summary>
-    public bool NeedsYou => Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal) && !Key.StartsWith("scout-", StringComparison.Ordinal);
+    public bool NeedsYou => Step == null && Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal) && !Key.StartsWith("scout-", StringComparison.Ordinal);
     /// <summary>A question that must be answered today (only a question's card has a day of its own).</summary>
     public bool DueToday { get; init; }
+    /// <summary>Run 598: the first month's step this card stands for, with its own buttons (null: any other card).</summary>
+    public FirstMonthStep? Step { get; init; }
     /// <summary>H388 (bug run B13): the one word for how pressing a task is. Home's list and the assistant's card both read it: Home said
     /// SOON beside the card's NEEDS YOU for the same thing.</summary>
-    public string Tag => Key.StartsWith("scout-", StringComparison.Ordinal) ? "GAME" : Priority <= 10 || DueToday ? "URGENT" : NeedsYou ? "SOON" : "INFO";
+    public string Tag => Key.StartsWith("scout-", StringComparison.Ordinal) ? "GAME" : Step != null ? "INFO" : Priority <= 10 || DueToday ? "URGENT" : NeedsYou ? "SOON" : "INFO";
 }
 
 public sealed record GuideAdvice(GuideStage Stage, string Headline, IReadOnlyList<GuideTask> Tasks, string PageTitle, string PageTip, IReadOnlyList<string> Strategy,
@@ -105,6 +107,14 @@ public static class Assistant
             int game = tasks.FindIndex(t => t.Key.StartsWith("scout-", StringComparison.Ordinal) && t.Detail.EndsWith("press Continue to play.", StringComparison.OrdinalIgnoreCase));
             if (game >= 0) tasks[game] = tasks[game] with { Detail = tasks[game].Detail.Replace("Then press Continue to play.", WaitsForYou).Replace("Press Continue to play.", WaitsForYou) };
         }
+        // Run 598: a first month shows one next step, first on the list; what the step is about isn't listed twice.
+        string headline = Headline(s, tasks, rotationHolds, FirstWeek.Shows(s, progress));
+        if (!rotationHolds && FirstMonth.Current(s, progress, level) is { } step)
+        {
+            tasks.RemoveAll(t => OfStep(t, step));
+            if (!tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-", StringComparison.Ordinal))) headline = Worry(s) is { } w ? $"Here's what I'd do next, but {w}." : "Here's what I'd do next.";
+            tasks.Insert(0, FirstMonth.Card(step));
+        }
         var (title, tip) = PageTip(page, stage, s.Employed && s.InCollege);
         if (page == "Transactions" && stage == GuideStage.Beginner && !s.InCollege && !TradesOpen(s)) tip = NoTradesPageTip;   // H369
         var notes = new List<string>();
@@ -116,8 +126,12 @@ public static class Assistant
             notes.Add(n.Text);
         }
         var (gameTitle, why) = LastGame(s);
-        return new GuideAdvice(stage, Headline(s, tasks, rotationHolds, FirstWeek.Shows(s, progress)), tasks, title, tip, notes, gameTitle, why);
+        return new GuideAdvice(stage, headline, tasks, title, tip, notes, gameTitle, why);
     }
+
+    /// <summary>Run 598: a card that says what the first month's step says: the unread mail beside the letter, the game beside game day.</summary>
+    public static bool OfStep(GuideTask t, FirstMonthStep step) => step.Key == FirstMonth.Letter && t.Key.StartsWith("inbox-", StringComparison.Ordinal)
+        || step.Key == FirstMonth.GameDay && t.Key.StartsWith("scout-", StringComparison.Ordinal);
 
     /// <summary>H687 (run 560): chemistry under this, or this many unhappy men, is a locker room in pieces.</summary>
     public const double RoomLine = 40;
@@ -599,11 +613,14 @@ public static class Assistant
                     : "Set the rotation (who starts, who plays how long) and the tactics. The automatic choices are sensible if you'd rather play first.", "Rotation");
 
         // ---- first steps: every page, once
-        if (stage == GuideStage.Beginner)
+        // Run 598: not where the first month's steps lead the way; and while the games are the assistant's, no tour of his two pages.
+        if (stage == GuideStage.Beginner && !FirstMonth.Applies(s))
         {
             int order = 50;
+            // The sidebar's Squad opens the Roster, and a college coach's Board is his Program page: a card for either stayed for weeks after he had been there.
+            bool Seen(string pg) => progress.PagesSeen.Contains(pg) || pg == "Squad" && progress.PagesSeen.Contains("Roster") || pg == "Board" && s.InCollege && progress.PagesSeen.Contains("Program");
             foreach (var (pg, why) in FirstSteps)
-                if (!progress.PagesSeen.Contains(pg) && !(s.InCollege && pg is "Transactions" or "Offseason") // hidden for a college coach (C2)
+                if (!Seen(pg) && !(team.AssistantRunsGames && pg is "Rotation" or "Tactics") && !(s.InCollege && pg is "Transactions" or "Offseason") // hidden for a college coach (C2)
                     && !(firstWeek && pg is "Rotation" or "Tactics" or "Staff & Training"))
                     yield return new($"visit-{pg}", order++, $"Look at {MenuName(pg, s.InCollege)}", s.InCollege && CollegeFirstSteps.TryGetValue(pg, out var cw) ? cw
                         : pg == "Transactions" && !TradesOpen(s) ? NoTradesFirstStep : why, pg);

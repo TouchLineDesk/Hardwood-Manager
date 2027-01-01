@@ -10,14 +10,22 @@ public sealed partial class GuideTaskRow : ObservableObject
 {
     public required GuideTask Task { get; init; }
     public string Title => Task.Title;
-    public string Detail => Task.Detail;
+    public string Detail => OnItsPage && Task.Step is { Here.Length: > 0 } st ? st.Here : Task.Detail;
+    /// <summary>Run 598: he is already on the step's page, so the card says what to do there and has no button to open it.</summary>
+    public bool OnItsPage { get; init; }
+    public bool HasGo => !OnItsPage;
     /// <summary>URGENT or SOON, the word Home's list gives the same task (H388); a heads-up and a game have no tag here.</summary>
     public string Tag => Task.Tag;
     public bool HasTag => Tag is "URGENT" or "SOON";
-    public string GoText => Task.Page == null ? "Continue" : $"Open {Assistant.MenuName(Task.Page, College)}";
+    public string GoText => Task.Step is { } st ? st.Button : Task.Page == null ? "Continue" : $"Open {Assistant.MenuName(Task.Page, College)}";
     public bool College { get; init; }
     public required IRelayCommand Go { get; init; }
     public required IRelayCommand Dismiss { get; init; }
+    /// <summary>Run 598: a first-month step's second button (the staff takes it).</summary>
+    public IRelayCommand? Hand { get; init; }
+    public string HandText => Task.Step?.HandOff ?? "";
+    public bool HasHand => HandText.Length > 0;
+    public string DismissTip => Task.Step != null ? "Skip this step" : "Hide this";
     /// <summary>Review (run 512): a card for what holds the game can't be hidden (it would come straight back).</summary>
     public bool CanDismiss => !Task.Key.StartsWith("rotation-hold-", StringComparison.Ordinal);
 }
@@ -83,6 +91,8 @@ public sealed partial class GuideViewModel : ObservableObject
     /// right panel, no second menu): it folds at every text size; one click opens it, as on the wide pages.</summary>
     public static bool FoldsInLiveGame(double scale) => true;
     private bool _liveFold;
+    /// <summary>The window has room for a wide page beside the panel (set by the window).</summary>
+    public bool Roomy { get; set; }
     /// <summary>The shell's live game started (true) or ended (false).</summary>
     public void LiveGame(bool live, double scale)
     {
@@ -129,7 +139,9 @@ public sealed partial class GuideViewModel : ObservableObject
     private void ResetDismissed()
     {
         int n = Settings.GuideProgress.Dismissed.Count;
-        Settings.GuideProgress.Dismissed.Clear(); Settings.Save(); Refresh();
+        Settings.GuideProgress.Dismissed.Clear();
+        if (_shell.Session is { } s && FirstMonth.Unhide(s, Settings.GuideProgress)) n++;   // run 598
+        Settings.Save(); Refresh();
         // Review #14 bug #8: a line saying what happened.
         ResetNote = (n == 0 ? "No tips were hidden: every tip already shows" : n == 1 ? "1 hidden tip will show again" : $"{n} hidden tips will show again") + $" ({DateTime.Now:h:mm:ss tt}).";
     }
@@ -182,6 +194,9 @@ public sealed partial class GuideViewModel : ObservableObject
         _wide = WidePages.Contains(page); _openedHere = false;
         Notify();
         if (Settings.GuideProgress.PagesSeen.Add(page)) Settings.Save();
+        if (_shell.Session is { } ms && FirstMonth.Visited(ms, page, Settings.GuideProgress)) Settings.Save();   // run 598
+        // Run 598: the Squad folds the panel away, and the next step with it: in a window with room it stays open while there is one.
+        if (page == "Roster" && Roomy && _shell.Session is { } rs && FirstMonth.Current(rs, Settings.GuideProgress, Settings.GuideLevel) != null) { _openedHere = true; Notify(); }
         // Run 307 (T4): a page opened in this job counts as looked at on Home's first-week cards.
         if (_shell.Session is { } fs && page is "Tactics" or "Rotation" && FirstWeek.Visited(fs, page, Settings.GuideProgress)) Settings.Save();
         Refresh();
@@ -211,12 +226,17 @@ public sealed partial class GuideViewModel : ObservableObject
         PageTitle = advice.PageTitle;
         PageTip = advice.PageTip;
         Tasks.Clear();
-        foreach (var t in advice.Tasks.Where(t => _liveRead == null || !HiddenInLiveGame(t)).Take(6))
+        // Run 598: Home shows the step large at the top of the page, so the panel doesn't say it twice.
+        _stepOnHome = _page == "Home" && _shell.CurrentPage is HomeViewModel && advice.Tasks.Any(t => t.Step != null);
+        if (_stepOnHome && _liveRead == null) Headline = advice.Headline.Replace("Here's what I'd do next", "Your next step is at the top of this page", StringComparison.Ordinal);
+        foreach (var t in advice.Tasks.Where(t => t.Step == null || !_stepOnHome).Where(t => _liveRead == null || !HiddenInLiveGame(t)).Take(6))
             Tasks.Add(new GuideTaskRow
             {
                 Task = t, College = _shell.Session is { Employed: true, InCollege: true },
                 Go = new RelayCommand(() => Go(t)),
-                Dismiss = new RelayCommand(() => { Settings.GuideProgress.Dismissed.Add(t.Key); Settings.Save(); Refresh(); (_shell.CurrentPage as HomeViewModel)?.Refresh(); }),   // H1057: Home lists the same jobs
+                OnItsPage = t.Step is { Here.Length: > 0 } at && (at.Page == _page || at.Key == FirstMonth.GameDay && _shell.CurrentPage is PreGameViewModel),
+                Hand = new RelayCommand(() => _shell.GiveStepToStaff(t.Step!)),
+                Dismiss = new RelayCommand(() => { if (t.Step is { } skip) { _shell.SkipStep(skip); return; } Settings.GuideProgress.Dismissed.Add(t.Key); Settings.Save(); Refresh(); (_shell.CurrentPage as HomeViewModel)?.Refresh(); }),   // H1057: Home lists the same jobs
             });
         LastGameTitle = advice.LastGameTitle;
         LastGameWhy.Clear();
@@ -235,17 +255,20 @@ public sealed partial class GuideViewModel : ObservableObject
 
     /// <summary>H654 (run B4): by the button's own words (the shell calls this when they change), and no "nothing needs you" over a worry Home
     /// still lists or a button that waits for him.</summary>
+    private bool _stepOnHome;
     public void SayNoTasks()
     {
         if (_shell.Session is not { } s) return;
         NoTasksText = _liveRead != null ? LiveNoTasks
+            : _stepOnHome ? "Nothing else needs you today."
             : _shell.PlayOnLine is not { Length: > 0 } go ? _shell.HeldLine
             : (Assistant.Worry(s) == null ? "Nothing needs you right now. " : "Nothing new from me today. ") + go;
     }
 
     private void Go(GuideTask t)
     {
-        if (t.Page == null) _ = _shell.ContinueCommand.ExecuteAsync(null);
+        if (t.Step is { } step) _shell.DoStep(step);
+        else if (t.Page == null) _ = _shell.ContinueCommand.ExecuteAsync(null);
         else _shell.Navigate(t.Page);
     }
 }

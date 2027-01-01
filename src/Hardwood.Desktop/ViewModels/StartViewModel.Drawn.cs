@@ -376,7 +376,7 @@ public sealed partial class StartViewModel
     {
         ("Balanced", Array.Empty<CoachAttr>()), ("Tactician", new[] { CoachAttr.Tactics, CoachAttr.Offence, CoachAttr.Defence }),
         ("Developer", new[] { CoachAttr.Development, CoachAttr.ManManagement, CoachAttr.Motivation }), ("Motivator", new[] { CoachAttr.Motivation, CoachAttr.ManManagement, CoachAttr.Discipline }),
-    }.Select(p => new DrawnPill(p.Item1, false, new RelayCommand(() => Spread(p.Item2)))).ToList();
+    }.Select(p => new DrawnPill(p.Item1, false, new RelayCommand(() => { _ratingsMine = false; _focus = p.Item2; Spread(p.Item2); }))).ToList();
     private IReadOnlyList<DrawnPill>? _presets;
 
     public int PointsBudget => Coach.Budget(CoachBackground, CoachLicence);
@@ -388,6 +388,7 @@ public sealed partial class StartViewModel
     public static string BackgroundName(CoachBackground b) => b switch { CoachBackground.CollegeStar => "College star", CoachBackground.ExPro => "Ex-pro", CoachBackground.ExAllStar => "Ex-All-Star", _ => "None" };
     public static string LicenceName(CoachLicence l) => l == CoachLicence.Pro ? "Pro licence" : $"Licence {l}";
 
+    private CoachAttr[] _focus = Array.Empty<CoachAttr>();
     /// <summary>A quick start: the focus ratings first (up to 11 over the least each), the rest shared out evenly.</summary>
     private void Spread(CoachAttr[] focus)
     {

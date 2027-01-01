@@ -579,6 +579,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         Session.SaveNow();
         Fill();
         Shell.RefreshHeader();
+        Shell.Guide.Refresh();   // run 598: an offer or a call may be the step the assistant was waiting for
     }
 
     private RecruitSchoolLine SchoolLine(int n, Team t, string name, double chance, bool you, bool leader, bool cut, string note = "") =>

@@ -34,7 +34,7 @@ public class Run179CollegeWelcomeTests
         Assert.Contains("Your first game is", welcome);
         Assert.Contains(s.NextMyGame!.Opponent.TheFullName, welcome);
         Assert.Matches(@"scholarships? open in the Class of 20\d\d|Every scholarship", welcome);
-        Assert.Contains("first-week guide", welcome);
+        Assert.Contains("Recruiting page", welcome);
         Assert.Contains("college players and coaches are made up", welcome);
         NoProWords(welcome, "Virginia Tech's Welcome");
     }
