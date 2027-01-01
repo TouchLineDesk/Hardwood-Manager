@@ -3,7 +3,7 @@
 A Football Manager-style basketball game for Windows: C# / .NET 10, an Avalonia desktop app over a headless core, one SQLite file per save.
 This is the short guide to where things live and which rules a change must keep. It leaves out history, version numbers and the work queue.
 
-More detail: `docs/phase1-map.md` (the engine and the session; its line counts and pinned numbers are old, its invariants stand), `docs/balance-audit.md`, `tools/README.md`, `tests/Hardwood.Tests/SaveFixtures/README.md`. `README.md` describes an early phase of the game.
+More detail: `docs/phase1-map.md` (the engine and the session; its line counts and pinned numbers are old, its invariants stand), `docs/balance-audit.md`, `tools/README.md`, `tests/Hardwood.Tests/SaveFixtures/README.md`.
 
 ## 1. Layout
 
@@ -50,7 +50,8 @@ Read-only boards (`Season/FinalsShow.cs`, `HotSeat.cs`, `MilestoneChase.cs` ...)
   - `CharacterizationTests` for anything in Core that could reach a result or a random draw.
 - **The layout gate, before every push that touches `src/Hardwood.Desktop` or on-screen text:** `--filter "FullyQualifiedName~LayoutCheckTests"`. It opens the main pages at several window and text sizes and fails on cut, hidden or overlapping text. `HW_LAYOUT_ONLY=Squad,Tactics` limits its main test to those pages (exact names, no spaces: a misspelt name checks nothing and passes); `HW_LAYOUT_SHOTS=<dir>` saves pictures. A new page goes in its page list. It can't see text that a control or bitmap draws itself (the game-flow chart's labels apart): look at those.
 - **Look at the screen you changed:** `HW_SCREENSHOT_DIR=<dir>` with `ScreenshotTests`, or capture the page in your own test. Check 1480 px, 1280 px, and 1280 px at 130% text.
-- **CI** (`.github/workflows/ci.yml`): eight test shards in Release (`tools/ci/shard.py` splits the classes by `timings.json`), an aggregate check named `test`, and a Windows publish. A push to a PR cancels that PR's older run.
+- **CI** (`.github/workflows/ci.yml`): eight test shards in Release (`tools/ci/shard.py` splits the classes by `timings.json`), an aggregate check named `test`, and a Windows job that publishes the game and **plays the real program**. A push to a PR cancels that PR's older run.
+- **The start check** (`Desktop/SelfCheck.cs`, run by `tools/ci/start-check.ps1` on every PR, and on the zip before a release): the program opens, starts a college career, opens every page, watches the first game, saves, loads and plays on, by the names of the buttons. Rename or move one of those buttons and the check changes with it. Locally, about a minute: publish with `-r linux-x64 --self-contained true -o <dir>`, then `xvfb-run -a -s "-screen 0 1600x1000x24" <dir>/HardwoodManager --self-check <new folder>`; its report is `self-check.txt`.
 - **Releases:** a merge to `main` that changes `VERSION` publishes the Windows zip (`release.yml`). No bump, no release. Never tag or release by hand. A merge that touches `src/Hardwood.Voice` or `tools/Voice` also replaces the zip on the `voicepack-v1` release (`voice-pack.yml`), with no bump.
 - **Balance:** a change to the engine, ageing, money or league movement needs `audit` on two seeds or more, before and after (`tools/README.md` has the commands). An engine change is also judged on the 2D match: no snapping, no aimless wandering, events where the players are.
 

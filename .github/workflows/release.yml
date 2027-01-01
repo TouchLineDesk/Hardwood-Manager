@@ -1,6 +1,7 @@
 # Publishes a GitHub release with the Windows build whenever main gets a new version.
 # The version is the single line in VERSION at the repo root. Bump it in a PR (minor for a
-# feature, patch for fixes); when that PR merges, this builds the self-contained Windows zip
+# feature, patch for fixes); when that PR merges, this builds the self-contained Windows zip,
+# starts the program in it and plays a few days (S1, run 606: no release if that fails),
 # and publishes release v<VERSION> from that commit, with notes listing the merged PRs.
 # If a release for that version already exists (published or draft), it does nothing.
 name: Release
@@ -96,6 +97,28 @@ jobs:
           dotnet publish src/Hardwood.Desktop -c Release -r win-x64 --self-contained true -p:Version=$v -o $dir @extra
           Copy-Item THIRD-PARTY-NOTICES.md $dir
           Compress-Archive -Path $dir -DestinationPath "HardwoodManager-v$v-win-x64.zip"
+
+      # S1 (run 606): the zip a player downloads is unpacked and its program played (start-check.ps1). If that fails,
+      # nothing is published.
+      - name: Start the program from the zip and play
+        if: steps.check.outputs.skip == 'false'
+        shell: pwsh
+        run: |
+          $v = "${{ steps.v.outputs.version }}"
+          Expand-Archive "HardwoodManager-v$v-win-x64.zip" -DestinationPath "from the zip"
+          tools/ci/start-check.ps1 -Program "from the zip/HardwoodManager-$v/HardwoodManager.exe" -Out start-check
+
+      - name: Keep the check's report and pictures
+        continue-on-error: true   # a failed upload never holds back a good release
+        if: always() && steps.check.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: start-check
+          path: |
+            start-check/*.txt
+            start-check/*.log
+            start-check/*.png
+          retention-days: 30
 
       - name: Publish the release
         if: steps.check.outputs.skip == 'false'

@@ -174,7 +174,7 @@ public sealed partial class StartViewModel : ViewModelBase
 
     public static string DefaultSavePath()
     {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Hardwood Manager");
+        var dir = FolderOverride ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Hardwood Manager");
         Directory.CreateDirectory(dir);
         return Path.Combine(dir, "career.hwsave");
     }
