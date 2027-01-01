@@ -196,7 +196,6 @@ public class BugRun13Tests
     public void The_shot_chart_says_hot_and_cold_without_colour()
     {
         Assert.Equal("▲ ", ShotChart.Cue(8, 10, 0)); Assert.Equal("▼ ", ShotChart.Cue(5, 10, 0)); Assert.Equal("", ShotChart.Cue(13, 20, 0)); Assert.Equal("", ShotChart.Cue(0, 0, 3));
-        Assert.Equal("▼POST", new DiagramChip("A", "Post", Colors.Red) { Poor = true }.Words); Assert.Equal("POST", new DiagramChip("A", "Post", Colors.Red).Words);
     }
 
     private static double Px(TextBlock t, Visual of) => t.FontSize * (t.TransformToVisual(of)?.M22 ?? 1);

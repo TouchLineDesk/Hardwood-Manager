@@ -17,9 +17,8 @@ namespace Hardwood.Desktop.Controls;
 /// <summary>Run 308 (T2): one starter's label on the diagram: his surname and his role as a short chip in his fit's colour.</summary>
 public sealed record DiagramChip(string Name, string Role, Color Ink)
 {
-    /// <summary>H344 (bug run B13): a role he doesn't suit says so with an arrow too, not only in red.</summary>
+    /// <summary>H344 (bug run B13): a role he doesn't suit has a dashed outline too, not only red (no wider: a wider chip makes the labels jump).</summary>
     public bool Poor { get; init; }
-    public string Words => (Poor ? "▼" : "") + Role.ToUpperInvariant();
 }
 
 public sealed class PlayDiagram : Control
@@ -313,7 +312,7 @@ public sealed class PlayDiagram : Control
             string nm = chips != null && i < chips.Count ? chips[i].Name : labels != null && i < labels.Count ? labels[i] : "";
             if (nm.Length > 0) names[i] = Text(nm, 10.5, FontWeight.SemiBold, Brushes.White);
             if (chips != null && i < chips.Count && chips[i].Role.Length > 0)
-                roles[i] = Text(chips[i].Words, 9, FontWeight.Bold, new SolidColorBrush(chips[i].Ink));
+                roles[i] = Text(chips[i].Role.ToUpperInvariant(), 9, FontWeight.Bold, new SolidColorBrush(chips[i].Ink));
             double wdt = Math.Max(names[i]?.Width ?? 0, (roles[i]?.Width ?? 0) + 8) + 4;
             double hgt = (names[i]?.Height ?? 0) + (roles[i] != null ? roles[i]!.Height + 2 : 0);
             sizes[i] = new Size(wdt, hgt);
@@ -335,7 +334,7 @@ public sealed class PlayDiagram : Control
                 var chip = new Rect(at.X + (at.Width - rl.Width - 8) / 2, y + 1, rl.Width + 8, rl.Height);
                 var ink = chips![i].Ink;
                 ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(60, ink.R, ink.G, ink.B)), chip, 3);
-                ctx.DrawRectangle(new Pen(new SolidColorBrush(ink), 1), chip, 3);
+                ctx.DrawRectangle(new Pen(new SolidColorBrush(ink), 1, chips[i].Poor ? new DashStyle(new double[] { 2, 2 }, 0) : null), chip, 3);
                 ctx.DrawText(rl, new Point(chip.X + 4, chip.Y));
             }
         }
