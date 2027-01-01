@@ -299,13 +299,17 @@ public sealed partial class GameSession
         : InCollege ? "A college program doesn't sign, release or sell professionals: your roster is your scholarship players and walk-ons, and it changes through recruiting (College → Recruiting)."
         : null;
 
+    /// <summary>H1091 (bug run B16): a release can't take you under the roster minimum, except in the summer, when the squad is being rebuilt.</summary>
+    public bool RosterMinimumHolds => Phase != SessionPhase.Offseason;
+
     /// <summary>
     /// Waive one of your players: he becomes a free agent at once (H44, run 81: moved here from the Transactions page so
     /// the checks live with the rule). Returns null when done, else why not. Reads no random numbers.
     /// H279 + H338 (run 407, D87 B): a player under contract costs the club what he has earned this season and half of
     /// what's left on his deal (<see cref="ReleaseCostOf"/>), and can't sign for your club again for a year
     /// (<see cref="WaiverBar"/>). A deal that is up costs nothing and bars nothing. The summer page passes
-    /// <paramref name="ignoreMinimum"/>: the roster minimum is the season's rule, checked before the season starts.
+    /// <paramref name="ignoreMinimum"/>: the roster minimum is the season's rule, checked before the season starts
+    /// (<see cref="RosterMinimumHolds"/>; the Transactions page asks the same since H1091).
     /// </summary>
     public string? Waive(Player p, bool ignoreMinimum = false)
     {

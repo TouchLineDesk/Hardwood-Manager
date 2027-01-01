@@ -41,7 +41,7 @@ public static class InboxRules
         s.Media.ForMessage(m.Id) is { } d && d.TeamId == s.HumanTeam.Id ? d : null;
 
     /// <summary>A message that asks you something and hasn't been answered.</summary>
-    public static bool IsQuestion(GameSession s, InboxMessage m) => s.Employed && QuestionOf(s, m) is { Open: true, Options.Count: > 0 };
+    public static bool IsQuestion(GameSession s, InboxMessage m) => s.Employed && QuestionOf(s, m) is { Open: true, Options.Count: > 0 } d && !s.NoGameToHold(d);
 
     /// <summary>The filter chip a message belongs to (All and Needs reply aside).</summary>
     public static string Group(InboxMessage m) => m.Category switch

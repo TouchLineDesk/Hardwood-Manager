@@ -416,7 +416,7 @@ public sealed partial class InboxViewModel : PageViewModel
                 Session.SaveNow(); Shell.RefreshHeader(); Refresh(); Shell.Guide?.Refresh();
             }, () => d.Open),
             Outcome = d.Outcome ?? "", Choices = choices,
-            Tag = tag, TagBg = bg, TagFg = fg, IsQuestion = d.Open, Urgent = d.Open && InboxRules.DueToday(Session, d),
+            Tag = tag, TagBg = bg, TagFg = fg, IsQuestion = InboxRules.IsQuestion(Session, m), Urgent = InboxRules.IsQuestion(Session, m) && InboxRules.DueToday(Session, d),
             From = d.Kind == "press" ? "the press room" : "the locker room", CanDelete = Session.CanDelete(m),
             LinkText = link, LinkCommand = page != null ? new RelayCommand(() => Shell.Navigate(page)) : null,
             Week = GameSession.IsResultsTitle(m.Title) ? WeekOf(m) : null,
