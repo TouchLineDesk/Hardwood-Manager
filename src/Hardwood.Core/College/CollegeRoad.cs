@@ -185,7 +185,9 @@ public sealed partial class CollegeWorld
         entry.Result = body;
         string who = entry.ByStaff ? "Your staff chose" : "You chose";
         string pick = e == RoadEvent.VisitWeekend ? choice.ToLowerInvariant() : $"the {(e == RoadEvent.Camp ? choice.ToLowerInvariant() : choice)}";
-        return ($"{RoadTitle(e)}: {Short(e, choice)}", $"{who} {pick}. {body}");
+        // H1088 (bug run B15): "recruits on campus", and then "Nobody came".
+        string title = body.StartsWith(NobodyCame, StringComparison.Ordinal) ? "nobody came" : Short(e, choice);
+        return ($"{RoadTitle(e)}: {title}", $"{who} {pick}. {body}");
     }
 
     /// <summary>H365: hired within <see cref="NewJobDays"/> days of the event (the coach had no time to recruit for it).</summary>
@@ -193,6 +195,8 @@ public sealed partial class CollegeWorld
 
     /// <summary>H365: how recent a hire counts as "just taken the job" for a road event.</summary>
     public const int NewJobDays = 14;
+
+    private const string NobodyCame = "Nobody came";
 
     private static string Short(RoadEvent e, string choice) => e switch
     {
@@ -272,8 +276,8 @@ public sealed partial class CollegeWorld
         if (offered.Count == 0)
             // H365 (run 438): a coach two days into the job had no chance to offer anyone; the old staff's offers left with it.
             return newToJob
-                ? "Nobody came: you're new here, with no offers out yet. Official visits still work, one at a time."
-                : "Nobody came: no senior with your offer had an official visit left. Offer scholarships before the visit weekend to fill it.";
+                ? $"{NobodyCame}: you're new here, with no offers out yet. Official visits still work, one at a time."
+                : $"{NobodyCame}: no senior with your offer had an official visit left. Offer scholarships before the visit weekend to fill it.";
         var board = BoardFor(cls);
         var guests = (choice == BringStars
                 ? offered.OrderBy(x => x.r.Rank)

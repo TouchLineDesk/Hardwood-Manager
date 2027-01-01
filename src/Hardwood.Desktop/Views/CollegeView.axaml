@@ -120,7 +120,7 @@
               <TextBlock Text="{Binding MarchTitle}" FontSize="20" FontWeight="Bold" Margin="0,0,12,6" VerticalAlignment="Center" ToolTip.Tip="{Binding BracketNote}"/>
               <TextBlock x:Name="MarchHeadline" Text="{Binding MarchHeadline}" Foreground="{Binding MarchHeadlineBrush}" FontWeight="SemiBold" Margin="0,0,0,6" VerticalAlignment="Center" TextWrapping="Wrap"/>
             </WrapPanel>
-            <TextBlock Text="{Binding BracketNote}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding !MarchCoach}"/>
+            <TextBlock x:Name="MarchNote" Text="{Binding BracketNote}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding ShowBracketNote}"/>
             <StackPanel x:Name="MyOlogy" Spacing="10" IsVisible="{Binding ShowMyOlogy}">
               <ItemsControl ItemsSource="{Binding MarchTiles}" Margin="0,0,-10,-10">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="165" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>

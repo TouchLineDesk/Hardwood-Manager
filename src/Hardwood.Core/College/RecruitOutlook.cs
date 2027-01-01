@@ -84,7 +84,11 @@ public sealed partial class CollegeWorld
             }
             won[best]++;
         }
-        for (int i = 0; i < won.Length; i++) won[i] /= OutlookDraws;
+        // H1086 (bug run B15): the better liked school can't have the smaller chance, but two close ones can trade places in the draws ("2nd 3%, 3rd 4%"):
+        // the shares are handed out in the order of the appeals.
+        var byAppeal = Enumerable.Range(0, won.Length).OrderByDescending(i => appeal[i]).ToArray();
+        var byShare = won.OrderByDescending(x => x).ToArray();
+        for (int k = 0; k < won.Length; k++) won[byAppeal[k]] = byShare[k] / OutlookDraws;
         return won;
     }
 

@@ -47,6 +47,9 @@ public sealed partial class GameSession
         return $"Preseason: {rank}, picked {Ordinal(place)} in the {conf.Short}";
     }
 
+    /// <summary>H1087: the place in the preseason poll down to which the press talks of the bubble (the field is 68, and about 30 of them are small conferences' champions).</summary>
+    private const int BubbleReach = 80;
+
     internal string PreseasonBody(CollegeWorld c, DateOnly first)
     {
         var conf = MyConference!;
@@ -69,7 +72,9 @@ public sealed partial class GameSession
         string expectation = rank is <= 5 ? "Everyone asks whether this is a Final Four team."
             : rank != null ? "The questions are about March: how high a seed, and how far."
             : place <= Math.Max(2, of / 4) ? "The talk is of a conference title and a place in March Madness."
-            : place <= of / 2 ? "The press sees a bubble team: the conference season will decide it."
+            // H1087 (bug run B15): No. 236 of 365, picked 4th of 12 in the Horizon, isn't on anybody's bubble.
+            : place <= of / 2 ? c.LivePollOrder().ToList().IndexOf(HumanTeam.Id) is >= 0 and < BubbleReach ? "The press sees a bubble team: the conference season will decide it."
+                : $"The press sees a team for the top half of the {conf.Short}, with March Madness a long way off."
             : "Few expect much, so every win in the conference will be noticed.";
         var media = new List<string> { $"Media day: {expectation}" };
         if (best != null) media.Add($"Most of the cameras are on {best.Name} ({best.PrimaryPosition}, {ClassYearOf(best)?.Long.ToLowerInvariant() ?? "age " + best.Age(Today)}).");
