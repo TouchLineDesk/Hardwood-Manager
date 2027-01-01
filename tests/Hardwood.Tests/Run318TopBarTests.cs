@@ -66,7 +66,7 @@ public class Run318TopBarTests
                 Assert.Equal("Sim week", window.FindControl<Button>("SimWeekButton")!.Content);
                 window.ApplyScale(1.3); Settle();
                 Assert.Equal("Week", window.FindControl<Button>("SimWeekButton")!.Content);
-                Assert.Equal("Sim a week", ToolTip.GetTip(window.FindControl<Button>("SimWeekButton")!));
+                Assert.Equal(vm.SimWeekTip, ToolTip.GetTip(window.FindControl<Button>("SimWeekButton")!));
                 Assert.Equal(vm.ContinueText, ToolTip.GetTip(window.FindControl<Button>("ContinueButton")!));
                 if (vm.ContinueText == "Continue (1 day)") Assert.Equal("Continue", vm.ContinueShort);
                 window.Close();

@@ -341,7 +341,7 @@ public sealed partial class HomeViewModel
     private NeedItem Clear() => new()
     {
         Tag = "CLEAR", TagBg = DoneTagBg, TagFg = SoftGreen, Title = NextStep != null ? "Nothing else needs you" : Shell.PlayOnLine.Length > 0 ? "Nothing needs you" : "The game waits for you", Sub = Shell.PlayOnLine.Length > 0 ? Shell.PlayOnLine : Shell.HeldLine,
-        Button = "Continue", ButtonBg = NextStep != null ? ChipBg : Gold, ButtonFg = NextStep != null ? Ink : GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on",
+        Button = Shell.ContinueText == MainViewModel.OpenGameText ? MainViewModel.OpenGameText : "Continue", ButtonBg = NextStep != null ? ChipBg : Gold, ButtonFg = NextStep != null ? Ink : GoldInk, Border = InfoBorder, TitleFg = Ink, Command = Shell.ContinueCommand, Tip = "Play on",
     };
     public void SayClear() { if (Needs.Count == 1 && Needs[0].Tag == "CLEAR") Needs[0] = Clear(); }
 

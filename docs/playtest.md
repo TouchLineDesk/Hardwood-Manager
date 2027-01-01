@@ -25,7 +25,8 @@ https://claude.ai/artifact/9MjakW3Aqhy7hqiZgrHF3r. The next build run reads them
 - **The first game** comes about three weeks in. With **Watch games** ticked, game day opens on the HSN studio show (or
   tick **Skip the show**), then the full-screen live court with play-by-play, timeouts and live tactics. The halftime desk and
   the postgame show follow. **Sim the game** jumps to the result.
-- **Continue** plays one day; **Sim week** and **Next game** go further. A whole season to March takes under a minute
+- **Continue** plays one day; **Sim week** and **Next game** go further. With **Watch games** ticked both stop on the
+  morning of your game, and Continue becomes **Open the game**. A whole season to March takes under a minute
   headless.
 
 ## The season, at a glance
