@@ -1518,7 +1518,7 @@ public sealed class GameSimulator
                            + _cfg.SkillBeta * (zone.IsThree() ? _cfg.ThreeSkillShare : 1.0) * (KneedSkill(Skill(shooter, zone), zone) - 11)
                            - _cfg.ContestBeta * (contest - 11)
                            - _cfg.FatigueBeta * (1 - off.Energy[shooter])
-                           + (off.IsHome ? _cfg.HomeLogit : 0)
+                           + (off.IsHome ? _cfg.HomeLogit : _cfg.AwayLogit)
                            + off.Form[shooter]
                            // Score effects: a team well ahead eases off, a team well behind pushes, so big leads shrink.
                            - _cfg.ScoreEffectPerPoint * Math.Clamp(Score(off) - Score(def), -25, 25)
