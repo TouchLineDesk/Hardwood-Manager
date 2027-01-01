@@ -190,7 +190,7 @@ public static class ClubIdentity
     internal static int Pick(Team t, string what, int of)
     {
         uint h = 2166136261;
-        foreach (char c in $"{what}|{t.City}|{t.Name}") h = (h ^ c) * 16777619;
+        foreach (char c in Hardwood.Core.World.RealClubs.PlainName($"{what}|{t.City}|{t.Name}")) h = (h ^ c) * 16777619;
         h ^= h >> 15; h *= 2246822519; h ^= h >> 13;   // the low bits of plain FNV follow the last letters too closely
         return (int)(h % (uint)of);
     }

@@ -18,7 +18,7 @@ public sealed record BubbleCard(BubbleWatch.Team Team, bool Hit, string When = "
     public IBrush Bg => Hit ? Drawn.B("#3A3218") : Team.Mine ? Drawn.B("#262016") : Drawn.B("#1D2433");
     public IBrush NameInk => Team.Mine ? Drawn.B("#F2B632") : Brushes.White;
     /// <summary>Room for the name beside the YOU badge and the move.</summary>
-    public double NameMax => 236 - (Team.Mine ? 40 : 0) - (HasMark ? 62 : 0);
+    public double NameMax => 236 - (Team.Mine ? 46 : 0) - (HasMark ? 70 : 0);
     public string Tip => Team.Move switch
     {
         BubbleWatch.Mark.In => $"{School} moved into the field {When}.",

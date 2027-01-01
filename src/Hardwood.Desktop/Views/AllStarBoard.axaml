@@ -9,36 +9,36 @@
   <UserControl.Resources>
     <DataTemplate x:Key="StarCardTemplate" x:DataType="vm:StarCard">
       <Panel Background="Transparent" Margin="5,0" ToolTip.Tip="{Binding TipNow}">
-        <Button Command="{Binding Go}" IsHitTestVisible="{Binding Open}" Focusable="{Binding Open}" Padding="9,12" CornerRadius="12" ClipToBounds="True"
+        <Button Command="{Binding Go}" IsHitTestVisible="{Binding Open}" Focusable="{Binding Open}" Padding="6,12" CornerRadius="12" ClipToBounds="True"
                 Background="{Binding Bg}" BorderBrush="{Binding Ring}" BorderThickness="2"
                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
           <Panel>
             <TextBlock Text="?" IsVisible="{Binding Closed}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="48" Foreground="#4A5670" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <DockPanel IsVisible="{Binding Open}">
               <StackPanel DockPanel.Dock="Top">
-                <TextBlock Text="{Binding Pos}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding Accent}"/>
+                <TextBlock Text="{Binding Pos}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding Accent}"/>
                 <TextBlock Text="{Binding Number}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="60" LineHeight="66" Foreground="White"/>
                 <Border IsVisible="{Binding Captain}" Background="#F2B632" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
-                  <TextBlock Text="CAPTAIN" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
+                  <TextBlock Text="CAPTAIN" FontSize="13" FontWeight="ExtraBold" Foreground="#141007"/>
                 </Border>
                 <Border IsVisible="{Binding Hurt}" Background="#B3261E" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
-                  <TextBlock Text="INJURED" FontSize="12" FontWeight="ExtraBold" Foreground="White"/>
+                  <TextBlock Text="INJURED" FontSize="13" FontWeight="ExtraBold" Foreground="White"/>
                 </Border>
                 <Border IsVisible="{Binding Mine}" Background="White" CornerRadius="4" Padding="6,1" Margin="0,4,0,0" HorizontalAlignment="Left">
-                  <TextBlock Text="YOURS" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
+                  <TextBlock Text="YOURS" FontSize="13" FontWeight="ExtraBold" Foreground="#141007"/>
                 </Border>
               </StackPanel>
               <StackPanel VerticalAlignment="Bottom" Spacing="2">
-                <TextBlock Text="{Binding First}" FontSize="13" Foreground="#D5DBE6" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding First}" FontSize="14" Foreground="#D5DBE6" TextWrapping="Wrap"/>
                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Last}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="White"/></Viewbox>
                 <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" IsVisible="{Binding HasMore}"><TextBlock Text="{Binding LastMore}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="White"/></Viewbox>
-                <TextBlock Text="{Binding Club}" FontSize="13" Foreground="#C3CAD6" TextWrapping="Wrap"/>
-                <TextBlock Text="{Binding Line}" FontSize="13" FontWeight="ExtraBold" Foreground="#F2B632"/>
-                <TextBlock Text="{Binding LineMore}" FontSize="13" FontWeight="ExtraBold" Foreground="#F2B632"/>
+                <TextBlock Text="{Binding Club}" FontSize="14" Foreground="#C3CAD6" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Line}" FontSize="14" FontWeight="ExtraBold" Foreground="#F2B632"/>
+                <TextBlock Text="{Binding LineMore}" FontSize="14" FontWeight="ExtraBold" Foreground="#F2B632"/>
               </StackPanel>
             </DockPanel>
             <!-- The light that crosses a card as it turns (AllStarBoard.axaml.cs). -->
-            <Border Classes="starSweep" Width="40" Margin="-9,-12" HorizontalAlignment="Left" Background="#2EFFFFFF" IsVisible="False" IsHitTestVisible="False"/>
+            <Border Classes="starSweep" Width="40" Margin="-6,-12" HorizontalAlignment="Left" Background="#2EFFFFFF" IsVisible="False" IsHitTestVisible="False"/>
           </Panel>
         </Button>
       </Panel>

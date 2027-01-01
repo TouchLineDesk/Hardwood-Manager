@@ -75,7 +75,7 @@ public sealed class LogoPack
     public static string Key(string s)
     {
         var sb = new StringBuilder(s.Length);
-        foreach (var ch in s.Normalize(NormalizationForm.FormD))
+        foreach (var ch in Names.Written.Plain(s))   // H275: "Śląsk Wrocław" finds "Slask Wroclaw.png"
             if (char.IsLetterOrDigit(ch)) sb.Append(char.ToLowerInvariant(ch));
         return sb.ToString();
     }

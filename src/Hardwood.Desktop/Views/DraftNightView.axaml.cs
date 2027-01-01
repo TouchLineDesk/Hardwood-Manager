@@ -59,7 +59,7 @@ public partial class DraftNightView : UserControl
             double m = Math.Max(28, rr.Height - 40);
             var logo = new TeamLogo { ShowRank = false, Width = m - 8, Height = m - 8, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             var medal = new Border { Width = m, Height = m, CornerRadius = new CornerRadius(m / 2), Background = new SolidColorBrush(Color.Parse("#F4F6FA")), Child = logo, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
-            var kicker = new TextBlock { FontSize = 13, FontWeight = FontWeight.Bold, LetterSpacing = 1, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            var kicker = new TextBlock { FontSize = 16, FontWeight = FontWeight.Bold, LetterSpacing = 1, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center };
             var abbr = new TextBlock { FontFamily = BroadcastType.Headline, FontSize = 30, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) };
             var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, Children = { medal, abbr } };
             var border = new Border

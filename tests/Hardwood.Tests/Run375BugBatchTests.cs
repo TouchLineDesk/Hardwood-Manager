@@ -35,7 +35,7 @@ public class Run375BugBatchTests
             if (CountryNames.For(p.Nationality) is { } own)
             {
                 checkedPlayers++;
-                Assert.True(own.Last.Contains(p.LastName) && own.First.Contains(p.FirstName), $"{p.Name} ({p.Nationality})");
+                Assert.True(own.Last.Contains(Hardwood.Core.Names.Written.Plain(p.LastName)) && own.First.Contains(Hardwood.Core.Names.Written.Plain(p.FirstName)), $"{p.Name} ({p.Nationality})");
             }
         Assert.True(checkedPlayers > 500, $"{checkedPlayers}");
         int worst = 0, families = 0, twelves = 0; string where = "";

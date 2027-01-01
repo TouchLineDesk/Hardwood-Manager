@@ -11,6 +11,8 @@ public sealed record LiveSlot(string Seed, string Name, string Tag, IBrush Bg, I
 {
     public bool HasTag => Tag.Length > 0;
     public bool Filled => Name.Length > 0;
+    /// <summary>H1076 (run B14): the name on a narrow board.</summary>
+    public string Short { get; init; } = Name;
 }
 
 /// <summary>Run 522: a round's column (its title and its places, spaced evenly down the board).</summary>
@@ -142,7 +144,7 @@ public sealed partial class LiveBracketModel : ObservableObject
     {
         if (sl.Team is not { } id)
             return column == 0   // run 522 review: a First Four line not yet played
-                ? new LiveSlot("", "First Four winner", "", Empty, Muted, EmptyRing, 1, false, false, false, "This line goes to the winner of a First Four game.")
+                ? new LiveSlot("", "First Four winner", "", Empty, Muted, EmptyRing, 1, false, false, false, "This line goes to the winner of a First Four game.") { Short = "First Four" }
                 : new LiveSlot("", "", "", Empty, Brushes.White, EmptyRing, 1, false, false, false, "");
         var t = c.Program(id);
         string name = t?.City ?? "?";
@@ -152,6 +154,6 @@ public sealed partial class LiveBracketModel : ObservableObject
         string where = Into[column];
         string tip = $"({sl.Seed}) {t?.FullName ?? name}" + (column > 0 ? $": through {where}" : "") + (sl.Out ? ", then knocked out" : "")
                      + (sl.Cinderella ? ". A Cinderella: a double-digit seed in the Sweet 16 or beyond." : ".");
-        return new LiveSlot(sl.Seed.ToString(), name, tag, bg, sl.Mine ? Gold : Brushes.White, ring, sl.Out ? 0.45 : 1, sl.Fresh, sl.Upset, sl.Mine, tip);
+        return new LiveSlot(sl.Seed.ToString(), name, tag, bg, sl.Mine ? Gold : Brushes.White, ring, sl.Out ? 0.45 : 1, sl.Fresh, sl.Upset, sl.Mine, tip) { Short = name.Length > 10 && t != null ? t.Abbreviation : name };
     }
 }

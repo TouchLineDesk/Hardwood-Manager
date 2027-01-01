@@ -202,7 +202,7 @@ public class BugRun7Tests
     public void Hunt_for_split_words()
     {
         if (Environment.GetEnvironmentVariable("HW_SPLIT") != "1") return;
-        foreach (var (name, pick) in new (string, Func<League, Hardwood.Core.World.GameWorld, Team>)[] { ("NBA", (l, _) => l.Teams.First(t => t.Abbreviation == "MIN")), ("College", (_, w) => w.College!.Programs.First(t => t.City == "Duke")), ("Abroad", (_, w) => w.Competitions.SelectMany(c => c.Clubs).First(t => t.FullName.Contains("Zalgiris"))) })
+        foreach (var (name, pick) in new (string, Func<League, Hardwood.Core.World.GameWorld, Team>)[] { ("NBA", (l, _) => l.Teams.First(t => t.Abbreviation == "MIN")), ("College", (_, w) => w.College!.Programs.First(t => t.City == "Duke")), ("Abroad", (_, w) => w.Competitions.SelectMany(c => c.Clubs).First(t => t.FullName.Contains("Žalgiris"))) })
             With(231, pick, (win, vm, s) =>
             {
                 Play(s, () => s.Today >= new DateOnly(2026, 12, 20));

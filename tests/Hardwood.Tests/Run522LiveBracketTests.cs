@@ -1,3 +1,6 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Headless;
 using Hardwood.Core;
 using Hardwood.Core.College;
@@ -143,6 +146,7 @@ public class Run522LiveBracketTests
                     window!.Width = w; window.Height = w == 1480 ? 900 : 800;
                     UiScale.Set(scale);
                     Settle();
+                    Assert.Empty(SmallPrint.Under(9.5, window.GetVisualDescendants().OfType<LiveBracketView>().First(v => v.IsEffectivelyVisible), window));   // H1076 (run B14)
                     foreach (var p in LayoutCheck.Scan(window)) problems.Add($"{name} {w} | {p}");
                     if (dir != null) { using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run522-{name}-{w}.png")); }
                 }
@@ -207,6 +211,18 @@ public class Run522LiveBracketTests
             live.ResetCommand.Execute(null);
             Assert.Equal("THE BRACKET", live.RoundTitle);
             Assert.Equal(0, filled());
+
+            // H1076 (run B14): the longest region's line stands clear of the tiles beside it on a narrow page.
+            live.RegionTabs.First(t => t.Label.StartsWith("MIDWEST", StringComparison.OrdinalIgnoreCase)).Go.Execute(null);
+            Look("midwest");
+            window.Width = 1280; window.Height = 800; UiScale.Set(1.3); Settle();
+            var slim = window.GetVisualDescendants().OfType<LiveBracketView>().First(v => v.IsEffectivelyVisible);
+            Assert.True(slim.Narrow);
+            var kicker = slim.FindControl<TextBlock>("LbKicker")!; var tiles = slim.FindControl<StackPanel>("LbTiles")!;
+            Assert.Contains("MIDWEST", kicker.Text);
+            double scale = kicker.TransformToVisual(window)!.Value.M11;
+            Assert.True(kicker.TranslatePoint(new Avalonia.Point(kicker.DesiredSize.Width, 0), window)!.Value.X <= tiles.TranslatePoint(default, window)!.Value.X - 4 * scale);
+            UiScale.Set(1.0); window.Width = 1480; window.Height = 900; Settle();
 
             // Find a day with an upset and show it with its banner.
             while (cw.Season.ChampionId == null)

@@ -40,7 +40,7 @@ public static class RealNames
             // apostrophes and dots vanish: "O'Neal" = "ONeal", "P.J." = "PJ"
         }
         // Letters outside Latin-1 that don't decompose (ć does; đ, ł, ø don't).
-        var s = sb.ToString().Replace('đ', 'd').Replace('ł', 'l').Replace('ø', 'o');
+        var s = sb.ToString().Replace('đ', 'd').Replace('ł', 'l').Replace('ø', 'o').Replace('ı', 'i');
         var parts = s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(p => p is not ("jr" or "sr" or "ii" or "iii" or "iv")).ToList();
         return string.Join(' ', parts);
     }

@@ -138,20 +138,20 @@ public static partial class RealClubs
     /// <summary>The ABA League (14). Each slot keeps its country.</summary>
     public static readonly ClubSeed[] Aba =
     {
-        R("Belgrade", "Crvena zvezda", "CZV", "Crvena zvezda", "Aleksandar Nikolic Hall", 8000, 7, "Belgrade", "Red Stars", "Serbia"),
+        R("Belgrade", "Crvena zvezda", "CZV", "Crvena zvezda", "Aleksandar Nikolić Hall", 8000, 7, "Belgrade", "Red Stars", "Serbia"),
         R("Belgrade", "Partizan", "PTZ", "Partizan", "Belgrade Arena", 18386, 7, "Belgrade", "Partisans", "Serbia"),
-        R("Belgrade", "FMP", "FMP", "FMP", "Zeleznik Hall", 3000, 0, "Novi Sad", "Danubians", "Serbia"),
-        R("Cacak", "Borac", "BOR", "Borac Cacak", "Borac Hall", 4000, -1, "Nis", "Nisava", "Serbia"),
-        R("Zagreb", "Cibona", "CIB", "Cibona", "Drazen Petrovic Hall", 5400, -1, "Zagreb", "Cibona Lions", "Croatia"),
+        R("Belgrade", "FMP", "FMP", "FMP", "Železnik Hall", 3000, 0, "Novi Sad", "Danubians", "Serbia"),
+        R("Čačak", "Borac", "BOR", "Borac Čačak", "Borac Hall", 4000, -1, "Nis", "Nisava", "Serbia"),
+        R("Zagreb", "Cibona", "CIB", "Cibona", "Dražen Petrović Hall", 5400, -1, "Zagreb", "Cibona Lions", "Croatia"),
         R("Split", "Split", "KKS", "KK Split", "Arena Gripe", 3500, -2, "Split", "Dalmatians", "Croatia"),
-        R("Ljubljana", "Cedevita Olimpija", "CDO", "Cedevita Olimpija", "Arena Stozice", 12480, 3, "Ljubljana", "Dragons", "Slovenia"),
-        R("Novo Mesto", "Krka", "KRK", "Krka Novo Mesto", "Leon Stukelj Hall", 2500, -3, "Krka", "Novo Mesto", "Slovenia"),
-        R("Podgorica", "Buducnost", "BUD", "Buducnost", "Moraca Sports Center", 6000, 4, "Podgorica", "Buducnost Eagles", "Montenegro"),
-        R("Podgorica", "SC Derby", "DRB", "SC Derby", "Moraca Sports Center", 6000, -1, "Niksic", "Ironworks", "Montenegro"),
-        R("Laktasi", "Igokea", "IGO", "Igokea", "Laktasi Sports Hall", 3050, 1, "Sarajevo", "Bascarsija", "Bosnia and Herzegovina"),
+        R("Ljubljana", "Cedevita Olimpija", "CDO", "Cedevita Olimpija", "Arena Stožice", 12480, 3, "Ljubljana", "Dragons", "Slovenia"),
+        R("Novo Mesto", "Krka", "KRK", "Krka Novo Mesto", "Leon Štukelj Hall", 2500, -3, "Krka", "Novo Mesto", "Slovenia"),
+        R("Podgorica", "Budućnost", "BUD", "Budućnost", "Morača Sports Center", 6000, 4, "Podgorica", "Buducnost Eagles", "Montenegro"),
+        R("Podgorica", "SC Derby", "DRB", "SC Derby", "Morača Sports Center", 6000, -1, "Niksic", "Ironworks", "Montenegro"),
+        R("Laktaši", "Igokea", "IGO", "Igokea", "Laktaši Sports Hall", 3050, 1, "Sarajevo", "Bascarsija", "Bosnia and Herzegovina"),
         R("Skopje", "MZT", "MZT", "MZT Skopje", null, 0, -3, "Skopje", "Vardar", "North Macedonia"),
-        R("Zadar", "Zadar", "ZAD", "KK Zadar", "Kresimir Cosic Hall", 7997, -1, "Zadar", "Adriatics", "Croatia"),
-        R("Belgrade", "Mega", "MEG", "Mega Basket", "Ranko Zeravica Sports Hall", 5000, 0, "Mega", "Belgrade Youth", "Serbia"),
+        R("Zadar", "Zadar", "ZAD", "KK Zadar", "Krešimir Ćosić Hall", 7997, -1, "Zadar", "Adriatics", "Croatia"),
+        R("Belgrade", "Mega", "MEG", "Mega Basket", "Ranko Žeravica Sports Hall", 5000, 0, "Mega", "Belgrade Youth", "Serbia"),
     };
 
     /// <summary>The VTB United League (12: ten of its eleven Russian clubs, and Minsk and Astana, members until recently).</summary>

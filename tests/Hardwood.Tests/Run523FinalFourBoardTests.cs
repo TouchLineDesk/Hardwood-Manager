@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Headless;
 using Hardwood.Core;
 using Hardwood.Core.College;
@@ -140,6 +141,7 @@ public class Run523FinalFourBoardTests
                     window!.Width = w; window.Height = w == 1480 ? 900 : 800;
                     UiScale.Set(scale);
                     Settle();
+                    Assert.Empty(SmallPrint.Under(9.5, window.GetVisualDescendants().OfType<FinalFourBoardView>().First(v => v.IsEffectivelyVisible), window));   // H1076 (run B14)
                     foreach (var p in LayoutCheck.Scan(window)) problems.Add($"{name} {w} | {p}");
                     if (dir != null) { using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run523-{name}-{w}.png")); }
                 }
@@ -222,6 +224,11 @@ public class Run523FinalFourBoardTests
                     for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); solo.UpdateLayout(); }
                     using (var f = solo.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, $"run523-board-{st}.png"));
                     solo.Close();
+                    var slim = new Avalonia.Controls.Window { Width = 760, Height = 1060, Content = new FinalFourBoardView { DataContext = board } };
+                    slim.Show();
+                    for (int i = 0; i < 6; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); slim.UpdateLayout(); }
+                    using (var f = slim.CaptureRenderedFrame()) f?.Save(Path.Combine(dir, $"run523-slim-{st}.png"));
+                    slim.Close();
                 }
         }
         finally

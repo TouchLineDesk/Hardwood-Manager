@@ -257,7 +257,7 @@ public class Run570BugTests
         bool Local(string name, string country)
         {
             var (first, last) = Board.OwnerPool(country);
-            return first.Any(f => last.Any(l => name == $"{f} {l}"));
+            return first.Any(f => last.Any(l => name == Hardwood.Core.Names.Written.Full(country, f, l)));
         }
         foreach (var key in new[] { Competitions.Spain, "ltu" }.Where(k => s.World.Competitions.Any(c => c.Key == k)))
             _out.WriteLine($"{key}: {string.Join(", ", s.World[key].Clubs.Select(t => $"{t.CoachName} ({t.City})"))}");

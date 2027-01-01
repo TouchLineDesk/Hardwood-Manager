@@ -117,7 +117,7 @@ public static class MediaCast
     /// <summary>Your team's beat writer: the same writer for the same team in every career (a hash of its full name).</summary>
     public static Columnist BeatWriter(Team t)
     {
-        ulong h = Hash(t.FullName);
+        ulong h = Hash(World.RealClubs.PlainName(t.FullName));
         var (first, she) = BeatFirst[(int)(h % (ulong)BeatFirst.Length)];
         string last = BeatLast[(int)(h / 13 % (ulong)BeatLast.Length)];
         string paper = BeatPaper[(int)(h / 211 % (ulong)BeatPaper.Length)];

@@ -25,12 +25,12 @@ public sealed class NameBook
     private readonly Dictionary<(string Nation, string Last), int> _families = new();
 
     /// <summary>H407 (run 375): living players of this nationality with this surname.</summary>
-    public int Families(string nation, string last) => _families.GetValueOrDefault((nation, last));
+    public int Families(string nation, string last) => _families.GetValueOrDefault((nation, Names.Written.Plain(last)));   // H275: "Kozłowski" and "Kozlowski" are one family
 
     /// <summary>Adds a player's name and counts his surname in his country.</summary>
     public bool Add(string first, string last, string nation)
     {
-        _families[(nation, last)] = Families(nation, last) + 1;
+        _families[(nation, Names.Written.Plain(last))] = Families(nation, last) + 1;
         return Add(first, last);
     }
 
