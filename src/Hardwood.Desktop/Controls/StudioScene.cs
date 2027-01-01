@@ -234,7 +234,7 @@ public sealed class StudioFront : Control
             case "coach": return new("#E3AB86", "#CFCFCF", "short", "#3A3328", "#EEEEEE", "#2A4A8A");
         }
         // Everyone else keeps one look for good, from the name.
-        ulong h = MediaCast.Hash($"face:{a.Name}");
+        ulong h = MediaCast.Hash($"face:{Hardwood.Core.Names.Written.Plain(a.Name)}");
         string P(int shift, params string[] of) => of[(int)((h >> shift) % (ulong)of.Length)];
         string skin = P(0, "#E6B896", "#C58C6A", "#8D5A3C", "#5E3B29", "#B8805A"), hair = P(8, "#3A2A1E", "#141414", "#6B4A2A", "#9A9A9A");
         if (a.Key == LocalDesk.WomanKey) return new(skin, hair, "long", club, "#F0F0F0", null);

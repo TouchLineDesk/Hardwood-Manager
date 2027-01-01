@@ -56,6 +56,11 @@ public class CareerSaveCompatibilityTests
         return lost.Where(d => !(mended.Contains(d.Path.Contains(']') ? Row(d.Path) : "") && Regex.IsMatch(d.Path, @"\.json\.(Games|Ppg|Rpg|Apg)$"))).ToList();
     }
 
+    /// <summary>H275 (bug run B14): a club abroad gets its own letters ("Zalgiris" → "Žalgiris"). Only its marks may change.</summary>
+    private static List<SaveDiff.Difference> WithoutTheClubsLetters(List<SaveDiff.Difference> lost) =>
+        lost.Where(d => !(Regex.IsMatch(d.Path, @"^world_team\[\d+\]\.(city|name)$") && Regex.Match(d.What, "^was (.+), now (.+)$") is { Success: true } m
+            && m.Groups[1].Value != m.Groups[2].Value && Hardwood.Core.World.RealClubs.PlainName(m.Groups[2].Value) == m.Groups[1].Value)).ToList();
+
     private const string SavedAt = "meta[saved_at].value";
 
     private static string Unpack(string fixture, out string dir)
@@ -166,7 +171,7 @@ public class CareerSaveCompatibilityTests
             File.Delete(path);
             s.SaveNow();
             lost.AddRange(WithoutTheExtraGame(Unexpected(SaveDiff.Lost(old, path))).Where(d => !PastStats(d.Path, season)));
-            AssertNone(lost, "a load lost or changed values the old save holds");
+            AssertNone(WithoutTheClubsLetters(lost), "a load lost or changed values the old save holds");
         }
         finally { Clean(dir); }
     }

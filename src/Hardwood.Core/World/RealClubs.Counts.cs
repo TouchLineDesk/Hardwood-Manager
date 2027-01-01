@@ -19,7 +19,7 @@ namespace Hardwood.Core.World;
 /// Israeli Premier League (a March 2026 mirror), the PLK, the Latvian-Estonian League and the BNXT League (venue tables), and
 /// the 2025-26 B1 League season (club names only). Run 219's list of left-out clubs names the Czech, Argentine, Brazilian and
 /// Mexican ones; their sources give no arenas, so those stay drawn (null and 0), as the Czech clubs' do. The ten B1 clubs'
-/// arenas are their well-known home halls; their capacities are left drawn. Letters outside Latin-1 are written in plain Latin.</para>
+/// arenas are their well-known home halls; their capacities are left drawn.</para>
 /// </summary>
 public static partial class RealClubs
 {
@@ -45,18 +45,18 @@ public static partial class RealClubs
         },
         [WorldLeagues.Poland] = new[]
         {
-            A("Walbrzych", "Górnik", "GWA", "Górnik Walbrzych", "Aqua Zdrój", 2023, -2, "Poland"),
-            A("Krosno", "Miasto Szkla", "KRO", "Miasto Szkla Krosno", "Hala MOSiR", 1690, -4, "Poland"),
+            A("Wałbrzych", "Górnik", "GWA", "Górnik Wałbrzych", "Aqua Zdrój", 2023, -2, "Poland"),
+            A("Krosno", "Miasto Szkła", "KRO", "Miasto Szkła Krosno", "Hala MOSiR", 1690, -4, "Poland"),
         },
         [WorldLeagues.Baltic] = new[]
         {
-            A("Riga", "Latvijas Universitate", "LUR", "Latvijas Universitate", "O. Kalpaka RTDP", 258, -3, "Latvia"),
+            A("Riga", "Latvijas Universitāte", "LUR", "Latvijas Universitāte", "O. Kalpaka RTDP", 258, -3, "Latvia"),
             A("Keila", "KK", "KEK", "Keila KK", null, 0, -3, "Estonia"),
         },
         [WorldLeagues.Czechia] = new[]
         {
-            A("Plzen", "Plzen", "PLZ", "Basket Plzen", null, 0, -3, "Czechia"),
-            A("Písek", "Srsni", "PIS", "Srsni Písek", null, 0, -3, "Czechia"),
+            A("Plzeň", "Plzeň", "PLZ", "Basket Plzeň", null, 0, -3, "Czechia"),
+            A("Písek", "Sršni", "PIS", "Sršni Písek", null, 0, -3, "Czechia"),
             A("Kolín", "Kolín", "KOL", "BC Kolín", null, 0, -2, "Czechia"),
         },
         [WorldLeagues.Benelux] = new[]
@@ -84,7 +84,7 @@ public static partial class RealClubs
         {
             A("Sarajevo", "Bosna", "KKB", "KK Bosna", "Zetra Olympic Hall", 12000, 0, "Bosnia and Herzegovina"),
             A("Ljubljana", "Ilirija", "ILI", "KK Ilirija", "Tivoli Hall", 6800, -2, "Slovenia"),
-            A("Subotica", "Spartak", "SPS", "Spartak Subotica", "Dudova Suma Hall", 2000, -2, "Serbia"),
+            A("Subotica", "Spartak", "SPS", "Spartak Subotica", "Dudova Šuma Hall", 2000, -2, "Serbia"),
             A("Dubai", "Dubai Basketball", "DXB", "Dubai Basketball", "Coca-Cola Arena", 17000, 5, "Serbia"),
             A("Vienna", "BC Vienna", "VIE", "BC Vienna", "Hallmann Dome", 1399, -4, "Austria"),
             A("Cluj-Napoca", "U-BT", "UBT", "U-BT Cluj-Napoca", "BTarena", 10000, 1, "Romania"),

@@ -41,7 +41,7 @@ public class PolishBatch500Tests
             var (first, last) = Board.OwnerPool(comp.Profile.Country);
             foreach (var t in comp.Clubs)
             {
-                var n = t.Owner.Name;
+                var n = Hardwood.Core.Names.Written.Plain(t.Owner.Name);   // H275: the lists are in plain letters
                 int sp = n.IndexOf(' ');
                 Assert.Contains(n[..sp], first);
                 Assert.Contains(n[(sp + 1)..], last);
@@ -59,7 +59,7 @@ public class PolishBatch500Tests
         foreach (var t in aba.Clubs)
         {
             var (_, last) = Board.OwnerPool(Board.OwnerCountry(s.World, t));
-            Assert.Contains(t.Owner.Name[(t.Owner.Name.IndexOf(' ') + 1)..], last);
+            Assert.Contains(Hardwood.Core.Names.Written.Plain(t.Owner.Name[(t.Owner.Name.IndexOf(' ') + 1)..]), last);
             Assert.NotEqual("USA", Board.OwnerCountry(s.World, t));
         }
         _out.WriteLine("ABA: " + string.Join(", ", aba.Clubs.Take(6).Select(t => $"{t.Name} ({Board.OwnerCountry(s.World, t)}) = {t.Owner.Name}")));

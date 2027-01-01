@@ -24,7 +24,7 @@ public sealed partial class GameSession
     private static readonly (string, string)[] AbroadDerbies =
     {
         ("Crvena zvezda", "Partizan"), ("Real Madrid", "FC Barcelona"), ("Olympiacos", "Panathinaikos"), ("Aris Thessaloniki", "PAOK"),
-        ("Fenerbahçe", "Anadolu Efes"), ("Fenerbahçe", "Galatasaray"), ("Zalgiris Kaunas", "Rytas Vilnius"), ("Maccabi Tel Aviv", "Hapoel Tel Aviv"),
+        ("Fenerbahçe", "Anadolu Efes"), ("Fenerbahçe", "Galatasaray"), ("Žalgiris Kaunas", "Rytas Vilnius"), ("Maccabi Tel Aviv", "Hapoel Tel Aviv"),
         ("Olimpia Milano", "Virtus Bologna"), ("FC Barcelona", "Joventut Badalona"), ("Alba Berlin", "Bayern Munich"),
     };
     public static bool IsDerby(Team? a, Team? b) => a != null && b != null

@@ -53,7 +53,7 @@ public static class TownBoard
     /// <summary>Six businesses for a club: its own part of the world's first, two with the town's name.</summary>
     public static IReadOnlyList<string> Shops(Team t, string? state, string country, bool college)
     {
-        uint k = 2166136261; foreach (char c in $"{t.City}|{t.Name}|board") k = unchecked((k ^ c) * 16777619);
+        uint k = 2166136261; foreach (char c in Hardwood.Core.World.RealClubs.PlainName($"{t.City}|{t.Name}|board")) k = unchecked((k ^ c) * 16777619);
         IEnumerable<string> Mixed(IEnumerable<string> all) => all.OrderBy(z => { uint q = k; foreach (char c in z) q = unchecked((q ^ c) * 16777619); return q ^ q >> 13; }).ThenBy(z => z, StringComparer.Ordinal);
         string town = t.City.Split(" (")[0].ToUpperInvariant();
         var place = Place(state, country) is { } p ? Local[p] : Array.Empty<string>();

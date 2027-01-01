@@ -17,22 +17,22 @@
         </DataTemplate></ItemsControl.ItemTemplate>
       </ItemsControl>
     </Border>
-    <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left" MaxHeight="720">
+    <Viewbox x:Name="LbBox" Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left" MaxHeight="720">
       <Canvas x:Name="Board" Width="1280" Height="720" Background="#0D1220" ClipToBounds="True">
-        <StackPanel Canvas.Left="40" Canvas.Top="24" Spacing="2" Width="760">
-          <TextBlock x:Name="LbKicker" Text="{Binding Kicker}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
+        <StackPanel x:Name="LbHead" Canvas.Left="40" Canvas.Top="24" Spacing="2" Width="760">
+          <TextBlock x:Name="LbKicker" Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
           <TextBlock x:Name="LbRound" Text="{Binding RoundTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="36" Foreground="White"/>
         </StackPanel>
-        <StackPanel Canvas.Right="40" Canvas.Top="24" Orientation="Horizontal" Spacing="12">
+        <StackPanel x:Name="LbTiles" Canvas.Right="40" Canvas.Top="24" Orientation="Horizontal" Spacing="12">
           <Border Background="#141B2E" CornerRadius="10" Padding="14,8" ToolTip.Tip="Upsets in this region so far: a seed four or more lines worse winning.">
             <StackPanel HorizontalAlignment="Right">
-              <TextBlock Text="UPSETS" FontSize="11" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" HorizontalAlignment="Right"/>
+              <TextBlock Text="UPSETS" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" HorizontalAlignment="Right"/>
               <TextBlock x:Name="LbUpsets" Text="{Binding Upsets}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="#FF7B72" HorizontalAlignment="Right"/>
             </StackPanel>
           </Border>
           <Border Background="#141B2E" CornerRadius="10" Padding="14,8" ToolTip.Tip="{Binding PerfectTip}">
             <StackPanel HorizontalAlignment="Right">
-              <TextBlock Text="PERFECT BRACKETS LEFT" FontSize="11" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" HorizontalAlignment="Right"/>
+              <TextBlock Text="PERFECT BRACKETS LEFT" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" HorizontalAlignment="Right"/>
               <TextBlock x:Name="LbPerfect" Text="{Binding Perfect}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="26" Foreground="White" HorizontalAlignment="Right"/>
             </StackPanel>
           </Border>
@@ -45,10 +45,17 @@
           </StackPanel>
         </Border>
         <ItemsControl x:Name="LbColumns" Canvas.Left="40" Canvas.Top="150" Width="1200" Height="480" ItemsSource="{Binding Columns}">
+          <!-- H1076 (run B14): on a narrow page a long school is its letters (the tip has the name), and the tags are left to the colours. -->
+          <ItemsControl.Styles>
+            <Style Selector="TextBlock.short"><Setter Property="IsVisible" Value="False"/></Style>
+            <Style Selector="ItemsControl.narrow TextBlock.short"><Setter Property="IsVisible" Value="True"/></Style>
+            <Style Selector="ItemsControl.narrow TextBlock.full"><Setter Property="IsVisible" Value="False"/></Style>
+            <Style Selector="ItemsControl.narrow Border.tag"><Setter Property="IsVisible" Value="False"/></Style>
+          </ItemsControl.Styles>
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:LiveColumn">
             <DockPanel Margin="0,0,14,0">
-              <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="11" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#7D889C" Height="18"/>
+              <TextBlock DockPanel.Dock="Top" Text="{Binding Title}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#7D889C" Height="20" TextTrimming="CharacterEllipsis"/>
               <ItemsControl ItemsSource="{Binding Slots}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:LiveSlot">
@@ -57,9 +64,12 @@
                     <!-- The flash as a result comes in: gold, or red for an upset; faded out by the view. -->
                     <Border x:Name="Flash" CornerRadius="5" Opacity="0" IsHitTestVisible="False" Background="{Binding Ring}"/>
                     <DockPanel Margin="8,0" IsVisible="{Binding Filled}">
-                      <TextBlock DockPanel.Dock="Left" Text="{Binding Seed}" Width="20" FontSize="13" FontWeight="ExtraBold" Foreground="#F2B632" VerticalAlignment="Center"/>
-                      <TextBlock DockPanel.Dock="Right" Text="{Binding Tag}" IsVisible="{Binding HasTag}" FontSize="10" FontWeight="ExtraBold" Foreground="#F2C94C" VerticalAlignment="Center" Margin="6,0,0,0"/>
-                      <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" Foreground="{Binding Ink}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                      <TextBlock DockPanel.Dock="Left" Text="{Binding Seed}" Width="23" FontSize="14" FontWeight="ExtraBold" Foreground="#F2B632" VerticalAlignment="Center"/>
+                      <Border Classes="tag" DockPanel.Dock="Right" VerticalAlignment="Center"><TextBlock Text="{Binding Tag}" IsVisible="{Binding HasTag}" FontSize="13" FontWeight="ExtraBold" Foreground="#F2C94C" Margin="6,0,0,0"/></Border>
+                      <Panel VerticalAlignment="Center">
+                        <TextBlock Classes="full" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" Foreground="{Binding Ink}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Classes="short" Text="{Binding Short}" FontSize="14" FontWeight="SemiBold" Foreground="{Binding Ink}" TextTrimming="CharacterEllipsis"/>
+                      </Panel>
                     </DockPanel>
                   </Panel>
                 </DataTemplate></ItemsControl.ItemTemplate>
@@ -67,7 +77,7 @@
             </DockPanel>
           </DataTemplate></ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Canvas.Left="40" Canvas.Top="644" Orientation="Horizontal" Spacing="10">
+        <StackPanel x:Name="LbFoot" Canvas.Left="40" Canvas.Top="644" Orientation="Horizontal" Spacing="10">
           <Button x:Name="LbNext" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" Height="48" Padding="24,0" CornerRadius="8" Background="#F2B632"
                   HorizontalContentAlignment="Center" VerticalContentAlignment="Center">
             <TextBlock Text="Next result" FontWeight="ExtraBold" FontSize="15" Foreground="#141007"/>
@@ -82,7 +92,7 @@
           </Button>
           <StackPanel VerticalAlignment="Center" Spacing="2" Margin="6,0,0,0">
             <TextBlock x:Name="LbLast" Text="{Binding LastText}" FontSize="14" Foreground="#AEB7C6" TextTrimming="CharacterEllipsis" MaxWidth="760" ToolTip.Tip="{Binding LastText}"/>
-            <TextBlock x:Name="LbProgress" Text="{Binding Progress}" FontSize="12" Foreground="#7D889C" IsVisible="{Binding Progress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock x:Name="LbProgress" Text="{Binding Progress}" FontSize="14" Foreground="#7D889C" IsVisible="{Binding Progress, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           </StackPanel>
         </StackPanel>
       </Canvas>

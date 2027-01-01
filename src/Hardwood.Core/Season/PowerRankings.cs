@@ -42,7 +42,7 @@ public sealed record PowerRankings(string LeagueKey, int Week, DateOnly? AsOf, D
     /// <summary>A results message that carries this season's rankings of the league you still coach in.</summary>
     public static bool IsStory(GameSession s, InboxMessage m) =>
         s.Employed && !s.InCollege && GameSession.IsResultsTitle(m.Title) && m.Body.Contains(GameSession.RankingsHead, StringComparison.Ordinal)
-        && m.Body.Contains(s.HumanTeam.FullName, StringComparison.Ordinal) && BookOf(s) is { } book && book.Games().Select(g => (DateOnly?)g.Date).Min() is { } first && m.Date >= first;
+        && Names.Written.Holds(m.Body, s.HumanTeam.FullName) && BookOf(s) is { } book && book.Games().Select(g => (DateOnly?)g.Date).Min() is { } first && m.Date >= first;
 
     /// <summary>This week's edition, or null before the clubs have played enough.</summary>
     public static PowerRankings? Build(GameSession s)

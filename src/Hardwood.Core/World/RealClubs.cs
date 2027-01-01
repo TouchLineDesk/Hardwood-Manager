@@ -9,7 +9,9 @@ namespace Hardwood.Core.World;
 /// <para>Source: the 2025-26 season pages on English Wikipedia ("Teams" / "Venues and locations"), read on Nov 26, 2026.
 /// Sponsor names are dropped where a club is known without them. Where the game's league has fewer places than the real
 /// one, the newest arrival is left out (Greece: Mykonos); where it has more, a recent member fills it (Lithuania: Wolves).
-/// Letters outside Latin-1 are written in plain Latin (Besiktas, Zalgiris), as the card fonts need (<c>CardRenderer.Fold</c>).</para>
+/// H275 (run B14): the clubs are written as their own country writes them (Beşiktaş, Žalgiris; the card fonts fold what they lack,
+/// <c>CardRenderer.Fold</c>), except for a dotless ı (Karsiyaka), which the game's capitals would leave small. Until v0.625.0
+/// letters outside Latin-1 were plain: clubs are found by their plain names, so an older save and a player's own packs still match.</para>
 /// <para>Each club takes the place of a made-up club in the same slot, so a seeded world draws the same numbers in the same
 /// order. <see cref="ClubSeed.Was"/> keeps the made-up name, and <see cref="Rename"/> turns an older save's clubs into the real
 /// ones when it loads (as D44 renamed the pyramid). <see cref="ClubSeed.Standing"/> is the club's place in the real hierarchy,
@@ -47,17 +49,17 @@ public static partial class RealClubs
     public static readonly ClubSeed[] Turkey =
     {
         R("Istanbul", "Fenerbahçe", "FEN", "Fenerbahçe", "Ülker Sports Arena", 13800, 8, "Istanbul", "Kartallar"),
-        R("Istanbul", "Anadolu Efes", "EFS", "Anadolu Efes", "Basketbol Gelisim Merkezi", 10000, 6, "Istanbul", "Sarilar"),
-        R("Istanbul", "Galatasaray", "GSY", "Galatasaray", "Basketbol Gelisim Merkezi", 10000, 3, "Istanbul", "Bogazici"),
-        R("Istanbul", "Besiktas", "BJK", "Besiktas", "Akatlar Arena", 3200, 2, "Istanbul", "Halic"),
+        R("Istanbul", "Anadolu Efes", "EFS", "Anadolu Efes", "Basketbol Gelişim Merkezi", 10000, 6, "Istanbul", "Sarilar"),
+        R("Istanbul", "Galatasaray", "GSY", "Galatasaray", "Basketbol Gelişim Merkezi", 10000, 3, "Istanbul", "Bogazici"),
+        R("Istanbul", "Beşiktaş", "BJK", "Beşiktaş", "Akatlar Arena", 3200, 2, "Istanbul", "Halic"),
         R("Ankara", "Türk Telekom", "TTK", "Türk Telekom", "Ankara Arena", 10400, 1, "Ankara", "Baskent"),
         R("Izmir", "Karsiyaka", "KSK", "Karsiyaka", "Karsiyaka Arena", 5000, 0, "Izmir", "Korfez"),
-        R("Bursa", "Tofas", "TOF", "Tofas", "Tofas Nilüfer Sports Hall", 7500, 1, "Bursa", "Uludag"),
-        R("Istanbul", "Bahcesehir Koleji", "BKO", "Bahcesehir Koleji", "Sinan Erdem Dome", 13800, 1, "Antalya", "Akdeniz"),
-        R("Aliaga", "Petkimspor", "PET", "Aliaga Petkimspor", "Aliaga ENKA Sports Hall", 3000, -1, "Gaziantep", "Sahinler"),
+        R("Bursa", "Tofaş", "TOF", "Tofaş", "Tofaş Nilüfer Sports Hall", 7500, 1, "Bursa", "Uludag"),
+        R("Istanbul", "Bahçeşehir Koleji", "BKO", "Bahçeşehir Koleji", "Sinan Erdem Dome", 13800, 1, "Antalya", "Akdeniz"),
+        R("Aliağa", "Petkimspor", "PET", "Aliağa Petkimspor", "Aliağa ENKA Sports Hall", 3000, -1, "Gaziantep", "Sahinler"),
         R("Istanbul", "Erokspor", "ERO", "Esenler Erokspor", "Sinan Erdem Dome", 13800, -2, "Konya", "Selcuklu"),
         R("Mersin", "Mersin MSK", "MSK", "Mersin MSK", "Servet Tazegül Arena", 7500, -2, "Mersin", "Limanlar"),
-        R("Bursa", "Bursaspor", "BSP", "Bursaspor Basketbol", "Tofas Nilüfer Sports Hall", 7500, -2, "Samsun", "Karadeniz"),
+        R("Bursa", "Bursaspor", "BSP", "Bursaspor Basketbol", "Tofaş Nilüfer Sports Hall", 7500, -2, "Samsun", "Karadeniz"),
         R("Trabzon", "Trabzonspor", "TZS", "Trabzonspor", "Hayri Gür Arena", 7500, -2, "Trabzon", "Firtina"),
         R("Istanbul", "Büyükçekmece", "BYK", "Büyükçekmece Basketbol", "Gazanfer Bilge Sports Hall", 3000, -3, "Eskisehir", "Porsuk"),
         R("Denizli", "Merkezefendi", "MKE", "Merkezefendi Basket", "Pamukkale University Arena", 3490, -3, "Kayseri", "Erciyes"),
@@ -149,26 +151,41 @@ public static partial class RealClubs
     /// <summary>LKL (10: the real 9 and Wolves, an LKL club until recently).</summary>
     public static readonly ClubSeed[] Lithuania =
     {
-        R("Kaunas", "Zalgiris", "ZAL", "Zalgiris Kaunas", "Zalgirio Arena", 15415, 8, "Kaunas", "Green Knights"),
+        R("Kaunas", "Žalgiris", "ZAL", "Žalgiris Kaunas", "Žalgirio Arena", 15415, 8, "Kaunas", "Green Knights"),
         R("Vilnius", "Rytas", "RYT", "Rytas Vilnius", "Arena Vilnius", 10000, 4, "Vilnius", "Gediminas"),
-        R("Klaipeda", "Neptunas", "NEP", "Neptunas Klaipeda", "Svyturys Arena", 6200, 1, "Klaipeda", "Mariners"),
-        R("Panevezys", "Lietkabelis", "LKB", "Lietkabelis", "Kalnapilis Arena", 5950, 1, "Panevezys", "Ravens"),
-        R("Siauliai", "Siauliai", "SIA", "BC Siauliai", "Siauliai Arena", 5700, -1, "Siauliai", "Sun City"),
-        R("Gargzdai", "Gargzdai", "GAR", "BC Gargzdai", "Gargzdai Arena", 1400, -2, "Alytus", "Dzukai"),
+        R("Klaipėda", "Neptunas", "NEP", "Neptunas Klaipėda", "Švyturys Arena", 6200, 1, "Klaipeda", "Mariners"),
+        R("Panevėžys", "Lietkabelis", "LKB", "Lietkabelis", "Kalnapilis Arena", 5950, 1, "Panevezys", "Ravens"),
+        R("Šiauliai", "Šiauliai", "SIA", "BC Šiauliai", "Šiauliai Arena", 5700, -1, "Siauliai", "Sun City"),
+        R("Gargždai", "Gargždai", "GAR", "BC Gargždai", "Gargždai Arena", 1400, -2, "Alytus", "Dzukai"),
         R("Utena", "Juventus", "UTE", "Juventus Utena", "Utena Arena", 2500, -1, "Utena", "Lakers"),
         R("Vilnius", "Wolves", "WLV", "Wolves Vilnius", "Active Vilnius Arena", 2500, -1, "Marijampole", "Sudovians"),
         R("Jonava", "Jonava", "JON", "BC Jonava", "Jonava Arena", 2200, -2, "Jonava", "Neris"),
-        R("Kedainiai", "Nevezis", "KED", "Nevezis Kedainiai", "Kedainiai Arena", 2200, -2, "Kedainiai", "Nevezis"),
+        R("Kėdainiai", "Nevėžis", "KED", "Nevėžis Kėdainiai", "Kėdainiai Arena", 2200, -2, "Kedainiai", "Nevezis"),
     };
 
     private static Dictionary<string, ClubSeed>? _byName, _byWas;
     private static Dictionary<string, ClubSeed> ByName => _byName ??= Seeds().GroupBy(s => Key(s.City, s.Name)).ToDictionary(g => g.Key, g => g.First());
-    private static Dictionary<string, ClubSeed> ByWas => _byWas ??= Seeds().Where(s => s.Was != null).GroupBy(s => s.Was!).ToDictionary(g => g.Key, g => g.First());
+    private static Dictionary<string, ClubSeed> ByWas => _byWas ??= Seeds().Where(s => s.Was != null).GroupBy(s => Key(s.Was!)).ToDictionary(g => g.Key, g => g.First());
 
     /// <summary>Every real club abroad.</summary>
     public static IEnumerable<ClubSeed> Seeds() => Spain.Concat(Turkey).Concat(Greece).Concat(Italy).Concat(France).Concat(Germany).Concat(Lithuania).Concat(Slice2()).Concat(Slice3()).Concat(Counts());
 
-    private static string Key(string city, string name) => city + "|" + name;
+    // H275 (run B14): in plain letters, so an older save's "Zalgiris" is still Žalgiris.
+    private static string Key(string city, string name) => Names.Written.Plain(city) + "|" + Names.Written.Plain(name);
+    private static string Key(string was) => Names.Written.Plain(was);
+
+    /// <summary>H275: names whose Latin-1 letters were plain too, beside a letter that isn't Latin-1 or in a club of their own.</summary>
+    private static readonly (string Written, string Was)[] WasPlain =
+        { ("Zielona Góra", "Zielona Gora"), ("Ostrów Wielkopolski", "Ostrow Wielkopolski"), ("Dąbrowa Górnicza", "Dabrowa Gornicza"), ("Děčín", "Decin"), ("Ústí nad Labem", "Usti nad Labem"),
+            ("Bahçeşehir", "Bahcesehir") };
+
+    /// <summary>A club's name (or words that hold it) as the game wrote it until v0.625.0: "Žalgiris Kaunas" → "Zalgiris Kaunas", while
+    /// "Fenerbahçe" stays. For whatever is picked by a hash of the name (a crest, a town's shops, a beat writer), so nobody's changes.</summary>
+    public static string PlainName(string name)
+    {
+        foreach (var (written, was) in WasPlain) if (name.Contains(written, StringComparison.Ordinal)) name = name.Replace(written, was, StringComparison.Ordinal);
+        return Names.Written.Latin1(name);
+    }
 
     /// <summary>Made-up names run 107 (H79) replaced with other made-up names, which the real clubs replaced in turn.</summary>
     private static readonly Dictionary<string, string> Older = new()
@@ -207,7 +224,7 @@ public static partial class RealClubs
             // "made up". A league is an older save's only while it still holds a purely made-up name (one that was replaced
             // and isn't a real club's too): then every club is renamed by its old name, once.
             var real = comp.Profile.Clubs.Select(s => Key(s.City, s.Name)).ToHashSet();
-            var was = comp.Profile.Clubs.Where(s => s.Was != null).Select(s => s.Was!).ToHashSet();
+            var was = comp.Profile.Clubs.Where(s => s.Was != null).Select(s => Key(s.Was!)).ToHashSet();
             if (!comp.Clubs.Any(t => (was.Contains(Key(t.City, t.Name)) || Older.ContainsKey(Key(t.City, t.Name))) && !real.Contains(Key(t.City, t.Name)))) continue;
             // Review (run 218): a league that is already partly real (a pre-run-107 name left in a save renamed by v0.205) is
             // renamed only where a club still holds a made-up name; a club already under its real name keeps its arena size.
@@ -219,6 +236,9 @@ public static partial class RealClubs
                 Rename(team, comp, used, ref n);
             }
         }
+        // H275 (run B14): an older save's "Zalgiris" is written Žalgiris from now on.
+        foreach (var t in world.Clubs)
+            if (Of(t) is { } seed && (t.City != seed.City || t.Name != seed.Name)) { t.City = seed.City; t.Name = seed.Name; }
         return n;
     }
 

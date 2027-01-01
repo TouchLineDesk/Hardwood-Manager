@@ -197,8 +197,7 @@ public sealed partial class StartViewModel
     }
 
     /// <summary>A name matches without its accents ("fenerbahce", "malaga").</summary>
-    private static bool Matches(string name, string typed) => System.Globalization.CultureInfo.InvariantCulture.CompareInfo
-        .IndexOf(name, typed, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+    private static bool Matches(string name, string typed) => Hardwood.Core.Names.Written.Holds(name, typed);
     private static string Boss(bool college) => college ? "the AD" : "the owner";
     private static string Lower(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
 

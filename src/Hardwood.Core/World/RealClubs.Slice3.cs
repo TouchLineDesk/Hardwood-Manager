@@ -17,7 +17,7 @@ namespace Hardwood.Core.World;
 /// BAL keeps its slots' countries: where the 2026 field has no club from a slot's country, a recent member fills it (US Monastir,
 /// Al Ittihad Alexandria, Rivers Hoopers, FAP), and Bamako and Kinshasa, with no recent member, keep their made-up clubs.
 /// Libya, Kenya and Tanzania's 2026 entrants have no slot. (Review: the BAL's made-up seeds make <c>Rename</c>'s
-/// "fresh" test false there, so a future BAL club whose key equals its own <c>Was</c> would not get its capacity on load.) Letters outside Latin-1 are written in plain Latin (Slask, Riga).</para>
+/// "fresh" test false there, so a future BAL club whose key equals its own <c>Was</c> would not get its capacity on load.) </para>
 /// </summary>
 public static partial class RealClubs
 {
@@ -25,28 +25,28 @@ public static partial class RealClubs
     public static readonly ClubSeed[] Poland =
     {
         R("Warsaw", "Legia", "WAR", "Legia Warsaw", "OSiR Bemowo", 1991, 3, "Warsaw", "Legion", "Poland"),
-        R("Wroclaw", "Slask", "WRO", "Slask Wroclaw", "Hala Orbita", 3000, 3, "Wroclaw", "Silesians", "Poland"),
+        R("Wrocław", "Śląsk", "WRO", "Śląsk Wrocław", "Hala Orbita", 3000, 3, "Wroclaw", "Silesians", "Poland"),
         R("Gdynia", "Arka", "GDY", "Arka Gdynia", "Gdynia Sports Arena", 4010, 0, "Gdynia", "Seahawks", "Poland"),
         R("Szczecin", "King", "SZC", "King Szczecin", "Enea Arena", 5055, 3, "Szczecin", "Kings", "Poland"),
-        R("Zielona Gora", "Zastal", "ZIE", "Zastal Zielona Gora", "CRS Hall", 5080, 0, "Zielona Gora", "Vineyard", "Poland"),
+        R("Zielona Góra", "Zastal", "ZIE", "Zastal Zielona Góra", "CRS Hall", 5080, 0, "Zielona Gora", "Vineyard", "Poland"),
         R("Lublin", "Start", "LBN", "Start Lublin", "Hala Globus", 4221, 2, "Lublin", "Starlings", "Poland"),
-        R("Wloclawek", "Anwil", "WLO", "Anwil Wloclawek", "Hala Mistrzów", 3963, 2, "Wloclawek", "Anwil", "Poland"),
-        R("Ostrow Wielkopolski", "Stal", "OST", "Stal Ostrow Wielkopolski", "Arena Ostrów", 3086, 1, "Ostrow", "Stallions", "Poland"),
+        R("Włocławek", "Anwil", "WLO", "Anwil Włocławek", "Hala Mistrzów", 3963, 2, "Wloclawek", "Anwil", "Poland"),
+        R("Ostrów Wielkopolski", "Stal", "OST", "Stal Ostrów Wielkopolski", "Arena Ostrów", 3086, 1, "Ostrow", "Stallions", "Poland"),
         R("Sopot", "Trefl", "SOP", "Trefl Sopot", "Ergo Arena", 11409, 4, "Sopot", "Pier", "Poland"),
-        R("Torun", "Twarde Pierniki", "TRN", "Twarde Pierniki Torun", "Kujawsko-Pomorska Arena", 6248, 0, "Torun", "Gingerbread", "Poland"),
+        R("Toruń", "Twarde Pierniki", "TRN", "Twarde Pierniki Toruń", "Kujawsko-Pomorska Arena", 6248, 0, "Torun", "Gingerbread", "Poland"),
         R("Gliwice", "GTK", "GLI", "GTK Gliwice", "Gliwice Arena", 3360, -3, "Gliwice", "Miners", "Poland"),
-        R("Warsaw", "Dziki", "DZI", "Dziki Warsaw", "Hala Kolo", 1298, 0, "Krakow", "Wawel", "Poland"),
-        R("Slupsk", "Czarni", "CZS", "Czarni Slupsk", "Hala Gryfia", 2249, -2, "Stargard", "Spojnia", "Poland"),
-        R("Dabrowa Gornicza", "MKS", "MKS", "MKS Dabrowa Gornicza", "Centrum Hall", 2944, -2, "Dabrowa", "Furnace", "Poland"),
+        R("Warsaw", "Dziki", "DZI", "Dziki Warsaw", "Hala Koło", 1298, 0, "Krakow", "Wawel", "Poland"),
+        R("Słupsk", "Czarni", "CZS", "Czarni Słupsk", "Hala Gryfia", 2249, -2, "Stargard", "Spojnia", "Poland"),
+        R("Dąbrowa Górnicza", "MKS", "MKS", "MKS Dąbrowa Górnicza", "Centrum Hall", 2944, -2, "Dabrowa", "Furnace", "Poland"),
     };
 
     /// <summary>The Latvian-Estonian Basketball League (12 of the real 14: six Latvian clubs and six Estonian).</summary>
     public static readonly ClubSeed[] Baltic =
     {
         R("Riga", "VEF", "RIG", "VEF Riga", "Rimi Olympic Sports Center", 830, 3, "Riga", "Vef", "Latvia"),
-        R("Riga", "Zelli", "RDA", "Rigas Zelli", "Latvian Team Sports Hall", 3000, 2, "Riga", "Daugava", "Latvia"),
+        R("Riga", "Zeļļi", "RDA", "Rīgas Zeļļi", "Latvian Team Sports Hall", 3000, 2, "Riga", "Daugava", "Latvia"),
         R("Ventspils", "Ventspils", "VSP", "BK Ventspils", "Ventspils Olympic Center", 3085, 1, "Ventspils", "Port", "Latvia"),
-        R("Liepaja", "Liepaja", "LIE", "BK Liepaja", "Liepaja Olympic Center", 2542, -1, "Liepaja", "Wind", "Latvia"),
+        R("Liepāja", "Liepāja", "LIE", "BK Liepāja", "Liepāja Olympic Center", 2542, -1, "Liepaja", "Wind", "Latvia"),
         R("Valmiera", "Valmiera Glass VIA", "VLM", "Valmiera Glass VIA", "Valmiera Olympic Center", 1500, -1, "Valmiera", "Glass", "Latvia"),
         R("Ogre", "Ogre", "OGR", "BK Ogre", "Arena Ogre", 1700, -2, "Jelgava", "Zemgale", "Latvia"),
         R("Tallinn", "Kalev", "TLL", "Kalev/Cramo", "Tondiraba Sports Center", 7700, 3, "Tallinn", "Kalev", "Estonia"),
@@ -67,8 +67,8 @@ public static partial class RealClubs
         R("Pardubice", "Pardubice", "PCE", "BK Pardubice", null, 0, 1, "Pardubice", "Gingerbread", "Czechia"),
         R("Ostrava", "NH Ostrava", "OSV", "NH Ostrava", null, 0, 0, "Ostrava", "Steel", "Czechia"),
         R("Hradec Králové", "Hradec Králové", "HKR", "GAPA Hradec Králové", null, 0, -2, "Kolin", "Royals", "Czechia"),
-        R("Decin", "Decin", "DCN", "BK Decin", null, 0, 0, "Decin", "Warriors", "Czechia"),
-        R("Usti nad Labem", "Sluneta", "UST", "Sluneta Usti nad Labem", null, 0, -2, "Usti", "Elbe Gate", "Czechia"),
+        R("Děčín", "Děčín", "DCN", "BK Děčín", null, 0, 0, "Decin", "Warriors", "Czechia"),
+        R("Ústí nad Labem", "Sluneta", "UST", "Sluneta Ústí nad Labem", null, 0, -2, "Usti", "Elbe Gate", "Czechia"),
         R("Olomouc", "Olomoucko", "OLO", "BK Olomoucko", null, 0, -1, "Olomouc", "Hanaks", "Czechia"),
     };
 

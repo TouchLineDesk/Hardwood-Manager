@@ -234,8 +234,7 @@ public sealed partial class InternationalViewModel
         var s = Session;
         string nation = s.NationalJobState.Name;
         string q = PickQuery.Trim();
-        var cmp = Inv.CompareInfo;
-        bool Has(string text) => cmp.IndexOf(text, q, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+        bool Has(string text) => Hardwood.Core.Names.Written.Holds(text, q);
         IEnumerable<PickRow> rows = _all.Where(r =>
             (_pos == "All" || r.Kind == _pos[0]) &&
             (_age == "All" || (_age == "Under 23" ? r.Age < 23 : _age == "23–30" ? r.Age is >= 23 and <= 30 : r.Age > 30)) &&

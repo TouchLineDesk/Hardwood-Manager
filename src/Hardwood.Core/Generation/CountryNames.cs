@@ -3,7 +3,7 @@ namespace Hardwood.Core.Generation;
 /// <summary>
 /// H399/H407 (run 375): the names of countries that share a regional <see cref="Heritage"/>. The region still decides a player's
 /// looks and nationality; his name then comes from his own country ("Senegal's twelve have Nigerian names", two Cohens starting
-/// for Turkey, Kazakh names for Estonia). Generic names only; a country without a list keeps its heritage's.
+/// for Turkey, Kazakh names for Estonia). Generic names only; a country without a list keeps its heritage's. In plain letters: <see cref="Names.Written"/> puts the marks on.
 /// </summary>
 public static class CountryNames
 {

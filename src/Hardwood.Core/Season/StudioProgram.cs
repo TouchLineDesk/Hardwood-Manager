@@ -46,7 +46,7 @@ public static class LocalDesk
 
     public static (StudioAnalyst Host, StudioAnalyst Pal) Of(Team club, string country, string channel)
     {
-        ulong h = MediaCast.Hash($"local-desk:{club.FullName}");
+        ulong h = MediaCast.Hash($"local-desk:{World.RealClubs.PlainName(club.FullName)}");
         string post = ((h >> 20) % 3) switch { 0 => "guard", 1 => "forward", _ => "center" };
         string host, pal, key = HostKey;
         if (country != "USA" && Heritages.All.FirstOrDefault(x => x.Key != "us" && x.Nationalities.Contains(country)) is { } land)
@@ -55,9 +55,9 @@ public static class LocalDesk
             {
                 for (int i = 0; ; i++)
                 {
-                    ulong n = MediaCast.Hash($"{who}:{club.FullName}:{i}");
+                    ulong n = MediaCast.Hash($"{who}:{World.RealClubs.PlainName(club.FullName)}:{i}");
                     string first = land.FirstNames[(int)(n % (ulong)land.FirstNames.Length)], last = land.LastNames[(int)((n >> 24) % (ulong)land.LastNames.Length)], name = $"{first} {last}";
-                    if (i >= 20 || !NamePool.SameName(first, last) && !RealWorld.RealNames.IsReal(name)) return name;
+                    if (i >= 20 || !NamePool.SameName(first, last) && !RealWorld.RealNames.IsReal(name)) return Names.Written.Full(country, first, last);   // H275
                 }
             }
             (host, pal) = (Name("host"), Name("pal"));

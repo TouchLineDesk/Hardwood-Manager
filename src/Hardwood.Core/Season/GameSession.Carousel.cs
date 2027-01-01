@@ -115,7 +115,7 @@ public sealed partial class GameSession
     /// the namesake of a man in his squad.</summary>
     private HashSet<string> PeopleNames()
     {
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        var names = new HashSet<string>(Names.Written.Same);
         foreach (var t in League.Teams.Concat(World.Clubs)) { names.Add(t.Owner.Name); foreach (var p in t.Roster) names.Add(p.Name); }
         foreach (var p in League.FreeAgents) names.Add(p.Name);
         return names;
@@ -124,7 +124,7 @@ public sealed partial class GameSession
     /// <summary>Every head coach's name on a bench now (college and pro), for H203's uniqueness.</summary>
     private HashSet<string> AllBenchNames()
     {
-        var names = new HashSet<string>(StringComparer.Ordinal);
+        var names = new HashSet<string>(Names.Written.Same);
         foreach (var t in League.Teams) names.Add(t.CoachName);
         foreach (var t in World.Clubs) names.Add(t.CoachName);
         if (World.College is { } cw) foreach (var t in cw.Programs) names.Add(t.CoachName);

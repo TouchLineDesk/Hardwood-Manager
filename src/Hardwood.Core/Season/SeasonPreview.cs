@@ -74,7 +74,7 @@ public sealed record SeasonPreview(string LeagueKey, int Season, DateOnly Opens,
 
     /// <summary>This season's columnists' picks, while the board is up.</summary>
     public static bool IsStory(GameSession s, InboxMessage m) =>
-        s.Employed && m.Title.StartsWith(PicksTitle, StringComparison.Ordinal) && m.Body.Contains(s.HumanTeam.FullName, StringComparison.Ordinal) && s.Today.DayNumber - m.Date.DayNumber < 60 && Drawn(s);
+        s.Employed && m.Title.StartsWith(PicksTitle, StringComparison.Ordinal) && Names.Written.Holds(m.Body, s.HumanTeam.FullName) && s.Today.DayNumber - m.Date.DayNumber < 60 && Drawn(s);
 
     /// <summary>The board, or null when it isn't up.</summary>
     public static SeasonPreview? Build(GameSession s)
