@@ -39,7 +39,7 @@ public sealed partial class GameSession
             $"{(offers.Count == 1 ? "A country's basketball federation asks whether you'll coach its national team" : $"{offers.Count} countries' basketball federations ask whether you'll coach their national team")} as a second job, beside "
             + (Employed ? $"your job at {HumanTeam.TheFullName}" : "whatever club job comes next") + $":\n\n{list}\n\n"
             // Run 603: in a new career this came on the second day, and nothing said what it is or that it can be left alone.
-            + "What it means: a few times a year you pick twelve players for that country's games, and in some summers for a tournament. Your club's season goes on as usual.\n\n"
+            + "What it means: a few times a year you pick twelve players for that country's games, and in some summers for a tournament." + (Employed ? " Your club's season goes on as usual." : "") + "\n\n"
             + $"You don't have to answer. Saying no costs nothing, and federations call every October{(Employed && Job.HiredSeason == League.Season ? ", so in your first season here it's fine to let this one go" : "")}. "
             + $"They choose by reputation: yours is {Coach.Reputation:0} of 100, so the smaller nations come first.\n\n"
             + $"If you want {(offers.Count == 1 ? "it" : "one of them")}, accept on the International page by {offers[0].Expires:MMM d}.", "World");

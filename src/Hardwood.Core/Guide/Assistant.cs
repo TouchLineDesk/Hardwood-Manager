@@ -227,13 +227,10 @@ public static class Assistant
         static string Gym(long cost) => $"a better practice gym costs {M(cost)}, makes players grow faster and brings +{College.ProgramBuilding.GymAppeal:0} recruiting appeal";
         string lead = s.ProgramBuildsNow ? "Worth doing now: what we order before the season's first game is ready for it."
             : "Worth doing, and there's no hurry: what we order this season opens next summer.";
-        // With the gym at its best a brand-new arena can be the better use (its own card weighs it), so this one doesn't say "worth doing".
-        if (build.Kind == FacilityKind.Arena && team.Money.Program.Ready && team.Money.Facilities.Practice.Level >= 5 && College.NewArena.SaveBlocked(s.World.College!, team) == null)
-            lead = "One way to spend it; saving for a brand-new arena is the other.";
         var gym = College.ProgramBuilding.AffordableOf(team, prestige, FacilityKind.Practice);
         string what = build.Kind == FacilityKind.Practice ? Gym(build.Cost) + "."
             : $"a better arena costs {M(build.Cost)} and brings +{College.ProgramBuilding.ArenaAppeal:0} recruiting appeal"
-              + (gym is { } g ? $"; {Gym(g.Cost)}. One project at a time." : ".");
+              + (gym is { } g ? $"; {Gym(g.Cost)}.{(s.ProgramBuildsNow ? "" : " One project at a time.")}" : ".");
         return $"{lead} The booster fund holds {M(College.ProgramBuilding.FundOf(team, prestige))}: {what}";
     }
 

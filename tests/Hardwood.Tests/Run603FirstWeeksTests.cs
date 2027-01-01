@@ -34,6 +34,10 @@ public class Run603FirstWeeksTests
         Assert.Contains("players grow faster", Card()!.Detail); Assert.Contains("One project at a time", Card()!.Detail);
         // It is true: ordered in the season, it opens in the summer, and a second one has to wait.
         Assert.False(s.ProgramBuildsNow);
+        // After the final both open at once, so the card doesn't ask him to choose.
+        var season = s.World.College!.Season; season.ChampionId = t.Id; Assert.True(s.ProgramBuildsNow);
+        Assert.StartsWith("Worth doing now", Card()!.Detail); Assert.Contains("practice gym", Card()!.Detail); Assert.DoesNotContain("One project", Card()!.Detail);
+        season.ChampionId = null;
         books.Fund = ProgramBuilding.Cost(FacilityKind.Practice, gym);
         Assert.Equal("We can afford a better practice gym", Card()!.Title); Assert.DoesNotContain("arena", Card()!.Detail);
         t.Money.Facilities.Practice.Level = 5; books.Fund = ProgramBuilding.Cost(FacilityKind.Arena, arena);
