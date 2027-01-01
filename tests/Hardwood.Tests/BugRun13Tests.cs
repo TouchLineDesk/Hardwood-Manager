@@ -123,10 +123,8 @@ public class BugRun13Tests
     }
 
     /// <summary>H700: Memphis's offer of Oct 18 was open to Oct 25, and refused on Oct 19: "Memphis Grizzlies can't spare him now."</summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_club_that_cant_spare_him_takes_its_loan_offer_back(bool hesLeft)
+    [Fact]
+    public void A_club_that_cant_spare_him_takes_its_loan_offer_back()
     {
         var probe = GameSession.NewGame(31, 1, null);
         int id = probe.World.Competitions.First(c => c.Key == UsaPyramid.Tier4).Clubs.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).ElementAt(20).Id;
@@ -135,13 +133,62 @@ public class BugRun13Tests
         while (guard++ < 200 && !s.LoanOffers.Any(x => !x.ForYourPlayer && s.LoanBlocked(x) == null)) s.AdvanceDay();
         var o = s.LoanOffers.First(x => !x.ForYourPlayer);
         var parent = s.FindTeam(o.ParentId)!; var man = parent.Roster.First(p => p.Id == o.PlayerId);
-        if (hesLeft) { parent.Roster.Remove(man); var other = s.World.Clubs.First(t => t != parent && t != s.HumanTeam); other.Roster.Add(man); man.TeamId = other.Id; }
-        else foreach (var p in parent.Roster.Where(p => p != man).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).Take(parent.Roster.Count - 8).ToList()) parent.Roster.Remove(p);
+        s.AdvanceDay();
+        Assert.Contains(o, s.LoanOffers); Assert.Null(s.LoanBlocked(o));   // it stands while the club can make it
+        foreach (var p in parent.Roster.Where(p => p != man).OrderBy(p => p.CurrentAbility).ThenBy(p => p.Id).Take(parent.Roster.Count - 8).ToList()) parent.Roster.Remove(p);
         s.AdvanceDay();
         Assert.DoesNotContain(o, s.LoanOffers);
         var told = Assert.Single(s.Inbox, m => m.Title == $"Loan offer withdrawn: {man.Name}");
-        _out.WriteLine(told.Body);
-        Assert.Contains(hesLeft ? "has left" : "can't spare", told.Body);
+        _out.WriteLine(told.Body); Assert.Contains("can't spare", told.Body);
+    }
+
+    /// <summary>H700, as it happened: the offering club lent another man the same night, so the letter was refused from the morning it was read.
+    /// No offer waits that can't be taken for the club's sake, on any morning of the windows.</summary>
+    [Fact]
+    public void No_loan_offer_arrives_already_refused()
+    {
+        const int seed = 77;   // Long Island: Oklahoma City lent another man on the night of the letter
+        var probe = GameSession.NewGame((ulong)seed, 1, null); int offers = 0;
+        var clubs = probe.World[UsaPyramid.Tier2].Clubs.OrderBy(t => t.Id).Where((_, i) => i % 8 == 0).Select(t => t.Id).Append(probe.World[UsaPyramid.Tier2].Clubs.FirstOrDefault(t => t.City == "Long Island")?.Id ?? 0).Where(x => x != 0).Distinct();
+        foreach (var id in clubs)
+        {
+            var s = GameSession.NewGame((ulong)seed, id, null);
+            while (s.Today < new DateOnly(2026, 10, 26))
+            {
+                s.AdvanceDay();
+                foreach (var o in s.LoanOffers.Where(o => !o.ForYourPlayer)) { offers++; Assert.DoesNotContain("can't spare", s.LoanBlocked(o) ?? ""); }
+                foreach (var m in s.Inbox.Where(m => m.Date == s.Today.AddDays(-1) && m.Title.StartsWith("Loan offer"))) _out.WriteLine($"{s.HumanTeam.FullName} {m.Date} {m.Title}");
+            }
+        }
+        Assert.True(offers > 0);
+    }
+
+    /// <summary>Deadline day's rail: the tag beside a long name ran under the fee.</summary>
+    [AvaloniaFact]
+    public void Deadline_days_tags_stay_clear_of_the_fee()
+    {
+        var s = Nba(31, "BOS"); while (s.Today < new DateOnly(2027, 1, 20)) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
+        int id = 0;
+        foreach (var name in new[] { "Gilgeous-Alexander", "Alexander-Walker", "Caldwell-Pope", "Finney-Smith" })
+        {
+            var p = s.League.Teams[id].Roster[0]; var (a, b) = (s.League.Teams[id++], s.League.Teams[id + 8]);
+
+            s.TransferLog.Add(new TransferRecord(new DateOnly(2027, 1, 18), p.Id, "Nickeil " + name, a.Id, a.FullName, b.Id, b.FullName, 112_500_000, 2, 1));
+        }
+        foreach (var (width, scale) in new[] { (1480d, 1d), (1280, 1.3) }) WithWindow(s, (w, vm) =>
+        {
+            vm.Navigate("Transactions"); Settle(w); var tx = (TransactionsViewModel)vm.CurrentPage!;
+            tx.Tab = TransactionsViewModel.DeadlineTab; Settle(w); Shot(w, $"deadline-{width}");
+            var view = w.GetVisualDescendants().OfType<DeadlineDayView>().First(v => v.IsEffectivelyVisible);
+            int seen = 0;
+            foreach (var row in Words(view).Where(t => t.DataContext is DeadlineRow { HasTag: true }).GroupBy(t => t.DataContext))
+            {
+                Rect On(TextBlock t) => new Rect(t.Bounds.Size).TransformToAABB(t.TransformToVisual(view)!.Value);
+                var r = (DeadlineRow)row.Key!; var tag = On(row.First(t => t.Text == r.Tag)); var fee = On(row.First(t => t.Text == r.FeeText)); var who = On(row.First(t => t.Text == r.Name));
+                Assert.True(tag.Right <= fee.Left && who.Right <= tag.Left, $"{r.Name}: name to {who.Right:0}, tag {tag.Left:0} to {tag.Right:0}, fee from {fee.Left:0}"); seen++;
+            }
+            Assert.True(seen > 0);
+        }, width, width == 1480 ? 900 : 800, scale);
     }
 
     /// <summary>H344, H703: hot and cold were told by colour alone.</summary>

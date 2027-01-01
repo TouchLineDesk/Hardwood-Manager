@@ -85,7 +85,6 @@ public sealed partial class GameSession
                 || LoanSeasonOver(b) || LoanSeasonOver(par))
                 EndLoan(l);
         LoanOffers.RemoveAll(o => o.Expires < Today);
-        WithdrawLoans();
         JudgeLoanMinutes();
         if (LoansOn && LoanDay)
         {
@@ -96,20 +95,27 @@ public sealed partial class GameSession
         ComputerLoans();   // run 489: after your offers, so a player offered to you isn't taken first
     }
 
-    /// <summary>H700 (bug run B13): an offer its club can no longer make is taken back the day that happens, with a line, rather than
-    /// refused when you accept it ("Memphis Grizzlies can't spare him now", a day after the letter).</summary>
+    /// <summary>H700 (bug run B13): an offer its club can no longer make is taken back at the end of the day that happens, with a line, rather
+    /// than refused when you accept it ("Memphis Grizzlies can't spare him now", a day after the letter). Runs after the day's loans and
+    /// transfers between other clubs; an offer undone on the day it was made was never made, so its letter goes too.</summary>
     private void WithdrawLoans()
     {
         foreach (var o in LoanOffers.Where(o => !o.ForYourPlayer).ToList())
         {
-            if (FindTeam(o.ParentId) is not { } parent) continue;
-            var p = parent.Roster.FirstOrDefault(x => x.Id == o.PlayerId);
-            if (p != null && parent.Roster.Count - 1 >= RosterMinOf(parent)) continue;
+            if (FindTeam(o.ParentId) is not { } parent || parent.Roster.FirstOrDefault(x => x.Id == o.PlayerId) is not { } p) continue;
+            if (parent.Roster.Count - 1 >= RosterMinOf(parent)) continue;
             LoanOffers.Remove(o);
-            if ((p ?? FindPlayer(o.PlayerId)) is not { } man) continue;
-            Post($"Loan offer withdrawn: {man.Name}", p == null ? $"{man.Name} has left {parent.TheFullName}, so their loan offer is off."
-                : $"{parent.TheFullNameCap} are down to {parent.Roster.Count} players and can't spare {man.Name} now, so their loan offer is off.", "Transactions");
+            if (o.Expires == Today.AddDays(Loans.OpenDays)) { Inbox.RemoveAll(m => m.Date == Today && m.Title == $"Loan offer: {p.Name}"); continue; }
+            Post($"Loan offer withdrawn: {p.Name}", $"{parent.TheFullNameCap} are down to {parent.Roster.Count} players and can't spare {p.Name} now, so their loan offer is off.", "Transactions");
         }
+    }
+
+    /// <summary>H700: he changes clubs for good while a club's offer to lend him to you is open.</summary>
+    private void LoanOfferOff(Player p, Team from, Team to)
+    {
+        if (LoanOffers.RemoveAll(o => o.PlayerId == p.Id && !o.ForYourPlayer) > 0 && to != HumanTeam)
+            Post($"Loan offer withdrawn: {p.Name}", $"{from.TheFullNameCap} have sold {p.Name} to {to.TheFullName}, so their loan offer is off.", "Transactions");
+        LoanOffers.RemoveAll(o => o.PlayerId == p.Id);   // run 488 (review): an open loan offer for him goes with him
     }
 
     /// <summary>Whether he has had an offer or request this season already (one a season a man: an answer stands).</summary>

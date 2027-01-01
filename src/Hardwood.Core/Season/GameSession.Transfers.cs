@@ -426,7 +426,7 @@ public sealed partial class GameSession
         from.Money.TransferBudget += fee / 2;
         AgreedFees.Remove(p.Id);
         IncomingBids.RemoveAll(b => b.PlayerId == p.Id);
-        LoanOffers.RemoveAll(o => o.PlayerId == p.Id);   // run 488 (review): an open loan offer for him goes with him
+        LoanOfferOff(p, from, to);
         foreach (var b in MyBids.Where(b => b.PlayerId == p.Id && b.Status is not (MyBidStatus.Signed or MyBidStatus.FellThrough or MyBidStatus.TermsFailed or MyBidStatus.Withdrawn)))
         {
             if (to == HumanTeam) { b.Status = MyBidStatus.Signed; b.Wage = wage; b.Years = years; b.Fee = fee; b.Note = ""; }

@@ -307,6 +307,7 @@ public sealed partial class GameSession
         if (Today.DayOfWeek == DayOfWeek.Monday) { DelegatedTraining(); DelegatedRecruiting(); WeeklyRecruiting(); WeeklyTrail(); }
         if (Today.DayOfWeek == DayOfWeek.Sunday && TrailOpen) TrailWorld!.NoteMondayInterest(HumanTeam, Today.AddDays(1));   // run 345: the board's "since Monday" arrows
         DailyTransfers();
+        WithdrawLoans(); // H700 (bug run B13): after the day's loans and transfers
         MaybePostDigest();
         MaybePostJobs();
         MaybePostResults(now: Phase == SessionPhase.Offseason || Phase == SessionPhase.Postseason && !Abroad);   // H456 (run 372): the NBA's playoffs don't make your week abroad a day long

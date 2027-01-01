@@ -93,12 +93,13 @@
                 <Grid ColumnDefinitions="64,*,Auto" VerticalAlignment="Center">
                   <TextBlock Text="{Binding Date}" FontSize="14" FontWeight="Black" LetterSpacing="1" Foreground="#7D889C" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Viewbox StretchDirection="DownOnly" MaxWidth="180" HorizontalAlignment="Left"><TextBlock Text="{Binding Name}" FontSize="17" FontWeight="ExtraBold" Foreground="White"/></Viewbox>
-                      <Border Background="{Binding TagBg}" CornerRadius="3" Padding="5,1" IsVisible="{Binding HasTag}" VerticalAlignment="Center">
+                    <!-- The tag keeps its room, a long name gets what is left. -->
+                    <Grid ColumnDefinitions="*,Auto">
+                      <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontSize="17" FontWeight="ExtraBold" Foreground="White"/></Viewbox>
+                      <Border Grid.Column="1" Background="{Binding TagBg}" CornerRadius="3" Padding="5,1" Margin="6,0,0,0" IsVisible="{Binding HasTag}" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Tag}" FontSize="13" FontWeight="Black" LetterSpacing="1" Foreground="{Binding TagFg}"/>
                       </Border>
-                    </StackPanel>
+                    </Grid>
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Move}" FontSize="15" Foreground="#AEB7C6"/></Viewbox>
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding FeeText}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="18" Foreground="White" VerticalAlignment="Center"/>
