@@ -16,7 +16,7 @@ public class LogicL6CollegeHomeCourtTests
     private readonly ITestOutputHelper _out;
     public LogicL6CollegeHomeCourtTests(ITestOutputHelper output) => _out = output;
 
-    /// <summary>Every pair plays at both places, so how good the two sides are cancels and what is left is the floor.</summary>
+    /// <summary>Each pair plays at both places, so how good the two sides are cancels and what is left is the floor.</summary>
     [Fact]
     public void The_full_engine_plays_the_points_the_arena_page_says()
     {
@@ -48,6 +48,6 @@ public class LogicL6CollegeHomeCourtTests
         foreach (var rules in new[] { Rules.CollegeNeutral, Rules.CollegeMadness, Rules.FibaNational })
             Assert.Equal((0.0, 0.0), (cfg.For(rules).HomeLogit, cfg.For(rules).AwayLogit));
         foreach (var rules in new[] { Rules.Nba, Rules.Fiba, GameSession.WindowRules })
-            Assert.Equal((cfg.HomeLogit, 0.0), (cfg.For(rules).HomeLogit, cfg.For(rules).AwayLogit));
+            Assert.Equal((0.07, 0.0), (cfg.For(rules).HomeLogit, cfg.For(rules).AwayLogit));
     }
 }

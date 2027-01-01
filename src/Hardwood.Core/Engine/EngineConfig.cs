@@ -83,8 +83,8 @@ public sealed class EngineConfig
     public double AwayLogit { get; set; }
     /// <summary>H1080 (run L6): college's home edge, for a building of scale 1 (<see cref="Model.Rules.HomeScale"/>), so that the engine plays the
     /// points the arena's page says (<see cref="Model.Rules.HomePoints"/>, 2.5 at scale 1). <see cref="HomeLogit"/> alone was worth about 1.2. What is
-    /// added to it is split between the home side and the visitors, so that the two together score as many points as before. Measured with every pair
-    /// of programs played at both places.</summary>
+    /// added to it is split between the home side and the visitors, so that the two together score as many points as before. Measured with pairs
+    /// of programs drawn at random and played at both places.</summary>
     public double CollegeHomeLogit { get; set; } = 0.1075;
     public double CollegeAwayLogit { get; set; } = -0.0375;
     /// <summary>

@@ -77,7 +77,7 @@ public class Run96ConferenceStyleTests
             double pts = 0, poss = 0, fta = 0, hw = 0;
             for (int i = 0; i < n; i++)
             {
-                // Undated, so nothing is carried from game to game (run L6). Dated games hand injuries and tiredness on, and 800 of one
+                // Undated, so no injury or tiredness is carried from game to game (run L6). Dated games hand them on, and 800 of one
                 // style on the same day moved the next style's points by up to 3%, more than what is measured here.
                 var g = sim.Simulate(home, away, rules, (ulong)(1000 + i));
                 pts += g.Home.Points + g.Away.Points; poss += g.Home.Possessions + g.Away.Possessions;
