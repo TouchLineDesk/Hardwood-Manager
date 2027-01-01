@@ -463,6 +463,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         }
         Schools = lines;
         SchoolsNote = done ? "" : "The line marks his top 5. He picks the school he likes most, with a little luck."
+            + (offered || open <= 0 ? "" : " The other schools' chances are without your offer.")   // review of run B15: they are drawn without you, so one can read higher than yours
             + (o.OthersChance >= 0.005 ? $" The other {o.Considered - o.Schools.Count} schools: {RecruitingText.Pct(o.OthersChance)} between them." : "");
 
         // What he weighs: you against the leader (or the best school after you).

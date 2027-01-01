@@ -246,9 +246,14 @@ public sealed partial class GameNightViewModel : ObservableObject
         };
     }
 
-    private static NightNote? Best(TeamBox side) =>
-        side.Lines.Where(l => l.Seconds > 0).OrderByDescending(GameHighlights.RawRating).ThenByDescending(l => l.Points).FirstOrDefault() is { } best
+    /// <summary>H1084 (bug run B15): the best rated of the men who played at least half as long as the man who played most. A substitute's few good
+    /// minutes beside the right four lift his rating: Calvin Drake (4 points in 12 minutes) was "best" over Sean Boone's 17.</summary>
+    private static NightNote? Best(TeamBox side)
+    {
+        double longest = side.Lines.Select(l => l.Seconds).DefaultIfEmpty(0).Max();
+        return side.Lines.Where(l => l.Seconds > 0 && l.Seconds >= longest * 0.5).OrderByDescending(GameHighlights.RawRating).ThenByDescending(l => l.Points).FirstOrDefault() is { } best
             ? new($"BEST FOR {side.Team.Abbreviation}", best.Player.Name, StatWords(best)) : null;
+    }
 
     /// <summary>"USA will play for gold; Spain play for bronze" · "USA lead Spain 3-1 since 2027"; a final says who won gold first.</summary>
     private static NightNote? NationMeans(GameSession s, GameResult r)

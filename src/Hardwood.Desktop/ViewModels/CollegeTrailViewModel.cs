@@ -211,7 +211,7 @@ public sealed partial class CollegeViewModel
                 Player = p, Rank = r.Rank, Stars = r.Stars > 0 ? new string('★', r.Stars) : "–", State = r.State,
                 StarCount = r.Stars, LeaningTeam = lean, HighSchool = r.HighSchool,
                 Cares = CollegeWorld.PriorityShort(CollegeWorld.PriorityOf(p)),
-                NoReason = n++ < CollegeCards.CardCount || p == keep ? c.SaysNo(me, p, r, board, lean, ranks) : "",
+                NoReason = n++ < CollegeCards.CardCount || p == keep ? c.CardWord(me, p, r, board, lean, ranks) : "",
                 Interest = interest, InterestText = $"{interest:0}",
                 Leaning = lean == null ? "-" : lean == me ? "You" : lean.City,
                 Status = r.CommittedTo is { } to ? (CollegeWorld.Signed(r, Session.Today) ? (to == me.Id ? "Signed with you" : $"Signed: {c.Program(to)!.City}")

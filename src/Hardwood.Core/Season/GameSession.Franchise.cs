@@ -137,7 +137,7 @@ public sealed partial class GameSession
         sb.Append(Franchise.StyleOf(t.Owner) switch
         {
             Franchise.MoneyStyle.Benefactor => f.LastOwnerIn > 0 ? $", and put in {M(f.LastOwnerIn)} this summer." : ", though this summer the club didn't need the help.",
-            Franchise.MoneyStyle.Careful => m.Balance < 0 ? ", and with the club owing money, the wage budget has been cut." : $", and keeps up to {Franchise.CarefulTightKeep:P0} of a season's revenue in the bank.",
+            Franchise.MoneyStyle.Careful => m.Balance < 0 ? ", and with the club owing money, the wage budget has been cut." : $", and keeps up to {Franchise.CarefulTightKeep * 100:0}% of a season's revenue in the bank.",
             _ => f.LastDistribution > 0 ? $", and took {M(f.LastDistribution)} out of the club." : ", and found nothing above the cushion to take out.",
         });
         sb.Append(m.Balance >= 0 ? $" The bank holds {M(m.Balance)}." : $" The club owes {M(-m.Balance)}.");

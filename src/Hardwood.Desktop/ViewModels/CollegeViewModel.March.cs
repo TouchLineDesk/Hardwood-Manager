@@ -67,6 +67,9 @@ public sealed partial class CollegeViewModel
     [ObservableProperty] private IReadOnlyList<BubbleGroup> _bubbleWatch = Array.Empty<BubbleGroup>();
     /// <summary>The whole projected field under a coach's own Bracketology (a pro career always shows it).</summary>
     [ObservableProperty] private bool _fieldOpen;
+    /// <summary>H1083 (bug run B15): a college coach has his own Bracketology instead of the note, but before the first game there is none, and the
+    /// page was a title over nothing: then the note says when it starts.</summary>
+    public bool ShowBracketNote => !MarchCoach || !FieldPicked && !HasBracketology;
     public bool ShowProjectedField => HasBracketology && (!ShowMyOlogy || FieldOpen);
     public string FieldToggleText => FieldOpen ? "Hide the projected field" : "Show the projected field: all 68 teams";
     partial void OnFieldOpenChanged(bool value) { OnPropertyChanged(nameof(ShowProjectedField)); OnPropertyChanged(nameof(FieldToggleText)); }
@@ -112,6 +115,7 @@ public sealed partial class CollegeViewModel
         MarchTitle = !s.Selected ? "Bracketology" : ShowSelection ? "Selection Sunday" : ShowFinalFour ? "The Final Four" : "The bracket";
         int region = s.Selected ? MadnessBracket.Regions.ToList().IndexOf(BracketView) : -1;
         ShowMyOlogy = MarchCoach && HasBracketology;
+        OnPropertyChanged(nameof(ShowBracketNote));
         ShowRegion = region >= 0;
         HasMarchNext = false; HasWorth = false; MarchHeadline = ""; MyRegionName = "";
         if (ShowMyOlogy) FillMyOlogy(c, Session.HumanTeam.Id);

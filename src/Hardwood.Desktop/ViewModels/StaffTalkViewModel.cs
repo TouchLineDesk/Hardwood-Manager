@@ -75,7 +75,7 @@ public sealed partial class StaffTalkViewModel : ObservableObject
         string? roleNo = Renewal ? null : StaffTalks.RoleRefusal(Staff, Role, college);
         double prem = Renewal ? 0 : StaffTalks.Premium(Staff, Role);
         RoleLine = roleNo ?? (Role == Staff.Role ? "" : prem == 0 ? $"A promotion for him: no premium. {StaffCards.KeyName(Role)} {StaffTalks.Rating(Staff, Role)}."
-            : $"{(prem >= StaffTalks.StepDown ? "A step down" : "A step across")}: +{prem:P0} on his pay for the post. {StaffCards.KeyName(Role)} {StaffTalks.Rating(Staff, Role)}.");
+            : $"{(prem >= StaffTalks.StepDown ? "A step down" : "A step across")}: +{prem * 100:0}% on his pay for the post. {StaffCards.KeyName(Role)} {StaffTalks.Rating(Staff, Role)}.");
         RoleFg = roleNo != null ? Drawn.Red : Drawn.Muted;
         bool yearsOk = StaffTalks.YearsOk(open.Years, Years, ShowYears);
         long ask = _s.StaffAskNow(Staff, yearsOk ? Years : open.Years, Role);

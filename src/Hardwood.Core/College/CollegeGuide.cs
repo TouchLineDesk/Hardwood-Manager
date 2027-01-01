@@ -66,4 +66,15 @@ public sealed partial class CollegeWorld
         }
         return offered ? "" : "No offer yet: he can't commit to you";
     }
+
+    /// <summary>H1085 (bug run B15): the line on his card. <see cref="SaysNo"/> reads today's appeal; an offer adds to it, and the line above the cards counts
+    /// that ("The first 3 would pick you today, once they have your offer"), so a man whom an offer would win doesn't "say no".</summary>
+    public string CardWord(Team me, Player p, Recruit r, ClassBoard board, Team? lean, Dictionary<int, int>? ranks = null)
+    {
+        string no = SaysNo(me, p, r, board, lean, ranks);
+        bool offered = r.CourtedBy == me.Id && r.Offered;
+        return !offered && lean != null && lean != me && no.StartsWith("Says no", StringComparison.Ordinal) && board.Open[me.Id] > 0
+               && Standing(me, p, r, board, ranks) is { Place: 1 }
+            ? $"No offer yet: with one you'd pass {lean.City}" : no;
+    }
 }
