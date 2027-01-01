@@ -239,7 +239,7 @@ public class BugRun13Tests
         finally { GameNightBoard.Motion = motion; }
     }
 
-    /// <summary>H1074: on the promotion playoff's days "Promotion playoff · v Las Vegas Aces (best of 3)" took the top bar to two rows at 1280 and 130%.</summary>
+    /// <summary>H1075: on the promotion playoff's days "Promotion playoff · v Las Vegas Aces (best of 3)" took the top bar to two rows at 1280 and 130%.</summary>
     [AvaloniaFact]
     public void The_top_bar_keeps_one_row_in_the_promotion_playoff()
     {

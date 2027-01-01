@@ -933,7 +933,7 @@ public sealed partial class MainViewModel : ViewModelBase
         // buttons onto a second row; the tooltip keeps the whole line.
         PhaseShort = s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } shl && !s.InCollege && PhaseText.StartsWith(shl.Profile.Name + " · ")
             ? Hardwood.Core.World.WorldLeagues.ShortAlone(shl.Profile) + PhaseText[shl.Profile.Name.Length..]
-            // H1074 (bug run B13): "Promotion playoff · v Las Vegas Aces (best of 3)" took the bar's buttons to a second row; "Next: vs LVA" stands beside it.
+            // H1075 (bug run B13): "Promotion playoff · v Las Vegas Aces (best of 3)" took the bar's buttons to a second row; "Next: vs LVA" stands beside it.
             : s.Employed && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, s.HumanTeam.Id) is { Complete: false } tie && PhaseText == PromotionLine(tie, s) ? PromotionShort(tie, s) : PhaseText;
         ContinueText = s.Phase == SessionPhase.Offseason
             ? s.Offseason?.Phase switch

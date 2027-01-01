@@ -16,7 +16,7 @@ public class Run327TournamentLiveTests
     public Run327TournamentLiveTests(ITestOutputHelper output) => _out = output;
 
     /// <summary>A Virginia Tech career (seed 31) coaching a nation of the 2027 World Cup, held at the tournament's opener.</summary>
-    internal static (GameSession S, CupTeam Nation) HeldAtTheOpener(string? save)
+    internal static (GameSession S, CupTeam Nation) HeldAtTheOpener(string? save, string? code = null)
     {
         var (_, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31, 2026, GameSession.DefaultFullSim);
         var me = world.College!.Programs.First(t => t.FullName.StartsWith("Virginia Tech"));
@@ -26,7 +26,8 @@ public class Run327TournamentLiveTests
         int guard = 0;
         while (s.Phase != SessionPhase.Offseason && guard++ < 400) s.AdvanceDay();
         while (s.Offseason!.Phase != OffseasonPhase.FreeAgency && guard++ < 1200) s.AdvanceOffseason();
-        var nation = WorldCup.Play(s, 2027)!.Teams[3];
+        var field = WorldCup.Play(s, 2027)!.Teams;
+        var nation = code == null ? field[3] : field.First(t => t.Code == code);
         var job = s.NationalJobState;
         job.Code = nation.Code; job.Name = nation.Name; job.Picks.Clear(); job.Games.Clear();
         // N1 (run 577): with a plan of its own, so a game teaches the nation the same live, by the assistant and after a reload.

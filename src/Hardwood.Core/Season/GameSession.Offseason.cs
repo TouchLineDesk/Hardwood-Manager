@@ -338,6 +338,7 @@ public sealed partial class GameSession
                 World.DelegateSignings = Employed && Delegated.Signings;
                 World.HumanClubId = Employed && !InCollege ? HumanTeam.Id : null;
                 SummerClockTo(SummerCalendar.SummerCloses(SummerYear)); // run 458 (K79): the end-of-summer fill is dated when it happens
+                LeagueMarketsSummer(opening: false);   // H1044 (run L3): the window's last deals, before the clubs fill their squads
                 Offseason.Complete();
                 TellUnsignedGreats();   // H981 (run B2): Jimmy Butler and Draymond Green went unsigned, and one line named them
                 PostSummerSignings();

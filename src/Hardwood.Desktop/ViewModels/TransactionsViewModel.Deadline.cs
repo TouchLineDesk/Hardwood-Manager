@@ -91,7 +91,7 @@ public sealed partial class TransactionsViewModel
         };
         DeadlineRail = b.Deals.Take(RailRows).Select(d => new DeadlineRow(d, ReferenceEquals(d, b.Alert), me)).ToList();
         DeadlineRailHead = b.Deals.Count == 0 ? "DEALS DONE" : $"DEALS DONE · {b.Deals.Count}";
-        DeadlineMore = b.Deals.Count > RailRows ? $"and {b.Deals.Count - RailRows} more earlier in the window" : "";
+        DeadlineMore = b.Deals.Count > RailRows ? $"and {b.Deals.Count - RailRows} more this window" : "";
         int day = b.Stage switch { Stage.Before => 0, Stage.Shut => 31, _ => b.Date.Day };
         DeadlineFill = 100.0 * day / 31;
         string deals = Drawn.Plural(b.Deals.Count, "DEAL").ToUpperInvariant();
