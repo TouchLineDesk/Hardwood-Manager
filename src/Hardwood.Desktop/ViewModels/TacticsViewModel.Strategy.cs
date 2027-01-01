@@ -210,7 +210,7 @@ public sealed partial class TacticsViewModel
             string read = CoachAi.CoachingWord(c).Split(", ")[^1];
             // H894 (bug run B16): his system can be the one the page rates worst, and the banner didn't say why.
             if (BetterSystem() is { } better)
-                return $" {better} suits these players better" + (ForNation || c >= 15 ? ", but he picked this one for the opponent." : $": at Coaching {c} he {read}.");
+                return $" {better} suits these players better" + (ForNation || c >= 15 ? ", but he weighs the opponent too." : $": at Coaching {c} he {read}.");
             return ForNation || c >= 15 ? "" : $" Coaching {c}: {read}.";
         }
     }

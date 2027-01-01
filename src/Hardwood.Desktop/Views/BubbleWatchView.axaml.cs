@@ -37,6 +37,7 @@ public partial class BubbleWatchView : UserControl
         SizeChanged += (_, e) => Lay(e.NewSize.Width < NarrowBelow);
         // H1099 (bug run B16): narrow, what stands under the title follows how tall the title is and whether the night has a banner.
         BwHead.SizeChanged += (_, _) => { if (Narrow) Place(); };
+        BwDays.SizeChanged += (_, _) => { if (Narrow) Place(); };
         BwBanner.PropertyChanged += (_, e) => { if (Narrow && e.Property == IsVisibleProperty) Place(); };
         // Wide, the board fits the page as before; narrow, it fills the width and the page scrolls.
         BoardScroll.SizeChanged += (_, _) => FitHeight();

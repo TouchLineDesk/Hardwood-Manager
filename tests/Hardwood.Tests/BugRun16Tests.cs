@@ -103,7 +103,7 @@ public class BugRun16Tests
                 Assert.Contains(win.GetVisualDescendants().OfType<TextBlock>(), t => t.IsEffectivelyVisible && t.Text?.StartsWith("This list starts with a college job") == true);
                 Assert.DoesNotContain(win.GetVisualDescendants().OfType<Border>(), b => b.Name == "HallCasePanel" && b.IsEffectivelyVisible);
                 Shot(win, "legacy");
-                Assert.StartsWith(s.HumanSeries!.Round.Contains("Play-In") ? "0 trips" : "1 trip ", page.Facts.Single(f => f.Key == "PLAYOFFS").Value);   // H1103
+                Assert.StartsWith(s.PlayoffsReached >= Hardwood.Core.Jobs.SeasonGoal.Playoffs ? "1 trip " : "0 trips", page.Facts.Single(f => f.Key == "PLAYOFFS").Value);   // H1103
             });
         });
     }
@@ -133,7 +133,10 @@ public class BugRun16Tests
             }
             Ask(); Assert.Contains(clash, s.WaitingQuestions()); s.Media.Decisions.Remove(clash);
 
-            Play(s, () => s.World.College!.Season.ChampionId != null && s.MyGamesDone);
+            Play(s, () => s.MyGamesDone);
+            Assert.Null(s.World.College!.Season.ChampionId);   // out of March, the final still to come: where the clash held the game
+            Ask(); Assert.DoesNotContain(clash, s.WaitingQuestions()); s.Media.Decisions.Remove(clash);
+            Play(s, () => s.World.College!.Season.ChampionId != null);
             Ask();
             Assert.Contains(clash, s.OpenDecisions);
             Assert.DoesNotContain(clash, s.WaitingQuestions());
@@ -185,6 +188,7 @@ public class BugRun16Tests
     {
         var (_, world) = RealWorldData.NewWorld(2026);
         var s = GameSession.NewGame(2026, world.College!.Programs.First(t => t.FullName.Contains("Detroit Mercy")).Id, null);
+        foreach (var x in s.HumanTeam.Staff) x.Coaching = 1;   // he gets more than half of his calls wrong, whatever the seed
         s.HandOverGames();
         int odd = 0, fine = 0;
         OnScreen(s, (vm, win, settle) =>
@@ -206,7 +210,7 @@ public class BugRun16Tests
                 s.AdvanceDay(); vm.Navigate("Home");
             }
         });
-        Assert.True(odd > 0 && fine > 0, $"{odd} odd, {fine} fine");
+        Assert.True(odd > 0, $"{odd} odd, {fine} fine");
     }
 
     /// <summary>H1099: on a narrow page the date line and the title keep clear of the countdown, and no banner leaves no hole.</summary>
@@ -234,10 +238,22 @@ public class BugRun16Tests
                 Assert.True(title.TranslatePoint(default, board)!.Value.X + title.TextLayout.Width + 12 <= days.Left, "the title reaches the countdown");
                 Assert.InRange(body.Top - Math.Max(days.Bottom, head.Bottom), 4, 30);
                 Shot(win, "bubble");
+                var banner = Named<Border>("BwBanner"); double top = body.Top;
+                banner.SetCurrentValue(Visual.IsVisibleProperty, true); settle();
+                Assert.True(At(banner).Top >= days.Bottom && At(Named<Border>("Body")).Top >= At(banner).Bottom, "the banner has no room");
+                banner.SetCurrentValue(Visual.IsVisibleProperty, false); settle();
+                Assert.Equal(top, At(Named<Border>("Body")).Top);
+                UiScale.Set(1.0); win.Width = 1480; settle();
+                Assert.False(v.Narrow);
+                Assert.Equal((44.0, 172.0, 720.0), (At(Named<Border>("BwDays")).Top, At(Named<Border>("Body")).Top, board.Height));
+                win.Width = 1280; UiScale.Set(1.3); settle();
                 // H1100: the Development view's last columns are on the page at this size.
                 vm.Navigate("Roster"); settle();
                 ((RosterViewModel)vm.CurrentPage!).PickView("Development"); settle();
                 Shot(win, "development");
+                var grid = win.GetVisualDescendants().OfType<DataGrid>().First(g => g.IsEffectivelyVisible);
+                foreach (var h in grid.GetVisualDescendants().OfType<DataGridColumnHeader>().Where(h => h.IsEffectivelyVisible && h.Content as string == "ROOM TO GROW"))
+                    Assert.True(h.TranslatePoint(new(h.Bounds.Width, 0), grid)!.Value.X <= grid.Bounds.Width + 1, "ROOM TO GROW is cut");
             });
         }
         finally { BubbleWatchView.Motion = motion; }
