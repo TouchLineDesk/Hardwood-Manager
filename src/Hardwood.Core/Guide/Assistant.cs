@@ -104,8 +104,8 @@ public static class Assistant
                 || t.Key.StartsWith($"{StarOutKey}{heldBy.Id}-", StringComparison.Ordinal));   // the only star out: a card for two still names the other
             tasks.Insert(0, HoldCard(s, heldBy));
             // H654 (run B4): the game-day card doesn't say "Press Continue" beside "Fix rotation first".
-            int game = tasks.FindIndex(t => t.Key.StartsWith("scout-", StringComparison.Ordinal) && t.Detail.EndsWith("press Continue to play.", StringComparison.OrdinalIgnoreCase));
-            if (game >= 0) tasks[game] = tasks[game] with { Detail = tasks[game].Detail.Replace("Then press Continue to play.", WaitsForYou).Replace("Press Continue to play.", WaitsForYou) };
+            int game = tasks.FindIndex(t => t.Key.StartsWith("scout-", StringComparison.Ordinal) && t.Detail.EndsWith(PlayOn, StringComparison.Ordinal));
+            if (game >= 0) tasks[game] = tasks[game] with { Detail = tasks[game].Detail.Replace(PlayOn, WaitsForYou) };
         }
         // Run 598: a first month shows one next step, first on the list; what the step is about isn't listed twice.
         string headline = Headline(s, tasks, rotationHolds, FirstWeek.Shows(s, progress));
@@ -301,6 +301,8 @@ public static class Assistant
     // What to do next
 
     private const string WaitsForYou = "The game waits for you first.";
+    /// <summary>Run 600: no button named: on the day of a game you watch it reads "Open the game", else "Continue".</summary>
+    private const string PlayOn = "Play on when you're ready.";
 
     /// <summary>H654 (run B4): what Home still lists after its card here has gone quiet (a reminder shows on two days a month): "Nothing urgent.
     /// Nothing needs you" sat beside "The board is losing patience" and beside four unhappy men. Null when all is well.</summary>
@@ -600,10 +602,11 @@ public static class Assistant
         // H797 (run 546): a club abroad opens weeks before the NBA: from its first game it is in season, whatever the NBA's phase.
         bool underWay = s.Phase == SessionPhase.Preseason && !s.InNabl && s.MyGames().Any(g => g.Played);
         bool held = s.WaitingQuestions().Count > 0 || s.CallUpStopDue;   // H654 (run B4): "Press Continue to play" sat beside a button that said "Answer 1 first"
-        if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy && tie == null)
+        if ((underWay || s.Phase is SessionPhase.RegularSeason or SessionPhase.Postseason) && s.NextMyGame is { } next && next.Date <= today.AddDays(1) && stage != GuideStage.Strategy && tie == null
+            && !team.AssistantRunsGames)   // run 600: the plan is his, so there is nothing to look at before every game; Home has the game itself
             yield return new($"scout-{next.Date}", 30, $"Next up: {next.At} {next.Opponent.FullName}",
-                team.Tactic.Auto || team.Tactic.AssistantPlans ? $"Your assistant sets the plan for this opponent. {(held ? WaitsForYou : "Press Continue to play.")}"   // H839 (run 550)
-                    : "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent." + (held ? " " + WaitsForYou : " Then press Continue to play."), "Tactics");
+                team.Tactic.Auto || team.Tactic.AssistantPlans ? $"Your assistant sets the plan for this opponent. {(held ? WaitsForYou : PlayOn)}"   // H839 (run 550)
+                    : "On the Tactics page, \"Fill it in for me\" sets your assistant's plan for this opponent." + " " + (held ? WaitsForYou : PlayOn), "Tactics");
         // Run 307 (T4): while Home's first-week strip shows, it owns tactics, rotation and the practice week; the panel
         // doesn't repeat them.
         bool firstWeek = FirstWeek.Owns(s, progress);
@@ -922,7 +925,7 @@ public static class Assistant
 
     private static readonly Dictionary<string, (string Beginner, string Experienced)> Pages = new()
     {
-        ["Home"] = ("Your dashboard: record, next game, the board's mood and recent news. Press Continue (top right) to move a day forward; Sim week and Next game (Week and Next at big text sizes) go faster.",
+        ["Home"] = ("Your dashboard: record, next game, the board's mood and recent news. Press Continue (top right) to move a day forward; Sim week and Next game (Week and Next at big text sizes) go faster, and with Watch games ticked they stop on the day of your game.",
                     "Glance at the board meter and next opponent, then play on. Next game skips quiet days."),
         ["Inbox"] = ("Messages from the board, your staff, players and the league. Most are news; the coloured ones need a decision.",
                      "Skim for injuries, offers and board warnings; the rest is colour."),

@@ -84,7 +84,13 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private bool _hasSession;
     [ObservableProperty] private bool _inSeason;
     /// <summary>Watch the human team's games live instead of simming them instantly.</summary>
-    [ObservableProperty] private bool _liveGames = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private bool _liveGames = true;
+    /// <summary>Run 600: the box decides what a game day's Continue does, so its words follow at once.</summary>
+    partial void OnLiveGamesChanged(bool value) { if (Session != null && !InLiveGame && !IsBusy) RefreshHeader(); }
+    /// <summary>Run 600: you play today and the game hasn't been played.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private bool _gameToday;
+    /// <summary>Run 600: Continue's words on the day of a game you watch (the assistant's game-day step has the same button).</summary>
+    public const string OpenGameText = "Open the game";
     /// <summary>N3b (run 327): the Watch games box shows in the season and while your nation's summer tournament holds the summer.</summary>
     [ObservableProperty] private bool _showWatch;
     [ObservableProperty] private bool _inLiveGame;
@@ -451,8 +457,9 @@ public sealed partial class MainViewModel : ViewModelBase
 
     /// <summary>Run 343: questions holding the game (0: none). The top bar's Sim week and Next game say so in their tooltips.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private int _questionsWaiting;
-    public string SimWeekTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : CallUpFix.Length > 0 ? CallUpFix : "Sim a week";
-    public string NextGameTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : CallUpFix.Length > 0 ? CallUpFix : "Sim to your next game";
+    public string SimWeekTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : CallUpFix.Length > 0 ? CallUpFix : !LiveGames ? "Sim a week" : GameToday ? OpenTip : "Sim a week, or as far as the day of your next game";
+    public string NextGameTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : CallUpFix.Length > 0 ? CallUpFix : !LiveGames ? "Sim through your next game" : GameToday ? OpenTip : "Go to the day of your next game";
+    private const string OpenTip = "You play today: open the game";
     /// <summary>Run 344: why the rotation holds the game ("" when it doesn't).</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private string _rotationFix = "";
     /// <summary>Run 366: the call-up that holds the game ("" when it doesn't).</summary>
@@ -666,43 +673,51 @@ public sealed partial class MainViewModel : ViewModelBase
         finally { IsBusy = false; RequestPortraits(); }
     }
 
+    /// <summary>Plays on to your next game. With Watch games on it stops on that morning, with nothing of the game played (run 600:
+    /// it used to play it unseen); on the day itself it opens the game, as Continue does. With it off, the game is played too.</summary>
     [RelayCommand]
     public async Task SimToNextGame()
     {
-        if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
-        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
-        IsBusy = true;
-        try
-        {
-            // Review (run 343): day by day, so a question that opens on the way stops the sim (Danny's rule) instead of
-            // lapsing to the assistant's answer on a second Monday inside one long jump.
-            var s = Session;
-            await Task.Run(() =>
-            {
-                var start = s.Phase;
-                for (int i = 0; i < 30 && s.Phase == start; i++)
-                {
-                    var day = s.AdvanceDay();
-                    if (day.Any(r => r.Home.Team == s.HumanTeam || r.Away.Team == s.HumanTeam)) break;
-                    if (InboxRules.Waiting(s) > 0 || s.CallUpStopDue) break;
-                }
-            });
-            if (Session.Phase == SessionPhase.Offseason) Navigate("Offseason");
-            AfterTick();
-        }
-        finally { IsBusy = false; RequestPortraits(); }
+        if (Session is not { } s || IsBusy || InLiveGame || s.Phase == SessionPhase.Offseason) return;
+        if (LiveGames) { await (s.HumanPlaysToday ? Continue() : SimToGameDay()); return; }
+        // Review (run 343): day by day, so a question that opens on the way stops the sim (Danny's rule) instead of
+        // lapsing to the assistant's answer on a second Monday inside one long jump.
+        await PlayDays(40, null, day => day.Any(r => r.Home.Team == s.HumanTeam || r.Away.Team == s.HumanTeam));
     }
 
+    /// <summary>A week, or less: with Watch games on it stops on the morning of your game (run 600), and on that morning it opens the game.</summary>
     [RelayCommand]
     public async Task SimWeek()
     {
-        if (Session == null || IsBusy || Session.Phase == SessionPhase.Offseason) return;
+        if (Session is not { } s || IsBusy || InLiveGame || s.Phase == SessionPhase.Offseason) return;
+        if (LiveGames && s.HumanPlaysToday) { await Continue(); return; }
+        await PlayDays(7, () => LiveGames && s.HumanPlaysToday, null);
+    }
+
+    /// <summary>
+    /// Up to <paramref name="most"/> days, each as Continue plays it with Watch games off. A question, a call-up that is due or the summer
+    /// always stops it; so does <paramref name="before"/> in the morning, and <paramref name="after"/> once a day's games are in.
+    /// Run 600: Next game stopped for no visible reason on the day the NBA's season opened. It goes on now, but it still stops when the NBA
+    /// playoffs begin for an NBA club, when your own season ends and when you lose your job (there is no next game to go to).
+    /// </summary>
+    private async Task PlayDays(int most, Func<bool>? before, Func<List<Core.Engine.GameResult>, bool>? after, bool toGame = false)
+    {
+        if (Session is not { } s) return;
         if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
         IsBusy = true;
         try
         {
-            await Task.Run(() => { for (int i = 0; i < 7 && Session.Phase != SessionPhase.Offseason && InboxRules.Waiting(Session) == 0 && !Session.CallUpStopDue; i++) Session.AdvanceDay(); });   // review (run 343): a question stops the week
-            if (Session.Phase == SessionPhase.Offseason) Navigate("Offseason");
+            await Task.Run(() =>
+            {
+                bool game = toGame || after != null, post = s.Phase == SessionPhase.Postseason, employed = s.Employed, over = WaitingForSummer(s);
+                for (int i = 0; i < most && s.Phase != SessionPhase.Offseason && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue && before?.Invoke() != true; i++)
+                {
+                    var day = s.AdvanceDay();
+                    if (after?.Invoke(day) == true) break;
+                    if (game && (s.InNabl && !post && s.Phase == SessionPhase.Postseason || employed && !s.Employed || !over && WaitingForSummer(s))) break;
+                }
+            });
+            if (s.Phase == SessionPhase.Offseason) Navigate("Offseason");
             AfterTick();
         }
         finally { IsBusy = false; RequestPortraits(); }
@@ -859,6 +874,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (Session == null) return;
         var s = Session;
         InSeason = s.Phase != SessionPhase.Offseason;
+        GameToday = InSeason && s.HumanPlaysToday;
         // N3b (run 327): Watch games also decides how your nation's summer tournament games are played.
         ShowWatch = InSeason || (s.InSummerTournament && s.SummerNextGameDay != null);
         if (s.Phase == SessionPhase.Offseason && s.LiveNational == null) InLiveGame = false;
@@ -958,6 +974,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 _ => "Continue",
             } ?? "Continue"
             : InCollegeSpring ? SigningDayAhead(s) != null ? ToSigningDayText : SkipToSummerText
+            : LiveGames && CanOpenPreGame ? OpenGameText   // run 600: the day of a game you watch
             : "Continue (1 day)";
         // Run 343: a question holds the game (Danny's Inbox rule).
         if (InboxRules.Waiting(s) is > 0 and var waiting) ContinueText = $"Answer {waiting} first";
@@ -977,7 +994,7 @@ public sealed partial class MainViewModel : ViewModelBase
         NextGameText = s.InSummerTournament ? summer.FirstOrDefault(g => !g.Played) is { } sg ? $"Next: v {sg.Opponent.Abbreviation}, {sg.Date:MMM d}" : ""
             : !s.Employed ? "" : s.InNabl && s.Phase == SessionPhase.Postseason && s.HumanSeries is { Complete: false } hs
             ? $"Series vs {(hs.Higher == s.HumanTeam ? hs.Lower : hs.Higher).Abbreviation}: {hs.ScoreFor(s.HumanTeam)}"
-            : next != null ? $"Next: {next.Versus(next.Opponent.Abbreviation)}, {next.Date:MMM d}"
+            : next != null ? next.Date == s.Today ? $"Today: {next.Versus(next.Opponent.Abbreviation)}" : $"Next: {next.Versus(next.Opponent.Abbreviation)}, {next.Date:MMM d}"
             : "";
         var inbox = Nav.FirstOrDefault(n => n.Name == "Inbox");
         // K77 (run 501): the badge counts what Home's assistant counts (questions + mail worth reading), not world news.

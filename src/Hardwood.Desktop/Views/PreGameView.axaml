@@ -202,8 +202,8 @@
                 </ItemsControl>
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
-                  <Button x:Name="RotationLink" Classes="gold" Content="Change rotation" Command="{Binding ChangeRotationCommand}" ToolTip.Tip="Squad › Rotation. Press Continue to come back here"/>
-                  <Button x:Name="MatchupsLink" Classes="gold" Content="Change matchups" Command="{Binding ChangeMatchupsCommand}" ToolTip.Tip="Tactics, step 3. Press Continue to come back here"/>
+                  <Button x:Name="RotationLink" Classes="gold" Content="Change rotation" Command="{Binding ChangeRotationCommand}" ToolTip.Tip="Squad › Rotation. &quot;Open the game&quot; brings you back here"/>
+                  <Button x:Name="MatchupsLink" Classes="gold" Content="Change matchups" Command="{Binding ChangeMatchupsCommand}" ToolTip.Tip="Tactics, step 3. &quot;Open the game&quot; brings you back here"/>
                 </StackPanel>
               </StackPanel>
             </StackPanel>
@@ -214,7 +214,7 @@
               <StackPanel Spacing="7">
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="{Binding PlanTitle}" Classes="cap" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                  <Button Grid.Column="1" x:Name="TacticsLink" Classes="gold" Content="Change tactics" Command="{Binding ChangeTacticsCommand}" ToolTip.Tip="Tactics. Press Continue to come back here"/>
+                  <Button Grid.Column="1" x:Name="TacticsLink" Classes="gold" Content="Change tactics" Command="{Binding ChangeTacticsCommand}" ToolTip.Tip="Tactics. &quot;Open the game&quot; brings you back here"/>
                 </Grid>
                 <ItemsControl x:Name="PlanList" ItemsSource="{Binding Plan}">
                   <ItemsControl.ItemTemplate>

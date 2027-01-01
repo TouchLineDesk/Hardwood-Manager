@@ -63,16 +63,6 @@ public sealed partial class MainViewModel
     public async Task SimToGameDay()
     {
         if (Session is not { } s || IsBusy || InLiveGame || s.Phase == SessionPhase.Offseason) return;
-        if (HoldForQuestions() || HoldForRotation() || HoldForCallUp()) return;
-        IsBusy = true;
-        try
-        {
-            await Task.Run(() =>
-            {
-                for (int i = 0; i < 40 && s.Phase != SessionPhase.Offseason && !s.HumanPlaysToday && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue; i++) s.AdvanceDay();
-            });
-            AfterTick();
-        }
-        finally { IsBusy = false; RequestPortraits(); }
+        await PlayDays(40, () => s.HumanPlaysToday, null, toGame: true);
     }
 }
