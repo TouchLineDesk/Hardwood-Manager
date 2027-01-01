@@ -15,7 +15,7 @@ public sealed partial class MainViewModel
             case FirstMonth.GameDay:
                 if (CurrentPage is not PreGameViewModel) ContinueCommand.Execute(null);
                 return;
-            case FirstMonth.Letter when s.Inbox.FirstOrDefault(m => m.Title == FirstMonth.WelcomeTitle) is { } letter: OpenQuestion(letter.Id); return;
+            case FirstMonth.Letter when FirstMonth.LetterOf(s) is { } letter: OpenQuestion(letter.Id); return;
             case FirstMonth.Grow:
                 Navigate("Staff & Training");
                 if (CurrentPage is StaffViewModel staff) { staff.Tab = StaffViewModel.TrainingTab; staff.TrainingSub = StaffViewModel.FocusView; }

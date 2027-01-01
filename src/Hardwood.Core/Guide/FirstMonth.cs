@@ -51,36 +51,55 @@ public static class FirstMonth
         if (level is GuideLevel.Experienced or GuideLevel.StrategyOnly || !Applies(s)) return null;
         var marks = FirstWeek.Peek(s, progress);
         if (marks.Contains(Hidden) || s.WaitingQuestions().Count > 0 || s.CallUpStopDue) return null;
-        foreach (var key in new[] { GameDay, Letter, Squad, Recruit, Grow, Play, Signing, Grown, Boss })
-            if (!marks.Contains(Done(key)) && Step(s, key, marks) is { } step)
+        var left = Order.Where(k => !marks.Contains(Done(k))).ToList();
+        if (left.Count == 0 || Over(s)) return null;
+        var now = new Facts(s);
+        foreach (var key in left)
+            if (Step(now, key, marks) is { } step)
                 return Array.IndexOf(DayOne, key) is var i and >= 0 ? step with { Count = $"Step {i + 1} of {DayOne.Length}" } : step;
         return null;
     }
 
-    /// <summary>The step if it matters today, else null.</summary>
-    private static FirstMonthStep? Step(GameSession s, string key, HashSet<string> marks)
+    /// <summary>Game day first; what the signing period and the AD say has a date, so neither waits behind a step he leaves open.</summary>
+    private static readonly string[] Order = { GameDay, Letter, Squad, Recruit, Grow, Play, Signing, Boss, Grown };
+
+    /// <summary>The first month is long gone: conference play is here (the steps speak of November), or the season is done.</summary>
+    private static bool Over(GameSession s) => s.Today >= new DateOnly(s.League.Season + 1, 1, 1) || s.MyGamesDone;
+
+    /// <summary>What the steps read, worked out once for a look at all of them (a season's games and the open places are costly).</summary>
+    private sealed class Facts
     {
-        var c = s.World.College!; var team = s.HumanTeam; var today = s.Today;
-        int games = FirstWeek.GamesCoached(s);
-        var next = s.NextMyGame;
-        int cls = c.RecruitingClass(today);
-        int open = c.OpenScholarships(team, cls);
+        public readonly GameSession S; public readonly int Games, Cls; public readonly MyGame? Next;
+        private readonly Lazy<int> _open;
+        public int Open => _open.Value;
+        public Facts(GameSession s)
+        {
+            S = s; Games = FirstWeek.GamesCoached(s); Next = s.NextMyGame; Cls = s.World.College!.RecruitingClass(s.Today);
+            _open = new(() => s.World.College!.OpenScholarships(s.HumanTeam, Cls));
+        }
+    }
+
+    /// <summary>The step if it matters today, else null.</summary>
+    private static FirstMonthStep? Step(Facts now, string key, HashSet<string> marks)
+    {
+        var s = now.S; var c = s.World.College!; var team = s.HumanTeam; var today = s.Today;
+        int games = now.Games, cls = now.Cls; var next = now.Next;
         bool staffRecruits = s.Delegated.Recruiting;
         switch (key)
         {
             case Letter:
-                return games >= FirstGameGone || s.Inbox.All(m => m.Title != WelcomeTitle) ? null
+                return games >= FirstGameGone || LetterOf(s) == null ? null
                     : new(key, "Read your welcome letter", "It says what your athletic director wants this season, who your rival is and when you first play. One minute, and you know the job.", "Inbox", "Read the letter");
             case Squad:
                 return games >= FirstGameGone ? null
                     : new(key, "Meet your players", "These are the men you coach this season. The coloured number is how good each one is now. Click a name to see how good he can become.", "Roster", "Meet the squad");
             case Recruit:
-                if (games >= ChoicesGone || open <= 0 || !s.TrailOpen) return null;
+                if (games >= ChoicesGone || !s.TrailOpen || now.Open is not (> 0 and var open)) return null;
                 bool begun = c.Recruits.Values.Any(r => r.ClassOf == cls && r.CourtedBy == team.Id);
                 if (begun && marks.Contains(Seen(key))) return null;
                 string spots = $"You have {open} {(open == 1 ? "place" : "places")} to fill for next season.";
                 return begun
-                    ? new(key, "See who we're recruiting", $"{spots} A few high-school players have us on their list already. See who they are, and offer a place to the ones you like.", "Recruiting", "Open Recruiting")
+                    ? new(key, "See who we're recruiting", $"{spots} A few high-school players have us on their list already. {(c.OffersOut(team, cls) >= c.OfferLimit(team, cls) ? "See who has our offers, and call the ones you like." : "See who they are, and offer a place to the ones you like.")}", "Recruiting", "Open Recruiting")
                     : new(key, "Call your first recruit", $"{spots} Pick a high-school player from the list and call him: the ones you win over now join the team next season. "
                         + (staffRecruits ? "I use the recruiting hours you leave." : "You can also leave it to me."), "Recruiting", "Open Recruiting", "Leave it to my assistant")
                         { Here = "Pick a name on the left. Then go down his page to \"Recruit him\" and press \"Offer a scholarship\" or \"Call him\". Nobody can join us without an offer." };
@@ -92,27 +111,28 @@ public static class FirstMonth
                     : new(key, $"Play on to your first game, {Day(next.Date)}", $"We play {Where(next)}. Nothing else has to be done before then, so skip the quiet days. I'll stop if something needs you.", null, "Go to game day");
             case GameDay:
                 return games > 0 || next == null || next.Date != today ? null
-                    : new(key, "Your first game is today", $"We play {Where(next)}. I've set the lineup and the plan, and I make the subs. You choose: watch it live, or just see the result.", null, "Open the game") { Here = "Press \"Watch live\" to see it on the court, or \"Simulate to the result\" for the score. I run the bench either way." };
+                    : new(key, "Your first game is today", $"We play {Where(next)}. I've set the lineup and the plan, and I make the subs. With \"Watch games\" ticked at the top you can follow it live; without it you just get the result.", null, "Open the game") { Here = "Press \"Watch live\" to see it on the court, or \"Simulate to the result\" for the score. I run the bench either way." };
             case Signing:
-                if (open <= 0 || !s.TrailOpen || today < CollegeWorld.EarlySigningStart(cls).AddDays(-3) || today > CollegeWorld.EarlySigningEnd(cls)) return null;
+                if (!s.TrailOpen || today < CollegeWorld.EarlySigningStart(cls).AddDays(-3) || today > CollegeWorld.EarlySigningEnd(cls) || now.Open <= 0) return null;
                 int offers = c.OffersOut(team, cls);
                 return new(key, "Recruits can sign from " + Day(CollegeWorld.EarlySigningStart(cls)).Split(", ")[^1],
                     $"Until {CollegeWorld.EarlySigningEnd(cls).ToString("MMM d", CultureInfo.InvariantCulture)} a high-school senior who picks us signs at once. "
-                    + (offers == 0 ? "We haven't offered anyone a place yet, and nobody can pick us without an offer." : $"We have {offers} offer{(offers == 1 ? "" : "s")} out: a visit from you is the best push."), "Recruiting", "Open Recruiting");
+                    + (offers == 0 ? "We haven't offered anyone a place yet, and nobody can pick us without an offer." : $"We have {offers} offer{(offers == 1 ? "" : "s")} out: bringing one of them here on an official visit is the best push."), "Recruiting", "Open Recruiting");
             case Grown:
-                if (games == 0 || marks.Contains(Done(Signing)) is false && today <= CollegeWorld.EarlySigningEnd(cls) && open > 0) return null;
+                if (games == 0 || marks.Contains(Done(Signing)) is false && today <= CollegeWorld.EarlySigningEnd(cls) && now.Open > 0) return null;
                 var up = team.Roster.Where(p => p.Growth is { Grown: > 0 }).OrderByDescending(p => p.Growth!.Grown).ThenBy(p => p.Id).ToList();
                 if (up.Count == 0) return null;
                 return new(key, "See who is getting better", $"{string.Join(", ", up.Take(3).Select(p => $"{p.Name} +{p.Growth!.Grown}"))}{(up.Count > 3 ? $" and {up.Count - 3} more" : "")} since the season began. Young players improve on the first of each month, and playing more helps. See how much better each one can still get.", "Roster", "See who can grow");
             case Boss:
                 if (games < BossAfter || s.Job.Current is not { } e) return null;
                 var rec = s.MyRecord;
-                return new(key, "See how your athletic director judges you", $"We're {rec.Wins}-{rec.Losses}. The goal is about {e.TargetWins} wins over the whole season, and the big review comes when it ends, so {(rec.Wins * 2 < rec.Games ? "a slow start isn't a disaster" : "a good start doesn't settle it")}. Games in our own conference start in January.", "Program", "Open Program");
+                return new(key, "See how your athletic director judges you", $"We're {rec.Wins}-{rec.Losses}. The goal is about {e.TargetWins} wins in the regular season, and the big review comes when it ends, so {(rec.Wins * 2 < rec.Games ? "a slow start isn't a disaster" : "a good start doesn't settle it")}. Games in our own conference start in January.", "Program", "Open Program");
             default: return null;
         }
     }
 
-    public const string WelcomeTitle = "Welcome to the job";
+    /// <summary>This job's welcome letter: "Welcome to the job" in a new career, "Welcome to ..." the club after a move.</summary>
+    public static InboxMessage? LetterOf(GameSession s) => s.Inbox.Where(m => m.Date >= s.Job.HiredOn && m.Category == "Board" && m.Title.StartsWith("Welcome to ", StringComparison.Ordinal)).MinBy(m => m.Id);
     private static string Seen(string key) => "month:seen-" + key;
     private static string Day(DateOnly d) => d.ToString("ddd, MMM d", CultureInfo.InvariantCulture);
     private static string Where(MyGame g) => g.Neutral ? $"{g.Opponent.TheFullName} on a neutral court" : g.Home ? $"{g.Opponent.TheFullName} at home" : $"{g.Opponent.TheFullName} away";
@@ -120,13 +140,14 @@ public static class FirstMonth
     /// <summary>A page opened in this job: the steps it does, if they matter today, are done. True when a mark was added.</summary>
     public static bool Visited(GameSession s, string page, GuideProgress progress)
     {
-        if (!Applies(s)) return false;
+        if (!Applies(s) || Over(s)) return false;
+        var now = new Facts(s);
         var peek = FirstWeek.Peek(s, progress);
         var add = new List<string>();
-        void Open(string key, string mark) { if (!peek.Contains(mark) && !peek.Contains(Done(key)) && Step(s, key, peek) != null) add.Add(mark); }
+        void Open(string key, string mark) { if (!peek.Contains(mark) && !peek.Contains(Done(key)) && Step(now, key, peek) != null) add.Add(mark); }
         switch (page)
         {
-            case "Inbox": Open(Letter, Done(Letter)); break;
+            case "Inbox" when s.WaitingQuestions().Count == 0: Open(Letter, Done(Letter)); break;
             case "Roster": Open(Squad, Done(Squad)); break;
             case "Training": Open(Grow, Done(Grow)); break;
             case "Program": Open(Boss, Done(Boss)); break;

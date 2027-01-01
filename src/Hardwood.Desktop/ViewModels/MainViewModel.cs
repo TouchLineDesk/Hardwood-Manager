@@ -347,6 +347,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (prev is PageViewModel p) p.Refresh();
         CurrentPage = prev;
         foreach (var n in Nav) n.IsActive = prev is PageViewModel pv && _pages.Any(kv => kv.Value == pv && NavGroup(kv.Key) == n.Name);
+        Guide.Refresh();   // run 598: a card that spoke of the page just left
     }
 
     public void ShowPlayer(Player player) => Open(new PlayerViewModel(this, player));

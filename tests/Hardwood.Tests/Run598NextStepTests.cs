@@ -53,6 +53,10 @@ public class Run598NextStepTests
             for (int k = 0; k < 9 && At(s, p) is { } key; k++) { seen.Add(key); FirstMonth.Finish(s, key, p); }
         }
         Assert.Equal(new[] { FirstMonth.Signing, FirstMonth.Grown, FirstMonth.Boss }, seen);
+        // Left alone, they go before conference play: none speaks of November in the spring.
+        var q = new GuideProgress(); Assert.Equal(FirstMonth.Boss, At(s, q));
+        while (s.Today < new DateOnly(2027, 1, 1)) { Answer(s); s.AdvanceDay(); }
+        Answer(s); Assert.Null(At(s, q));
     }
 
     [Fact]
@@ -117,6 +121,7 @@ public class Run598NextStepTests
             Assert.Contains(((RecruitingViewModel)vm.CurrentPage!).Actions, a => a.Label == "Offer a scholarship"); Assert.Contains(((RecruitingViewModel)vm.CurrentPage!).Actions, a => a.Label == "Call him");
             vm.Guide.Tasks[0].Hand!.Execute(null); Settle();
             Assert.Equal("Choose what your players work on", vm.Guide.Tasks[0].Title);
+            vm.Navigate("Staff & Training"); Settle(); Assert.True(vm.Guide.Tasks[0].HasGo);   // its Overview isn't the players' focus yet
             vm.Guide.Tasks[0].Go.Execute(null); Settle();
             Assert.Equal(StaffViewModel.FocusView, Assert.IsType<StaffViewModel>(vm.CurrentPage).TrainingSub);
             vm.Navigate("Home"); Settle();
@@ -127,6 +132,7 @@ public class Run598NextStepTests
             Assert.Equal(FirstMonth.GameDay, Home().NextStep!.Key);
             Home().DoStepCommand.Execute(null); Settle();
             Assert.IsType<PreGameViewModel>(vm.CurrentPage); Assert.Contains("Watch live", vm.Guide.Tasks[0].Detail); Assert.False(vm.Guide.Tasks[0].HasGo);
+            vm.GoBack(); Settle(); Assert.IsType<HomeViewModel>(vm.CurrentPage); Assert.DoesNotContain(vm.Guide.Tasks, t => t.Task.Step != null);   // Home says it again, so the panel doesn't
             vm.Navigate("Home"); Settle(); Home().HideStepsCommand.Execute(null); Settle();
             Assert.Null(Part("StepPanel")); Assert.Null(Part("FirstWeekPanel"));
         }

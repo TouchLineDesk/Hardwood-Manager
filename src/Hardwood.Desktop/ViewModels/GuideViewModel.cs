@@ -234,7 +234,7 @@ public sealed partial class GuideViewModel : ObservableObject
             {
                 Task = t, College = _shell.Session is { Employed: true, InCollege: true },
                 Go = new RelayCommand(() => Go(t)),
-                OnItsPage = t.Step is { } at && (at.Page == _page || at.Key == FirstMonth.GameDay && _shell.CurrentPage is PreGameViewModel),
+                OnItsPage = t.Step is { Here.Length: > 0 } at && (at.Page == _page || at.Key == FirstMonth.GameDay && _shell.CurrentPage is PreGameViewModel),
                 Hand = new RelayCommand(() => _shell.GiveStepToStaff(t.Step!)),
                 Dismiss = new RelayCommand(() => { if (t.Step is { } skip) { _shell.SkipStep(skip); return; } Settings.GuideProgress.Dismissed.Add(t.Key); Settings.Save(); Refresh(); (_shell.CurrentPage as HomeViewModel)?.Refresh(); }),   // H1057: Home lists the same jobs
             });
