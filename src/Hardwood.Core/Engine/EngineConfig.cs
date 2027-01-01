@@ -79,6 +79,14 @@ public sealed class EngineConfig
     public double ContestBeta { get; set; } = 0.060;
     public double FatigueBeta { get; set; } = 0.55;
     public double HomeLogit { get; set; } = 0.07;
+    /// <summary>What the visitors' shots lose on the road: nothing in the pros, where all of the home edge is <see cref="HomeLogit"/>.</summary>
+    public double AwayLogit { get; set; }
+    /// <summary>H1080 (run L6): college's home edge, for a building of scale 1 (<see cref="Model.Rules.HomeScale"/>), so that the engine plays the
+    /// points the arena's page says (<see cref="Model.Rules.HomePoints"/>, 2.5 at scale 1). <see cref="HomeLogit"/> alone was worth about 1.2. What is
+    /// added to it is split between the home side and the visitors, so that the two together score as many points as before. Measured with every pair
+    /// of programs played at both places.</summary>
+    public double CollegeHomeLogit { get; set; } = 0.1075;
+    public double CollegeAwayLogit { get; set; } = -0.0375;
     /// <summary>
     /// Score effects: make-probability logit change per point of lead (minus when ahead, plus when behind; capped at 25).
     /// Real leads shrink (the leader relaxes and rests starters, the trailer pushes); without this, single games were
@@ -468,10 +476,11 @@ public sealed class EngineConfig
             && rules.TeamFormSd == 0 && rules.GameMinutes >= 48) return this;
         var c = rules.TalentScale == 1.0 ? (EngineConfig)MemberwiseClone() : ForTalentScale(rules.TalentScale);
         c.TeamFormSd = rules.TeamFormSd; // K21 (run 163)
-        if (rules.NeutralSite) c.HomeLogit = 0;
-        else c.HomeLogit *= rules.HomeScale; // C5 part 2: a college arena's home court
-        // C5 (run 96): a conference's style. The arrays are copied, never changed in place (the clone shares them).
         bool college = rules.Periods == 2; // H394 (run 389): college keeps its own base (the same test as the catch-up's)
+        // C5 part 2: a college arena's home court, on college's own base (H1080, run L6).
+        (c.HomeLogit, c.AwayLogit) = rules.NeutralSite ? (0, 0) : college ? (CollegeHomeLogit * rules.HomeScale, CollegeAwayLogit * rules.HomeScale)
+            : (HomeLogit * rules.HomeScale, AwayLogit * rules.HomeScale);
+        // C5 (run 96): a conference's style. The arrays are copied, never changed in place (the clone shares them).
         // H271 + H581 (run 443): only the 48-minute game takes the new shooting bases, three rate and knee.
         bool outsideNba = college || rules.GameMinutes < 48;
         if (college) c.FamiliarityLogit = 0;   // K52 (run 463): familiarity is the pros' game; N1 (run 577): the 40-minute one too
