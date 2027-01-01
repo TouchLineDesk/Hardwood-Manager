@@ -86,16 +86,19 @@ public sealed partial class RecruitingViewModel : PageViewModel
     [ObservableProperty] private string _reply = "";
     public bool IsOpen => ClosedText.Length == 0;
     public bool HasEmpty => EmptyText.Length > 0;
-    public bool HasReply => Reply.Length > 0;
+    /// <summary>Run 599: the line over the buttons: what he answered, and until you do something what an offer and a call are for.</summary>
+    public string Answer => Reply.Length > 0 ? Reply : Hint;
+    public bool HasAnswer => Answer.Length > 0;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Answer)), NotifyPropertyChangedFor(nameof(HasAnswer))] private string _hint = "";
     partial void OnClosedTextChanged(string value) => OnPropertyChanged(nameof(IsOpen));
     partial void OnEmptyTextChanged(string value) => OnPropertyChanged(nameof(HasEmpty));
-    partial void OnReplyChanged(string value) => OnPropertyChanged(nameof(HasReply));
+    partial void OnReplyChanged(string value) { OnPropertyChanged(nameof(Answer)); OnPropertyChanged(nameof(HasAnswer)); }
     /// <summary>H955 (run 576): the list is settled for this visit: a visit opens on your board, or on "Best fits" while it is empty. A list you
     /// picked yourself stays until the next class.</summary>
     private bool _viewSettled, _viewPicked;
     private int _viewYear;
     /// <summary>The page is opened again.</summary>
-    public void NewVisit() { if (!_viewPicked) _viewSettled = false; }
+    public void NewVisit() { Reply = ""; if (!_viewPicked) _viewSettled = false; }
     partial void OnViewChanged(string value) { if (!_loading) _viewSettled = _viewPicked = true; if (!_loading) { Reply = ""; Fill(); } }
     partial void OnAssistantRecruitsChanged(bool value)
     {
@@ -168,11 +171,16 @@ public sealed partial class RecruitingViewModel : PageViewModel
     /// <summary>What you did with each prospect this session, newest first (the page's action log).</summary>
     private readonly Dictionary<int, List<string>> _logs = new();
     private bool _loading;
+    /// <summary>Who the line over the buttons was about, and the day.</summary>
+    private Player? _replyTo;
+    private DateOnly _replyOn;
 
     public override void Refresh() => Fill();
 
     /// <summary>Pick a prospect on the board: he shows on the right, the page stays.</summary>
-    public void Pick(Player p) { Picked = p; Reply = ""; Fill(); }
+    public void Pick(Player p) { Picked = p; Reply = ""; Fill(); PickOpened?.Invoke(); }
+    /// <summary>Run 599: the view brings the man just picked into sight (on a narrow page he is under the list).</summary>
+    public event Action? PickOpened;
 
     [RelayCommand] private void OpenProfile() { if (Picked is { } p) Shell.ShowPlayerCard(p); }
     [RelayCommand] private void OpenCollegeRecruiting() => Shell.Navigate("College");
@@ -189,6 +197,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
     private void FillAll()
     {
         var s = Session;
+        if (_replyTo != Picked || _replyOn != s.Today) Reply = "";   // what was said to another man, or last week, is over
         Board.Clear();
         if (s.TrailOpen && s.TrailWorld is { } trail && trail.RecruitingClass(s.Today) is var cls && (!_viewSettled || _viewYear != cls))
         {
@@ -231,7 +240,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         var list = rows.Take(MaxRows).ToList();
         if (Picked != null && c.RecruitOf(Picked) is { } pr && pr.ClassOf == Year && !list.Any(x => x.p == Picked) && View == "My board")
             list.Add((Picked, pr));   // a prospect you just took off your board stays on screen until you pick another
-        if (Picked == null || c.RecruitOf(Picked) is not { } keep || keep.ClassOf != Year) Picked = list.FirstOrDefault().p;
+        if (Picked == null || c.RecruitOf(Picked) is not { } keep || keep.ClassOf != Year) { Picked = list.FirstOrDefault().p; Reply = ""; }
         foreach (var (p, r) in list) Board.Add(Row(c, me, p, r, board, ranks, today));
         EmptyText = Board.Count > 0 ? "" : View switch
         {
@@ -383,7 +392,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
 
     private void ClearCurrent()
     {
-        CurPlayer = null; CurStarsOn = CurStarsOff = CurRanks = CurBio = CurYouth = CurYouthTip = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = "";
+        CurPlayer = null; CurStarsOn = CurStarsOff = CurRanks = CurBio = CurYouth = CurYouthTip = CurProjection = CurPlace = CurChance = SchoolsNote = WeighsHeader = WeighsEmpty = When = HoursText = Hint = "";
         Schools = Array.Empty<RecruitSchoolLine>(); Weighs = Array.Empty<RecruitWeighLine>(); Actions = Array.Empty<RecruitActionButton>(); Log = Array.Empty<string>();
     }
 
@@ -540,6 +549,9 @@ public sealed partial class RecruitingViewModel : PageViewModel
                     null, hours, () => Session.BookVisitProspect(p, day), "Visit booked"));
             }
         Actions = acts;
+        Hint = closed != null || open <= 0 || done || !acts.Any(a => a.Enabled) ? ""
+            : offered ? "He has your offer. Calls and visits raise his interest until he decides."
+            : "He can only choose you once he has your offer. Calls and visits raise his interest.";
         Log = _logs.TryGetValue(p.Id, out var lg) ? lg.ToList() : Array.Empty<string>();
     }
 
@@ -572,7 +584,7 @@ public sealed partial class RecruitingViewModel : PageViewModel
         double before = CollegeWorld.InterestIn(r, Session.HumanTeam);
         string reply = run();
         double after = CollegeWorld.InterestIn(r, Session.HumanTeam);
-        Reply = reply;
+        Reply = reply; _replyTo = p; _replyOn = Session.Today;
         if (!_logs.TryGetValue(p.Id, out var lg)) _logs[p.Id] = lg = new List<string>();
         lg.Insert(0, Math.Abs(after - before) >= 0.5 || verb is not ("Scout" or "Visit booked") ? $"{Session.Today:MMM d} · {verb}: interest {before:0} → {after:0}" : $"{Session.Today:MMM d} · {verb}: {reply}");
         if (lg.Count > 5) lg.RemoveAt(lg.Count - 1);
