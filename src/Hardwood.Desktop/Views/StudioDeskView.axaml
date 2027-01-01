@@ -9,6 +9,9 @@
        the picture and places the speech bubble. -->
   <UserControl.Styles>
     <Style Selector="TextBlock.cap"><Setter Property="Foreground" Value="#9AA3B2"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="0.5"/></Style>
+    <!-- H419 (bug run B13): on the big graphic a stat's name has one line; a second one shrank the whole table at large text. -->
+    <Style Selector="TextBlock.mid"><Setter Property="Width" Value="104"/></Style>
+    <Style Selector="Viewbox.graphic TextBlock.mid"><Setter Property="Width" Value="170"/></Style>
     <Style Selector="Border.rail"><Setter Property="Background" Value="#171B23"/><Setter Property="BorderBrush" Value="#262C38"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="10"/></Style>
     <Style Selector="Button.run"><Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="7,4"/><Setter Property="HorizontalAlignment" Value="Stretch"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/></Style>
   </UserControl.Styles>
@@ -18,7 +21,7 @@
         <Panel>
           <Grid ColumnDefinitions="*,Auto,*" IsVisible="{Binding Sides}">
             <TextBlock Text="{Binding Away}" Foreground="{Binding AwayBrush}" FontWeight="{Binding AwayWeight}" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center"/>
-            <TextBlock Grid.Column="1" Text="{Binding Label}" Foreground="#9AA3B2" Margin="8,0" Width="104" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding Label}" Foreground="#9AA3B2" Margin="8,0" Classes="mid" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
             <TextBlock Grid.Column="2" Text="{Binding Home}" Foreground="{Binding HomeBrush}" FontWeight="{Binding HomeWeight}" TextWrapping="Wrap" VerticalAlignment="Center"/>
           </Grid>
           <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding Listed}">
@@ -50,14 +53,14 @@
           <c:StudioSnow IsVisible="{Binding Snowing}" IsHitTestVisible="False"/>
           <!-- The full-screen graphic -->
           <Border x:Name="Graphic" IsVisible="False">
-            <Viewbox x:Name="GraphicBox" Stretch="Uniform" StretchDirection="Both">
+            <Viewbox x:Name="GraphicBox" Classes="graphic" Stretch="Uniform" StretchDirection="Both">
               <StackPanel Width="620" Spacing="4">
-                <TextBlock Text="{Binding Kicker}" Foreground="{Binding Accent}" FontSize="13" FontWeight="Bold" LetterSpacing="3" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Kicker}" Foreground="{Binding Accent}" FontSize="16" FontWeight="Bold" LetterSpacing="3" HorizontalAlignment="Center"/>
                 <TextBlock Text="{Binding Title}" Foreground="White" FontSize="26" FontWeight="Black" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center"/>
                 <Border Height="2" Background="{Binding Accent}" Margin="0,4,0,0"/>
-                <Grid ColumnDefinitions="*,120,*" IsVisible="{Binding HasSides}" Margin="4,2">
-                  <TextBlock Text="{Binding AwayHead}" FontSize="13" FontWeight="Black" TextAlignment="Right" TextWrapping="Wrap" Foreground="White"/>
-                  <TextBlock Grid.Column="2" Text="{Binding HomeHead}" FontSize="13" FontWeight="Black" TextWrapping="Wrap" Foreground="White"/>
+                <Grid ColumnDefinitions="*,186,*" IsVisible="{Binding HasSides}" Margin="4,2">
+                  <TextBlock Text="{Binding AwayHead}" FontSize="16" FontWeight="Black" TextAlignment="Right" TextWrapping="Wrap" Foreground="White"/>
+                  <TextBlock Grid.Column="2" Text="{Binding HomeHead}" FontSize="16" FontWeight="Black" TextWrapping="Wrap" Foreground="White"/>
                 </Grid>
                 <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource DeskRow}" FontSize="17"/>
                 <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" Foreground="{Binding Accent}" FontSize="24" FontWeight="Black" HorizontalAlignment="Center"/>

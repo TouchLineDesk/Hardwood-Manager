@@ -63,6 +63,7 @@ public sealed partial class RoleRow : ObservableObject
     public string Short { get; init; } = "";
     /// <summary>Run 308 (T2, FM's role chips): the chosen role as one or two words ("Floor gen", "3&amp;D").</summary>
     public string RoleShort => Selected != null ? TacticsViewModel.RoleShort(Selected.Role) : "";
+    public bool PoorFit => Selected is { Stars: < 2.5 };
     public Avalonia.Media.Color FitColor => Selected == null ? Controls.StatChip.Muted
         : Selected.Stars >= 3.5 ? Controls.StatChip.Good : Selected.Stars >= 2.5 ? Controls.StatChip.Warn : Controls.StatChip.Bad;
     partial void OnSelectedChanged(RoleChoice? value)
@@ -264,7 +265,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
     /// <summary>Run 308 (T2): the diagram's labels follow each starter's role and fit.</summary>
     private void RefreshChips() =>
-        DiagramChips = StarterRows.Select(r => new Controls.DiagramChip(r.Short, r.RoleShort, r.FitColor)).ToList();
+        DiagramChips = StarterRows.Select(r => new Controls.DiagramChip(r.Short, r.RoleShort, r.FitColor) { Poor = r.PoorFit }).ToList();
 
     public ObservableCollection<StopperOption> Stoppers { get; } = new();
     [ObservableProperty] private StopperOption? _selectedStopper;

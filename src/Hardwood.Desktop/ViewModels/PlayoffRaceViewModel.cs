@@ -12,7 +12,7 @@ public sealed record RaceBoardRow(PlayoffRace.Row Row, int Move, bool Hit, bool 
     public Team Team => Row.Team;
     public string RankText => Row.Rank.ToString();
     /// <summary>The board names a club by its city, as the canvas does (the full name where two share a city).</summary>
-    public double NameMax => (Row.Mine ? 190 : 236) - (Row.DivPlace > 0 ? 80 : 0);
+    public double NameMax => (Row.Mine ? 220 : 250) - (Row.DivPlace > 0 ? 76 : 0);
     public IBrush Chip => Drawn.B(Row.Team.PrimaryColor);
     public IBrush Zone => Drawn.B(ZoneHex(Row.Zone));
     public string Wl => Row.Wl;

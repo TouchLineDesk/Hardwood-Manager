@@ -295,7 +295,7 @@ public sealed partial class HomeViewModel
         foreach (var t in all.Skip(5)) seen.Add(t.Key);   // review (run 343): pushed out of the top five is not "Done"
         foreach (var t in all.Take(5))
         {
-            string tag = t.Key.StartsWith("scout-") ? "GAME" : t.Priority <= 10 ? "URGENT" : t.NeedsYou ? "SOON" : "INFO";   // H388: unread mail is INFO
+            string tag = t.Tag;   // H388: unread mail is INFO; the assistant's card says the same word
             seen.Add(t.Key);
             _shownToday[t.Key] = (t.Title, tag);
             var page = t.Page;
@@ -322,11 +322,11 @@ public sealed partial class HomeViewModel
         HomeHeadline = questions > 0 ? $"Answer {questions} question{(questions == 1 ? "" : "s")} before the game moves on."
             : callUp ? $"Pick {s.NationalJobState.Name}'s twelve before the game moves on."
             : now.Any(n => !n.Done && n.Tag == "URGENT") ? $"{FirstWord(now.First(n => !n.Done && n.Tag == "URGENT").Title)}: sort it before the next game."
-            : open > 0 ? Hardwood.Core.Guide.Assistant.WhenYouHaveTime : s.SeasonStartHold() != null ? "The new season waits for your roster." : "All clear. Ready to play on.";
+            : open > 0 ? Hardwood.Core.Guide.Assistant.EasyLine(s) : s.SeasonStartHold() != null ? "The new season waits for your roster." : "All clear. Ready to play on.";
         var hurtIn = questions == 0 ? SquadRules.InjuredInRotation(s) : null;   // run 374 review: it holds the game too
         if (hurtIn != null) HomeHeadline = $"Take {hurtIn.LastName} out of your rotation before the game moves on"
             + (hurtIn.Injury is { } hin && hin.IsOut(s.Today) ? $": he's hurt until {hin.BackOn(s.Today)}." : ".");   // H686 (run 512): the reason
-        HomeHeadlineBrush = questions > 0 || callUp || hurtIn != null ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") ? SoftAmber : SoftGreen;
+        HomeHeadlineBrush = questions > 0 || callUp || hurtIn != null ? (urgent ? SoftRed : SoftAmber) : now.Any(n => !n.Done && n.Tag == "URGENT") || open > 0 && Hardwood.Core.Guide.Assistant.Worry(s) != null ? SoftAmber : SoftGreen;
         if (questions == 0 && !callUp && hurtIn == null && open > 0 && now.Any(n => !n.Done && n.Tag == "URGENT")) HomeHeadline = "Ready to play on, but one thing is urgent.";
         // H690 (run 556): the assistant's own headline for a star out of the playoffs or a promotion playoff, not "when you have time".
         else if (questions == 0 && !callUp && hurtIn == null && Hardwood.Core.Guide.Assistant.GameNews(s, all) is { } news) { HomeHeadline = news; HomeHeadlineBrush = SoftAmber; }

@@ -85,6 +85,7 @@ public sealed partial class GameSession
                 || LoanSeasonOver(b) || LoanSeasonOver(par))
                 EndLoan(l);
         LoanOffers.RemoveAll(o => o.Expires < Today);
+        WithdrawLoans();
         JudgeLoanMinutes();
         if (LoansOn && LoanDay)
         {
@@ -93,6 +94,22 @@ public sealed partial class GameSession
             AskForYourPlayer(salt + 10);
         }
         ComputerLoans();   // run 489: after your offers, so a player offered to you isn't taken first
+    }
+
+    /// <summary>H700 (bug run B13): an offer its club can no longer make is taken back the day that happens, with a line, rather than
+    /// refused when you accept it ("Memphis Grizzlies can't spare him now", a day after the letter).</summary>
+    private void WithdrawLoans()
+    {
+        foreach (var o in LoanOffers.Where(o => !o.ForYourPlayer).ToList())
+        {
+            if (FindTeam(o.ParentId) is not { } parent) continue;
+            var p = parent.Roster.FirstOrDefault(x => x.Id == o.PlayerId);
+            if (p != null && parent.Roster.Count - 1 >= RosterMinOf(parent)) continue;
+            LoanOffers.Remove(o);
+            if ((p ?? FindPlayer(o.PlayerId)) is not { } man) continue;
+            Post($"Loan offer withdrawn: {man.Name}", p == null ? $"{man.Name} has left {parent.TheFullName}, so their loan offer is off."
+                : $"{parent.TheFullNameCap} are down to {parent.Roster.Count} players and can't spare {man.Name} now, so their loan offer is off.", "Transactions");
+        }
     }
 
     /// <summary>Whether he has had an offer or request this season already (one a season a man: an answer stands).</summary>

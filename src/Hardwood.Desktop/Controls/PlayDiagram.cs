@@ -15,7 +15,12 @@ namespace Hardwood.Desktop.Controls;
 /// next move) and the selected scheme's five defend it as X's. A picture of what the system asks of the players.
 /// </summary>
 /// <summary>Run 308 (T2): one starter's label on the diagram: his surname and his role as a short chip in his fit's colour.</summary>
-public sealed record DiagramChip(string Name, string Role, Color Ink);
+public sealed record DiagramChip(string Name, string Role, Color Ink)
+{
+    /// <summary>H344 (bug run B13): a role he doesn't suit says so with an arrow too, not only in red.</summary>
+    public bool Poor { get; init; }
+    public string Words => (Poor ? "▼" : "") + Role.ToUpperInvariant();
+}
 
 public sealed class PlayDiagram : Control
 {
@@ -42,7 +47,11 @@ public sealed class PlayDiagram : Control
     public double Phase { get => GetValue(PhaseProperty); set => SetValue(PhaseProperty, value); }
     public bool Animate { get => GetValue(AnimateProperty); set => SetValue(AnimateProperty, value); }
 
-    static PlayDiagram() => AffectsRender<PlayDiagram>(SystemProperty, SchemeProperty, LabelsProperty, ChipsProperty, AccentProperty, PhaseProperty);
+    static PlayDiagram()
+    {
+        AffectsRender<PlayDiagram>(SystemProperty, SchemeProperty, LabelsProperty, ChipsProperty, AccentProperty, PhaseProperty);
+        AffectsMeasure<PlayDiagram>(SystemProperty);
+    }
 
     /// <summary>Half court, 50 wide by 47 deep.</summary>
     public const double Aspect = 50.0 / 47.0;
@@ -158,10 +167,26 @@ public sealed class PlayDiagram : Control
     protected override Size MeasureOverride(Size available)
     {
         double w = double.IsInfinity(available.Width) ? 360 : available.Width;
-        double h = w / Aspect;
-        if (!double.IsInfinity(available.Height) && h > available.Height) { h = available.Height; w = h * Aspect; }
+        double h = w / Aspect + Bar(w);
+        if (!double.IsInfinity(available.Height) && h > available.Height)
+        {
+            h = available.Height; w = Math.Max(0, h - Bar(w)) * Aspect;
+            w = Math.Max(0, h - Bar(w)) * Aspect;   // a narrower floor can need a deeper bar
+        }
         return new Size(w, h);
     }
+
+    /// <summary>H1073 (bug run B13): the caption's bar stands above the floor (it covered the man at the top). As deep as the play's longest
+    /// caption needs, so the floor doesn't jump from step to step.</summary>
+    public double Bar(double width) => PlayBook.For(System).Select((b, i) => CaptionText(i, PlayBook.For(System).Count, b.Caption, width).Height).Max() + 8;
+    private static FormattedText CaptionText(int i, int of, string caption, double width)
+    {
+        var t = Text($"{i + 1} / {of}   {caption}", 12, FontWeight.SemiBold, Brushes.White);
+        t.MaxTextWidth = Math.Max(20, width - 16);
+        return t;
+    }
+    /// <summary>Where the floor starts, under the bar, as last drawn.</summary>
+    public double FloorTop { get; private set; }
 
     /// <summary>The play's caption at the current phase.</summary>
     public static string Caption(OffensiveSystem s, double phase)
@@ -218,7 +243,13 @@ public sealed class PlayDiagram : Control
 
     public override void Render(DrawingContext ctx)
     {
-        var (ox, oy, w, h, k) = DrawCourt(ctx, Bounds.Size, Accent);
+        // The floor fills what the caption's bar leaves; the bar is as wide as the floor, so its depth is found from that width.
+        double bar = Bar(Bounds.Width), wide = Math.Min(Bounds.Width, Math.Max(0, Bounds.Height - bar) * Aspect);
+        bar = Bar(wide);
+        var size = new Size(Bounds.Width, Math.Max(0, Bounds.Height - bar));
+        double ox, oy, w, h, k;
+        using (ctx.PushTransform(Matrix.CreateTranslation(0, bar))) (ox, oy, w, h, k) = DrawCourt(ctx, size, Accent);
+        oy += bar; FloorTop = oy;
         Point P(double x, double y) => new(ox + x * k, oy + h - y * k);
         var accent = new SolidColorBrush(Accent);
 
@@ -282,7 +313,7 @@ public sealed class PlayDiagram : Control
             string nm = chips != null && i < chips.Count ? chips[i].Name : labels != null && i < labels.Count ? labels[i] : "";
             if (nm.Length > 0) names[i] = Text(nm, 10.5, FontWeight.SemiBold, Brushes.White);
             if (chips != null && i < chips.Count && chips[i].Role.Length > 0)
-                roles[i] = Text(chips[i].Role.ToUpperInvariant(), 9, FontWeight.Bold, new SolidColorBrush(chips[i].Ink));
+                roles[i] = Text(chips[i].Words, 9, FontWeight.Bold, new SolidColorBrush(chips[i].Ink));
             double wdt = Math.Max(names[i]?.Width ?? 0, (roles[i]?.Width ?? 0) + 8) + 4;
             double hgt = (names[i]?.Height ?? 0) + (roles[i] != null ? roles[i]!.Height + 2 : 0);
             sizes[i] = new Size(wdt, hgt);
@@ -311,11 +342,10 @@ public sealed class PlayDiagram : Control
         var ball = P(bx, by) + new Vector(1.2 * k, -1.2 * k);
         ctx.DrawEllipse(new SolidColorBrush(Color.Parse("#FF8A1F")), new Pen(Brushes.Black, 1), ball, 0.75 * k, 0.75 * k);
 
-        // The beat's caption across the top: "2 / 4  The big comes up to set the ball screen".
-        var cap = Text($"{i0 + 1} / {n}   {a.Caption}", 12, FontWeight.SemiBold, Brushes.White);
-        cap.MaxTextWidth = Math.Max(20, w - 16);
-        ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(170, 10, 14, 20)), new Rect(ox, oy, w, cap.Height + 8), 8);
-        ctx.DrawText(cap, new Point(ox + 8, oy + 4));
+        // The beat's caption, above the floor: "2 / 4  The big comes up to set the ball screen".
+        var cap = CaptionText(i0, n, a.Caption, w);
+        ctx.FillRectangle(new SolidColorBrush(Color.FromArgb(170, 10, 14, 20)), new Rect(ox, oy - bar, w, bar), 8);
+        ctx.DrawText(cap, new Point(ox + 8, oy - bar + (bar - cap.Height) / 2));
     }
 
     private static void Arrow(DrawingContext ctx, IBrush brush, Point from, Point to)

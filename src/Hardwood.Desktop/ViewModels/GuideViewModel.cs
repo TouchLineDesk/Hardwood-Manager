@@ -11,7 +11,9 @@ public sealed partial class GuideTaskRow : ObservableObject
     public required GuideTask Task { get; init; }
     public string Title => Task.Title;
     public string Detail => Task.Detail;
-    public bool Urgent => Task.NeedsYou;
+    /// <summary>URGENT or SOON, the word Home's list gives the same task (H388); a heads-up and a game have no tag here.</summary>
+    public string Tag => Task.Tag;
+    public bool HasTag => Tag is "URGENT" or "SOON";
     public string GoText => Task.Page == null ? "Continue" : $"Open {Assistant.MenuName(Task.Page, College)}";
     public bool College { get; init; }
     public required IRelayCommand Go { get; init; }

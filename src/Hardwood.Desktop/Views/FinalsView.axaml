@@ -29,7 +29,7 @@
           <UniformGrid Columns="2" Rows="1">
             <Border x:Name="FnEast" Background="{Binding East.Back}">
               <StackPanel x:Name="FnEastText" VerticalAlignment="Center" HorizontalAlignment="Left" Spacing="6" Margin="64,0,0,0">
-                <TextBlock Text="{Binding East.Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="White"/>
+                <TextBlock Text="{Binding East.Kicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="White"/>
                 <Viewbox x:Name="FnEastCity" StretchDirection="DownOnly" MaxWidth="400" HorizontalAlignment="Left">
                   <TextBlock Text="{Binding East.City}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" LineHeight="90" Foreground="White"/>
                 </Viewbox>
@@ -38,13 +38,13 @@
                 </Viewbox>
                 <TextBlock Text="{Binding East.Line}" FontSize="16" Foreground="White" Opacity="0.85"/>
                 <Border IsVisible="{Binding East.HasTag}" Background="#F2B632" CornerRadius="4" Padding="8,2" HorizontalAlignment="Left">
-                  <TextBlock Text="{Binding East.Tag}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
+                  <TextBlock Text="{Binding East.Tag}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
                 </Border>
               </StackPanel>
             </Border>
             <Border x:Name="FnWest" Background="{Binding West.Back}">
               <StackPanel x:Name="FnWestText" VerticalAlignment="Center" HorizontalAlignment="Right" Spacing="6" Margin="0,0,64,0">
-                <TextBlock Text="{Binding West.Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="White" HorizontalAlignment="Right"/>
+                <TextBlock Text="{Binding West.Kicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="White" HorizontalAlignment="Right"/>
                 <Viewbox x:Name="FnWestCity" StretchDirection="DownOnly" MaxWidth="400" HorizontalAlignment="Right">
                   <TextBlock Text="{Binding West.City}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="84" LineHeight="90" Foreground="White"/>
                 </Viewbox>
@@ -53,7 +53,7 @@
                 </Viewbox>
                 <TextBlock Text="{Binding West.Line}" FontSize="16" Foreground="White" Opacity="0.85" HorizontalAlignment="Right"/>
                 <Border IsVisible="{Binding West.HasTag}" Background="#F2B632" CornerRadius="4" Padding="8,2" HorizontalAlignment="Right">
-                  <TextBlock Text="{Binding West.Tag}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
+                  <TextBlock Text="{Binding West.Tag}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
                 </Border>
               </StackPanel>
             </Border>
@@ -62,7 +62,7 @@
           <Border Width="6" Background="#0B0F19" HorizontalAlignment="Center"/>
           <Border x:Name="FnCard" Width="300" Height="200" CornerRadius="16" Background="#0B0F19" HorizontalAlignment="Center" VerticalAlignment="Center" BoxShadow="0 20 60 0 #99000000">
             <StackPanel VerticalAlignment="Center" Spacing="6">
-              <TextBlock Text="HSN PRESENTS" FontSize="13" FontWeight="ExtraBold" LetterSpacing="4" Foreground="#F2B632" HorizontalAlignment="Center"/>
+              <TextBlock Text="HSN PRESENTS" FontSize="16" FontWeight="ExtraBold" LetterSpacing="4" Foreground="#F2B632" HorizontalAlignment="Center"/>
               <TextBlock Text="THE FINALS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="60" Foreground="White" HorizontalAlignment="Center"/>
               <TextBlock x:Name="FnCardLine" Text="{Binding CardLine}" FontSize="15" Foreground="#AEB7C6" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="276"/>
             </StackPanel>
@@ -71,7 +71,7 @@
 
         <!-- Stage 2: the series. -->
         <StackPanel x:Name="FnSeries" Margin="58,48,58,0" VerticalAlignment="Top" IsVisible="{Binding ShowSeries}">
-          <TextBlock Text="{Binding SeriesKicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" Margin="6,0,0,4"/>
+          <TextBlock Text="{Binding SeriesKicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" Margin="6,0,0,4"/>
           <Viewbox x:Name="FnLeadBox" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="6,0,0,0">
             <TextBlock x:Name="FnLead" Text="{Binding Lead}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="56" Foreground="White"/>
           </Viewbox>

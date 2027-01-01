@@ -138,7 +138,7 @@ public partial class StudioDeskView : UserControl
         var shot = _vm.Shot;
         double tags = top + (_vm.HasSeries ? 44 : 26);
         BubbleText.FontSize = Math.Clamp(14 * w / 1000, 11.5, 17);
-        double wide = (shot switch { StudioCamera.Close => 0.38, StudioCamera.Graphic => 0.8, _ => 0.46 }) * w;
+        double wide = (shot switch { StudioCamera.Close => 0.38, StudioCamera.Graphic => 0.94, _ => 0.46 }) * w;
         double High(double width) { Bubble.Width = double.NaN; Bubble.MaxWidth = width; BubbleText.InvalidateMeasure(); Bubble.InvalidateMeasure(); Bubble.Measure(new Size(width, double.PositiveInfinity)); return Bubble.DesiredSize.Height; }
         double bottom = shot switch
         {

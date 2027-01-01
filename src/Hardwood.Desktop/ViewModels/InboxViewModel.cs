@@ -174,7 +174,7 @@ public sealed partial class InboxViewModel : PageViewModel
     [ObservableProperty] private string _filter = "All";
     partial void OnFilterChanged(string value) => Refresh();
     public ObservableCollection<InboxChip> Chips { get; } = new();
-    /// <summary>"2 messages need your answer before the game moves on." / "Nothing waiting on you. Read the rest whenever you like."</summary>
+    /// <summary>"2 messages need your answer before the game moves on." / "Nothing to answer. Read the rest whenever you like."</summary>
     [ObservableProperty] private string _headline = "";
     [ObservableProperty] private Avalonia.Media.IBrush _headlineBrush = Avalonia.Media.Brushes.Gray;
     /// <summary>The gear's settings flyout.</summary>
@@ -347,7 +347,7 @@ public sealed partial class InboxViewModel : PageViewModel
         int unreadWorth = Hardwood.Core.Guide.Assistant.WorthReading(Session).Count(m => !m.Read);
         Headline = waiting > 0 ? $"{Plural(waiting, "message")} need{(waiting == 1 ? "s" : "")} your answer before the game moves on."
             : unreadWorth > 0 ? $"Nothing to answer. {Plural(unreadWorth, "unread message")} worth reading; results and world news can wait."
-            : "Nothing waiting on you. Read the rest whenever you like.";
+            : "Nothing to answer. Read the rest whenever you like.";
         HeadlineBrush = waiting == 0 ? InboxBrushes.Good : urgent ? InboxBrushes.Bad : InboxBrushes.Mixed;
         Chips.Clear();
         foreach (var c in InboxRules.Chips)

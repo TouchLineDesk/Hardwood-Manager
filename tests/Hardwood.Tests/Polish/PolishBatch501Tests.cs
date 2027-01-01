@@ -236,7 +236,7 @@ public class PolishBatch501UiTests
         {
             vm.Navigate("Inbox"); settle();
             var inbox = Assert.IsType<InboxViewModel>(vm.CurrentPage);
-            Assert.StartsWith("Nothing waiting on you", inbox.Headline);
+            Assert.StartsWith("Nothing to answer", inbox.Headline);
             s.Post("Old board note", "An older note.", "Board");
             s.Post("Newest board note", "The newest note.", "Board");
             s.Post("Unread world story", "Elsewhere.", "World");
@@ -245,7 +245,7 @@ public class PolishBatch501UiTests
             inbox = Assert.IsType<InboxViewModel>(vm.CurrentPage);
             _out.WriteLine(inbox.Headline);
             Assert.Equal("Newest board note", inbox.Selected?.Message.Title);
-            // Opening it read it: one is left, and the header says so instead of "Nothing waiting on you".
+            // Opening it read it: one is left, and the header says so instead of "Nothing to answer".
             Assert.StartsWith("Nothing to answer. 1 unread message worth reading", inbox.Headline);
             Assert.Equal("1", vm.Nav.First(n => n.Name == "Inbox").Badge);
         });

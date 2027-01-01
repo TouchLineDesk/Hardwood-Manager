@@ -16,6 +16,11 @@ public sealed record GuideTask(string Key, int Priority, string Title, string De
     /// <summary>H388: whether the panel tags this task NEEDS YOU. Unread mail is worth reading but holds nothing (the Inbox says
     /// "Nothing waiting on you"), so it ranks among the soon tasks without the tag.</summary>
     public bool NeedsYou => Priority < 30 && !Key.StartsWith("inbox-", StringComparison.Ordinal) && !Key.StartsWith("scout-", StringComparison.Ordinal);
+    /// <summary>A question that must be answered today (only a question's card has a day of its own).</summary>
+    public bool DueToday { get; init; }
+    /// <summary>H388 (bug run B13): the one word for how pressing a task is. Home's list and the assistant's card both read it: Home said
+    /// SOON beside the card's NEEDS YOU for the same thing.</summary>
+    public string Tag => Key.StartsWith("scout-", StringComparison.Ordinal) ? "GAME" : Priority <= 10 || DueToday ? "URGENT" : NeedsYou ? "SOON" : "INFO";
 }
 
 public sealed record GuideAdvice(GuideStage Stage, string Headline, IReadOnlyList<GuideTask> Tasks, string PageTitle, string PageTip, IReadOnlyList<string> Strategy,
@@ -311,13 +316,20 @@ public static class Assistant
             return "First week: set the steps on Home, or hand them to me. All optional.";
         if (GameNews(s, tasks) is { } news && !tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-"))) return news;
         return tasks.Any(t => t.Priority <= 10 && !t.Key.StartsWith("scout-")) ? "Ready to play on, but one thing is urgent."
-            : tasks.Any(t => t.Priority < 30) ? WhenYouHaveTime
+            : tasks.Any(t => t.Priority < 30) ? EasyLine(s)
             : calm;
     }
 
     /// <summary>H1057 (bug run B10): the headline over small jobs, the same from the assistant and on Home. No number: the two lists have
     /// different lengths, and "a couple of things" stood over one.</summary>
     public const string WhenYouHaveTime = "Ready to play on. The rest can wait until you have time.";
+
+    /// <summary>H388 (bug run B13): the same, but it names what is wrong: "The rest can wait" stood over a board at 12 out of 100.</summary>
+    public static string EasyLine(GameSession s) => Worry(s) is { } worry ? $"Ready to play on, but {worry}." : WhenYouHaveTime;
+
+    /// <summary>A question with a natural deadline: it lapses by tomorrow, or your next game is today or tomorrow.</summary>
+    public static bool QuestionDueToday(GameSession s, People.PendingDecision d) =>
+        d.Expires <= s.Today.AddDays(1) || s.NextMyGame is { } g && g.Date <= s.Today.AddDays(1);
 
     public static IEnumerable<GuideTask> Tasks(GameSession s, GuideStage stage, GuideProgress progress)
     {
@@ -554,7 +566,7 @@ public static class Assistant
         // ---- the press room and the locker room (people part 2)
         foreach (var d in s.OpenDecisions.Take(1))
             yield return new($"decision-{d.Id}", 18, d.Title,
-                $"Answer it in the Inbox: the game waits for your answer. Each answer shows what it will do.", "Inbox");
+                $"Answer it in the Inbox: the game waits for your answer. Each answer shows what it will do.", "Inbox") { DueToday = QuestionDueToday(s, d) };
 
         // ---- inbox
         // Only mail that needs you (critic review #2: "26 unread messages" sat at the top of the panel all season).

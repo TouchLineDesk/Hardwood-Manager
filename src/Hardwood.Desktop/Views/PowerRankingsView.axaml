@@ -10,10 +10,10 @@
        1280 wide scaled to the page (800 wide in one column on a narrow page; PowerRankingsView.axaml.cs). -->
   <UserControl.Styles>
     <!-- A narrow page draws the board at about 70%: its small print is larger there. -->
-    <Style Selector="TextBlock.pkTake"><Setter Property="FontSize" Value="15"/></Style>
+    <Style Selector="TextBlock.pkTake"><Setter Property="FontSize" Value="16"/></Style>
     <Style Selector="Border.narrow TextBlock.pkTake"><Setter Property="FontSize" Value="18"/></Style>
-    <Style Selector="TextBlock.pkSmall"><Setter Property="FontSize" Value="13"/></Style>
-    <Style Selector="Border.narrow TextBlock.pkSmall"><Setter Property="FontSize" Value="16"/></Style>
+    <Style Selector="TextBlock.pkSmall"><Setter Property="FontSize" Value="15"/></Style>
+    <Style Selector="Border.narrow TextBlock.pkSmall"><Setter Property="FontSize" Value="17"/></Style>
   </UserControl.Styles>
   <DockPanel>
     <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
@@ -37,14 +37,14 @@
         <StackPanel x:Name="PkBody" Margin="48,28,48,32">
           <Panel>
             <StackPanel HorizontalAlignment="Left" Spacing="2">
-              <TextBlock x:Name="PkKicker" Text="{Binding Kicker}" TextWrapping="Wrap" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+              <TextBlock x:Name="PkKicker" Text="{Binding Kicker}" TextWrapping="Wrap" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
               <TextBlock Text="POWER RANKINGS" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
             </StackPanel>
             <ItemsControl x:Name="PkPages" ItemsSource="{Binding Pages}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,6">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:StageTab">
                 <Button Command="{Binding Go}" Height="44" Padding="18,0" CornerRadius="8" BorderThickness="0" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}" VerticalContentAlignment="Center">
-                  <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" FontSize="13" Foreground="{Binding Fg}"/>
+                  <TextBlock Text="{Binding Label}" FontWeight="ExtraBold" FontSize="17" Foreground="{Binding Fg}"/>
                 </Button>
               </DataTemplate></ItemsControl.ItemTemplate>
             </ItemsControl>
@@ -63,7 +63,7 @@
                   <StackPanel VerticalAlignment="Center" Spacing="4" Margin="0,8,18,8">
                     <DockPanel HorizontalAlignment="Left">
                       <Border DockPanel.Dock="Right" IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="4" Padding="6,1" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="YOU" FontSize="11" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
+                        <TextBlock Text="YOU" FontSize="15" FontWeight="ExtraBold" LetterSpacing="1" Foreground="#141007"/>
                       </Border>
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Record}" Classes="pkSmall" FontWeight="Bold" Foreground="#AEB7C6" Margin="10,4,0,0" VerticalAlignment="Center"/>
                       <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
