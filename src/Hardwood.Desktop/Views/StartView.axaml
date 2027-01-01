@@ -84,6 +84,19 @@
 
       <ScrollViewer Grid.Column="1">
         <StackPanel Margin="32,40,36,32" Spacing="14">
+          <!-- S2 (run 607): the last time the game stopped on an error, offered once. -->
+          <Border x:Name="CrashCard" Background="#241A1A" BorderBrush="#5A2E2E" BorderThickness="1" CornerRadius="10" Padding="14,12" IsVisible="{Binding HasCrash}" ToolTip.Tip="{Binding CrashTip}">
+            <StackPanel Spacing="10">
+              <StackPanel Spacing="2">
+                <TextBlock Text="The game stopped because of an error" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding CrashLine}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+              <WrapPanel>
+                <Button x:Name="OpenCrash" Classes="plain" Content="Open the report" Command="{Binding OpenCrashCommand}" Padding="14,7" Margin="0,0,8,0"/>
+                <Button x:Name="DismissCrash" Classes="plain" Content="Dismiss" Command="{Binding DismissCrashCommand}" Padding="14,7"/>
+              </WrapPanel>
+            </StackPanel>
+          </Border>
           <StackPanel Spacing="10" IsVisible="{Binding HasNewest}">
             <TextBlock Classes="drawnHead" Text="CONTINUE"/>
             <ContentControl Content="{Binding Newest}">

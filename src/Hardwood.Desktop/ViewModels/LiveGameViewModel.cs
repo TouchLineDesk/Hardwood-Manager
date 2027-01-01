@@ -290,7 +290,8 @@ public sealed partial class LiveGameViewModel : PageViewModel
         if (watch || AssistantRuns) _panelTab = SubsTab;   // run 604: with the assistant running the game it opens on your players, not on his plan's choices
         // M1 (run 148): a frame clock (about 60 a second) plays each possession out over its real game-clock time.
         _timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
-        _timer.Tick += (_, _) => FrameTick();
+        // S2 (run 607): an error in a tick stopped the timer for good, and the match stood still without a word. Now it is logged and the next frame is drawn.
+        _timer.Tick += (_, _) => { try { FrameTick(); } catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught(CrashReport.Place(e), e); } };
 
         var ours = _live.Result.Home.Team == Us ? _live.Result.Home : _live.Result.Away;
         var limp = Hardwood.Core.Engine.Lineups.PlayHurt(Us, Session.Today);   // H940 (run 572): the men who play hurt can be on the floor too

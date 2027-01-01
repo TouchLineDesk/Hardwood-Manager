@@ -150,12 +150,37 @@ public sealed partial class StartViewModel
         return days == 1 ? "Yesterday" : days < 14 ? $"{days} days ago" : "On " + then.ToString("MMM d, yyyy");
     }
 
-    public string VersionText
+    // ---- S2 (run 607): the last time the game stopped on an error -----------------------------------
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCrash), nameof(CrashLine), nameof(CrashTip))] private FileInfo? _crash = CrashReport.Unread();
+    public bool HasCrash => Crash != null;
+    public string CrashLine => Crash is { } f ? $"{Ago(CrashReport.When(f), DateTime.Now)}. Your careers are as they were last saved." : "";
+    public string CrashTip => Crash?.FullName ?? "";
+    /// <summary>Opens a file with the program this PC uses for it (a test looks at what would open).</summary>
+    public static Action<string> OpenFile { get; set; } = path => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+
+    /// <summary>Opened: it stays here until you leave this screen, and the next start doesn't offer it again.</summary>
+    [RelayCommand]
+    private void OpenCrash()
+    {
+        if (Crash is not { } f) return;
+        try { OpenFile(f.FullName); CrashReport.Seen(f); Status = ""; }
+        catch (Exception e) { Hardwood.Core.Diagnostics.Log.Caught("StartViewModel.OpenCrash", e); Status = $"The report couldn't be opened. It is here: {f.FullName}"; }
+    }
+
+    [RelayCommand]
+    private void DismissCrash()
+    {
+        if (Crash is { } f) CrashReport.Seen(f);
+        Crash = null;
+    }
+
+    public string VersionText => "v" + VersionNumber;
+    public static string VersionNumber
     {
         get
         {
             var v = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(typeof(StartViewModel).Assembly)?.InformationalVersion ?? "";
-            return "v" + v.Split('+')[0];
+            return v.Split('+')[0];
         }
     }
 
