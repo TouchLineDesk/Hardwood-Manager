@@ -60,12 +60,12 @@ public class MadnessRealismTests
         var college = cfg.For(Rules.College);
         Assert.Equal(cfg.SkillBeta * Rules.College.TalentScale, college.SkillBeta, 6);
         Assert.Equal(cfg.ContestBeta * Rules.College.TalentScale, college.ContestBeta, 6);
-        Assert.Equal(cfg.HomeLogit, college.HomeLogit);
-        Assert.Equal(0, cfg.For(Rules.CollegeNeutral).HomeLogit);
+        Assert.Equal((cfg.CollegeHomeLogit, cfg.CollegeAwayLogit), (college.HomeLogit, college.AwayLogit)); // H1080 (run L6): college's own home edge
+        Assert.Equal((0.0, 0.0), (cfg.For(Rules.CollegeNeutral).HomeLogit, cfg.For(Rules.CollegeNeutral).AwayLogit));
         Assert.Same(cfg, cfg.For(Rules.Nba)); // the pros are untouched
         // D84 B (run 409): a 40-minute game keeps the D83 stretch the 48-minute game dropped; nothing else moves.
         var fiba = cfg.For(Rules.Fiba);
-        Assert.Equal(cfg.SkillBeta, fiba.SkillBeta); Assert.Equal(cfg.HomeLogit, fiba.HomeLogit); Assert.Equal(cfg.ContestBeta, fiba.ContestBeta);
+        Assert.Equal(cfg.SkillBeta, fiba.SkillBeta); Assert.Equal((cfg.HomeLogit, 0.0), (fiba.HomeLogit, fiba.AwayLogit)); Assert.Equal(cfg.ContestBeta, fiba.ContestBeta);
         Assert.Equal(cfg.CollegeHalfCourtStretch, fiba.HalfCourtStretch);
         Assert.Equal(Rules.CollegeMadness, CollegeWorld.RulesFor(new CollegeGame { Event = CollegeWorld.Madness })); // K21 (run 163)
         Assert.Equal(Rules.CollegeNeutral, CollegeWorld.RulesFor(new CollegeGame { Event = "Island Classic" }));

@@ -44,7 +44,8 @@ public class Run95HomeCourtTests
         Assert.Equal(2.5, Rules.Nba.HomePoints);
         // The engine's home logit scales with it; the pros are untouched.
         var cfg = new EngineConfig();
-        Assert.Equal(cfg.HomeLogit * rules.HomeScale, cfg.For(rules).HomeLogit, 9);
+        Assert.Equal(cfg.CollegeHomeLogit * rules.HomeScale, cfg.For(rules).HomeLogit, 9);
+        Assert.Equal(cfg.CollegeAwayLogit * rules.HomeScale, cfg.For(rules).AwayLogit, 9);
         Assert.Same(cfg, cfg.For(Rules.Nba));
         Assert.Equal(0, cfg.For(Rules.CollegeNeutral).HomeLogit);
     }
