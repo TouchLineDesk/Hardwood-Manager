@@ -679,7 +679,7 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimToNextGame()
     {
         if (Session is not { } s || IsBusy || InLiveGame || s.Phase == SessionPhase.Offseason) return;
-        if (LiveGames) { await (s.HumanPlaysToday ? Continue() : SimToGameDay()); return; }
+        if (LiveGames) { await (StopsToday(s) ? Continue() : SimToGameDay()); return; }
         // Review (run 343): day by day, so a question that opens on the way stops the sim (Danny's rule) instead of
         // lapsing to the assistant's answer on a second Monday inside one long jump.
         await PlayDays(40, null, day => day.Any(r => r.Home.Team == s.HumanTeam || r.Away.Team == s.HumanTeam));
@@ -690,8 +690,8 @@ public sealed partial class MainViewModel : ViewModelBase
     public async Task SimWeek()
     {
         if (Session is not { } s || IsBusy || InLiveGame || s.Phase == SessionPhase.Offseason) return;
-        if (LiveGames && s.HumanPlaysToday) { await Continue(); return; }
-        await PlayDays(7, () => LiveGames && s.HumanPlaysToday, null);
+        if (LiveGames && StopsToday(s)) { await Continue(); return; }
+        await PlayDays(7, () => LiveGames && StopsToday(s), null);
     }
 
     /// <summary>
@@ -841,7 +841,11 @@ public sealed partial class MainViewModel : ViewModelBase
     [ObservableProperty] private Avalonia.Media.IBrush _jobBrush = Avalonia.Media.Brushes.Gray;
 
     /// <summary>Run 360: whether today's game can open on its Pre-game page (the March page's button reads it, as Continue does).</summary>
-    public bool CanOpenPreGame => Session is { } s && LiveGames && !InLiveGame && (PreGameViewModel.NationReady(s) || s.HumanPlaysToday && PreGameViewModel.Ready(s));
+    public bool CanOpenPreGame => Session is { } s && LiveGames && !InLiveGame && GameToOpen(s);
+    /// <summary>Run 600: today has a game you would coach (your club's, or your nation's with two full squads).</summary>
+    private static bool GameToOpen(Core.Season.GameSession s) => PreGameViewModel.NationReady(s) || s.HumanPlaysToday && PreGameViewModel.Ready(s);
+    /// <summary>Run 600: the morning Next game and Sim week stop on. A day without a game to open goes by, but never your club's.</summary>
+    private static bool StopsToday(Core.Season.GameSession s) => GameToOpen(s) || s.ClubPlaysToday;
 
     /// <summary>Opens today's Pre-game page (Continue on a match day, and the March page's button).</summary>
     public void OpenPreGame()
@@ -874,7 +878,7 @@ public sealed partial class MainViewModel : ViewModelBase
         if (Session == null) return;
         var s = Session;
         InSeason = s.Phase != SessionPhase.Offseason;
-        GameToday = InSeason && s.HumanPlaysToday;
+        GameToday = InSeason && GameToOpen(s);
         // N3b (run 327): Watch games also decides how your nation's summer tournament games are played.
         ShowWatch = InSeason || (s.InSummerTournament && s.SummerNextGameDay != null);
         if (s.Phase == SessionPhase.Offseason && s.LiveNational == null) InLiveGame = false;
@@ -974,7 +978,7 @@ public sealed partial class MainViewModel : ViewModelBase
                 _ => "Continue",
             } ?? "Continue"
             : InCollegeSpring ? SigningDayAhead(s) != null ? ToSigningDayText : SkipToSummerText
-            : LiveGames && CanOpenPreGame ? OpenGameText   // run 600: the day of a game you watch
+            : LiveGames && GameToday ? OpenGameText   // run 600: the day of a game you watch (not CanOpenPreGame: this runs before a live game is closed)
             : "Continue (1 day)";
         // Run 343: a question holds the game (Danny's Inbox rule).
         if (InboxRules.Waiting(s) is > 0 and var waiting) ContinueText = $"Answer {waiting} first";

@@ -63,6 +63,6 @@ public sealed partial class MainViewModel
     public async Task SimToGameDay()
     {
         if (Session is not { } s || IsBusy || InLiveGame || s.Phase == SessionPhase.Offseason) return;
-        await PlayDays(40, () => s.HumanPlaysToday, null, toGame: true);
+        await PlayDays(40, () => StopsToday(s), null, toGame: true);
     }
 }

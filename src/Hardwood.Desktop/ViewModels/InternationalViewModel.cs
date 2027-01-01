@@ -373,7 +373,7 @@ public sealed partial class InternationalViewModel : PageViewModel
             string rank = t is { Rank: > 0 } ? $"No. {t.Rank} in the world" : "unranked";
             JobTitle = $"Head coach of {job.Name}";
             // I6b (run 215): you coach the window games yourself on a day your club is idle (your assistant on a club day).
-            string next = s.MyNationalGameToday is { } f ? $" · today: {(f.Home == job.Code ? "v" : "at")} {(f.Home == job.Code ? f.Away : f.Home)} ({f.Group}), live when you press Continue" : "";
+            string next = s.MyNationalGameToday is { } f ? $" · today: {(f.Home == job.Code ? "v" : "at")} {(f.Home == job.Code ? f.Away : f.Home)} ({f.Group})" : "";
             string earned = job.ReputationEarned == 0 ? "" : $" · national results have {(job.ReputationEarned > 0 ? "added" : "cost")} {Math.Abs(job.ReputationEarned):0.0} reputation";
             string verdict = job.Verdicts.Count > 0 ? $"\nLast verdict: {job.Verdicts[^1]}." : "";
             JobNote = $"Head coach since {job.Since:MMM d, yyyy}{next}{earned}." + verdict;

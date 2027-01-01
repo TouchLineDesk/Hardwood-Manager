@@ -94,9 +94,16 @@ public class Run600GameDayTests
     {
         var s = vm.Session!;
         await ToGame(vm, vm.SimToNextGame, settle, 12, true);
+        // Back-to-back: a live game closed on the morning of the next one. The header was filled while the game was still on.
+        vm.LiveGames = false;
+        for (int i = 0; i < 60 && !(s.HumanPlaysToday && s.MyGames().Any(g => !g.Played && g.Date == s.Today.AddDays(1))); i++) { Answer(s); vm.AfterTick(); await vm.Continue(); }
+        Answer(s); vm.LiveGames = true; vm.AfterTick(); await vm.StartMatch(false);
+        var live = Assert.IsType<LiveGameViewModel>(vm.CurrentPage); live.SimToEnd(); live.Continue(); settle();
+        Assert.False(vm.InLiveGame); Assert.True(s.HumanPlaysToday); Answer(s);
+        if (vm.QuestionsWaiting == 0) { Assert.Equal(MainViewModel.OpenGameText, vm.ContinueText); Assert.Equal("You play today: open the game", vm.NextGameTip); }
         vm.LiveGames = false;
         for (int i = 0; i < 260 && s.Phase != SessionPhase.Postseason; i++) { Answer(s); vm.AfterTick(); var was = s.Today; await vm.SimToNextGame(); Assert.True(s.Today > was, $"stuck on {was}: {vm.ContinueText}"); }
         Assert.Equal(SessionPhase.Postseason, s.Phase);
-        Assert.False(s.Postseason!.Complete); Assert.True(s.Today < new DateOnly(2027, 5, 1));
+        Assert.All(s.Postseason!.Series, x => Assert.Equal(0, x.HigherWins + x.LowerWins));   // on its first morning, before a game of it
     }, 5);
 }

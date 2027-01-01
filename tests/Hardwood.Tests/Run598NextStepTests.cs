@@ -44,7 +44,7 @@ public class Run598NextStepTests
         for (int i = 0; i < 40 && !s.HumanPlaysToday; i++) { Answer(s); s.AdvanceDay(); }
         Answer(s);
         Assert.Equal(FirstMonth.GameDay, At(s, p));
-        Assert.DoesNotContain(Assistant.Advise(s, "Home", GuideLevel.Auto, p).Tasks, t => t.Key.StartsWith("scout-"));
+        Assert.DoesNotContain(Assistant.Advise(s, "Home", GuideLevel.Auto, p).Tasks, t => t.Key.StartsWith("scout-"));   // run 600: none while the assistant runs the games
         // The later ones, each when it matters, then nothing.
         var seen = new List<string>();
         for (int i = 0; i < 45; i++)

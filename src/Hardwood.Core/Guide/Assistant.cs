@@ -129,9 +129,8 @@ public static class Assistant
         return new GuideAdvice(stage, headline, tasks, title, tip, notes, gameTitle, why);
     }
 
-    /// <summary>Run 598: a card that says what the first month's step says: the unread mail beside the letter, the game beside game day.</summary>
-    public static bool OfStep(GuideTask t, FirstMonthStep step) => step.Key == FirstMonth.Letter && t.Key.StartsWith("inbox-", StringComparison.Ordinal)
-        || step.Key == FirstMonth.GameDay && t.Key.StartsWith("scout-", StringComparison.Ordinal);
+    /// <summary>Run 598: a card that says what the first month's step says: the unread mail beside the letter.</summary>
+    public static bool OfStep(GuideTask t, FirstMonthStep step) => step.Key == FirstMonth.Letter && t.Key.StartsWith("inbox-", StringComparison.Ordinal);
 
     /// <summary>H687 (run 560): chemistry under this, or this many unhappy men, is a locker room in pieces.</summary>
     public const double RoomLine = 40;
