@@ -305,7 +305,8 @@ public sealed class LeagueBook
                 x.WinnerId is { } wid ? T(wid) : null, Postseason.IsThirdPlace(x.Round))).ToList(),
             ChampionRows = () => c.History.AsEnumerable().Reverse().Select(h =>
             {
-                var tp = h.ThirdPlaceName is { } tpn ? teams.FirstOrDefault(t => t.FullName == tpn) ?? w.Clubs.FirstOrDefault(t => t.FullName == tpn) : null;
+                var tp = h.ThirdPlaceName is { } tpn ? (teams.FirstOrDefault(t => t.FullName == tpn) ?? w.Clubs.FirstOrDefault(t => t.FullName == tpn)
+                    ?? w.Clubs.FirstOrDefault(t => RealClubs.PlainName(t.FullName) == tpn)) : null;
                 return new BookChampion($"{h.Season}-{(h.Season + 1) % 100:00}", h.ChampionName, w.TeamById(h.ChampionId), h.RunnerUpName, w.TeamById(h.RunnerUpId),
                     h.ThirdPlaceName, tp);
             }).ToList(),
@@ -364,7 +365,7 @@ public sealed class LeagueBook
         {
             string Of(string key) => Competitions.All.FirstOrDefault(x => x.Key == key)?.Name ?? key;
             list.Add(("Format", p.Members.Length > 0
-                ? $"A club cup of {clubs} clubs: the licensed clubs (Real Madrid, Barcelona, Fenerbahçe, Olympiacos, Panathinaikos, Zalgiris and the rest) enter every season, whatever their league finish; the other places go to the best of the rest from {string.Join(", ", p.Entrants.Select(e => Of(e.LeagueKey)))}, by last season's table."
+                ? $"A club cup of {clubs} clubs: the licensed clubs (Real Madrid, Barcelona, Fenerbahçe, Olympiacos, Panathinaikos, Žalgiris and the rest) enter every season, whatever their league finish; the other places go to the best of the rest from {string.Join(", ", p.Entrants.Select(e => Of(e.LeagueKey)))}, by last season's table."
                 : $"A club cup of {clubs} clubs from: {string.Join(", ", p.Entrants.Select(e => $"{Of(e.LeagueKey)} ({e.Clubs})"))}. Clubs qualify by last season's table."));
         }
         else

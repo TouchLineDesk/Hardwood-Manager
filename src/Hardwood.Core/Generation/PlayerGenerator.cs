@@ -118,8 +118,8 @@ public sealed class PlayerGenerator
         var player = new Player
         {
             Id = id,
-            FirstName = first,
-            LastName = last,
+            FirstName = Hardwood.Core.Names.Written.First(nation, first)   /* H275 (run B14): drawn plain, above; written as his country writes it */,
+            LastName = Hardwood.Core.Names.Written.Last(nation, last),
             Nationality = nation,
             Ethnicity = Heritages.PickEthnicity(heritage, side),
             BirthDate = birth,

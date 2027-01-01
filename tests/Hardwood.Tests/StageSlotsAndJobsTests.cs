@@ -106,7 +106,7 @@ public class StageSlotsAndJobsTests
     public void A_licensed_club_is_not_offered_weaker_leagues_as_bigger_jobs()
     {
         var (_, world) = RealWorldData.NewWorld(77);
-        var zal = world.Competitions.SelectMany(c => c.Clubs).First(t => t.Name == "Zalgiris");
+        var zal = world.Competitions.SelectMany(c => c.Clubs).First(t => t.Name == "Žalgiris");
         var s = GameSession.NewGame(77, zal.Id, null);
         Assert.True(s.HoldsLicence(s.HumanTeam));
         var abroad = s.World.Competitions.Where(c => GameSession.LevelOf(c.Key) == 0 && c.Profile.Kind == CompetitionKind.Domestic)

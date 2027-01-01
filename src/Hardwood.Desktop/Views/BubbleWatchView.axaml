@@ -41,7 +41,7 @@
         </StackPanel>
         <Border x:Name="BwDays" Canvas.Right="48" Canvas.Top="44" Background="#141B2E" CornerRadius="10" Padding="18,10" IsVisible="{Binding HasBoard}">
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <TextBlock Text="{Binding DaysLabel}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding DaysLabel}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" VerticalAlignment="Center"/>
             <TextBlock x:Name="BwDaysValue" Text="{Binding DaysValue}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="30" Foreground="White" VerticalAlignment="Center"/>
           </StackPanel>
         </Border>
@@ -52,30 +52,30 @@
                        ToolTip.Tip="{Binding BannerText}"/>
           </StackPanel>
         </Border>
-        <Border x:Name="Body" Canvas.Left="48" Canvas.Top="172" Width="1200" Height="308">
+        <Border x:Name="Body" Canvas.Left="48" Canvas.Top="172" Width="1200" Height="318">
           <StackPanel>
             <TextBlock x:Name="BwNote" Text="{Binding Note}" IsVisible="{Binding !HasBoard}" FontSize="16" Foreground="#AEB7C6" TextWrapping="Wrap"/>
             <ItemsControl x:Name="BwColumns" ItemsSource="{Binding Columns}" Tag="4">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[ItemsControl].Tag}" Rows="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BubbleColumn">
-                <Border CornerRadius="14" Background="#141B2E" BorderBrush="{Binding Ring}" BorderThickness="0,5,0,0" Padding="16" Margin="0,0,16,8" Height="300">
+                <Border CornerRadius="14" Background="#141B2E" BorderBrush="{Binding Ring}" BorderThickness="0,5,0,0" Padding="16" Margin="0,0,16,8" Height="310">
                   <StackPanel Spacing="8">
-                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Ring}"/>
-                    <TextBlock Text="{Binding Empty}" IsVisible="{Binding HasEmpty}" FontSize="13" Foreground="#7D889C"/>
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="2" Foreground="{Binding Ring}"/>
+                    <TextBlock Text="{Binding Empty}" IsVisible="{Binding HasEmpty}" FontSize="14" Foreground="#7D889C"/>
                     <ItemsControl ItemsSource="{Binding Cards}">
                       <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BubbleCard">
                         <Border CornerRadius="8" Background="{Binding Bg}" Padding="12,8" Margin="0,0,0,8" ToolTip.Tip="{Binding Tip}">
                           <StackPanel Spacing="3">
                             <DockPanel>
-                              <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" IsVisible="{Binding HasMark}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding MarkInk}" VerticalAlignment="Center"/>
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Mark}" IsVisible="{Binding HasMark}" FontSize="14" FontWeight="ExtraBold" Foreground="{Binding MarkInk}" VerticalAlignment="Center"/>
                               <StackPanel Orientation="Horizontal" Spacing="6">
                                 <TextBlock Text="{Binding School}" FontSize="16" FontWeight="ExtraBold" Foreground="{Binding NameInk}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding NameMax}"/>
                                 <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="3" Padding="4,0" VerticalAlignment="Center">
-                                  <TextBlock Text="YOU" FontSize="10" FontWeight="Black" Foreground="#141007"/>
+                                  <TextBlock Text="YOU" FontSize="13" FontWeight="Black" Foreground="#141007"/>
                                 </Border>
                               </StackPanel>
                             </DockPanel>
-                            <TextBlock Text="{Binding Line}" FontSize="13" Foreground="#AEB7C6" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Line}" FontSize="14" Foreground="#AEB7C6" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
                         </Border>
                       </DataTemplate></ItemsControl.ItemTemplate>
@@ -86,8 +86,8 @@
             </ItemsControl>
           </StackPanel>
         </Border>
-        <StackPanel x:Name="BwGamesPanel" Canvas.Left="48" Canvas.Top="494" Width="1200" Spacing="10" IsVisible="{Binding HasBoard}">
-          <TextBlock x:Name="BwGamesTitle" Text="{Binding GamesTitle}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+        <StackPanel x:Name="BwGamesPanel" Canvas.Left="48" Canvas.Top="500" Width="1200" Spacing="10" IsVisible="{Binding HasBoard}">
+          <TextBlock x:Name="BwGamesTitle" Text="{Binding GamesTitle}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
           <TextBlock Text="{Binding NoGames}" IsVisible="{Binding NoGames, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="14" Foreground="#AEB7C6"/>
           <ItemsControl x:Name="BwGames" ItemsSource="{Binding Games}" Tag="4">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding $parent[ItemsControl].Tag}" Rows="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -95,7 +95,7 @@
               <Border CornerRadius="8" Background="#151A26" Padding="12,10" Margin="0,0,16,10" MinHeight="96" VerticalAlignment="Top">
                 <StackPanel Spacing="4">
                   <TextBlock Text="{Binding Head}" FontSize="14" FontWeight="ExtraBold" Foreground="White" TextWrapping="Wrap"/>
-                  <TextBlock Text="{Binding Line}" FontSize="12" Foreground="#AEB7C6" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Line}" FontSize="14" Foreground="#AEB7C6" TextWrapping="Wrap"/>
                 </StackPanel>
               </Border>
             </DataTemplate></ItemsControl.ItemTemplate>

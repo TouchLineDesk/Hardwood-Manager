@@ -69,7 +69,7 @@ public sealed class ClubLegacy
     public static int FoundedFor(Team t)
     {
         uint h = 2166136261;
-        foreach (char ch in $"{t.City}|{t.Name}|founded") { h ^= ch; h *= 16777619; }
+        foreach (char ch in Hardwood.Core.World.RealClubs.PlainName($"{t.City}|{t.Name}|founded")) { h ^= ch; h *= 16777619; }
         return 1946 + (int)(h % 71);
     }
 

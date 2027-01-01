@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using Avalonia.Headless;
 using Hardwood.Core;
 using Hardwood.Core.College;
@@ -143,6 +144,7 @@ public class Run522LiveBracketTests
                     window!.Width = w; window.Height = w == 1480 ? 900 : 800;
                     UiScale.Set(scale);
                     Settle();
+                    Assert.Empty(SmallPrint.Under(9.5, window.GetVisualDescendants().OfType<LiveBracketView>().First(v => v.IsEffectivelyVisible), window));   // H1076 (run B14)
                     foreach (var p in LayoutCheck.Scan(window)) problems.Add($"{name} {w} | {p}");
                     if (dir != null) { using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"run522-{name}-{w}.png")); }
                 }

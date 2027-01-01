@@ -67,12 +67,12 @@ public partial class BubbleWatchView : UserControl
         BwBanner.Height = 48 + tall;
         dy += tall;
         Body.Width = narrow ? inner + 16 : 1200;
-        Body.Height = narrow ? 624 : 308;
+        Body.Height = narrow ? 644 : 318;
         Canvas.SetTop(Body, 172 + dy);
         BwColumns.Tag = narrow ? 2 : 4;
         BwGames.Tag = narrow ? 2 : 4;
         BwGamesPanel.Width = Body.Width;
-        double gamesTop = 172 + dy + Body.Height + 14;
+        double gamesTop = 172 + dy + Body.Height + 10;
         Canvas.SetTop(BwGamesPanel, gamesTop);
         double footTop = narrow ? gamesTop + 268 : 662;
         Canvas.SetTop(BwFoot, footTop);

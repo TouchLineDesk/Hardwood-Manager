@@ -235,6 +235,7 @@ public class Run538MedalBoardTests
                 foreach (var (w, h, scale) in new[] { (1480, 900, 1.0), (1280, 800, 1.0), (1366, 768, 1.0), (1920, 800, 1.3), (1280, 800, 1.3) })
                 {
                     window!.Width = w; window.Height = h; UiScale.Set(scale); Settle();
+                    if (w != 1366 && !when.StartsWith("six")) Assert.Empty(SmallPrint.Under(9.5, Board(), window));   // H1076 (run B14)
                     foreach (var p in LayoutCheck.Scan(window)) problems.Add($"{when} {w} {scale} | {p}");
                     if (dir != null && w is 1480 or 1280) { window.CaptureRenderedFrame()?.Dispose(); Settle(); using var f = window.CaptureRenderedFrame(); f?.Save(Path.Combine(dir!, $"run538-{when}-{w}-{scale * 100:0}.png")); }
                 }

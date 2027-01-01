@@ -13,17 +13,17 @@
     <!-- Run 515: a row of the lottery reveal board. -->
     <DataTemplate x:Key="RevealRowTemplate" x:DataType="vm:RevealRowView">
       <Border Height="34" Margin="0,0,0,4" CornerRadius="6" Background="#1A2030" BorderThickness="2" BorderBrush="{Binding Edge}" Padding="10,0">
-        <Grid ColumnDefinitions="48,*,72,58">
+        <Grid ColumnDefinitions="42,*,68,54">
           <TextBlock Text="{Binding PickText}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="20" Foreground="#F2B632" VerticalAlignment="Center"/>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
             <Border Width="14" Height="14" CornerRadius="3" Background="{Binding Chip}" BorderBrush="#55FFFFFF" BorderThickness="1" IsVisible="{Binding Open}"/>
-            <TextBlock Text="{Binding TeamText}" FontSize="15" FontWeight="{Binding Weight}" Foreground="{Binding NameInk}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding NameMax}"/>
+            <TextBlock Text="{Binding TeamText}" FontSize="16" FontWeight="{Binding Weight}" Foreground="{Binding NameInk}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding NameMax}"/>
             <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="3" Padding="4,0" VerticalAlignment="Center">
-              <TextBlock Text="YOU" FontSize="11" FontWeight="Black" Foreground="#141007"/>
+              <TextBlock Text="YOU" FontSize="14" FontWeight="Black" Foreground="#141007"/>
             </Border>
           </StackPanel>
-          <TextBlock Grid.Column="2" Text="{Binding OddsText}" FontSize="14" Foreground="#AEB7C6" VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="3" Text="{Binding MoveText}" FontSize="15" FontWeight="Black" Foreground="{Binding MoveInk}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="2" Text="{Binding OddsText}" FontSize="16" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="3" Text="{Binding MoveText}" FontSize="16" FontWeight="Black" Foreground="{Binding MoveInk}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Grid>
       </Border>
     </DataTemplate>
@@ -72,7 +72,7 @@
                           <c:TeamLogo Team="{Binding Team}" IsVisible="{Binding Open}" ShowRank="False" Width="44" Height="44" Margin="0,8,0,0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                           <TextBlock Text="?" IsVisible="{Binding Sealed}" FontSize="30" FontWeight="Black" Foreground="#C9B8FF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                           <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="3" Padding="3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="2">
-                            <TextBlock Text="YOU" FontSize="11" FontWeight="Bold" Foreground="#101318"/>
+                            <TextBlock Text="YOU" FontSize="14" FontWeight="Bold" Foreground="#101318"/>
                           </Border>
                         </Panel>
                       </Border>
@@ -174,17 +174,17 @@
               </StackPanel>
               <!-- The order, in two columns (picks 1 down, then the rest). -->
               <Grid Canvas.Left="48" Canvas.Top="142" Width="860" ColumnDefinitions="*,20,*" RowDefinitions="Auto,*">
-                <Grid ColumnDefinitions="48,*,72,58" Margin="12,0,12,6">
-                  <TextBlock Text="PICK" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
-                  <TextBlock Grid.Column="1" Text="CLUB" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
-                  <TextBlock Grid.Column="2" Text="ODDS #1" FontSize="12" FontWeight="Black" LetterSpacing="1" Foreground="#7D889C"/>
-                  <TextBlock Grid.Column="3" Text="MOVE" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C" HorizontalAlignment="Right"/>
+                <Grid ColumnDefinitions="42,*,68,54" Margin="12,0,12,6">
+                  <TextBlock Text="PICK" FontSize="14" FontWeight="Black" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="1" Text="CLUB" FontSize="14" FontWeight="Black" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="2" Text="ODDS #1" FontSize="14" FontWeight="Black" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="3" Text="MOVE" FontSize="14" FontWeight="Black" Foreground="#7D889C" HorizontalAlignment="Right"/>
                 </Grid>
-                <Grid Grid.Column="2" ColumnDefinitions="48,*,72,58" Margin="12,0,12,6">
-                  <TextBlock Text="PICK" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
-                  <TextBlock Grid.Column="1" Text="CLUB" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C"/>
-                  <TextBlock Grid.Column="2" Text="ODDS #1" FontSize="12" FontWeight="Black" LetterSpacing="1" Foreground="#7D889C"/>
-                  <TextBlock Grid.Column="3" Text="MOVE" FontSize="12" FontWeight="Black" LetterSpacing="2" Foreground="#7D889C" HorizontalAlignment="Right"/>
+                <Grid Grid.Column="2" ColumnDefinitions="42,*,68,54" Margin="12,0,12,6">
+                  <TextBlock Text="PICK" FontSize="14" FontWeight="Black" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="1" Text="CLUB" FontSize="14" FontWeight="Black" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="2" Text="ODDS #1" FontSize="14" FontWeight="Black" Foreground="#7D889C"/>
+                  <TextBlock Grid.Column="3" Text="MOVE" FontSize="14" FontWeight="Black" Foreground="#7D889C" HorizontalAlignment="Right"/>
                 </Grid>
                 <ItemsControl x:Name="RevealLeftList" Grid.Row="1" ItemsSource="{Binding RevealLeft}" ItemTemplate="{StaticResource RevealRowTemplate}"/>
                 <ItemsControl x:Name="RevealRightList" Grid.Row="1" Grid.Column="2" ItemsSource="{Binding RevealRight}" ItemTemplate="{StaticResource RevealRowTemplate}"/>

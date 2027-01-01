@@ -136,6 +136,7 @@ public sealed class NamePack
         var all = league.Teams.Concat(world.Clubs).Concat(college).DistinctBy(t => t.Id).ToList();
         foreach (var t in all)
             if (Clubs.TryGetValue(t.FullName, out var c)
+                || Clubs.TryGetValue(RealClubs.PlainName(t.FullName), out c)   // H275 (run B14): a pack from before v0.626.0
                 || FormerNames.TryGetValue(t.FullName, out var former) && Clubs.TryGetValue(former, out c)
                 || NewNames.TryGetValue(t.FullName, out var renamed) && Clubs.TryGetValue(renamed, out c)
                 || UsaPyramid.FormerNames.TryGetValue(t.FullName, out var was) && Clubs.TryGetValue(was, out c)

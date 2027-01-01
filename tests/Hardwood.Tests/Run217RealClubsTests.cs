@@ -34,7 +34,7 @@ public class Run217RealClubsTests
         Assert.Equal("Real Madrid", spain.Clubs.Single(t => t.Abbreviation == "RMA").FullName);
         var hamburg = world.Competitions.First(c => c.Key == WorldLeagues.Germany).Clubs.Single(t => t.City == "Hamburg");
         Assert.Equal("the Hamburg Towers", hamburg.TheFullName);
-        Assert.Equal("Zalgiris Kaunas", world.Competitions.First(c => c.Key == WorldLeagues.Lithuania).Clubs.Single(t => t.Abbreviation == "ZAL").FullName);
+        Assert.Equal("Žalgiris Kaunas", world.Competitions.First(c => c.Key == WorldLeagues.Lithuania).Clubs.Single(t => t.Abbreviation == "ZAL").FullName);
 
         // Every club of the seven is a real one, and the rosters are still full and generated.
         foreach (var key in Seven)
@@ -136,7 +136,7 @@ public class Run217RealClubsTests
             Assert.Contains(spain.Clubs, t => t.FullName == "Força Lleida"); // took Sevilla's place
             Assert.DoesNotContain(s.World.Clubs, t => t.Name is "Capitales" or "Kartallar" or "Green Knights");
             Assert.All(spain.Clubs, t => Assert.True(t.Roster.Count >= 8, $"{t.FullName} {t.Roster.Count}"));
-            Assert.Equal(15415, s.World.Competitions.First(c => c.Key == WorldLeagues.Lithuania).Clubs.Single(t => t.Name == "Zalgiris").ArenaCapacity);
+            Assert.Equal(15415, s.World.Competitions.First(c => c.Key == WorldLeagues.Lithuania).Clubs.Single(t => t.Name == "Žalgiris").ArenaCapacity);
             Assert.Equal("BAS", spain.Clubs.Single(t => t.Name == "Baskonia").Abbreviation);
             // A second load changes nothing more.
             Assert.Equal(0, RealClubs.Rename(s.World, s.League.Teams));

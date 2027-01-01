@@ -28,7 +28,7 @@
         <!-- A group's table. -->
         <StackPanel x:Name="MbTable" Spacing="8" IsVisible="{Binding IsTable}" MinHeight="556" Margin="0,0,0,28">
           <Grid ColumnDefinitions="40,66,*,44,44,76,76,176" Margin="23,0,18,0">
-            <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="1"/><Setter Property="Foreground" Value="#8E99AD"/></Style></Grid.Styles>
+            <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="14"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="Foreground" Value="#8E99AD"/></Style></Grid.Styles>
             <TextBlock Text="#"/>
             <TextBlock Grid.Column="2" Text="TEAM"/>
             <TextBlock Grid.Column="3" Text="W"/>
@@ -51,7 +51,7 @@
                         <TextBlock Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28"/>
                       </Viewbox>
                       <Border Grid.Column="1" IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="4" Padding="7,2" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip.Tip="You coached them here">
-                        <TextBlock Text="YOU" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/>
+                        <TextBlock Text="YOU" FontSize="13.5" FontWeight="ExtraBold" Foreground="#141007"/>
                       </Border>
                     </Grid>
                     <TextBlock Grid.Column="3" Text="{Binding Won}"/>
@@ -59,7 +59,7 @@
                     <TextBlock Grid.Column="5" Text="{Binding Diff}" Foreground="{Binding DiffInk}"/>
                     <TextBlock Grid.Column="6" Text="{Binding Points}" FontWeight="ExtraBold"/>
                     <Border Grid.Column="7" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{Binding TagBg}" CornerRadius="4" Padding="10,5">
-                      <TextBlock Text="{Binding Tag}" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding TagFg}"/>
+                      <TextBlock Text="{Binding Tag}" FontSize="13.5" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding TagFg}"/>
                     </Border>
                   </Grid>
                 </Border>
@@ -79,7 +79,7 @@
               <Border Classes="game" Background="#101A30" CornerRadius="8" Padding="12,7" Margin="0,0,8,8" ToolTip.Tip="{Binding Tip}">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto,Auto">
                   <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="VerticalAlignment" Value="Center"/></Style></Grid.Styles>
-                  <TextBlock Text="{Binding Day}" FontSize="13" FontWeight="Normal" Foreground="#8E99AD"/>
+                  <TextBlock Text="{Binding Day}" FontSize="14" FontWeight="Normal" Foreground="#8E99AD"/>
                   <c:FlagMark Grid.Column="1" Nation="{Binding Home}" Margin="6,0" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding Home}" Foreground="{Binding HomeInk}" Width="38"/>
                   <TextBlock Grid.Column="3" Text="{Binding HomePts}" Foreground="{Binding HomeInk}" Margin="0,0,8,0"/>
@@ -100,7 +100,7 @@
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:MedalStep">
               <StackPanel Width="224" Spacing="14" VerticalAlignment="Bottom">
                 <StackPanel Tag="pop" Spacing="10">
-                  <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="4" Padding="8,3" HorizontalAlignment="Center"><TextBlock Text="YOUR TEAM" FontSize="12" FontWeight="ExtraBold" Foreground="#141007"/></Border>
+                  <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="4" Padding="8,3" HorizontalAlignment="Center"><TextBlock Text="YOUR TEAM" FontSize="13.5" FontWeight="ExtraBold" Foreground="#141007"/></Border>
                   <c:FlagMark Nation="{Binding Code}" Width="112" Height="84" HorizontalAlignment="Center"/>
                   <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Center"><TextBlock Text="{Binding Name}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="36" Foreground="White"/></Viewbox>
                   <Border Width="64" Height="64" CornerRadius="32" Background="{Binding Disc}" HorizontalAlignment="Center" ToolTip.Tip="{Binding Medal}">

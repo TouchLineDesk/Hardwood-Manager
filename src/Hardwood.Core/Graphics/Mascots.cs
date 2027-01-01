@@ -55,7 +55,7 @@ public static class Mascots
         }).ToList();
         // France's own bird.
         if (country == "France") from.Add(MascotKind.Rooster);
-        uint h = 2166136261; foreach (char c in $"{t.City}|{t.Name}|mascot") h = unchecked((h ^ c) * 16777619);
+        uint h = 2166136261; foreach (char c in Hardwood.Core.World.RealClubs.PlainName($"{t.City}|{t.Name}|mascot")) h = unchecked((h ^ c) * 16777619);
         h ^= h >> 15; return from[(int)(h % (uint)from.Count)];
     }
 }

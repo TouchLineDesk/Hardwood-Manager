@@ -430,7 +430,7 @@ public sealed partial class StartViewModel
     private static bool Taken(string path) => System.IO.File.Exists(path) || SaveBackups.Offers(path).Count > 0;
     private static string Slug(string text)
     {
-        var flat = new string(text.Normalize(System.Text.NormalizationForm.FormD).Where(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-').ToArray()).ToLowerInvariant();
+        var flat = new string(Hardwood.Core.Names.Written.Plain(text).Where(c => char.IsAsciiLetterOrDigit(c) || c is ' ' or '-').ToArray()).ToLowerInvariant();
         var slug = string.Join("-", flat.Split(new[] { ' ', '-' }, StringSplitOptions.RemoveEmptyEntries));
         return slug.Length > 0 ? slug : "career";
     }

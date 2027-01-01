@@ -319,7 +319,8 @@ public static class Board
         for (int k = 0; k < 40; k++)
         {
             string first = side.Pick(firsts), last = side.Pick(lasts), n = $"{first} {last}";
-            if (!Generation.NamePool.SameName(first, last) && !RealWorld.RealNames.IsReal(first, last) && taken?.Invoke(n) != true) return n;
+            if (!Generation.NamePool.SameName(first, last) && !RealWorld.RealNames.IsReal(first, last) && taken?.Invoke(n) != true
+                && Names.Written.Full(country, first, last) is var written && taken?.Invoke(written) != true) return written;   // H275 (run B14)
         }
         return drawn;
     }
@@ -2253,7 +2254,7 @@ internal sealed class OwnerNames
         if (string.IsNullOrEmpty(name)) return;
         _full.Add(name);
         int sp = name.IndexOf(' ');
-        if (sp > 0) Lasts(country).Add(name[(sp + 1)..]);
+        if (sp > 0) Lasts(country).Add(Names.Written.Plain(name[(sp + 1)..]));
     }
 
     /// <summary>H939: a coach's name: no later owner takes the whole of it (his surname stays free).</summary>
@@ -2269,7 +2270,7 @@ internal sealed class OwnerNames
         var (firsts, lasts) = Board.OwnerPool(country);
         string first = rng.Pick(firsts), last = rng.Pick(lasts);
         var taken = Lasts(country);
-        bool Used(string f, string l) => $"{f} {l}" is var n && (_full.Contains(n) || players.Contains(n));
+        bool Used(string f, string l) => $"{f} {l}" is var n && (_full.Contains(n) || players.Contains(n)) || Names.Written.Full(country, f, l) is var w && (_full.Contains(w) || players.Contains(w));
         var side = new Rng(seed ^ 0x4F574E45524EUL ^ (ulong)(uint)teamId * 0x9E3779B97F4A7C15UL);
         for (int k = 0; k < Tries && (taken.Contains(last) || Used(first, last) || Generation.NamePool.SameName(first, last)); k++)
         {
@@ -2278,7 +2279,7 @@ internal sealed class OwnerNames
         }
         for (int k = 0; k < Tries && (Used(first, last) || Generation.NamePool.SameName(first, last)); k++)
             (first, last) = (side.Pick(firsts), side.Pick(lasts));
-        string name = $"{first} {last}";
+        string name = Names.Written.Full(country, first, last);   // H275 (run B14): drawn plain, written as his country writes it
         _full.Add(name);
         taken.Add(last);
         return name;

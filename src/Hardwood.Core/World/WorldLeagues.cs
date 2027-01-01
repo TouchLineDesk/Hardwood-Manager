@@ -35,7 +35,7 @@ public static class WorldLeagues
     {
         "Madrid|Real Madrid", "Barcelona|Barça", "Vitoria-Gasteiz|Baskonia", "Valencia|Valencia Basket",
         "Istanbul|Fenerbahçe", "Istanbul|Anadolu Efes", "Athens|Panathinaikos", "Piraeus|Olympiacos",
-        "Milan|Olimpia Milano", "Bologna|Virtus Bologna", "Kaunas|Zalgiris", "Munich|Bayern Munich",
+        "Milan|Olimpia Milano", "Bologna|Virtus Bologna", "Kaunas|Žalgiris", "Munich|Bayern Munich",
         "Paris|Paris Basketball", "Villeurbanne|ASVEL", "Monaco|Monaco", "Tel Aviv|Maccabi Tel Aviv", "Tel Aviv|Hapoel Tel Aviv",
         "Belgrade|Partizan", "Belgrade|Crvena zvezda",
     };

@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -31,6 +32,43 @@ public partial class LiveBracketView : UserControl
         // Run 522 review: a detached board stops listening (the model outlives the page's view); it listens again when shown.
         DetachedFromVisualTree += (_, _) => { Finish(); if (_vm != null) _vm.PropertyChanged -= OnVm; };
         AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } };
+    }
+
+    /// <summary>H1076 (run B14): below this width (in the page's own units) the board is drawn 760 wide and taller: at 1280 and 130% text
+    /// it shrank to 46% of its size, its names to 6 px.</summary>
+    public const double NarrowBelow = 880;
+    public bool Narrow { get; private set; }
+
+    /// <summary>The width is the one offered, not the board's own: a Viewbox's size follows its height too.</summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (!double.IsInfinity(availableSize.Width) && availableSize.Width > 0) Lay(availableSize.Width < NarrowBelow);
+        return base.MeasureOverride(availableSize);
+    }
+
+    private void Lay(bool narrow)
+    {
+        if (narrow == Narrow) return;
+        Narrow = narrow;
+        double edge = narrow ? 24 : 40, w = narrow ? 760 : 1280, inner = w - 2 * edge;
+        Board.Width = w; Board.Height = narrow ? 800 : 720;
+        LbBox.MaxHeight = narrow ? double.PositiveInfinity : 720;
+        LbHead.Width = narrow ? 400 : 760;
+        // The line over the title may take two lines beside the two tiles.
+        LbKicker.TextWrapping = narrow ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        LbKicker.LetterSpacing = narrow ? 1.5 : 3;
+        foreach (var c in new Control[] { LbHead, LbBanner, LbColumns, LbFoot }) Canvas.SetLeft(c, edge);
+        Canvas.SetRight(LbTiles, edge);
+        LbBanner.Width = LbColumns.Width = inner;
+        Canvas.SetTop(LbBanner, narrow ? 112 : 96);
+        LbBannerText.MaxWidth = narrow ? 580 : 1060;
+        Canvas.SetTop(LbColumns, narrow ? 168 : 150);
+        LbColumns.Height = narrow ? 530 : 480;
+        LbColumns.Classes.Set("narrow", narrow);
+        Canvas.SetTop(LbFoot, narrow ? 720 : 644);
+        LbLast.MaxWidth = narrow ? 300 : 760;
+        LbLast.TextWrapping = narrow ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        LbLast.MaxLines = narrow ? 2 : 1;
     }
 
     private void OnVm(object? sender, PropertyChangedEventArgs e)

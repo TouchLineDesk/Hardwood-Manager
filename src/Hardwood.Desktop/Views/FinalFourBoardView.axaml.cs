@@ -31,6 +31,7 @@ public partial class FinalFourBoardView : UserControl
             if (_vm != null) _vm.PropertyChanged -= OnVm;
             _vm = DataContext as FinalFourBoardModel;
             if (_vm != null) _vm.PropertyChanged += OnVm;
+            Lay(Narrow);
             Due();
         };
         // As run 522's board: a detached board stops listening; it listens again when shown.
@@ -39,9 +40,46 @@ public partial class FinalFourBoardView : UserControl
         LayoutUpdated += (_, _) => Due();
     }
 
+    /// <summary>H1076 (run B14): below this width (in the page's own units) the board is drawn 760 wide, the four cards two by two: at 1280 and
+    /// 130% text it shrank to 46% of its size, its words to 5 and 6 px.</summary>
+    public const double NarrowBelow = 880;
+    public bool Narrow { get; private set; }
+
+    /// <summary>The width is the one offered, not the board's own: a Viewbox's size follows its height too.</summary>
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        if (!double.IsInfinity(availableSize.Width) && availableSize.Width > 0) Lay(availableSize.Width < NarrowBelow);
+        return base.MeasureOverride(availableSize);
+    }
+
+    private void Lay(bool narrow)
+    {
+        bool four = _vm is not { Stage: > 0 };
+        double w = narrow ? 760 : 1280, h = narrow && four ? 1060 : 720, edge = narrow ? 24 : 48;
+        if (Board.Width == w && Board.Height == h) return;
+        Narrow = narrow;
+        Board.Width = FfFour.Width = FfTitle.Width = FfChamp.Width = w;
+        Board.Height = FfFour.Height = h;
+        FfBox.MaxHeight = narrow ? double.PositiveInfinity : 720;
+        FfCards.Tag = narrow ? 2 : 4;
+        FfCards.Margin = new Thickness(edge, 140, narrow ? edge - 18 : edge, 0);
+        FfCards.Height = narrow ? 836 : 458;
+        FfLeft.Width = FfRight.Width = w / 2;
+        FfLeftBox.MaxWidth = FfRightBox.MaxWidth = narrow ? 320 : 540;
+        FfLeftLine.MaxWidth = FfRightLine.MaxWidth = narrow ? 300 : 520;
+        FfVs.Margin = new Thickness(w / 2 - 60, narrow ? 170 : 300, 0, 0);
+        FfCrown.Margin = new Thickness(edge, 150, edge, 0);
+        FfChampBox.MaxWidth = w - 2 * edge;
+        FfLine.MaxWidth = narrow ? 700 : 1100;
+        FfHead.Width = narrow ? 712 : 1000;
+        Canvas.SetLeft(FfHead, edge); Canvas.SetLeft(FfTabs, edge);
+        Canvas.SetTop(FfTabs, h - 80);
+    }
+
     private void OnVm(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(FinalFourBoardModel.Stamp)) Due();
+        if (e.PropertyName == nameof(FinalFourBoardModel.Stage)) Lay(Narrow);   // the four's board is taller when narrow
     }
 
     /// <summary>Plays the entrance the board owes, once it is on screen (run 528: the page is filled before its view exists, so a
