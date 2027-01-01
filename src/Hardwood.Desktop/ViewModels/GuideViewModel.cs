@@ -160,7 +160,7 @@ public sealed partial class GuideViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Run 183 (the launch list): the game-day card ("Next up: vs X … press Continue to play") is about the game you are
+    /// Run 183 (the launch list): the game-day card ("Next up: vs X") is about the game you are
     /// watching, so it goes while a live game is on, final included; it named tonight's opponent beside the final score.
     /// </summary>
     /// <summary>K37 (run 224; hunt 27: "Locker room: Marshall late again" on the panel mid-game): during a live game the

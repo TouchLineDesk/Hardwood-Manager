@@ -322,7 +322,7 @@ public sealed partial class HomeViewModel : PageViewModel
             GameTag = SeriesTag(s, team) ?? "";   // K54 (bug run B11): on the card now; NextDetail is its tip
             NextDetail = $"Series {hs.ScoreFor(team)}"
                 + (third ? $" · the {Hardwood.Core.Season.Postseason.ThirdPlaceName.ToLowerInvariant()}: each division's third-placed club plays for a trophy, prize money and an extra draft pick" : "")
-                + (s.NextClubGame is { } pg && pg.Date > s.Today ? $". Next game {pg.Date:ddd, MMM d}." : ". Continue plays the next game.");   // S1 (run 469): a day off between games
+                + (s.NextClubGame is { } pg && pg.Date > s.Today ? $". Next game {pg.Date:ddd, MMM d}." : ". The next game is today.");   // S1 (run 469): a day off between games
             Scouting = CoachAi.ScoutingHeadline(team, opp, s.Today, false);
         }
         else if (MainViewModel.SeasonOverText(s) is { } over)
