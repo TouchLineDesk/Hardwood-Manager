@@ -284,10 +284,12 @@ public class Run579AssistantRunsGamesTests
                 for (int i = 0; i < 30; i++) page.StepOneCommand.Execute(null);
                 Settle();
                 Assert.True(page.AssistantRuns); Assert.Equal("Take over", page.BenchTip.Button);
-                page.Open("calls"); Settle(); Assert.Null(Part("TakeOverPanel"));
+                Assert.True(page.IsSubs); Assert.False(page.IsCalls);   // run 604: it opens on your players, not on the plan he runs
+                Assert.Null(Part("TakeOverPanel"));
                 Look(college ? "live-college" : "live");
-                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();      // no bench row here: the Tactics tab has the button
-                Assert.False(page.BenchShown); Assert.NotNull(Part("TakeOverButton"));
+                w.ApplyScale(1.3); w.Width = 1280; w.Height = 800; Settle();      // no bench row here: the panel has the button, whichever tab is open (run 604)
+                Assert.False(page.BenchShown); Assert.True(page.IsSubs); Assert.NotNull(Part("TakeOverButton"));
+                page.Open("calls"); Settle(); Assert.NotNull(Part("TakeOverButton")); Look((college ? "live-college" : "live") + "-tactics-130");
                 w.ApplyScale(1.0); w.Width = 1480; w.Height = 900; Settle();
                 page.BenchTip.Go.Execute(null); Settle();
                 Assert.False(s.AssistantRunsGames); Assert.False(page.AssistantRuns); Assert.NotEqual("Take over", page.BenchTip.Button);
@@ -295,6 +297,8 @@ public class Run579AssistantRunsGamesTests
                 Assert.Equal(mine, Everything(team));
                 page.SimToEndCommand.Execute(null); page.ClearShouts();
                 Assert.Equal(mine, Everything(team));             // nothing of the night is left on it
+                var own = new LiveGameViewModel(vm, new GameSimulator().StartLive(team, opp, college ? Rules.College : s.League.Rules, 604, s.Today), new());
+                Assert.False(own.AssistantRuns); Assert.True(own.IsCalls);   // a coach who runs his own games still opens on Tactics
                 vm.InLiveGame = false; vm.Navigate("Home"); Settle();
             }
             foreach (var x in problems) _out.WriteLine(x);

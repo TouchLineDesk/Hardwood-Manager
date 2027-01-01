@@ -499,19 +499,19 @@
             <Button x:Name="FoldPanel" Grid.Column="1" Classes="link" Content="›" FontSize="16" Command="{Binding FoldCommand}" CommandParameter="panel" Padding="9,6" VerticalAlignment="Center" ToolTip.Tip="Fold the panel away"/>
             </Grid>
           </Border>
+          <!-- SA1 (run 579): your assistant runs this game; the bench row has the same button where there is room for it. Run 604: over every tab, not only Tactics. -->
+          <Border x:Name="TakeOverPanel" DockPanel.Dock="Top" Margin="12,10,12,0" Background="#2A2616" BorderBrush="#E2C172" BorderThickness="1" CornerRadius="6" Padding="10,7" IsVisible="{Binding TakeOverInPanel}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="Your assistant is running this game." Foreground="#E8EBF0" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+              <Button x:Name="TakeOverButton" Grid.Column="1" Classes="lv gold" Content="Take over" Command="{Binding TakeOverCommand}" Margin="10,0,0,0"/>
+            </Grid>
+          </Border>
           <Panel>
             <ScrollViewer x:Name="CallsPage" IsVisible="{Binding IsCalls}" HorizontalScrollBarVisibility="Disabled">
               <StackPanel Margin="12" Spacing="8">
                 <Button x:Name="TimeoutButton" Classes="lv gold" Command="{Binding CallTimeoutCommand}" IsEnabled="{Binding CanCallTimeout}" HorizontalAlignment="Stretch" MinHeight="44" CornerRadius="8" FontSize="14"
                         Content="{Binding TimeoutButtonText}" ToolTip.Tip="{Binding TimeoutTip}"/>
                 <TextBlock x:Name="TimeoutRuleText" Text="{Binding TimeoutRule}" Foreground="#9AA3B2" FontSize="11" TextWrapping="Wrap"/>
-                <!-- SA1 (run 579): your assistant runs this game; the bench row has the same button where there is room for it. -->
-                <Border x:Name="TakeOverPanel" Background="#2A2616" BorderBrush="#E2C172" BorderThickness="1" CornerRadius="6" Padding="10,7" IsVisible="{Binding TakeOverInPanel}">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Your assistant is running this game." Foreground="#E8EBF0" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    <Button x:Name="TakeOverButton" Grid.Column="1" Classes="lv gold" Content="Take over" Command="{Binding TakeOverCommand}" Margin="10,0,0,0"/>
-                  </Grid>
-                </Border>
                 <Border x:Name="SubChipBorder" Background="#3A2A12" BorderBrush="#F0A33A" BorderThickness="1" CornerRadius="4" Padding="8,3" IsVisible="{Binding HasSubChip}">
                   <TextBlock x:Name="SubChipText" Text="{Binding SubChip}" FontSize="11.5" Foreground="#F6E3B0" TextWrapping="Wrap"/>
                 </Border>
