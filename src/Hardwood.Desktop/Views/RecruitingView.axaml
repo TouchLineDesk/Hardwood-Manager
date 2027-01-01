@@ -145,7 +145,7 @@
                 <TextBlock Text="RECRUIT HIM" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <TextBlock Grid.Column="1" x:Name="RecruitHours" Text="{Binding HoursText}" Foreground="{Binding HoursBrush}" FontWeight="Bold" HorizontalAlignment="Right" TextWrapping="Wrap" TextAlignment="Right"/>
               </Grid>
-              <TextBlock x:Name="RecruitReply" Text="{Binding Answer}" IsVisible="{Binding HasAnswer}" FontSize="12" TextWrapping="Wrap"/>
+              <TextBlock x:Name="RecruitReply" Text="{Binding Answer}" IsVisible="{Binding HasAnswer}" MinHeight="30" FontSize="12" TextWrapping="Wrap"/>
               <ItemsControl x:Name="RecruitButtons" ItemsSource="{Binding Actions}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="140" MaxColumns="5"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>

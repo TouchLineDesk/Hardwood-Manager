@@ -45,11 +45,13 @@ public partial class RecruitingView : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); Follow(DataContext as RecruitingViewModel); }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); Follow(null); }
 
-    /// <summary>The man just picked comes into sight: his whole page from its top when it is under the list, else the card with his name.</summary>
+    /// <summary>The man just picked comes into sight: his page from its top when it is under the list; beside it, as little as shows his name
+    /// and the first row of buttons together.</summary>
     private void OnPicked() => Dispatcher.UIThread.Post(() =>
     {
         if (!IsEffectivelyVisible) return;   // the window holds each page twice, one of them hidden
-        if (Stacked) RecruitDetail.BringIntoView(); else RecruitHead.BringIntoView();
+        if (Stacked || RecruitButtons.ContainerFromIndex(0) is not { } first || first.TranslatePoint(new Point(0, first.Bounds.Height), RecruitDetail) is not { } row) RecruitDetail.BringIntoView();
+        else RecruitDetail.BringIntoView(new Rect(0, 0, RecruitDetail.Bounds.Width, row.Y));
     }, DispatcherPriority.Loaded);
 
     /// <summary>Another list starts at its top.</summary>
