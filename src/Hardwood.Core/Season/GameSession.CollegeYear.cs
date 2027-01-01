@@ -73,7 +73,7 @@ public sealed partial class GameSession
             : rank != null ? "The questions are about March: how high a seed, and how far."
             : place <= Math.Max(2, of / 4) ? "The talk is of a conference title and a place in March Madness."
             // H1087 (bug run B15): No. 236 of 365, picked 4th of 12 in the Horizon, isn't on anybody's bubble.
-            : place <= of / 2 ? c.LivePollOrder().ToList().IndexOf(HumanTeam.Id) is >= 0 and < BubbleReach ? "The press sees a bubble team: the conference season will decide it."
+            : place <= of / 2 ? c.PollPosition(HumanTeam.Id) <= BubbleReach ? "The press sees a bubble team: the conference season will decide it."
                 : $"The press sees a team for the top half of the {conf.Short}, with March Madness a long way off."
             : "Few expect much, so every win in the conference will be noticed.";
         var media = new List<string> { $"Media day: {expectation}" };

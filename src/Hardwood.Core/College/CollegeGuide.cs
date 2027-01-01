@@ -73,7 +73,7 @@ public sealed partial class CollegeWorld
     {
         string no = SaysNo(me, p, r, board, lean, ranks);
         bool offered = r.CourtedBy == me.Id && r.Offered;
-        return !offered && lean != null && lean != me && no.StartsWith("Says no", StringComparison.Ordinal) && OpenScholarships(me, r.ClassOf) > 0
+        return !offered && lean != null && lean != me && no.StartsWith("Says no", StringComparison.Ordinal) && board.Open[me.Id] > 0
                && Standing(me, p, r, board, ranks) is { Place: 1 }
             ? $"No offer yet: with one you'd pass {lean.City}" : no;
     }

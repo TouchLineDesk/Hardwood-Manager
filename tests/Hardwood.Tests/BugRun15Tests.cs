@@ -108,19 +108,32 @@ public class BugRun15Tests
         Assert.Contains(" are among 7 unhappy players. ", Note());
     }
 
-    /// <summary>H1087 and H1088: the preseason's words for a small program, and a visit weekend that nobody came to.</summary>
-    [Theory]
-    [InlineData("Detroit Mercy", false)]
-    [InlineData("Villanova", true)]
-    public void October_s_letters_fit_the_program(string school, bool bubble)
+    /// <summary>H1088: a visit weekend that nobody came to, and H1087 in the letter itself.</summary>
+    [Fact]
+    public void October_s_letters_fit_the_program()
     {
-        var s = Career(school);
+        var s = Career("Detroit Mercy");
         while (s.Today < new DateOnly(2026, 10, 28)) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
         var preseason = s.Inbox.First(m => m.Title.StartsWith("Preseason:"));
-        if (!bubble) { Assert.DoesNotContain("bubble team", preseason.Body); Assert.Contains("top half of the Horizon", preseason.Body); }
-        else Assert.DoesNotContain("a long way off", preseason.Body);
-        foreach (var m in s.Inbox.Where(m => m.Title.StartsWith("Official visit weekend")))
-            Assert.Equal(m.Body.Contains("Nobody came"), m.Title.EndsWith("nobody came"));
-        if (!bubble) Assert.Contains(s.Inbox, m => m.Title == "Official visit weekend: nobody came");
+        Assert.DoesNotContain("bubble team", preseason.Body); Assert.Contains("top half of the Horizon", preseason.Body);
+        var visit = s.Inbox.Single(m => m.Title == "Official visit weekend: nobody came");
+        Assert.Contains("Nobody came", visit.Body);
+    }
+
+    /// <summary>H1087: the bubble is for a team just outside the Top 25 (found by rule, not by name); further down it is a long way off.</summary>
+    [Theory]
+    [InlineData(26, 80, "bubble team")]
+    [InlineData(81, 365, "a long way off")]
+    public void The_bubble_is_for_teams_near_it(int from, int to, string words)
+    {
+        var (_, world) = RealWorldData.NewWorld(2026); var c = world.College!;
+        var team = c.Programs.First(t =>
+        {
+            var conf = c.Active.FirstOrDefault(x => c.ConferencePoll(x.Key).Contains(t)); if (conf == null) return false;
+            var poll = c.ConferencePoll(conf.Key); int place = poll.IndexOf(t) + 1;
+            return c.Rank(t.Id) == null && c.PollPosition(t.Id) >= from && c.PollPosition(t.Id) <= to && place > Math.Max(2, poll.Count / 4) && place <= poll.Count / 2;
+        });
+        var s = Career(team.FullName);
+        Assert.Contains(words, s.PreseasonBody(s.World.College!, new DateOnly(2026, 11, 2)));
     }
 }

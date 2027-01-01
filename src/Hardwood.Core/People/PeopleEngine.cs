@@ -423,7 +423,7 @@ public static class PeopleEngine
         // H1089 (bug run B15): the count is Home's, Squad's and the assistant's (a mood under 50), not the sulkers among the nine best: "4 unhappy players" stood beside "12 more are unhappy".
         int unhappy = team.Roster.Count(x => MoraleShown(x.Morale) < 50);
         return (sulk[0], $"The dressing room is restless: {who} {(unhappy <= named.Count ? "are unhappy" : $"are among {unhappy} unhappy players")}. {record}"
-            + $"It costs the team: chemistry is {team.Chemistry:0} and each unhappy player pulls it down, and an unhappy player plays below himself on the floor. "
+            + $"It costs the team: chemistry is {team.Chemistry:0} and the unhappiest pull it down, and an unhappy player plays below himself on the floor. "
             + "Talk to them on the Squad page, or change the rotation.");
     }
 
