@@ -156,7 +156,7 @@ public static class Tactics
     /// <summary>Shot logit from system fit, scheme fit and the matchup, for the ten players on the floor.</summary>
     /// <param name="college">Run 194: college rules, where scheme fits are measured against college rotations
     /// (<see cref="Systems.Fit(DefensiveScheme, IReadOnlyCollection{Player}, bool)"/>).</param>
-    /// <param name="offLeague">H517 (run 410): the offence's league level outside the NBA (<see cref="Team.FitLeague"/>), so
+    /// <param name="offLeague">The engine passes one level for both sides (<see cref="FitLevel.Shared"/>, H1077). H517 (run 410): the offence's league level outside the NBA (<see cref="Team.FitLeague"/>), so
     /// its fit is measured against its own league's rotations; null for the NBA's scale.</param>
     /// <param name="defLeague">The same for the defence.</param>
     public static double FitLogit(Tactic off, Tactic def, IReadOnlyCollection<Player> offense, IReadOnlyCollection<Player> defense, EngineConfig cfg, bool college = false,

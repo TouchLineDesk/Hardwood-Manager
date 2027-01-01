@@ -549,18 +549,19 @@ public sealed partial class TacticsViewModel : PageViewModel
         var optRead = nextOpp == null ? null : MatchupRead.Of(team, nextOpp, NextGame?.Date ?? Session.Today, College);
         DefensiveScheme? theirScheme = optRead?.TheirScheme;
         OffensiveSystem? theirSystem = optRead?.TheirSystem;
-        var bestSystem = CoachAi.BestSystem(rot, theirScheme, Lvl);
-        var bestScheme = CoachAi.BestScheme(rot, theirSystem, Lvl);
+        var lvl = Lvl;   // once: it looks up the next game
+        var bestSystem = CoachAi.BestSystem(rot, theirScheme, lvl);
+        var bestScheme = CoachAi.BestScheme(rot, theirSystem, lvl);
         Systems.Clear();
         foreach (var s in Enum.GetValues<OffensiveSystem>())
-            Systems.Add(new SystemOption { Name = Hardwood.Core.Model.Systems.Name(s), Description = Hardwood.Core.Model.Systems.Describe(s), Fit = Hardwood.Core.Model.Systems.Fit(s, rot, Lvl), System = s,
-                Reasons = Hardwood.Core.Model.Systems.Reasons(s, rot, Lvl).Select(r => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text).ToList(),
+            Systems.Add(new SystemOption { Name = Hardwood.Core.Model.Systems.Name(s), Description = Hardwood.Core.Model.Systems.Describe(s), Fit = Hardwood.Core.Model.Systems.Fit(s, rot, lvl), System = s,
+                Reasons = Hardwood.Core.Model.Systems.Reasons(s, rot, lvl).Select(r => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text).ToList(),
                 Matchup = optRead?.Attack(s) ?? 0, Recommended = s == bestSystem });
         Schemes.Clear();
         // Run 194: college benches also get the 1-3-1 and the match-up zone; a pro save keeps the four schemes it had.
         foreach (var d in Tactics.Schemes(College))
-            Schemes.Add(new SystemOption { Name = Hardwood.Core.Model.Systems.Name(d), Description = Hardwood.Core.Model.Systems.Describe(d), Fit = Hardwood.Core.Model.Systems.Fit(d, rot, Lvl), Scheme = d,
-                Reasons = Hardwood.Core.Model.Systems.Reasons(d, rot, Lvl).Select(r => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text).ToList(),
+            Schemes.Add(new SystemOption { Name = Hardwood.Core.Model.Systems.Name(d), Description = Hardwood.Core.Model.Systems.Describe(d), Fit = Hardwood.Core.Model.Systems.Fit(d, rot, lvl), Scheme = d,
+                Reasons = Hardwood.Core.Model.Systems.Reasons(d, rot, lvl).Select(r => (r.Effect >= 0.025 ? "+ " : r.Effect <= -0.025 ? "− " : "· ") + r.Text).ToList(),
                 Matchup = optRead?.Defence(d) ?? 0, Recommended = d == bestScheme });
         // Run 347 (danny-assistant-decides-dec5): with the assistant deciding, the controls show his plan for the next game
         // (the one Prepare writes at tip-off), read here, not written.
@@ -570,7 +571,7 @@ public sealed partial class TacticsViewModel : PageViewModel
 
         Guide = TacticsGuide.HowItWorks(College, team.Coach?[Hardwood.Core.Jobs.CoachAttr.Tactics]);
         GuideOpen = _guideShown;
-        AssistantPickLine = TacticsGuide.AssistantPick(CoachAi.Rotation(team, null), FitLevel.Of(team, College)); // the rotation AssistantSetup reads
+        AssistantPickLine = TacticsGuide.AssistantPick(CoachAi.Rotation(team, null), FitLevel.Of(team, College), ownLeague: lvl != FitLevel.Of(team, College)); // the rotation AssistantSetup reads
         Pace = t.Pace; OnPropertyChanged(nameof(PaceOffset)); ThreeEmphasis = t.ThreePointEmphasis; CrashGlass = t.CrashGlass; Aggression = t.DefensiveAggression; StarUsage = t.StarUsage;
 
         RoleRows.Clear();
@@ -749,9 +750,10 @@ public sealed partial class TacticsViewModel : PageViewModel
 
         // Positives and negatives: the fit ingredients, role misfits among players who play, the matchup edges.
         var notes = new List<(double w, TacticNote n)>();
-        foreach (var r in Hardwood.Core.Model.Systems.Reasons(ShownSystem, rot, Lvl))
+        var lvl = Lvl;
+        foreach (var r in Hardwood.Core.Model.Systems.Reasons(ShownSystem, rot, lvl))
             if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Offence", r.Text)));
-        foreach (var r in Hardwood.Core.Model.Systems.Reasons(ShownScheme, rot, Lvl))
+        foreach (var r in Hardwood.Core.Model.Systems.Reasons(ShownScheme, rot, lvl))
             if (Math.Abs(r.Effect) >= 0.025) notes.Add((Math.Abs(r.Effect), TacticNote.Of(r.Effect > 0, "Defence", r.Text)));
         var misfits = RoleRows.Where(r => r.Minutes > 0 && r.Selected != null && r.Selected.Stars < 2.5).Select(r => r.Player.LastName).ToList();
         if (misfits.Count > 0) notes.Add((0.07, new TacticNote(false, $"Roles · poor fit: {string.Join(", ", misfits.Take(3))}{(misfits.Count > 3 ? $" +{misfits.Count - 3}" : "")}",

@@ -80,7 +80,10 @@ public class LogicL5OneScaleTests
             var nba = league.Teams[i % league.Teams.Count];
             var (plan, theirs, setups) = (CoachAi.PlanFor(club, nba, null), CoachAi.PlanFor(nba, club, null), TacticSetups.Suggest(club, nba, null));
             var own = club.FitLeague;
-            if (CoachAi.BestSystem(CoachAi.Rotation(club, null), null, FitLevel.Of(club, false)) != plan.system) differs++;
+            // Against the same scheme, does the scale alone change the pick?
+            var rot = CoachAi.Rotation(club, null); var faced = CoachAi.TheirPlan(nba, club, null).scheme;
+            if (CoachAi.BestSystem(rot, faced, FitLevel.Of(club, false), club.Lean) != plan.system) differs++;
+            Assert.Equal(CoachAi.BestSystem(rot, faced, FitLevel.Between(club, nba, false), club.Lean), plan.system);
             club.FitLeague = null;
             Assert.Equal(CoachAi.PlanFor(club, nba, null), plan);
             Assert.Equal(CoachAi.PlanFor(nba, club, null), theirs);
@@ -88,5 +91,55 @@ public class LogicL5OneScaleTests
             club.FitLeague = own;
         }
         Assert.True(differs > 0, "no club's plan for the NBA differs from its league plan: the test proves nothing");
+    }
+
+    /// <summary>In a league game every plan, read and card stands on the clubs' own level, as before.</summary>
+    [Fact]
+    public void A_league_game_keeps_its_own_scale()
+    {
+        var (_, world) = RealWorldData.NewWorld(31, 2026);
+        world.SyncFitLevels();
+        var clubs = world["usa3"]!.Clubs;
+        for (int i = 0; i + 1 < clubs.Count; i += 2)
+        {
+            var (a, b) = (clubs[i], clubs[i + 1]); var rot = CoachAi.Rotation(a, null); var own = FitLevel.Of(a, false);
+            Assert.NotNull(a.FitLeague);
+            Assert.Equal(own, FitLevel.Between(a, b, false));
+            var theirs = CoachAi.TheirPlan(b, a, null);
+            Assert.Equal((CoachAi.BestSystem(rot, theirs.scheme, own, a.Lean), CoachAi.BestScheme(rot, theirs.system, own, a.Lean)), CoachAi.PlanFor(a, b, null));
+            Assert.All(TacticSetups.Suggest(a, b, null), x => Assert.Equal(Systems.Fit(x.System, rot, own), x.SystemFit));
+        }
+    }
+
+    /// <summary>The halftime read, and your assistant's own read of them, in a tie between leagues.</summary>
+    [Fact]
+    public void The_halftime_read_and_the_assistant_use_the_games_scale()
+    {
+        var (league, world) = RealWorldData.NewWorld(31, 2026);
+        world.SyncFitLevels();
+        var club = world["usa3"]!.Clubs[0]; var nba = league.Teams[0];
+        club.Eye = new CoachAi.AssistantEye(7);
+        (club.Tactic.Auto, nba.Tactic.Auto) = (false, true);
+        object Read()
+        {
+            var live = new GameSimulator().StartLive(club, nba, league.Rules, 77);
+            return (live.HalftimeRead(club), CoachAi.TheirPlan(nba, club, null), CoachAi.PlanFor(club, nba, null));
+        }
+        var (own, asIs) = (club.FitLeague, Read());
+        club.FitLeague = null;
+        Assert.Equal(Read(), asIs);
+        club.FitLeague = own;
+    }
+
+    /// <summary>The guide says which scale the stars use, and its own line says when it speaks of league games only.</summary>
+    [Fact]
+    public void The_guide_names_the_scale()
+    {
+        Assert.Contains(TacticsGuide.HowItWorks(false, null).SelectMany(x => x.Lines), x => x.Contains("stronger league"));
+        Assert.DoesNotContain(TacticsGuide.HowItWorks(true, null).SelectMany(x => x.Lines), x => x.Contains("stronger league"));
+        var (_, world) = RealWorldData.NewWorld(31, 2026); world.SyncFitLevels();
+        var club = world["usa3"]!.Clubs[0]; var rot = CoachAi.Rotation(club, null); var own = FitLevel.Of(club, false);
+        Assert.StartsWith("On paper", TacticsGuide.AssistantPick(rot, own));
+        Assert.StartsWith("For league games", TacticsGuide.AssistantPick(rot, own, ownLeague: true));
     }
 }

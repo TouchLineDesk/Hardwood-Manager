@@ -191,9 +191,10 @@ public sealed partial class TacticsViewModel
         // 1 · SYSTEM: a card per system, the one in use (his, while he decides) picked.
         var shown = ShownSystem;
         var rot = CoachAi.Rotation(Me, on);
+        var lvl = Lvl;
         SystemCards = Systems.Select(o =>
         {
-            var why = Hardwood.Core.Model.Systems.Reasons(o.System!.Value, rot, Lvl);
+            var why = Hardwood.Core.Model.Systems.Reasons(o.System!.Value, rot, lvl);
             var top = why.OrderByDescending(r => Math.Abs(r.Effect)).FirstOrDefault();
             string reason = o.System == OffensiveSystem.Balanced ? "The baseline: asks nothing special" : top == null ? "" : Short(top.Text);
             var col = o.System == OffensiveSystem.Balanced || top == null || Math.Abs(top.Effect) < 0.025 ? Controls.StatChip.Muted

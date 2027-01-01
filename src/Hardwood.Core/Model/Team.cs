@@ -54,7 +54,7 @@ public sealed class Team
 
     /// <summary>H517 (run 410): the mean rotation CA of this club's league outside the NBA, so its system and scheme fits
     /// are measured against its own league's rotations (<see cref="FitLevel"/>). Null for the NBA, college and national
-    /// teams. Not saved: the world sets it from the league's profile (<see cref="World.GameWorld.SyncFitLevels"/>).</summary>
+    /// teams. A game between leagues is read on the stronger one (<see cref="FitLevel.Between"/>). Not saved: the world sets it from the league's profile (<see cref="World.GameWorld.SyncFitLevels"/>).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public double? FitLeague { get; set; }
 
