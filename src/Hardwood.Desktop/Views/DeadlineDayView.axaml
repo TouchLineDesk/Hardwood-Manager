@@ -15,13 +15,13 @@
   <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
     <Canvas x:Name="Board" Width="1280" Height="720" Background="#0D1220" ClipToBounds="True">
       <StackPanel Canvas.Left="48" Canvas.Top="30" Spacing="2" Width="800">
-        <TextBlock x:Name="DlKicker" Text="{Binding DeadlineKicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="DlKicker" Text="{Binding DeadlineKicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
         <TextBlock x:Name="DlTitle" Text="{Binding DeadlineTitle}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="44" Foreground="White"/>
       </StackPanel>
       <!-- The countdown. -->
       <Border x:Name="DlClock" Canvas.Right="48" Canvas.Top="36" Background="#141B2E" CornerRadius="10" Padding="18,8" MinWidth="260">
         <StackPanel Spacing="0" HorizontalAlignment="Right">
-          <TextBlock x:Name="DlShuts" Text="{Binding DeadlineShuts}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" HorizontalAlignment="Right"/>
+          <TextBlock x:Name="DlShuts" Text="{Binding DeadlineShuts}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" HorizontalAlignment="Right"/>
           <TextBlock x:Name="DlCountdown" Text="{Binding DeadlineCountdown}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="34" Foreground="White" HorizontalAlignment="Right"/>
         </StackPanel>
       </Border>
@@ -31,7 +31,7 @@
         <Border x:Name="AlertCard" Height="470" CornerRadius="16" ClipToBounds="True" Background="{Binding AlertFill}">
           <Panel>
             <Grid RowDefinitions="Auto,Auto,*,Auto" Margin="28,24,28,24" IsVisible="{Binding HasAlert}">
-              <TextBlock x:Name="AlertKickerText" Text="{Binding AlertKicker}" FontSize="15" FontWeight="Black" LetterSpacing="2" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="AlertKickerText" Text="{Binding AlertKicker}" FontSize="17" FontWeight="Black" LetterSpacing="2" Foreground="#F2B632" TextTrimming="CharacterEllipsis"/>
               <Viewbox Grid.Row="1" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,8,0,0">
                 <TextBlock x:Name="AlertNameText" Text="{Binding AlertName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="52" Foreground="White"/>
               </Viewbox>
@@ -47,13 +47,13 @@
                         <TextBlock x:Name="AlertBuyerText" Text="{Binding AlertBuyer}" FontSize="16" FontWeight="Black" LetterSpacing="1" Foreground="#E6EAF0"/>
                       </Viewbox>
                     </Grid>
-                    <TextBlock Text="GETS" FontSize="12" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#C8CDD6"/>
+                    <TextBlock Text="GETS" FontSize="15" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#C8CDD6"/>
                     <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
                       <TextBlock Text="{Binding AlertName}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="White"/>
                     </Viewbox>
                     <StackPanel Orientation="Horizontal" Spacing="10">
-                      <c:AbilityBadge Ca="{Binding AlertCa}" Pa="{Binding AlertPa}" FontSize="15" VerticalAlignment="Center" IsVisible="{Binding HasAlertAbility}"/>
-                      <TextBlock Text="{Binding AlertMeta}" FontSize="14" FontWeight="Bold" Foreground="#E6EAF0" VerticalAlignment="Center"/>
+                      <c:AbilityBadge Ca="{Binding AlertCa}" Pa="{Binding AlertPa}" FontSize="17" VerticalAlignment="Center" IsVisible="{Binding HasAlertAbility}"/>
+                      <TextBlock Text="{Binding AlertMeta}" FontSize="16" FontWeight="Bold" Foreground="#E6EAF0" VerticalAlignment="Center"/>
                     </StackPanel>
                   </StackPanel>
                 </Border>
@@ -69,9 +69,9 @@
                         <TextBlock x:Name="AlertSellerText" Text="{Binding AlertSeller}" FontSize="16" FontWeight="Black" LetterSpacing="1" Foreground="#E6EAF0"/>
                       </Viewbox>
                     </Grid>
-                    <TextBlock Text="GETS" FontSize="12" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#C8CDD6"/>
+                    <TextBlock Text="GETS" FontSize="15" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#C8CDD6"/>
                     <TextBlock x:Name="AlertFeeText" Text="{Binding AlertFee}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="28" Foreground="White"/>
-                    <TextBlock Text="TRANSFER FEE" FontSize="14" FontWeight="Bold" Foreground="#E6EAF0"/>
+                    <TextBlock Text="TRANSFER FEE" FontSize="16" FontWeight="Bold" Foreground="#E6EAF0"/>
                   </StackPanel>
                 </Border>
               </Grid>
@@ -85,36 +85,37 @@
         </Border>
 
         <!-- The deals-done rail. -->
-        <StackPanel Grid.Column="2" Spacing="10">
-          <TextBlock x:Name="DlRailHead" Text="{Binding DeadlineRailHead}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+        <StackPanel Grid.Column="2" Spacing="6">
+          <TextBlock x:Name="DlRailHead" Text="{Binding DeadlineRailHead}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
           <ItemsControl x:Name="DlRail" ItemsSource="{Binding DeadlineRail}">
             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DeadlineRow">
               <Border Classes="dlRow" Background="{Binding Bg}" ToolTip.Tip="{Binding Tip}">
-                <Grid ColumnDefinitions="52,*,Auto" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Date}" FontSize="11" FontWeight="Black" LetterSpacing="1" Foreground="#7D889C" VerticalAlignment="Center"/>
+                <Grid ColumnDefinitions="64,*,Auto" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Date}" FontSize="14" FontWeight="Black" LetterSpacing="1" Foreground="#7D889C" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center" Margin="0,0,8,0">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                      <Viewbox StretchDirection="DownOnly" MaxWidth="180" HorizontalAlignment="Left"><TextBlock Text="{Binding Name}" FontSize="14" FontWeight="ExtraBold" Foreground="White"/></Viewbox>
-                      <Border Background="{Binding TagBg}" CornerRadius="3" Padding="5,1" IsVisible="{Binding HasTag}" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Tag}" FontSize="9" FontWeight="Black" LetterSpacing="1" Foreground="{Binding TagFg}"/>
+                    <!-- The tag keeps its room, a long name gets what is left. -->
+                    <Grid ColumnDefinitions="*,Auto">
+                      <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Center"><TextBlock Text="{Binding Name}" FontSize="17" FontWeight="ExtraBold" Foreground="White"/></Viewbox>
+                      <Border Grid.Column="1" Background="{Binding TagBg}" CornerRadius="3" Padding="5,1" Margin="6,0,0,0" IsVisible="{Binding HasTag}" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Tag}" FontSize="13" FontWeight="Black" LetterSpacing="1" Foreground="{Binding TagFg}"/>
                       </Border>
-                    </StackPanel>
-                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Move}" FontSize="11" Foreground="#AEB7C6"/></Viewbox>
+                    </Grid>
+                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding Move}" FontSize="15" Foreground="#AEB7C6"/></Viewbox>
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding FeeText}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="18" Foreground="White" VerticalAlignment="Center"/>
                 </Grid>
               </Border>
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock x:Name="DlMore" Text="{Binding DeadlineMore}" FontSize="12" Foreground="#7D889C" IsVisible="{Binding DeadlineMore, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <TextBlock x:Name="DlMore" Text="{Binding DeadlineMore}" FontSize="15" Foreground="#9AA5B8" IsVisible="{Binding DeadlineMore, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
         </StackPanel>
       </Grid>
 
       <!-- The window's progress: a gold bar with the deals and fees. -->
       <StackPanel Canvas.Left="48" Canvas.Top="612" Width="1184" Spacing="10">
-        <TextBlock x:Name="DlProgress" Text="{Binding DeadlineProgress}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+        <TextBlock x:Name="DlProgress" Text="{Binding DeadlineProgress}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
         <ProgressBar MinWidth="0" Maximum="100" Value="{Binding DeadlineFill}" Foreground="#F2B632" Background="#1D2433" Height="10" CornerRadius="5"/>
-        <TextBlock Text="Every transfer of the January window, newest first, the world over. Hover a deal for the take." FontSize="13" Foreground="#7D889C"/>
+        <TextBlock Text="Every transfer of the January window, newest first, the world over. Hover a deal for the take." FontSize="16" Foreground="#9AA5B8"/>
       </StackPanel>
 
       <!-- The HSN light sweep that crosses the board as the data snaps in. -->

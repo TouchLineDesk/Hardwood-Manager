@@ -33,7 +33,7 @@ public sealed partial class RotationRow : ObservableObject
     public Avalonia.Media.IBrush TagBg => !Healthy ? Bad : Doubtful ? AmberBg : TagDark;
     public Avalonia.Media.IBrush TagFg => !Healthy ? White : Doubtful ? SoftAmber : TagInk;
     /// <summary>Run 344: the note beside his minutes (Tiring past 34, an injured player left in, a restless man with none).</summary>
-    public string Note => !Healthy && IsStarter ? (AwayWith != null ? "Away starter" : "Injured starter") : !Healthy && Minutes > 0 ? (AwayWith != null ? "Away: set 0" : "Injured: set 0") : !Healthy ? (AwayWith != null ? $"With {AwayWith}" : "Resting")
+    public string Note => !Healthy && IsStarter ? (AwayWith != null ? "Away starter" : "Injured starter") : !Healthy && Minutes > 0 ? (AwayWith != null ? "Away: set 0" : "Injured: set 0") : !Healthy ? (AwayWith != null ? $"With {AwayWith}" : "Injured")
         : Tired.Length > 0 && Minutes > 0 ? Tired : Minutes > TiringFrom ? "Tiring" : Minutes == 0 && Restless ? "Wants minutes" : "";
     public Avalonia.Media.IBrush NoteBrush => !Healthy && (IsStarter || Minutes > 0) ? SoftRed : !Healthy ? Muted : SoftAmber;
     public string BenchTag => !Healthy ? (AwayWith != null ? "AWAY" : "INJ") : Minutes > 0 ? $"{Minutes:0}'" : "";

@@ -839,6 +839,10 @@ public sealed partial class MainViewModel : ViewModelBase
 
     [RelayCommand] private void GoBoard() => Navigate(Session is { Employed: true, InCollege: true } ? "Program" : "Board");
 
+    /// <summary>The same at big text: "Promotion playoff", then "Promotion playoff · 1-0".</summary>
+    public static string PromotionShort(Hardwood.Core.World.SeriesState ps, GameSession s) =>
+        "Promotion playoff" + (ps.HighWins + ps.LowWins == 0 ? "" : ps.HighId == s.HumanTeam.Id ? $" · {ps.HighWins}-{ps.LowWins}" : $" · {ps.LowWins}-{ps.HighWins}");
+
     /// <summary>The top bar's phase line during the promotion playoff (H90): "Promotion playoff · v Seattle Highlanders (best of 3, 1-0)".</summary>
     public static string PromotionLine(Hardwood.Core.World.SeriesState ps, GameSession s)
     {
@@ -928,7 +932,9 @@ public sealed partial class MainViewModel : ViewModelBase
         // H396 (run 422): at big text the league's short name ("LEBL · regular season"), so a long name doesn't push the bar's
         // buttons onto a second row; the tooltip keeps the whole line.
         PhaseShort = s.Abroad && s.Phase != SessionPhase.Offseason && s.HumanLeague is { } shl && !s.InCollege && PhaseText.StartsWith(shl.Profile.Name + " · ")
-            ? Hardwood.Core.World.WorldLeagues.ShortAlone(shl.Profile) + PhaseText[shl.Profile.Name.Length..] : PhaseText;
+            ? Hardwood.Core.World.WorldLeagues.ShortAlone(shl.Profile) + PhaseText[shl.Profile.Name.Length..]
+            // H1075 (bug run B13): "Promotion playoff · v Las Vegas Aces (best of 3)" took the bar's buttons to a second row; "Next: vs LVA" stands beside it.
+            : s.Employed && Hardwood.Core.World.UsaPyramid.PromotionSeriesOf(s.World, s.HumanTeam.Id) is { Complete: false } tie && PhaseText == PromotionLine(tie, s) ? PromotionShort(tie, s) : PhaseText;
         ContinueText = s.Phase == SessionPhase.Offseason
             ? s.Offseason?.Phase switch
             {

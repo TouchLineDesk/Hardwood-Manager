@@ -41,7 +41,7 @@ public partial class PlayoffRaceView : UserControl
     public const double NarrowBelow = 900;
     /// <summary>The narrow board: the table's width, its margins, how far the table moves down for the row of switches over it, and
     /// where the side column starts under it (the body is 580 high from 124).</summary>
-    private const double Table = 720, Edge = 12, Down = 46, SideUnder = 720 + Down;
+    private const double Table = 760, Edge = 12, Down = 46, SideUnder = 720 + Down;
     private bool _narrow;
     /// <summary>The board's foot: under the side column, wherever that is. A night with four long previews cut "Final scores in" off
     /// the 720 px board in the wide layout too.</summary>

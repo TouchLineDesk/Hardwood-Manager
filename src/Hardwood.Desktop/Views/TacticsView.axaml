@@ -187,7 +187,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <c:PlayDiagram x:Name="Diagram" IsVisible="{Binding ShowCourt}" System="{Binding DiagramSystem}" Scheme="{Binding DiagramScheme}" Labels="{Binding PlayLabels}" Chips="{Binding DiagramChips}" Accent="{Binding Accent}"
-                         MaxHeight="300" HorizontalAlignment="Center" ToolTip.Tip="Your five running the offence you picked."/>
+                         MaxHeight="326" HorizontalAlignment="Center" ToolTip.Tip="Your five running the offence you picked."/>
         </StackPanel>
       </Border>
     </Grid>

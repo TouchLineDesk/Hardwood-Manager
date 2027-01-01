@@ -59,7 +59,7 @@
                           <c:Icon Kind="X" Width="12" Height="12"/>
                         </Button>
                       </Grid>
-                      <TextBlock Text="NEEDS YOU" IsVisible="{Binding Urgent}" Foreground="{DynamicResource HwAccentBrush}" FontSize="9.5" FontWeight="Bold" LetterSpacing="1"/>
+                      <TextBlock Text="{Binding Tag}" IsVisible="{Binding HasTag}" Foreground="{DynamicResource HwAccentBrush}" FontSize="9.5" FontWeight="Bold" LetterSpacing="1"/>
                       <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Classes="muted" FontSize="11.5"/>
                       <Button Content="{Binding GoText}" Command="{Binding Go}" HorizontalAlignment="Left" Padding="8,2" FontSize="11.5" Margin="0,2,0,0"/>
                     </StackPanel>

@@ -216,7 +216,8 @@ public class Run548PolishTests
                     string at = $"{width}/{scale * 100:0}{(open ? "" : " shut")}";
                     var view = w.GetVisualDescendants().OfType<PlayoffRaceView>().Last();   // the page before is still leaving
                     Shot(w, $"race-{width}-{scale * 100:0}{(open ? "" : "-shut")}");
-                    double least = view.FindControl<ItemsControl>("PrRows")!.GetVisualDescendants().OfType<TextBlock>().Where(t => t.FontSize >= 13 && t.Text is { Length: > 0 })
+                    double least = view.FindControl<ItemsControl>("PrRows")!.GetVisualDescendants().OfType<TextBlock>().Where(t => t.FontSize >= 15 && t.Text is { Length: > 0 })   // the small tags beside them are 13 now, 11 and 12 before (bug run B13)
+                       
                         .Min(t => t.FontSize * t.TransformToVisual(w)!.Value.M22);
                     var board = view.FindControl<Canvas>("Board")!;
                     _out.WriteLine($"{at}: smallest row type {least:0.0} px, board {board.Width}x{board.Height:0}");

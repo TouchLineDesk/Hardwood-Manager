@@ -8,7 +8,7 @@
        narrow page (YearReviewBoard.axaml.cs). -->
   <UserControl.Styles>
     <Style Selector="Button.yr"><Setter Property="Height" Value="48"/><Setter Property="Padding" Value="20,0"/><Setter Property="CornerRadius" Value="8"/><Setter Property="BorderThickness" Value="0"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,10,0"/></Style>
-    <Style Selector="Button.yr TextBlock"><Setter Property="FontSize" Value="15"/><Setter Property="FontWeight" Value="ExtraBold"/></Style>
+    <Style Selector="Button.yr TextBlock"><Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="ExtraBold"/></Style>
   </UserControl.Styles>
   <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
     <Panel x:Name="Board" Width="1280" Height="720" Background="#0B0F19" ClipToBounds="True">
@@ -22,7 +22,7 @@
         </DataTemplate></ItemsControl.ItemTemplate>
       </ItemsControl>
       <StackPanel x:Name="YrText" Margin="96,112,96,0" VerticalAlignment="Top" Spacing="14">
-        <TextBlock x:Name="YrKickerText" Text="{Binding YrKicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="5" Foreground="{Binding YrAccent}" TextWrapping="Wrap"/>
+        <TextBlock x:Name="YrKickerText" Text="{Binding YrKicker}" FontSize="17" FontWeight="ExtraBold" LetterSpacing="5" Foreground="{Binding YrAccent}" TextWrapping="Wrap"/>
         <TextBlock x:Name="YrBigText" Text="{Binding YrBig}" FontFamily="{x:Static g:BroadcastType.Headline}" Foreground="{Binding YrInk}" HorizontalAlignment="Left"/>
         <!-- The hair of letter spacing: see PlayerLink (run 581). -->
         <TextBlock x:Name="YrLineText" LetterSpacing="0.0001" Text="{Binding YrLine}" FontSize="26" FontWeight="Bold" LineHeight="34" Foreground="{Binding YrInk}" TextWrapping="Wrap" MaxWidth="960" HorizontalAlignment="Left"/>

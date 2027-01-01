@@ -4,7 +4,7 @@ using Avalonia.Media;
 
 namespace Hardwood.Desktop.Controls;
 
-/// <summary>Half-court shot chart by zone: rim, short mid, long mid, corner three, above-the-break three. Colour = FG% vs league norm; label = makes/attempts.</summary>
+/// <summary>Half-court shot chart by zone: rim, short mid, long mid, corner three, above-the-break three. Colour = FG% vs league norm, with an arrow that says the same (H344, H703); label = makes/attempts.</summary>
 public sealed class ShotChart : Control
 {
     public static readonly StyledProperty<int[]?> AttemptsProperty = AvaloniaProperty.Register<ShotChart, int[]?>(nameof(Attempts));
@@ -21,6 +21,11 @@ public sealed class ShotChart : Control
 
     private static readonly double[] Norm = { 0.65, 0.44, 0.41, 0.39, 0.35 };
     private static readonly string[] Names = { "Rim", "Short mid", "Long mid", "Corner 3", "Above break 3" };
+
+    public const string Key = "▲ hot, ▼ cold against the league norm for the zone";
+    /// <summary>"▲ " three points or more above the zone's league norm, "▼ " three or more below, else nothing.</summary>
+    public static string Cue(int makes, int attempts, int zone) =>
+        attempts == 0 ? "" : ((double)makes / attempts - Norm[zone]) switch { >= 0.03 => "▲ ", <= -0.03 => "▼ ", _ => "" };
 
     public override void Render(DrawingContext ctx)
     {
@@ -59,7 +64,8 @@ public sealed class ShotChart : Control
         var leftCorner = new RectangleGeometry(new Rect(ox, P(0, 14).Y, 3 * scale, 14 * scale));
         var rightCorner = new RectangleGeometry(new Rect(P(22, 0).X, P(0, 14).Y, 3 * scale, 14 * scale));
         var inside3 = new CombinedGeometry(GeometryCombineMode.Union, arc3, new RectangleGeometry(new Rect(P(-22, 0).X, P(0, 14).Y, 44 * scale, 14 * scale)));
-        var insideClip = new CombinedGeometry(GeometryCombineMode.Intersect, inside3, half);
+        // Without the corners: the arc runs on past them near the baseline, and a strip of each was painted twice.
+        var insideClip = new CombinedGeometry(GeometryCombineMode.Exclude, new CombinedGeometry(GeometryCombineMode.Intersect, inside3, half), new CombinedGeometry(GeometryCombineMode.Union, leftCorner, rightCorner));
         var beyond = new CombinedGeometry(GeometryCombineMode.Exclude, half, inside3);
         var corners = new CombinedGeometry(GeometryCombineMode.Union, leftCorner, rightCorner);
         var aboveBreak = new CombinedGeometry(GeometryCombineMode.Exclude, beyond, corners);
@@ -91,14 +97,22 @@ public sealed class ShotChart : Control
             Share($"{shares[3] * 50:0}%", P(-23.5, 7)); Share($"{shares[3] * 50:0}%", P(23.5, 7)); Share($"{shares[4] * 100:0}%", P(0, 33));
             return;
         }
+        // H703 (bug run B13): large enough to read on the halftime board, each on its own plate and inside the court's frame (the corner's
+        // label hung over the edge), with an arrow where the colour says hot or cold.
+        var plate = new SolidColorBrush(Color.FromArgb(150, 12, 16, 22));
+        double size = Math.Max(10, scale * 2.4);
         void Label(int z, Point at)
         {
-            string txt = att[z] == 0 ? "–" : $"{mk[z]}/{att[z]}\n{100.0 * mk[z] / att[z]:0}%";
-            var t = new FormattedText(txt, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, Math.Max(9, scale * 1.9), Brushes.White) { TextAlignment = TextAlignment.Center };
-            ctx.DrawText(t, new Point(at.X - t.Width / 2, at.Y - t.Height / 2));
+            string txt = att[z] == 0 ? "–" : $"{mk[z]}/{att[z]}\n{Cue(mk[z], att[z], z)}{100.0 * mk[z] / att[z]:0}%";
+            var t = new FormattedText(txt, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, tf, size, Brushes.White) { TextAlignment = TextAlignment.Center, LineHeight = size * 1.12 };
+            double tw = t.Width + 6, th = t.Height + 2;
+            t.MaxTextWidth = Math.Ceiling(t.Width) + 1;   // what the two lines are centred in
+            double x = Math.Clamp(at.X - tw / 2, ox + 2, ox + 50 * scale - tw - 2), y = Math.Clamp(at.Y - th / 2, oy + 2, oy + 47 * scale - th - 2);
+            ctx.DrawRectangle(plate, null, new RoundedRect(new Rect(x, y, tw, th), 3));
+            ctx.DrawText(t, new Point(x + 3, y + 1));
         }
         Label(0, P(0, 7.5)); Label(1, P(0, 15.5)); Label(2, P(0, 24.5)); Label(3, P(-23.5, 7)); Label(4, P(0, 33));
-        var cap = new FormattedText("Colour: hot/cold against league norm per zone", System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Inter"), 10, new SolidColorBrush(Color.Parse("#8B96A5")));
+        var cap = new FormattedText(Key, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Inter"), Math.Max(10, scale * 1.9), new SolidColorBrush(Color.Parse("#C8CDD6"))) { MaxTextWidth = Math.Max(20, 50 * scale - 8) };
         ctx.DrawText(cap, new Point(ox + 4, oy + 4));
     }
 }

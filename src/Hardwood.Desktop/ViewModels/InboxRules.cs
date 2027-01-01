@@ -35,8 +35,7 @@ public static class InboxRules
     }
 
     /// <summary>A question with a natural deadline: it lapses by tomorrow, or your next game is today or tomorrow.</summary>
-    public static bool DueToday(GameSession s, PendingDecision d) =>
-        d.Expires <= s.Today.AddDays(1) || s.NextMyGame is { } g && g.Date <= s.Today.AddDays(1);
+    public static bool DueToday(GameSession s, PendingDecision d) => Hardwood.Core.Guide.Assistant.QuestionDueToday(s, d);
 
     public static PendingDecision? QuestionOf(GameSession s, InboxMessage m) =>
         s.Media.ForMessage(m.Id) is { } d && d.TeamId == s.HumanTeam.Id ? d : null;

@@ -36,11 +36,11 @@
     <Viewbox Stretch="Uniform" StretchDirection="Both" VerticalAlignment="Top" HorizontalAlignment="Left">
       <Canvas x:Name="Board" Width="1280" Height="720" Background="#0E121B" ClipToBounds="True">
         <StackPanel x:Name="Head" Canvas.Left="48" Canvas.Top="26" Spacing="2">
-          <TextBlock x:Name="PrKicker" Text="{Binding Kicker}" FontSize="14" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+          <TextBlock x:Name="PrKicker" Text="{Binding Kicker}" FontSize="16" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
           <TextBlock x:Name="PrHeading" Text="{Binding Heading}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="40" Foreground="White"/>
         </StackPanel>
-        <Grid x:Name="Columns" Canvas.Left="48" Canvas.Top="104" Width="800" ColumnDefinitions="36,*,62,46,50,50,156" Margin="0" IsVisible="{Binding HasBoard}">
-          <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="2"/><Setter Property="Foreground" Value="#7D889C"/></Style></Grid.Styles>
+        <Grid x:Name="Columns" Canvas.Left="48" Canvas.Top="104" Width="800" ColumnDefinitions="36,*,56,50,46,52,178" Margin="0" IsVisible="{Binding HasBoard}">
+          <Grid.Styles><Style Selector="TextBlock"><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="LetterSpacing" Value="1"/><Setter Property="Foreground" Value="#9AA5B8"/></Style></Grid.Styles>
           <TextBlock Text="#" Margin="18,0,0,0"/>
           <TextBlock Grid.Column="1" Text="TEAM"/>
           <TextBlock Grid.Column="2" Text="W-L"/>
@@ -56,23 +56,23 @@
               <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RaceBoardRow">
                 <StackPanel Margin="0,0,0,4">
                   <Border Height="30" CornerRadius="6" Background="{Binding Bg}" BorderBrush="{Binding Zone}" BorderThickness="4,0,0,0" Padding="10,0,14,0">
-                    <Grid ColumnDefinitions="36,*,62,46,50,50,156">
+                    <Grid ColumnDefinitions="36,*,56,50,46,52,178">
                       <TextBlock Text="{Binding RankText}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="17" Foreground="{Binding Zone}" VerticalAlignment="Center"/>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Border Width="12" Height="12" CornerRadius="3" Background="{Binding Chip}" BorderBrush="#55FFFFFF" BorderThickness="1"/>
-                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="{Binding Weight}" Foreground="{Binding NameInk}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding NameMax}"/>
+                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="{Binding Weight}" Foreground="{Binding NameInk}" TextTrimming="CharacterEllipsis" MaxWidth="{Binding NameMax}"/>
                         <Border IsVisible="{Binding Mine}" Background="#F2B632" CornerRadius="3" Padding="4,0" VerticalAlignment="Center">
-                          <TextBlock Text="YOU" FontSize="10" FontWeight="Black" Foreground="#141007"/>
+                          <TextBlock Text="YOU" FontSize="13" FontWeight="Black" Foreground="#141007"/>
                         </Border>
-                        <TextBlock Text="{Binding DivText}" IsVisible="{Binding HasDiv}" FontSize="11" FontWeight="SemiBold" Foreground="#7D889C" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding MoveText}" FontSize="12" FontWeight="ExtraBold" Foreground="{Binding MoveInk}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DivText}" IsVisible="{Binding HasDiv}" FontSize="13" FontWeight="SemiBold" Foreground="#9AA5B8" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding MoveText}" FontSize="14" FontWeight="ExtraBold" Foreground="{Binding MoveInk}" VerticalAlignment="Center"/>
                       </StackPanel>
-                      <TextBlock Grid.Column="2" Text="{Binding Wl}" FontSize="14" Foreground="White" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="3" Text="{Binding Gb}" FontSize="14" Foreground="#AEB7C6" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="4" Text="{Binding L10}" FontSize="14" Foreground="#AEB7C6" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="5" Text="{Binding Streak}" FontSize="14" Foreground="{Binding StreakInk}" VerticalAlignment="Center"/>
-                      <Border Grid.Column="6" IsVisible="{Binding HasTag}" ToolTip.Tip="{Binding TagTip}" HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="4" Padding="8,3" Background="{Binding TagBg}">
-                        <TextBlock Text="{Binding Tag}" FontSize="11" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding TagFg}"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Wl}" FontSize="15" Foreground="White" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="3" Text="{Binding Gb}" FontSize="15" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="4" Text="{Binding L10}" FontSize="15" Foreground="#AEB7C6" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="5" Text="{Binding Streak}" FontSize="15" Foreground="{Binding StreakInk}" VerticalAlignment="Center"/>
+                      <Border Grid.Column="6" IsVisible="{Binding HasTag}" ToolTip.Tip="{Binding TagTip}" HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="4" Padding="7,2" Background="{Binding TagBg}">
+                        <TextBlock Text="{Binding Tag}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="1" Foreground="{Binding TagFg}"/>
                       </Border>
                     </Grid>
                   </Border>
@@ -86,14 +86,14 @@
         <StackPanel x:Name="Side" Canvas.Left="880" Canvas.Top="104" Width="352" Spacing="12">
           <Border CornerRadius="14" Background="#151A26" Padding="18" IsVisible="{Binding HasBoard}">
             <StackPanel Spacing="10">
-              <TextBlock x:Name="PrPanelTitle" Text="{Binding PanelTitle}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
+              <TextBlock x:Name="PrPanelTitle" Text="{Binding PanelTitle}" FontSize="15" FontWeight="ExtraBold" LetterSpacing="3" Foreground="#F2B632"/>
               <TextBlock Text="{Binding NoGames}" IsVisible="{Binding NoGames, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" FontSize="13" Foreground="#AEB7C6" TextWrapping="Wrap"/>
               <ItemsControl x:Name="PrGames" ItemsSource="{Binding Games}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RaceBoardGame">
                   <Border CornerRadius="8" Background="#1D2433" Padding="12,10" Margin="0,0,0,8">
                     <StackPanel Spacing="3">
                       <TextBlock Text="{Binding Head}" FontSize="15" FontWeight="ExtraBold" Foreground="White" TextWrapping="Wrap"/>
-                      <TextBlock Text="{Binding Line}" IsVisible="{Binding HasLine}" FontSize="13" Foreground="#AEB7C6" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding Line}" IsVisible="{Binding HasLine}" FontSize="15" Foreground="#AEB7C6" TextWrapping="Wrap"/>
                     </StackPanel>
                   </Border>
                 </DataTemplate></ItemsControl.ItemTemplate>
@@ -105,12 +105,12 @@
               <ItemsControl ItemsSource="{Binding Legend}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RaceLegend">
                   <Grid ColumnDefinitions="22,*" Margin="0,0,0,6">
-                    <Border Width="14" Height="4" Background="{Binding Swatch}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,8,0,0"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="13" Foreground="#C3CAD6" TextWrapping="Wrap"/>
+                    <Border Width="14" Height="4" Background="{Binding Swatch}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="0,9,0,0"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Text}" FontSize="15" Foreground="#C3CAD6" TextWrapping="Wrap"/>
                   </Grid>
                 </DataTemplate></ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock x:Name="PrSummary" Text="{Binding Summary}" FontSize="12" Foreground="#8A94A6" TextWrapping="Wrap"/>
+              <TextBlock x:Name="PrSummary" Text="{Binding Summary}" FontSize="15" Foreground="#9AA5B8" TextWrapping="Wrap"/>
             </StackPanel>
           </Border>
           <Decorator x:Name="SideSwitch">
