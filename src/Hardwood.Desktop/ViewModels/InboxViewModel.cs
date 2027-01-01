@@ -518,14 +518,14 @@ public sealed partial class InboxViewModel : PageViewModel
         var topics = Hardwood.Core.People.Talks.Available(p, s.InCollege).Select(t => new TalkAction
         {
             Label = Hardwood.Core.People.Talks.Label(t),
-            Tip = blocked ?? (t == Hardwood.Core.People.TalkTopic.PromiseMinutes && s.AssistantRunsGames ? Hardwood.Core.Guide.RoomTalk.MinutesTip : $"Talk to {last}: {Hardwood.Core.People.Talks.Label(t).ToLowerInvariant()}"),
+            Tip = Hardwood.Core.People.Talks.Unavailable(p, t, s.Today) ?? (t == Hardwood.Core.People.TalkTopic.PromiseMinutes && s.AssistantRunsGames ? Hardwood.Core.Guide.RoomTalk.MinutesTip : $"Talk to {last}: {Hardwood.Core.People.Talks.Label(t).ToLowerInvariant()}"),
             Command = new RelayCommand(() =>
             {
                 _talkReplies[m.Id] = s.Talk(p, t).Reply;
                 Shell.RefreshHeader();
                 Refresh();
                 Shell.Guide.Refresh();   // run 601: the assistant's card about him is done
-            }, () => blocked == null),
+            }, () => Hardwood.Core.People.Talks.Unavailable(p, t, s.Today) == null),
         }).ToList();
         var leaderBlocked = s.LeaderTalkBlocked(p);
         var leader = leaderBlocked == null ? s.TeamLeader(p) : null;

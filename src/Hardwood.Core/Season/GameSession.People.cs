@@ -76,7 +76,7 @@ public sealed partial class GameSession
     internal bool TooLateToTell(People.PeopleEvent e)
     {
         if (InCollege || !MyGamesDone) return false;
-        if (e.Kind == People.PeopleEventKind.WantsTalk) return e.Text.Contains("Wants more minutes", StringComparison.Ordinal);
+        if (e.Kind == People.PeopleEventKind.WantsTalk) return e.Text.Contains("Wants more minutes", StringComparison.Ordinal) || e.Text.Contains(People.PeopleEngine.MissesPlaying, StringComparison.Ordinal);
         return e.Kind == People.PeopleEventKind.Settled && e.Text.Contains("accepted his situation", StringComparison.Ordinal) && !Inbox.Any(m => m.Category == "Squad" && Today.DayNumber - m.Date.DayNumber < 300
             && (m.Title == $"{e.Player.Name} wants a word" || m.Title == $"{e.Player.Name} asks to leave"));
     }
@@ -99,7 +99,7 @@ public sealed partial class GameSession
         Inbox.Remove(old);
         int weeks = Math.Max(1, p.UnhappyWeeks);
         return (again, $"{body} He has been unhappy for {weeks} week{(weeks == 1 ? "" : "s")} (first raised on {raised}). "
-            + "Talk to him below (or on the Squad page), ask a team leader to have a word, or change what he's unhappy about (minutes, role).");
+            + "Talk to him below (or on the Squad page)" + (body.Contains(People.PeopleEngine.MissesPlaying, StringComparison.Ordinal) ? ", or ask a team leader to have a word." : ", ask a team leader to have a word, or change what he's unhappy about (minutes, role)."));
     }
 
     /// <summary>
@@ -143,7 +143,7 @@ public sealed partial class GameSession
     public People.TalkResult Talk(Player p, People.TalkTopic topic)
     {
         if (!Employed || p.TeamId != HumanTeam.Id) return new("He isn't one of your players.", 0, false);
-        if (People.Talks.Unavailable(p, Today) is { } why) return new(why, 0, false);
+        if (People.Talks.Unavailable(p, topic, Today) is { } why) return new(why, 0, false);
         MyStats.TryGetValue(p.Id, out var st);
         double wp = MyRecord.Games > 0 ? MyRecord.WinPct : 0.5;
         var r = People.Talks.Hold(p, HumanTeam, topic, Today, wp, st, League.Finance, Promises, _rng, Coach, InCollege, LastSeasonOf(p), early: MyRecord.Games < 5 || Phase == SessionPhase.Offseason);

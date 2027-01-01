@@ -52,10 +52,12 @@ public class Run598NextStepTests
             s.AdvanceDay(); Answer(s);
             for (int k = 0; k < 9 && At(s, p) is { } key; k++) { seen.Add(key); FirstMonth.Finish(s, key, p); }
         }
-        Assert.Equal(new[] { FirstMonth.Signing, FirstMonth.Grown, FirstMonth.Boss }, seen);
-        // Left alone, they go before conference play: none speaks of November in the spring.
+        Assert.Equal(new[] { FirstMonth.Signing, FirstMonth.Grown, FirstMonth.Boss, FirstMonth.Class, FirstMonth.GrownDecember }, seen);   // run 602: the last two
+        // Left alone, the steps of autumn go by New Year, and the winter's (run 602) by February: none speaks of November in the spring.
         var q = new GuideProgress(); Assert.Equal(FirstMonth.Boss, At(s, q));
         while (s.Today < new DateOnly(2027, 1, 1)) { Answer(s); s.AdvanceDay(); }
+        Answer(s); Assert.NotEqual(FirstMonth.Boss, At(s, q));
+        while (s.Today < new DateOnly(2027, 2, 1)) { Answer(s); s.AdvanceDay(); }
         Answer(s); Assert.Null(At(s, q));
     }
 

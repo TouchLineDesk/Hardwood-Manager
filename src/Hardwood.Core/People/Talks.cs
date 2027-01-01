@@ -42,6 +42,10 @@ public static class Talks
             ? $"You spoke to him {Ago(today.DayNumber - last.DayNumber)}; give it a week."
             : null;
 
+    /// <summary>Run 602 (H775): why this talk makes no sense today, or null: a man who is out for weeks can't be promised minutes.</summary>
+    public static string? Unavailable(Player p, TalkTopic topic, DateOnly today) => Unavailable(p, today)
+        ?? (topic == TalkTopic.PromiseMinutes && PeopleEngine.LongHurt(p, today) ? $"He can't play until {p.Injury!.BackOn(today)}." : null);
+
     private static string Ago(int days) => days <= 0 ? "today" : days == 1 ? "yesterday" : $"{days} days ago";
 
     /// <summary>
@@ -153,7 +157,8 @@ public static class Talks
     /// lift him by <see cref="WorthSaying"/>. Nothing is said yet: no mood, no random number and no promise moves.</summary>
     public static (TalkTopic Topic, double Lift) Suits(Player p, Team team, DateOnly today, PlayerSeasonStats? stats, string? lastSeason, bool early)
     {
-        var best = PlainTopics.Select(t => (Topic: t, Lift: Plain(p, team, t, today, stats, true, lastSeason, early).MoraleChange)).MaxBy(x => x.Lift);
+        // H775 (run 602): a man who is out for weeks hears nothing about his play or about waiting his turn.
+        var best = PlainTopics.Where(t => t == TalkTopic.DiscussRole || !PeopleEngine.LongHurt(p, today)).Select(t => (Topic: t, Lift: Plain(p, team, t, today, stats, true, lastSeason, early).MoraleChange)).MaxBy(x => x.Lift);
         return best.Lift >= WorthSaying ? best : (TalkTopic.AskWhatsWrong, 1);
     }
 

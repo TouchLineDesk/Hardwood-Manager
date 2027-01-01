@@ -44,11 +44,14 @@ https://claude.ai/artifact/9MjakW3Aqhy7hqiZgrHF3r. The next build run reads them
 - **Captains (a week before the first game):** the players name two captains, the ones the room follows (leadership
   first, then seniority). Their leadership sets the team's chemistry; a poor pick or an unhappy captain costs it. Change
   them on the Squad page (pick a player, then Make captain), but a player who loses the captaincy takes it badly.
+  Senior Night lifts your seniors for the rest of the season, and on the night of the national final the inbox says
+  farewell to each of them.
 - **Unhappy players (your assistant runs the games):** Home names one man at a time who wants a word, with the talk your
   assistant would hold; **Talk to him** opens him on the Squad page with that talk marked. Otherwise a low locker room is
   said again only four weeks after your last talk.
-  Senior Night lifts your seniors for the rest of the season, and on the night of the national final the inbox says
-  farewell to each of them.
+- **Something to look forward to (your first season):** on a day without a next step, Home shows the next three dates that
+  matter under **Coming up**: growth days, signing dates, conference play, your rival. Players improve on the first of each
+  month; the Squad page's **Development** view has what each man has gained **this season**.
 - **The All-American games:** on February 1 the 24 best high-school seniors are named for the Hardwood All-American
   Classic (March 31, Chicago); the Monday after the Elite Eight the 20 best seniors outside the Final Four are named for
   the College All-American Game (the Friday before the semi-finals). East plays West; your picks, signees and

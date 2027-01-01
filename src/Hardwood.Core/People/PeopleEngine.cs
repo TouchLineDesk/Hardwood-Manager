@@ -93,6 +93,11 @@ public static class PeopleEngine
         return false;
     }
 
+    /// <summary>H775 (run 602): an injury of two weeks or more, while he is out. His mood moves as before, but nobody says he "wants more minutes"
+    /// or promises him any: he can't play.</summary>
+    public static bool LongHurt(Player p, DateOnly today) => p.IsHurt(today) && p.Injury!.ReturnDate.DayNumber - p.Injury.Occurred.DayNumber >= 14;
+    public const string MissesPlaying = "Misses playing while he's hurt";
+
     /// <summary>What's driving a player's mood this week, each with its effect on his target morale.</summary>
     /// <param name="college">K9 (run 165): a college player weighs minutes by his class year, and winning lifts him only as
     /// far as he's part of it (<see cref="ClassWeight"/>, <see cref="Involvement"/>).</param>
@@ -111,7 +116,7 @@ public static class PeopleEngine
             double e = Math.Clamp(gap * 1.7, -32, 4) * weight;
             if (Math.Abs(e) >= 2)
                 f.Add((gap < 0
-                    ? (cw >= 1.4 ? $"A senior who wants his turn ({stats.Mpg:0} a game; expects about {expected:0})" : $"Wants more minutes ({stats.Mpg:0} a game; expects about {expected:0})")
+                    ? LongHurt(p, today) ? MissesPlaying : (cw >= 1.4 ? $"A senior who wants his turn ({stats.Mpg:0} a game; expects about {expected:0})" : $"Wants more minutes ({stats.Mpg:0} a game; expects about {expected:0})")
                     : $"Happy with his minutes ({stats.Mpg:0} a game)", e));
         }
         if (stats is { Games: >= 5 } || winPct > 0)
@@ -209,7 +214,7 @@ public static class PeopleEngine
     public static string EscalationText(Player p, string? reason, double chemistry) =>
         $"{p.Name} has taken his complaint to his teammates{(reason != null ? $": {char.ToLowerInvariant(reason[0])}{reason[1..]}" : "")}. "
         + $"The room feels it: chemistry {(-EscalationChemistry):0}, now {chemistry:0}. He'll make up his mind in about {ResolveWeeks} weeks: "
-        + "talk to him, ask a team leader to have a word, or fix the cause (minutes, role). If nothing changes, he sours for the rest of the season.";
+        + $"{(reason == MissesPlaying ? "talk to him, or ask a team leader to have a word" : "talk to him, ask a team leader to have a word, or fix the cause (minutes, role)")}. If nothing changes, he sours for the rest of the season.";
 
     /// <summary>A boost that lifts his target to about "content" (48), whatever is still bothering him.</summary>
     private static double SettleBoost(Player p, Team team, double wp, PlayerSeasonStats? st, Finance finance, DateOnly today, double salaryScale, bool college = false)
