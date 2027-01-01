@@ -103,7 +103,8 @@ jobs:
           EOF
           gh api "repos/${{ github.repository }}/check-runs" --input check.json --jq '.html_url'
   windows-build:
-    # The game ships for Windows; make sure it still publishes.
+    # The game ships for Windows; make sure it still publishes, and (S1, run 606) that the real program starts, plays,
+    # saves and loads.
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -118,4 +119,17 @@ jobs:
         with:
           name: HardwoodManager-win-x64
           path: publish
+          retention-days: 14
+      - name: Start the real program and play
+        shell: pwsh
+        run: tools/ci/start-check.ps1 -Program publish/HardwoodManager.exe -Out start-check
+      - name: Keep the check's report and pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: start-check
+          path: |
+            start-check/*.txt
+            start-check/*.log
+            start-check/*.png
           retention-days: 14
