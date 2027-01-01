@@ -19,13 +19,18 @@ public sealed record FirstMonthStep(string Key, string Title, string Why, string
 /// the games, a college coach's first month shows one next step at a time, on Home and in the assistant's panel. It takes the place of
 /// the first-week strip (two of its three cards were the assistant's already) and of the panel's "Look at ..." cards. The five steps of
 /// day one lead to the first game; the later ones wait until they matter (game day, the signing period, the first growth, a run of games).
+/// Run 602: the winter has steps too, until the end of January: your class so far, each month's growth, conference play and the rival. On a
+/// day without a step Home says what is coming up (<see cref="ComingUp"/>).
 /// Nothing holds the game, each step can be skipped, and the whole guide can be hidden. What was done is kept with the app settings, per
 /// job, in <see cref="GuideProgress.FirstWeek"/>; nothing is added to the save, and nothing here draws a random number.
 /// </summary>
 public static class FirstMonth
 {
     public const string Letter = "letter", Squad = "squad", Recruit = "recruit", Grow = "grow", Play = "play",
-        GameDay = "gameday", Signing = "signing", Grown = "grown", Boss = "boss";
+        GameDay = "gameday", Signing = "signing", Grown = "grown", Boss = "boss",
+        Class = "class", Conference = "conference", Rival = "rival";
+    /// <summary>The first growth after the one <see cref="Grown"/> tells of: December's and January's, a step each.</summary>
+    public const string GrownDecember = "grown-12", GrownJanuary = "grown-1";
     /// <summary>The panel card's key, before the step's own.</summary>
     public const string TaskKey = "month-";
     public const string Hidden = "month:hidden";
@@ -61,10 +66,14 @@ public static class FirstMonth
     }
 
     /// <summary>Game day first; what the signing period and the AD say has a date, so neither waits behind a step he leaves open.</summary>
-    private static readonly string[] Order = { GameDay, Letter, Squad, Recruit, Grow, Play, Signing, Boss, Grown };
+    private static readonly string[] Order = { GameDay, Letter, Squad, Recruit, Grow, Play, Signing, Rival, Conference, Boss, Class, GrownDecember, GrownJanuary, Grown };
+    private static readonly string[] Winter = { Class, GrownDecember, GrownJanuary, Conference, Rival };
+    /// <summary>A step that has done its work once its button is pressed, whatever page it opens.</summary>
+    public static bool DoneWhenPressed(string key) => key == Grown || Winter.Contains(key);
 
-    /// <summary>The first month is long gone: conference play is here (the steps speak of November), or the season is done.</summary>
-    private static bool Over(GameSession s) => s.Today >= new DateOnly(s.League.Season + 1, 1, 1) || s.MyGamesDone;
+    /// <summary>The steps of autumn go by New Year (they speak of November), the winter's by February, and all of them once the season is done.</summary>
+    private static bool Over(GameSession s) => s.Today >= new DateOnly(s.League.Season + 1, 2, 1) || s.MyGamesDone;
+    private static bool AutumnOver(GameSession s) => s.Today >= new DateOnly(s.League.Season + 1, 1, 1);
 
     /// <summary>What the steps read, worked out once for a look at all of them (a season's games and the open places are costly).</summary>
     private sealed class Facts
@@ -85,6 +94,7 @@ public static class FirstMonth
         var s = now.S; var c = s.World.College!; var team = s.HumanTeam; var today = s.Today;
         int games = now.Games, cls = now.Cls; var next = now.Next;
         bool staffRecruits = s.Delegated.Recruiting;
+        if (AutumnOver(s) && !Winter.Contains(key)) return null;
         switch (key)
         {
             case Letter:
@@ -119,22 +129,54 @@ public static class FirstMonth
                     $"Until {CollegeWorld.EarlySigningEnd(cls).ToString("MMM d", CultureInfo.InvariantCulture)} a high-school senior who picks us signs at once. "
                     + (offers == 0 ? "We haven't offered anyone a place yet, and nobody can pick us without an offer." : $"We have {offers} offer{(offers == 1 ? "" : "s")} out: bringing one of them here on an official visit is the best push."), "Recruiting", "Open Recruiting");
             case Grown:
-                if (games == 0 || marks.Contains(Done(Signing)) is false && today <= CollegeWorld.EarlySigningEnd(cls) && now.Open > 0) return null;
-                var up = team.Roster.Where(p => p.Growth is { Grown: > 0 }).OrderByDescending(p => p.Growth!.Grown).ThenBy(p => p.Id).ToList();
-                if (up.Count == 0) return null;
-                return new(key, "See who is getting better", $"{string.Join(", ", up.Take(3).Select(p => $"{p.Name} +{p.Growth!.Grown}"))}{(up.Count > 3 ? $" and {up.Count - 3} more" : "")} since the season began. Young players improve on the first of each month, and playing more helps. See how much better each one can still get.", "Roster", "See who can grow");
+                // From December each month has its own step.
+                if (games == 0 || today.Month == 12 || marks.Contains(Done(Signing)) is false && today <= CollegeWorld.EarlySigningEnd(cls) && now.Open > 0) return null;
+                return Better(team) is { } up ? new(key, "See who is getting better", $"{up} since the season began. Young players improve on the first of each month, and playing more helps. See how much better each one can still get.", "Roster", "See who can grow") : null;
             case Boss:
                 if (games < BossAfter || s.Job.Current is not { } e) return null;
                 var rec = s.MyRecord;
                 return new(key, "See how your athletic director judges you", $"We're {rec.Wins}-{rec.Losses}. The goal is about {e.TargetWins} wins in the regular season, and the big review comes when it ends, so {(rec.Wins * 2 < rec.Games ? "a slow start isn't a disaster" : "a good start doesn't settle it")}. Games in our own conference start in January.", "Program", "Open Program");
+            case GrownDecember:
+            case GrownJanuary:
+                // The first two weeks of its month.
+                if (games == 0 || today.Month != (key == GrownDecember ? 12 : 1) || today.Day > 14 || Better(team) is not { } since) return null;
+                return new(key, $"{today.ToString("MMMM", CultureInfo.InvariantCulture)} 1: see who is getting better", $"{since} since the season began. The next one is {today.AddMonths(1).ToString("MMM", CultureInfo.InvariantCulture)} 1. What each man works on decides where he improves, and you can change it any time.", "Roster", "See who can grow");
+            case Class:
+                if (games == 0 || !s.TrailOpen || today <= CollegeWorld.EarlySigningEnd(cls) || today > CollegeWorld.EarlySigningEnd(cls).AddDays(21)) return null;
+                var won = c.ClassOf(cls).Where(p => c.Recruits[p.Id].CommittedTo == team.Id).OrderBy(p => c.Recruits[p.Id].Rank).ToList();
+                if (won.Count == 0 && now.Open == 0) return null;
+                string names = won.Count switch { 0 => "", 1 => won[0].Name, 2 => $"{won[0].Name} and {won[1].Name}", _ => $"{won[0].Name}, {won[1].Name} and {won.Count - 2} more" };
+                string left = now.Open == 0 ? "Every place for next season is taken." : $"{now.Open} {(now.Open == 1 ? "place is" : "places are")} still open. Recruits can pick a school in any week until {CollegeWorld.SigningDay(cls).ToString("MMMM d", CultureInfo.InvariantCulture)}, and most who are left decide in March and April, so keep calling the ones you like.";
+                return won.Count == 0
+                    ? new(key, "Nobody has picked us yet, and there's time", left, "Recruiting", "Open Recruiting")
+                    : new(key, won.Count == 1 ? "One recruit has picked us" : $"{won.Count} recruits have picked us", $"{names} {(won.Count == 1 ? "joins" : "join")} the team next season. {left}", "Recruiting", "See your recruits");
+            case Conference:
+                if (FirstConferenceGame(s) is not { } first || first.Date < today || first.Date.DayNumber - today.DayNumber > 7 || s.MyConference is not { } conf) return null;
+                int places = c.TournamentPlaces(conf.Key), members = s.MyStandings.All().Count;
+                return new(key, $"Conference play starts {(first.Date == today ? "today" : Day(first.Date))}",
+                    $"From here we play the other teams of our own league, the {conf.Short}, and everyone starts level again. {(places < members ? $"The best {places} of {members} go to its tournament in March" : "Everyone goes to its tournament in March")}. Win that, and we're in March Madness, whatever our record is.", "Standings", "See the table");
+            case Rival:
+                if (games == 0 || next?.Rivalry is not { } rivalry || next.Date < today || next.Date.DayNumber - today.DayNumber > 7) return null;
+                string series = c.SeriesLine(team.Id, next.Opponent.Id) is { } line ? $"{line}." : "It's your first meeting as coach here.";
+                return new(key, $"{(next.Date == today ? "Today" : "Next game")}: our rival, {next.Opponent.City}", $"{(next.Date == today ? "We" : $"On {Day(next.Date)} we")} play {Where(next)}, {rivalry.Label}. {series} With \"Watch games\" ticked at the top you can follow it live.", null, next.Date == today ? "Open the game" : "Go to game day");
             default: return null;
         }
     }
 
+    /// <summary>"A +2, B +1, C +1 and 4 more": who has gained ability since the season began, or null while nobody has.</summary>
+    private static string? Better(Model.Team team)
+    {
+        var up = team.Roster.Where(p => p.Growth is { Grown: > 0 }).OrderByDescending(p => p.Growth!.Grown).ThenBy(p => p.Id).ToList();
+        return up.Count == 0 ? null : $"{string.Join(", ", up.Take(3).Select(p => $"{p.Name} +{p.Growth!.Grown}"))}{(up.Count > 3 ? $" and {up.Count - 3} more" : "")}";
+    }
+
+    /// <summary>The first game in your own conference, or null once it is played.</summary>
+    internal static MyGame? FirstConferenceGame(GameSession s) => s.MyGames().Where(g => g.Group == ScheduleFilter.Conference).MinBy(g => g.Date) is { Played: false } first ? first : null;
+
     /// <summary>This job's welcome letter: "Welcome to the job" in a new career, "Welcome to ..." the club after a move.</summary>
     public static InboxMessage? LetterOf(GameSession s) => s.Inbox.Where(m => m.Date >= s.Job.HiredOn && m.Category == "Board" && m.Title.StartsWith("Welcome to ", StringComparison.Ordinal)).MinBy(m => m.Id);
     private static string Seen(string key) => "month:seen-" + key;
-    private static string Day(DateOnly d) => d.ToString("ddd, MMM d", CultureInfo.InvariantCulture);
+    internal static string Day(DateOnly d) => d.ToString("ddd, MMM d", CultureInfo.InvariantCulture);
     private static string Where(MyGame g) => g.Neutral ? $"{g.Opponent.TheFullName} on a neutral court" : g.Home ? $"{g.Opponent.TheFullName} at home" : $"{g.Opponent.TheFullName} away";
 
     /// <summary>A page opened in this job: the steps it does, if they matter today, are done. True when a mark was added.</summary>
@@ -157,6 +199,10 @@ public static class FirstMonth
         FirstWeek.Marks(s, progress).UnionWith(add);
         return true;
     }
+
+    /// <summary>Whether the guide is on for this coach: not hidden, and he didn't ask for less help.</summary>
+    internal static bool On(GameSession s, GuideProgress progress, GuideLevel level) =>
+        level is not (GuideLevel.Experienced or GuideLevel.StrategyOnly) && Applies(s) && !FirstWeek.Peek(s, progress).Contains(Hidden);
 
     /// <summary>"Skip", or a button that did the whole step.</summary>
     public static void Finish(GameSession s, string key, GuideProgress progress) => FirstWeek.Marks(s, progress).Add(Done(key));

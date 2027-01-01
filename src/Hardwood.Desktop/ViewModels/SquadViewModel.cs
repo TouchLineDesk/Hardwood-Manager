@@ -369,8 +369,9 @@ public sealed partial class SquadViewModel : PageViewModel
         foreach (var topic in Talks.Available(p, Session.InCollege))
         {
             var t = topic;
-            Topics.Add(new TalkButton { Label = Talks.Label(t), Command = new RelayCommand(() => Talk(p, t), () => blocked == null), Suggested = t == suits,
-                Tip = blocked ?? (t == TalkTopic.PromiseMinutes && Session.AssistantRunsGames ? Hardwood.Core.Guide.RoomTalk.MinutesTip : $"Talk to {p.Name.Split(' ').Last()}") });
+            var why = Talks.Unavailable(p, t, Session.Today);
+            Topics.Add(new TalkButton { Label = Talks.Label(t), Command = new RelayCommand(() => Talk(p, t), () => why == null), Suggested = t == suits,
+                Tip = why ?? (t == TalkTopic.PromiseMinutes && Session.AssistantRunsGames ? Hardwood.Core.Guide.RoomTalk.MinutesTip : $"Talk to {p.Name.Split(' ').Last()}") });
         }
         if (Session.InCollege)
         {

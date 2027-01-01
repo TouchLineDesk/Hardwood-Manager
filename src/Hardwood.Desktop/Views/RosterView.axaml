@@ -216,6 +216,13 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
+          <DataGridTemplateColumn Header="THIS SEASON" Width="130" SortMemberPath="Squad.GrownSort">
+            <DataGridTemplateColumn.CellTemplate>
+              <DataTemplate x:DataType="vm:PlayerRow">
+                <TextBlock Text="{Binding Squad.Grown}" Foreground="{Binding Squad.GrownFg}" FontWeight="Bold" Margin="12,0" VerticalAlignment="Center" ToolTip.Tip="Ability gained since the season began. Players improve on the first of each month"/>
+              </DataTemplate>
+            </DataGridTemplateColumn.CellTemplate>
+          </DataGridTemplateColumn>
         </DataGrid.Columns>
       </DataGrid>
 

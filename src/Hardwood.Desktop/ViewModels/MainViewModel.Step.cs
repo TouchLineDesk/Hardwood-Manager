@@ -9,9 +9,12 @@ public sealed partial class MainViewModel
     public void DoStep(FirstMonthStep step)
     {
         if (Session is not { } s || IsBusy || InLiveGame) return;
+        if (FirstMonth.DoneWhenPressed(step.Key)) { FirstMonth.Finish(s, step.Key, AppSettings.Current.GuideProgress); AppSettings.Current.Save(); }
         switch (step.Key)
         {
             case FirstMonth.Play: _ = SimToGameDay(); return;
+            case FirstMonth.Rival when !StopsToday(s): _ = SimToGameDay(); return;
+            case FirstMonth.Rival:
             case FirstMonth.GameDay:
                 if (CurrentPage is not PreGameViewModel) ContinueCommand.Execute(null);
                 return;
@@ -21,12 +24,17 @@ public sealed partial class MainViewModel
                 if (CurrentPage is StaffViewModel staff) { staff.Tab = StaffViewModel.TrainingTab; staff.TrainingSub = StaffViewModel.FocusView; }
                 return;
             case FirstMonth.Grown:
-                FirstMonth.Finish(s, step.Key, AppSettings.Current.GuideProgress); AppSettings.Current.Save();
-                Navigate("Roster");
-                if (CurrentPage is RosterViewModel roster) roster.PickView("Development");
-                return;
+            case FirstMonth.GrownDecember:
+            case FirstMonth.GrownJanuary: OpenGrowth(); return;
         }
         if (step.Page != null) Navigate(step.Page);
+    }
+
+    /// <summary>The Squad page in the view that shows who can still improve.</summary>
+    public void OpenGrowth()
+    {
+        Navigate("Roster");
+        if (CurrentPage is RosterViewModel roster) roster.PickView("Development");
     }
 
     public void GiveStepToStaff(FirstMonthStep step)

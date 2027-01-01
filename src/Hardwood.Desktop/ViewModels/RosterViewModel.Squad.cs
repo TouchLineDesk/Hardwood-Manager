@@ -81,6 +81,10 @@ public sealed class SquadCells
     public IBrush DealFg { get; init; } = SquadHeaderModel.Ink;
     public string Grow { get; init; } = "";
     public int GrowSort { get; init; }
+    /// <summary>Run 602: the ability he has gained since the season began ("+2"), or a dash.</summary>
+    public int GrownSort { get; init; }
+    public string Grown => GrownSort > 0 ? $"+{GrownSort}" : "–";
+    public IBrush GrownFg => GrownSort > 0 ? SquadHeaderModel.SoftGreen : SquadHeaderModel.Muted;
     public IBrush GrowBg { get; init; } = None;
     public IBrush GrowFg { get; init; } = SquadHeaderModel.Ink;
     public int Gp { get; init; }
@@ -171,7 +175,7 @@ public sealed class SquadCells
             Mood = moodWord, MoodSort = mood, MoodDot = moodDot,
             Status = status, StatusSort = ssort, StatusBg = sbg2, StatusFg = sfg2, StatusTip = statusTip ?? row.Status,
             Deal = deal, DealSort = dsort, DealBg = dbg, DealFg = dfg,
-            Grow = gtext, GrowSort = grow, GrowBg = gbg, GrowFg = gfg,
+            Grow = gtext, GrowSort = grow, GrownSort = GameSession.GrownThisSeason(p), GrowBg = gbg, GrowFg = gfg,
             Gp = st?.Games ?? 0,
             Min = target > 0 ? $"{target:0}" : "—", MinSort = target,   // the rotation's minutes for the next game (the Stats view's GP and PTS are the season's)
             Pts = st is { Games: > 0 } ? $"{st.Ppg:0.0}" : "—", Reb = st is { Games: > 0 } ? $"{st.Rpg:0.0}" : "—", Ast = st is { Games: > 0 } ? $"{st.Apg:0.0}" : "—",
@@ -220,6 +224,7 @@ public sealed partial class RosterViewModel
         new("ast", "AST", "Ast"), new("fg", "FG%", "FG%"), new("sho", "SHO", "Shooting"), new("ply", "PLY", "Playmaking"), new("def", "DEF", "Defence"),
         new("men", "MEN", "Mental"), new("phy", "PHY", "Physical"), new("wage", "WAGE", "Wage"), new("deal", "DEAL ENDS", "Deal ends"),
         new("role", "SQUAD ROLE", "Squad role"), new("grow", "ROOM TO GROW", "Room to grow"),
+        new("grown", "THIS SEASON", "Growth this season"),   // run 602
     };
 
     /// <summary>The built-in views (Danny's four). College swaps the wage for the class year.</summary>
@@ -229,7 +234,7 @@ public sealed partial class RosterViewModel
         ["Overview"] = ShowClassYear ? new[] { "slot", "name", "pos", "yr", "age", "ca", "mood", "status", "min", "pts" } : new[] { "slot", "name", "pos", "age", "ca", "mood", "status", "min", "pts" },
         ["Stats"] = new[] { "slot", "name", "pos", "gp", "min", "pts", "reb", "ast", "fg" },
         ["Contracts"] = ShowClassYear ? new[] { "name", "yr", "age", "role", "deal", "mood", "ca" } : new[] { "name", "age", "role", "wage", "deal", "mood", "ca" },
-        ["Development"] = new[] { "name", "age", "pos", "ca", "pa", "grow", "min", "role" },
+        ["Development"] = new[] { "name", "age", "pos", "ca", "pa", "grow", "grown", "min", "role" },
     };
 
     [ObservableProperty] private string _viewName = AppSettings.Current.SquadView;

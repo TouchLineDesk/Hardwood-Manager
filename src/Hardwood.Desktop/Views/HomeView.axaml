@@ -78,6 +78,30 @@
         </StackPanel>
       </Border>
 
+      <!-- Run 602: on a day without a step, what is coming up: three dates, each opening its page. -->
+      <Border x:Name="ComingPanel" Classes="panel" IsVisible="{Binding HasComing}" Padding="16,12">
+        <StackPanel Spacing="8">
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <c:Icon Kind="CalendarDays" Width="16" Height="16" Foreground="{DynamicResource HwAccentBrush}" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="COMING UP" FontWeight="SemiBold" FontSize="12" LetterSpacing="1" Margin="6,0,10,0" VerticalAlignment="Center"/>
+            <Button Grid.Column="2" x:Name="ComingHide" Classes="nav" Padding="6,2" Content="Hide" FontSize="12" Command="{Binding HideStepsCommand}" ToolTip.Tip="Hides this and your assistant's next steps in this job. Settings can bring them back"/>
+          </Grid>
+          <ItemsControl x:Name="ComingList" ItemsSource="{Binding Coming}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><c:CardGrid MinItemWidth="230" MaxColumns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AheadRow">
+                <Button Command="{Binding Open}" Background="{StaticResource HwPanelAltBrush}" CornerRadius="6" Padding="12,8" Margin="0,0,8,6" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalAlignment="Stretch" VerticalContentAlignment="Top" ToolTip.Tip="{Binding Why}">
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{Binding When}" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource HwAccentBrush}"/>
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+
       <!-- Run 307 (Danny's note D, slice T4): the first week. Three cards, each one press to open its page or one press to
            hand it to the staff; sentences in the tooltips and the "?". -->
       <Border x:Name="FirstWeekPanel" Classes="panel" IsVisible="{Binding ShowFirstWeek}" BorderThickness="3,0,0,0" BorderBrush="{DynamicResource HwAccentBrush}">
