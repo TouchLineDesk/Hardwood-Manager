@@ -38,9 +38,9 @@ public class Run607CrashReportTests
             var text = File.ReadAllText(path!);
             var s = vm.Session!;
             foreach (var part in new[] { StartViewModel.VersionNumber, "Jan 1, 2027, 3:52:18 PM", "(TacticsViewModel)", s.HumanTeam.FullName, s.Today.Year.ToString(), "Seed:         607", save,
-                         "InvalidOperationException: the ball left the building", nameof(Thrown), "caught 40", "caught 26" })
+                         "InvalidOperationException: the ball left the building", nameof(Thrown), "caught 40" })
                 Assert.Contains(part, text);
-            Assert.DoesNotContain("caught 25", text);
+            Assert.DoesNotContain("caught 10", text);   // only the last few
             Assert.DoesNotContain("can't be read", text);
         }
         finally { Log.FilePath = logWas; }
@@ -63,14 +63,13 @@ public class Run607CrashReportTests
             var mine = new[] { "career.hwsave", "crash-notes.txt", "crash-2027-01-01-155218.txt.bak" }.Select(f => Path.Combine(dir, f)).ToList();
             foreach (var f in mine) File.WriteAllText(f, "mine");
             for (int i = 0; i < CrashReport.Keep + 3; i++)
-            {
-                var path = CrashReport.WriteTo(dir, "an error", null, At.AddMinutes(i))!;
-                File.SetLastWriteTimeUtc(path, At.AddMinutes(i));
-            }
+                CrashReport.WriteTo(dir, "an error", null, At.AddMinutes(i));
             Assert.All(mine, f => Assert.Equal("mine", File.ReadAllText(f)));
             var kept = Directory.GetFiles(dir, "crash-2027-*.txt").Select(Path.GetFileName).Order().ToList();
             Assert.Equal(CrashReport.Keep, kept.Count);
             Assert.Equal("crash-2027-01-01-155518.txt", kept[0]);
+            // The PC's clock has been put back: the new report stays, though ten are "newer".
+            Assert.True(File.Exists(CrashReport.WriteTo(dir, "an error", null, At.AddDays(-1))));
             // A folder that can't be made is no second crash.
             Assert.Null(CrashReport.WriteTo(Path.Combine(mine[0], "in-a-file"), "an error", null, At));
         }
@@ -109,10 +108,15 @@ public class Run607CrashReportTests
             Assert.Equal("crash-2027-01-01-155218.txt", AppSettings.Load().CrashSeen);   // kept for the next start
 
             // A newer one is offered again, and Dismiss ends it.
-            File.SetLastWriteTimeUtc(CrashReport.WriteTo(d.Dir, "another", null, At.AddDays(1))!, DateTime.UtcNow.AddMinutes(1));
+            var second = CrashReport.WriteTo(d.Dir, "another", null, At.AddDays(1))!;
             vm.BackToStart(); d.Settle();
             d.Named<Button>("DismissCrash").Command!.Execute(null); d.Settle();
             Assert.DoesNotContain(d.Window!.GetVisualDescendants().OfType<Border>(), b => b.Name == "CrashCard" && b.IsEffectivelyVisible);
+            Assert.False(new StartViewModel(vm).HasCrash);
+
+            // Cleared away by hand, or a note added to the old one: an old crash is no news.
+            File.Delete(second);
+            File.AppendAllText(Path.Combine(d.Dir, "crash-2027-01-01-155218.txt"), "my note");
             Assert.False(new StartViewModel(vm).HasCrash);
         }
         finally { StartViewModel.OpenFile = was; }

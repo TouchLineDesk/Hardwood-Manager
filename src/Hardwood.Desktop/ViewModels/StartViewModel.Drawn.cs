@@ -153,7 +153,7 @@ public sealed partial class StartViewModel
     // ---- S2 (run 607): the last time the game stopped on an error -----------------------------------
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCrash), nameof(CrashLine), nameof(CrashTip))] private FileInfo? _crash = CrashReport.Unread();
     public bool HasCrash => Crash != null;
-    public string CrashLine => Crash is { } f ? $"{Ago(f.LastWriteTime, DateTime.Now)}. Your careers are as they were last saved." : "";
+    public string CrashLine => Crash is { } f ? $"{Ago(CrashReport.When(f), DateTime.Now)}. Your careers are as they were last saved." : "";
     public string CrashTip => Crash?.FullName ?? "";
     /// <summary>Opens a file with the program this PC uses for it (a test looks at what would open).</summary>
     public static Action<string> OpenFile { get; set; } = path => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });

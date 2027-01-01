@@ -18,11 +18,19 @@ public static partial class CrashReport
     /// <summary>The newest reports that are kept.</summary>
     public const int Keep = 10;
     private const int LoggedLines = 15;
-    private static int _written;
+    private static readonly object Gate = new();
+    private static bool _written;
 
     [GeneratedRegex(@"^crash-\d{4}-\d\d-\d\d-\d{6}\.txt$")] private static partial Regex Name();
 
-    public static string Folder => StartViewModel.CareersFolder;
+    /// <summary>Beside the saves, or beside the settings when that folder can't be used (it may be the very thing that stopped the game).</summary>
+    private static IEnumerable<string> Folders()
+    {
+        string? saves = null;
+        try { saves = StartViewModel.CareersFolder; } catch (Exception) { }
+        if (saves != null) yield return saves;
+        if (Path.GetDirectoryName(AppSettings.FilePath) is { Length: > 0 } settings && settings != saves) yield return settings;
+    }
 
     /// <summary>The game on screen: set when the real program's window is made (a test has many, and none).</summary>
     public static MainViewModel? Shell { get; set; }
@@ -40,10 +48,18 @@ public static partial class CrashReport
     public static string Place(Exception e) => "unseen error" + (Own().Match(e.ToString()) is { Success: true } m ? " in " + m.Groups[1].Value : "");
     [GeneratedRegex(@"^ +at (Hardwood\.[^\r\n]*?)( in |\r?$)", RegexOptions.Multiline)] private static partial Regex Own();
 
-    /// <summary>Write the report: the first error only, since any after it come from a game already ending. Never throws.</summary>
+    /// <summary>Write the report: the first error only, since any after it come from a game already ending. Never throws. A second
+    /// thread that fails meanwhile waits for the first one's report: the program ends when its handler returns.</summary>
     public static void Write(object error)
     {
-        if (Interlocked.Exchange(ref _written, 1) == 0) WriteTo(Folder, error, Shell, DateTime.Now);
+        if (!Monitor.TryEnter(Gate, TimeSpan.FromSeconds(3))) return;
+        try
+        {
+            if (_written) return;
+            _written = true;
+            foreach (var folder in Folders()) if (WriteTo(folder, error, Shell, DateTime.Now) != null) return;
+        }
+        finally { Monitor.Exit(Gate); }
     }
 
     /// <summary>The report's path, or null when it couldn't be written. The folder is only ever cleared of old crash reports.</summary>
@@ -54,7 +70,8 @@ public static partial class CrashReport
             Directory.CreateDirectory(folder);
             var path = Path.Combine(folder, $"crash-{now.ToString("yyyy-MM-dd-HHmmss", CultureInfo.InvariantCulture)}.txt");
             File.WriteAllText(path, Text(error, shell, now));
-            foreach (var old in All(folder).Skip(Keep)) old.Delete();
+            foreach (var old in All(folder).Skip(Keep).Where(f => f.Name != Path.GetFileName(path)))
+                try { old.Delete(); } catch (Exception) { }   // open in another program: the next time, then
             return path;
         }
         catch (Exception) { return null; }   // nowhere to write: the game is ending anyway
@@ -87,7 +104,7 @@ public static partial class CrashReport
             if (shell.Session is { } s)
             {
                 Line("Team", () => s.HumanTeam.FullName + (s.Employed ? "" : " (out of work)"));
-                Line("Game date", () => s.Today.ToString("ddd, MMM d, yyyy", CultureInfo.InvariantCulture) + (shell.IsBusy ? ", while days were being played" : ""));
+                Line("Game date", () => s.Today.ToString("ddd, MMM d, yyyy", CultureInfo.InvariantCulture));
                 Line("Seed", () => s.Seed.ToString(CultureInfo.InvariantCulture));
                 Line("Save file", () => s.Save?.Path ?? "none");
                 Line("Last saved", () => s.LastSavedAt == default ? "not yet" : Date(s.LastSavedAt));
@@ -105,12 +122,20 @@ public static partial class CrashReport
     }
 
     private static IEnumerable<FileInfo> All(string folder) => new DirectoryInfo(folder).EnumerateFiles("crash-*.txt")
-        .Where(f => Name().IsMatch(f.Name)).OrderByDescending(f => f.LastWriteTimeUtc).ThenByDescending(f => f.Name, StringComparer.Ordinal);
+        .Where(f => Name().IsMatch(f.Name)).OrderByDescending(f => f.Name, StringComparer.Ordinal);
 
-    /// <summary>The newest report, unless it has been opened or dismissed.</summary>
+    /// <summary>When it happened, by its name: the file's own time moves when somebody adds a note to it.</summary>
+    public static DateTime When(FileInfo report) =>
+        DateTime.TryParseExact(report.Name, "'crash-'yyyy-MM-dd-HHmmss'.txt'", CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : report.LastWriteTime;
+
+    /// <summary>The newest report, unless it or a later one has been opened or dismissed.</summary>
     public static FileInfo? Unread()
     {
-        try { return Directory.Exists(Folder) && All(Folder).FirstOrDefault() is { } f && f.Name != AppSettings.Current.CrashSeen ? f : null; }
+        try
+        {
+            return Folders().Where(Directory.Exists).SelectMany(All).MaxBy(f => f.Name, StringComparer.Ordinal) is { } f
+                && string.CompareOrdinal(f.Name, AppSettings.Current.CrashSeen) > 0 ? f : null;
+        }
         catch (Exception e) { Log.Caught("CrashReport.Unread", e); return null; }
     }
 
