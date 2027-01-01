@@ -135,6 +135,10 @@ public sealed partial class GameSession
         return h.FinalsMvpPlayerId == p.Id || h.Awards is { } a && (a.Mvp == p.Id || a.Dpoy == p.Id || a.Roy == p.Id || a.SixthMan == p.Id || a.AllLeague.Any(t => t.Contains(p.Id))) ? "an award" : null;
     }
 
+    /// <summary>Run 601: the talk he'd take best today (see <see cref="People.Talks.Suits"/>), by the same facts as <see cref="Talk"/>. It says nothing to him.</summary>
+    public (People.TalkTopic Topic, double Lift) SuggestedTalk(Player p) =>
+        People.Talks.Suits(p, HumanTeam, Today, MyStats.GetValueOrDefault(p.Id), LastSeasonOf(p), early: MyRecord.Games < 5 || Phase == SessionPhase.Offseason);
+
     /// <summary>Hold a one-on-one conversation with one of your players. Returns his reply (or why you can't talk now).</summary>
     public People.TalkResult Talk(Player p, People.TalkTopic topic)
     {

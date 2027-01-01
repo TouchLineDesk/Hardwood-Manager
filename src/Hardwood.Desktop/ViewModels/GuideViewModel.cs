@@ -17,7 +17,7 @@ public sealed partial class GuideTaskRow : ObservableObject
     /// <summary>URGENT or SOON, the word Home's list gives the same task (H388); a heads-up and a game have no tag here.</summary>
     public string Tag => Task.Tag;
     public bool HasTag => Tag is "URGENT" or "SOON";
-    public string GoText => Task.Step is { } st ? st.Button : Task.Page == null ? "Continue" : $"Open {Assistant.MenuName(Task.Page, College)}";
+    public string GoText => Task.Step is { } st ? st.Button : Task.Button.Length > 0 ? Task.Button : Task.Page == null ? "Continue" : $"Open {Assistant.MenuName(Task.Page, College)}";
     public bool College { get; init; }
     public required IRelayCommand Go { get; init; }
     public required IRelayCommand Dismiss { get; init; }
@@ -268,6 +268,7 @@ public sealed partial class GuideViewModel : ObservableObject
     private void Go(GuideTask t)
     {
         if (t.Step is { } step) _shell.DoStep(step);
+        else if (t.About is { } man) _shell.OpenTalk(man);
         else if (t.Page == null) _ = _shell.ContinueCommand.ExecuteAsync(null);
         else _shell.Navigate(t.Page);
     }

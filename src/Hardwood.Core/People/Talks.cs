@@ -75,8 +75,9 @@ public static class Talks
     public const string PatienceReason = "Waiting his turn";
     public const int PatienceDays = 56;
 
-    public static TalkResult Hold(Player p, Team team, TalkTopic topic, DateOnly today, double winPct, PlayerSeasonStats? stats,
-                                  Finance finance, List<Promise> promises, Rng rng, Jobs.Coach? coach = null, bool college = false, string? lastSeason = null, bool early = true)
+    /// <summary>Run 601: what a talk that needs no dice and makes no promise brings (praise, criticism, his role, "his time will come"), before
+    /// your man management. It changes nothing: <see cref="Hold"/> uses it, and so does the assistant when he says which talk suits a man.</summary>
+    private static TalkResult Plain(Player p, Team team, TalkTopic topic, DateOnly today, PlayerSeasonStats? stats, bool college, string? lastSeason, bool early)
     {
         var h = p.Hidden;
         string name = p.FirstName;
@@ -120,16 +121,6 @@ public static class Talks
                         ? new($"{name} reacts angrily and storms out.", -10, false)
                         : new($"{name} doesn't like it, but nods. \"Fine.\"", -3, false);
                 break;
-            case TalkTopic.PromiseMinutes:
-            {
-                if (p.DistrustUntil is { } d && d > today) { r = new($"{name} laughs. \"You said that last time.\"", -3, false); break; }
-                if (promises.Any(x => x.PlayerId == p.Id && x.Kind != Promise.Move)) { r = new($"{name}: \"You already promised me. Let's see it.\"", 0, false); break; }
-                double now = stats?.Mpg ?? 0;
-                double target = Math.Min(34, Math.Max(PeopleEngine.ExpectedMinutes(p, team), now + 5));
-                promises.Add(new Promise { PlayerId = p.Id, TeamId = team.Id, TargetMpg = target, GamesAtStart = stats?.Games ?? 0, MinutesAtStart = stats?.Minutes ?? 0, Made = today });
-                r = new($"{name} brightens up. \"I'll hold you to that.\" You've promised him about {target:0} minutes a game over his next 10 games. Set his minutes on the Rotation page.", 10, true);
-                break;
-            }
             case TalkTopic.DiscussRole:
             {
                 var role = team.Tactic.RoleOf(p);
@@ -145,6 +136,46 @@ public static class Talks
                     : stars < 2.5
                         ? new($"{name} doesn't see himself as a {Roles.Info(role).Name}. \"I'm a {Roles.Info(best).Name}, coach.\"", -4, false)
                         : new($"{name} will do what's asked as a {Roles.Info(role).Name}, though he'd prefer {Roles.Info(best).Name}.", 1, true);
+                break;
+            }
+            default:
+                r = Patience(p, today, stats is { Games: >= 3 } ? stats.Mpg : 0, PeopleEngine.ExpectedMinutes(p, team));
+                break;
+        }
+        return r;
+    }
+
+    private static readonly TalkTopic[] PlainTopics = { TalkTopic.DiscussRole, TalkTopic.AskForPatience, TalkTopic.Praise, TalkTopic.Criticise };
+    /// <summary>A talk worth suggesting lifts him at least this much.</summary>
+    public const double WorthSaying = 3;
+
+    /// <summary>Run 601: the talk a college player takes best today, among those that make no promise; asking how he feels when none of them would
+    /// lift him by <see cref="WorthSaying"/>. Nothing is said yet: no mood, no random number and no promise moves.</summary>
+    public static (TalkTopic Topic, double Lift) Suits(Player p, Team team, DateOnly today, PlayerSeasonStats? stats, string? lastSeason, bool early)
+    {
+        var best = PlainTopics.Select(t => (Topic: t, Lift: Plain(p, team, t, today, stats, true, lastSeason, early).MoraleChange)).MaxBy(x => x.Lift);
+        return best.Lift >= WorthSaying ? best : (TalkTopic.AskWhatsWrong, 1);
+    }
+
+    public static TalkResult Hold(Player p, Team team, TalkTopic topic, DateOnly today, double winPct, PlayerSeasonStats? stats,
+                                  Finance finance, List<Promise> promises, Rng rng, Jobs.Coach? coach = null, bool college = false, string? lastSeason = null, bool early = true)
+    {
+        var h = p.Hidden;
+        string name = p.FirstName;
+        TalkResult r;
+        switch (topic)
+        {
+            case TalkTopic.Praise or TalkTopic.Criticise or TalkTopic.DiscussRole:
+                r = Plain(p, team, topic, today, stats, college, lastSeason, early);
+                break;
+            case TalkTopic.PromiseMinutes:
+            {
+                if (p.DistrustUntil is { } d && d > today) { r = new($"{name} laughs. \"You said that last time.\"", -3, false); break; }
+                if (promises.Any(x => x.PlayerId == p.Id && x.Kind != Promise.Move)) { r = new($"{name}: \"You already promised me. Let's see it.\"", 0, false); break; }
+                double now = stats?.Mpg ?? 0;
+                double target = Math.Min(34, Math.Max(PeopleEngine.ExpectedMinutes(p, team), now + 5));
+                promises.Add(new Promise { PlayerId = p.Id, TeamId = team.Id, TargetMpg = target, GamesAtStart = stats?.Games ?? 0, MinutesAtStart = stats?.Minutes ?? 0, Made = today });
+                r = new($"{name} brightens up. \"I'll hold you to that.\" You've promised him about {target:0} minutes a game over his next 10 games. Set his minutes on the Rotation page.", 10, true);
                 break;
             }
             case TalkTopic.AskWhatsWrong:
@@ -169,7 +200,7 @@ public static class Talks
                 r = new($"{name} is not happy. \"Then I'll make you regret it.\"" + (h.Ego >= 15 ? " The locker room has noticed his mood." : ""), -10, false);
                 break;
             case TalkTopic.AskForPatience:
-                r = Patience(p, today, stats is { Games: >= 3 } ? stats.Mpg : 0, PeopleEngine.ExpectedMinutes(p, team));
+                r = Plain(p, team, topic, today, stats, college, lastSeason, early);
                 if (r.Positive) PeopleEngine.Boost(p, r.MoraleChange * 0.6, today.AddDays(PatienceDays), PatienceReason, today);
                 break;
             default: // ConvinceToStay

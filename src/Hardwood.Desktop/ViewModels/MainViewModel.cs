@@ -329,6 +329,13 @@ public sealed partial class MainViewModel : ViewModelBase
         Guide.OnPage(name);
     }
 
+    /// <summary>The Squad page's Morale tab with this man picked: his reasons and the talks.</summary>
+    public void OpenTalk(Player p)
+    {
+        Navigate("Squad");
+        if (CurrentPage is SquadViewModel sq && sq.Players.FirstOrDefault(r => r.Player == p) is { } row) sq.Pick(row);
+    }
+
     // Pages opened from a link (player, team, box score) remember where you came from, so Back returns there.
     private readonly Stack<ViewModelBase> _back = new();
 

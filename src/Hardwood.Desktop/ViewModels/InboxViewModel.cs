@@ -518,12 +518,13 @@ public sealed partial class InboxViewModel : PageViewModel
         var topics = Hardwood.Core.People.Talks.Available(p, s.InCollege).Select(t => new TalkAction
         {
             Label = Hardwood.Core.People.Talks.Label(t),
-            Tip = blocked ?? $"Talk to {last}: {Hardwood.Core.People.Talks.Label(t).ToLowerInvariant()}",
+            Tip = blocked ?? (t == Hardwood.Core.People.TalkTopic.PromiseMinutes && s.AssistantRunsGames ? Hardwood.Core.Guide.RoomTalk.MinutesTip : $"Talk to {last}: {Hardwood.Core.People.Talks.Label(t).ToLowerInvariant()}"),
             Command = new RelayCommand(() =>
             {
                 _talkReplies[m.Id] = s.Talk(p, t).Reply;
                 Shell.RefreshHeader();
                 Refresh();
+                Shell.Guide.Refresh();   // run 601: the assistant's card about him is done
             }, () => blocked == null),
         }).ToList();
         var leaderBlocked = s.LeaderTalkBlocked(p);
@@ -537,6 +538,7 @@ public sealed partial class InboxViewModel : PageViewModel
                 _talkReplies[m.Id] = s.AskLeaderToTalk(p).Reply;
                 Shell.RefreshHeader();
                 Refresh();
+                Shell.Guide.Refresh();
             }, () => leaderBlocked == null),
         };
         var worst = Hardwood.Core.People.PeopleEngine.Factors(p, s.HumanTeam, s.MyRecord.Games > 0 ? s.MyRecord.WinPct : 0.5, s.MoodStats(p),
@@ -551,7 +553,7 @@ public sealed partial class InboxViewModel : PageViewModel
             Message = m, IsRead = m.Read, Subject = p, Tag = tag, TagBg = bg, TagFg = fg, From = p.Name, CanDelete = s.CanDelete(m),
             TalkHeading = $"Talk to {p.Name}",
             TalkMood = mood,
-            TalkNote = blocked ?? "One talk a week. Personality matters: professionals take criticism well, hot-heads don't, and a broken promise costs his trust.",
+            TalkNote = blocked ?? (Hardwood.Core.Guide.RoomTalk.TopicFor(s, p) is { } say ? $"Your assistant says: \"I'd {Hardwood.Core.Guide.RoomTalk.Say(say)}.\" " : "") + "One talk a week. Personality matters: professionals take criticism well, hot-heads don't, and a broken promise costs his trust.",
             TalkButtons = topics,
             LeaderButton = leaderButton,
             OpenSquadCommand = new RelayCommand(() =>
