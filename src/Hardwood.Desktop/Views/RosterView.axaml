@@ -143,11 +143,11 @@
               </DataTemplate>
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
-          <DataGridTextColumn Header="POS" Binding="{Binding Pos}" Width="80"/>
+          <DataGridTextColumn Header="POS" Binding="{Binding Pos}" Width="76"/>
           <DataGridTextColumn Header="YR" Binding="{Binding ClassYear}" SortMemberPath="ClassOrder" Width="60"/>
           <DataGridTextColumn Header="AGE" Binding="{Binding Age}" Width="60"/>
           <DataGridTextColumn Header="HT" Binding="{Binding Height}" SortMemberPath="HeightCm" Width="64"/>
-          <DataGridTemplateColumn Header="ABILITY" Width="130" SortMemberPath="CaSort">
+          <DataGridTemplateColumn Header="ABILITY" Width="116" SortMemberPath="CaSort">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:PlayerRow">
                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="10,0" VerticalAlignment="Center" ToolTip.Tip="{Binding Squad.CaTip}">
@@ -207,7 +207,7 @@
             </DataGridTemplateColumn.CellTemplate>
           </DataGridTemplateColumn>
           <DataGridTextColumn Header="SQUAD ROLE" Binding="{Binding Squad.Role}" Width="130"/>
-          <DataGridTemplateColumn Header="ROOM TO GROW" Width="140" SortMemberPath="Squad.GrowSort">
+          <DataGridTemplateColumn Header="ROOM TO GROW" Width="124" SortMemberPath="Squad.GrowSort">
             <DataGridTemplateColumn.CellTemplate>
               <DataTemplate x:DataType="vm:PlayerRow">
                 <Border Background="{Binding Squad.GrowBg}" CornerRadius="4" Padding="8,3" Margin="10,0" HorizontalAlignment="Left" VerticalAlignment="Center">

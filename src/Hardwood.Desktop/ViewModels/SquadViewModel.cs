@@ -221,15 +221,15 @@ public sealed partial class SquadViewModel : PageViewModel
     {
         var roster = team.Roster;
         // The same bands as the Mood column (PeopleEngine.Mood): Happy 68+, Unhappy below 50.
-        int happy = roster.Count(p => MoodRow.Band(p.Morale) == 2), unhappy = roster.Count(p => MoodRow.Band(p.Morale) == 0 && !p.TradeRequested),
+        int happy = roster.Count(p => MoodRow.Band(p.Morale) == 2), unhappy = roster.Count(p => MoodRow.Band(p.Morale) == 0 && !p.TradeRequested && !Session.CollegeCareerOver(p)),
             requests = roster.Count(p => p.TradeRequested), promises = Session.Promises.Count(pr => roster.Any(p => p.Id == pr.PlayerId));
-        var lowest = roster.OrderBy(p => p.Morale).FirstOrDefault();
+        var lowest = roster.Where(p => !Session.CollegeCareerOver(p)).OrderBy(p => p.Morale).FirstOrDefault();
         var chips = new List<Hardwood.Desktop.Controls.Chip>
         {
             new("Chemistry", $"{team.Chemistry:0}", chemistryLabel + " · out of 100", team.Chemistry >= 62 ? "good" : team.Chemistry >= 48 ? "" : "bad"),
             new("Happy", happy.ToString(), $"of {roster.Count} players", happy >= roster.Count / 2 ? "good" : ""),
             new("Unhappy", unhappy.ToString(), unhappy == 0 ? "nobody unsettled" : lowest != null ? $"lowest {PeopleEngine.MoraleShown(lowest.Morale)}: {lowest.Name.Split(' ').Last()}" : "",
-                roster.Any(p => p.Morale < 35 && !p.TradeRequested) ? "bad" : unhappy > 0 ? "warn" : "good"),
+                lowest is { Morale: < 35 } && roster.Any(p => p.Morale < 35 && !p.TradeRequested && !Session.CollegeCareerOver(p)) ? "bad" : unhappy > 0 ? "warn" : "good"),
         };
         // Danny, Nov 22: no college transfers, so a college program has no "wants out" count.
         if (!Session.InCollege) chips.Add(new("Want to leave", requests.ToString(), requests == 0 ? "nobody wants out" : "want out", requests > 0 ? "bad" : "good"));
@@ -278,15 +278,18 @@ public sealed partial class SquadViewModel : PageViewModel
         Lanes.Clear();
         foreach (var (band, title, note) in new[]
         {
-            (0, "Unsettled", "below 50: talk to them before it spreads"),
+            (0, "Unsettled", Session.InCollege && Session.MyGamesDone ? "below 50" : "below 50: talk to them before it spreads"),
             (1, "Content", "50 to 67"),
             (2, "Happy", "68 and up"),
         })
         {
-            var rows = Players.Where(r => MoodRow.Band(r.Player.Morale) == band).ToList();
+            var rows = Players.Where(r => MoodRow.Band(r.Player.Morale) == band && !Session.CollegeCareerOver(r.Player)).ToList();
             if (rows.Count > 0)
                 Lanes.Add(new MoodLane { Title = $"{title} ({rows.Count})", Note = note, Color = MoodRow.BandColor(band switch { 2 => 100, 1 => 50, _ => 0 }), Rows = rows });
         }
+        // H1098 (bug run B16): the seniors whose college careers are over, apart: the tile above doesn't count them, and there's nothing to talk over.
+        if (Players.Where(r => Session.CollegeCareerOver(r.Player)).ToList() is { Count: > 0 } leaving)
+            Lanes.Add(new MoodLane { Title = $"Leaving ({leaving.Count})", Note = "their college careers are over", Color = "#9AA3B2", Rows = leaving });
         MoraleSummary = team.Roster.Count == 0 ? "" : $"Average morale {PeopleEngine.MoraleShown(team.Roster.Average(p => p.Morale))} · " +
             string.Join(" · ", Lanes.Select(l => l.Title.ToLower()));
         Selected = Players.FirstOrDefault(r => r.Player == keep) ?? Players.FirstOrDefault();

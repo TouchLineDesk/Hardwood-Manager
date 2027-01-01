@@ -97,9 +97,10 @@ public static class PlayerStories
 
     /// <summary>The in-season stories a player of the coached program has earned so far this season (key, title, body), from
     /// his line (<paramref name="st"/>) and what's known of him. <paramref name="priorG"/>/<paramref name="priorPts"/> are his
-    /// college games and points at the program before this season.</summary>
+    /// college games and points at the program before this season, in the last <paramref name="priorSeasons"/> seasons: all the game has on record
+    /// of a man who was there before your career.</summary>
     public static IEnumerable<(string Key, string Title, string Body)> InSeason(Player p, Team t, StatLine st, ClassYear cy, PlayerOrigin? o,
-        bool walkOn, bool leadsTeam, int priorG, int priorPts)
+        bool walkOn, bool leadsTeam, int priorG, int priorPts, int priorSeasons = 3)
     {
         if (st.G < MinGames) yield break;
         string school = t.FullName;
@@ -121,7 +122,9 @@ public static class PlayerStories
                 + (cy.Final ? "He leaves with the seniors this summer." : "If a scholarship opens up this summer, it's his."));
         if (cy.Final && priorG >= BreakoutPriorGames && st.Ppg >= BreakoutPpg && st.Ppg >= priorPts / (double)priorG + BreakoutJump)
             yield return ("breakout", $"The senior's breakout: {p.Name}",
-                $"Three years of patience, then this: {p.Name} averaged {priorPts / (double)priorG:F1} points over his first {priorG} college games, "
+                // H1097 (bug run B16): "his first 32 college games" was last season only, for a man who was a sophomore before the career began.
+                (priorSeasons >= 3 ? $"Three years of patience, then this: {p.Name} averaged {priorPts / (double)priorG:F1} points over his first {priorG} college games, "
+                    : $"He waited for this: {p.Name} averaged {priorPts / (double)priorG:F1} points in {priorG} games {(priorSeasons == 2 ? "over the last two seasons" : "last season")}, ")
                 + $"and in his senior season he's at {Line(st)}. The best of him came last.");
     }
 

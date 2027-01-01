@@ -38,7 +38,7 @@ public sealed partial class GameSession
             if (c.ClassYearOf(p, Today) is not { } cy) continue;
             var prior = legacy.Careers.FirstOrDefault(x => x.PlayerId == p.Id && !x.Done && x.Last < c.Season.Year);
             foreach (var (key, title, body) in PlayerStories.InSeason(p, t, st!, cy, c.OriginOf(p.Id), c.WalkOnIds.Contains(p.Id),
-                         p.Id == topScorer, prior?.G ?? 0, prior?.Pts ?? 0).ToList())
+                         p.Id == topScorer, prior?.G ?? 0, prior?.Pts ?? 0, prior == null ? 0 : c.Season.Year - prior.First).ToList())
                 if (Tell(c, p, key, title, body, post: key != "hometown") && key == "hometown") home.Add((p, st!));
         }
         if (home.Count == 1) { var one = c.Stories.Of(home[0].P.Id).Last(x => x.Key == "hometown"); Post(one.Title, one.Text + StoryFooter, "Roster"); }

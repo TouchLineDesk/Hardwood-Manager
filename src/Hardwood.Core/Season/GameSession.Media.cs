@@ -27,8 +27,12 @@ public sealed partial class GameSession
     {
         if (!Employed) return new();
         var ids = Inbox.Select(m => m.Id).ToHashSet();
-        return OpenDecisions.Where(d => d.Options.Count > 0 && d.MessageId != 0 && ids.Contains(d.MessageId)).ToList();
+        return OpenDecisions.Where(d => d.Options.Count > 0 && d.MessageId != 0 && ids.Contains(d.MessageId) && !NoGameToHold(d)).ToList();
     }
+
+    /// <summary>K73 (bug run B16): a locker-room moment of the season (a clash, a late man, a dinner, a mentor) still open when your last game has
+    /// been played: there is no game left to hold for it. You can still answer it; left alone, your assistant's safe answer settles it, as before.</summary>
+    public bool NoGameToHold(PendingDecision d) => d.Kind == "locker" && d.Topic != DeniedTopic && MyGamesDone;
     public List<PendingDecision> OpenDecisions => Employed ? Media.OpenFor(HumanTeam.Id).OrderBy(d => d.Expires).ToList() : new();
 
     /// <summary>Recent answered moments (yours and your assistant's), newest first.</summary>
