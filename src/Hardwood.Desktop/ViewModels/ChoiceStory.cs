@@ -238,7 +238,6 @@ public sealed partial class ChoiceStory : ObservableObject
     {
         // The second half of a double click must not skip what came of it.
         if (Answered) { if (!Views.ChoiceView.Motion || Environment.TickCount64 - _answeredAt > 400) OnNext?.Invoke(); return; }
-        _answeredAt = Environment.TickCount64;
         string says, stamp;
         if (IsKeep)
         {
@@ -257,5 +256,6 @@ public sealed partial class ChoiceStory : ObservableObject
         }
         Head = says; Left = ""; Stamp = stamp;
         OnAnswered?.Invoke();
+        _answeredAt = Environment.TickCount64;   // after the save, which the second click waits behind
     }
 }

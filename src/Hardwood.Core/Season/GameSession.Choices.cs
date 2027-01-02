@@ -113,10 +113,13 @@ public sealed partial class GameSession
 
         // A club can come back for the same man while this letter's days still run: what follows its later letter belongs to that one.
         var later = Inbox.Where(x => x.Id > m.Id && x.Title == m.Title).ToList();
+        // An answer is only known from the messages after the letter. When one of those has been deleted, all that is sure is that its last day has gone.
+        int next = Inbox.Where(x => x.Id > m.Id && x.Date > last).Select(x => x.Id).DefaultIfEmpty(_nextMessageId).Min();
+        bool whole = Inbox.Count(x => x.Id >= m.Id && x.Id < next) == next - m.Id;
         bool Ours(string club, int before) => NamesClub(m.Body, club) && !later.Any(x => x.Id < before && NamesClub(x.Body, club));
 
         if (TransferLog.LastOrDefault(r => r.Player == name && r.FromTeamId == HumanTeam.Id && During(r.Date)) is { } sale)
-            return !loan && Ours(sale.To, int.MaxValue) ? ($"sold {D(sale.Date)}", $"Sold to {sale.To} for {Budgets.Money(sale.Fee)} on {D(sale.Date)}.")
+            return !loan && NamesClub(m.Body, sale.To) && !later.Any(x => x.Date <= sale.Date && NamesClub(x.Body, sale.To)) ? ($"sold {D(sale.Date)}", $"Sold to {sale.To} for {Budgets.Money(sale.Fee)} on {D(sale.Date)}.")
                 : ($"closed {D(sale.Date)}", $"{name} joined {sale.To} on {D(sale.Date)}, so this is closed.");
         if (after.FirstOrDefault(x => x.Title.StartsWith($"On loan: {name} to ", StringComparison.Ordinal)) is { } lent)
         {
@@ -141,15 +144,13 @@ public sealed partial class GameSession
             if (clubs.Count > 0)
             {
                 int asked = Math.Max(1, Regex.Matches(m.Body, @"\) (?:have )?bid \$").Count), left = asked - clubs.Select(x => x.Club).Distinct().Count();
-                string rest = left <= 0 ? "" : by is { } end && Today > end ? $" The other {(left == 1 ? "bid" : "bids")} lapsed on {D(end)}." : $" The other {(left == 1 ? "bid is" : "bids are")} off the table too.";
+                string rest = left <= 0 || !whole ? "" : by is { } end && Today > end ? $" The other {(left == 1 ? "bid" : "bids")} lapsed on {D(end)}." : $" The other {(left == 1 ? "bid is" : "bids are")} off the table too.";
                 return (clubs[^1].Short, string.Join(" ", clubs.Select(x => x.Says)) + rest);
             }
         }
-        if (HumanTeam.Roster.All(p => p.Name != name)) return ("closed", $"{name} isn't your player any more, so there is nothing to answer.");
-        // The answer is only known from the messages after it. Some of those have been deleted: then all that is sure is that its last day has gone.
-        var known = Inbox.Where(x => x.Id >= m.Id && x.Date <= last).ToList();
-        bool whole = known.Count == known.Max(x => x.Id) - m.Id + 1;
-        if (!whole && by is { } end2 && Today > end2) return ("closed", $"Its last day was {D(end2)}.");
-        return by is { } gone && Today > gone ? ($"lapsed {D(gone)}", $"It lapsed on {D(gone)}.") : ("closed", "It is off the table, so there is nothing to answer.");
+        bool past = by is { } lastDay && Today > lastDay;
+        bool mine = HumanTeam.Roster.Any(p => p.Name == name) || ActiveLoans.Any(l => l.ParentId == HumanTeam.Id && FindPlayer(l.PlayerId)?.Name == name);
+        if (past) return whole && mine ? ($"lapsed {D(last)}", $"It lapsed on {D(last)}.") : ("closed", $"Its last day was {D(last)}.");
+        return ("closed", mine ? "It is off the table, so there is nothing to answer." : $"{name} isn't your player any more, so there is nothing to answer.");
     }
 }

@@ -151,6 +151,8 @@ public class Run614InboxChoiceTests
             while (s.Today <= left.Expires) { Assert.True(s.WhatBecameOf(other) == null || !s.BidsToAnswer().Any(b => b.PlayerId == left.PlayerId)); Days(s, 1); }
             _out.WriteLine(s.WhatBecameOf(other).ToString());
             Assert.Equal($"lapsed {left.Expires:MMM d}", s.WhatBecameOf(other)!.Value.Short);
+            s.StartLoan(s.HumanTeam.Roster.First(p => p.Id == left.PlayerId), s.HumanTeam, s.World.Competitions.First(c => c.Key == Hardwood.Core.World.UsaPyramid.Tier2).Clubs[0], 100_000);
+            Assert.Equal($"lapsed {left.Expires:MMM d}", s.WhatBecameOf(other)!.Value.Short);   // lent out since: still yours, and it still lapsed
         });
     }
 
@@ -162,17 +164,22 @@ public class Run614InboxChoiceTests
         {
             var b = RealBids(s, 1)[0]; var p = s.HumanTeam.Roster.First(x => x.Id == b.PlayerId); var club = s.FindTeam(b.FromTeamId)!; var letter = s.LetterOf(b)!;
             foreach (var x in s.BidsToAnswer()) s.RejectBid(x);
-            // The club comes back with a better bid, and he goes: the first letter was turned down, the second sold.
+            // The club comes back with a better bid: each answer is told by its own letter.
             var again = new IncomingBid { PlayerId = p.Id, FromTeamId = club.Id, Fee = b.Fee + 1_000_000, Expires = b.Expires };
             s.IncomingBids.Add(again); s.Post($"Bid for {p.Name}", $"{club.FullName} (NBA) have bid $9.00M for {p.Name}. Accept or reject on the Transactions page by {again.Expires:MMM d}.", "Transactions");
             var second = s.LetterOf(again)!; Assert.NotSame(letter, second);
             Assert.StartsWith("turned down", s.WhatBecameOf(letter)!.Value.Short); Assert.Null(s.WhatBecameOf(second));
             s.RejectBid(again);
             Assert.Single(System.Text.RegularExpressions.Regex.Matches(s.WhatBecameOf(letter)!.Value.Says, "You turned down " + club.FullName));
-            // The notes of both answers are deleted: after the last day the letter doesn't claim that it lapsed.
-            s.Inbox.RemoveAll(m => m.Title.StartsWith("Bid rejected"));
+            // The newest note of all is deleted: after the last day the letter doesn't claim that it lapsed.
+            Assert.StartsWith("Bid rejected", s.Inbox.MaxBy(m => m.Id)!.Title); s.Inbox.Remove(s.Inbox.MaxBy(m => m.Id)!);
             while (s.Today <= b.Expires) Days(s, 1);
-            if (s.HumanTeam.Roster.Contains(p)) Assert.Equal("closed", s.WhatBecameOf(second)!.Value.Short);
+            if (s.HumanTeam.Roster.Contains(p)) Assert.Equal(("closed", $"Its last day was {b.Expires:MMM d}."), s.WhatBecameOf(second)!.Value);
+            // A third, sold at once, and a lapsed one whose man is lent out later.
+            var third = new IncomingBid { PlayerId = p.Id, FromTeamId = club.Id, Fee = 9_000_000, Expires = s.Today.AddDays(5) };
+            s.IncomingBids.Add(third); s.Post($"Bid for {p.Name}", $"{club.FullName} (NBA) have bid $9.00M for {p.Name}. Accept or reject on the Transactions page by {third.Expires:MMM d}.", "Transactions");
+            var last = s.LetterOf(third)!; s.AcceptBid(third);
+            Assert.StartsWith(s.HumanTeam.Roster.Contains(p) ? "fell through" : "sold", s.WhatBecameOf(last)!.Value.Short); Assert.Equal("closed", s.WhatBecameOf(second)!.Value.Short); Assert.StartsWith("turned down", s.WhatBecameOf(letter)!.Value.Short);
         });
     }
 
