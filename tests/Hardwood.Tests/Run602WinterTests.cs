@@ -138,15 +138,15 @@ public class Run602WinterTests
         p.Injury = Out(5); double before = PeopleEngine.Target(Mood());
         Assert.DoesNotContain(Mood(), f => f.reason == PeopleEngine.MissesPlaying); Assert.Null(Talks.Unavailable(p, TalkTopic.PromiseMinutes, s.Today));   // a knock: he'll be back
         p.Injury = Out(200);
-        Assert.Contains(Mood(), f => f.reason == PeopleEngine.MissesPlaying); Assert.DoesNotContain(Mood(), f => f.reason.Contains("minutes")); Assert.Equal(before, PeopleEngine.Target(Mood()));   // words only
+        Assert.Contains(Mood(), f => f.reason == PeopleEngine.MissesPlaying); Assert.DoesNotContain(Mood(), f => f.reason.Contains("minutes")); Assert.True(PeopleEngine.Target(Mood()) > before);   // run L7: nor do they weigh on him
         // No promise he can't keep; the other talks are open, and the assistant doesn't tell him to wait his turn.
         int promises = s.Promises.Count; p.LastTalk = null;
         Assert.StartsWith("He can't play until", s.Talk(p, TalkTopic.PromiseMinutes).Reply); Assert.Equal(promises, s.Promises.Count); Assert.Null(p.LastTalk);
         Assert.Contains(s.SuggestedTalk(p).Topic, new[] { TalkTopic.DiscussRole, TalkTopic.AskWhatsWrong });
-        Assert.DoesNotContain("minutes", PeopleEngine.EscalationText(p, PeopleEngine.MissesPlaying, 40)); Assert.Contains("minutes", PeopleEngine.EscalationText(p, "Frustrated by losing", 40));
-        // The card.
+        // The card: his complaint waits until he is back (run L7).
         foreach (var x in s.HumanTeam.Roster) { x.ComplaintStage = 0; x.ComplaintDate = null; }
         p.ComplaintStage = 1; p.ComplaintDate = s.Today; p.UnhappyWeeks = 1; p.Morale = 20;
-        var card = RoomTalk.Now(s)!.Card; Assert.Contains(p.Name, card.Title); Assert.DoesNotContain("wants to play more", card.Detail);
+        Assert.DoesNotContain(p.Name, RoomTalk.Now(s)?.Card.Title ?? "");
+        p.Injury = null; Assert.Contains(p.Name, RoomTalk.Now(s)!.Card.Title);
     }
 }

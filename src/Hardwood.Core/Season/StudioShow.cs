@@ -636,7 +636,7 @@ public sealed partial class GameSession
                 lines.Add(new(num, $"{Coach.Name} has the {(InCollege ? "AD" : "owner")} {label} right now. That buys a coach the freedom to experiment."));
         }
         // Unhappy players on your side.
-        var unhappy = us.Roster.Where(p => p.Morale < 35).OrderBy(p => p.Morale).FirstOrDefault();
+        var unhappy = us.Roster.Where(p => p.Morale < 35 && !People.PeopleEngine.LongHurt(p, date)).OrderBy(p => p.Morale).FirstOrDefault();
         if (unhappy != null)
             lines.Add(new(guard, $"I'm hearing {unhappy.Name} isn't happy in {us.Town}. {People.PeopleEngine.Mood(unhappy.Morale)}, and it's starting to show. Watch his body language tonight."));
         // A player facing his old club.

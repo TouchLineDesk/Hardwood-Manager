@@ -23,7 +23,8 @@
             <TextBlock Text="YOUR ROOM" FontSize="16" FontWeight="ExtraBold" LetterSpacing="2" Foreground="#AEB7C6" VerticalAlignment="Center"/>
             <TextBlock x:Name="FaRoomValue" Text="{Binding TrackerRoom}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="30" Foreground="White" VerticalAlignment="Center"/>
           </StackPanel>
-          <TextBlock x:Name="FaRoomLine" Text="{Binding TrackerRoomLine}" FontSize="16" Foreground="#9AA5B8" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
+          <!-- SnugText (run L7): at some sums a plain line as wide as its panel lost its last letters. -->
+          <c:SnugText x:Name="FaRoomLine" Text="{Binding TrackerRoomLine}" FontSize="16" Foreground="#9AA5B8" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
       </Border>
 
