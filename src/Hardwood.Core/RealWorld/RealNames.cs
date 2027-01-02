@@ -27,7 +27,29 @@ public static class RealNames
     public static bool IsRealPlayer(string fullName) => _players.Value.Contains(Key(fullName));
 
     /// <summary>Lower case, no accents, no punctuation, no Jr./Sr./II/III, single spaces.</summary>
-    public static string Key(string name)
+    public static string Key(string name) => System.Text.Ascii.IsValid(name) ? PlainKey(name) : FullKey(name);
+
+    // Run 610: nearly every name is plain ASCII, and a new world asks for thousands: the same words without the normalising,
+    // the lists and the strings in between.
+    private static string PlainKey(string name)
+    {
+        Span<char> to = name.Length <= 128 ? stackalloc char[name.Length + 1] : new char[name.Length + 1];
+        int n = 0, word = 0;
+        for (int i = 0; i <= name.Length; i++)
+        {
+            char c = i < name.Length ? name[i] : ' ';
+            if (char.IsAsciiLetter(c)) { to[n++] = char.ToLowerInvariant(c); continue; }
+            if (c is not (' ' or '-')) continue;
+            // A word ends: a Jr. or a III is dropped, anything else keeps one space after it.
+            if (to[word..n] is "jr" or "sr" or "ii" or "iii" or "iv") n = word;
+            else if (n > word) to[n++] = ' ';
+            word = n;
+        }
+        return new string(to[..(n > 0 ? n - 1 : 0)]);
+    }
+
+    /// <summary>The whole rule, for a name with a letter outside ASCII. (Internal for the test that holds the two together.)</summary>
+    internal static string FullKey(string name)
     {
         var d = name.Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(d.Length);

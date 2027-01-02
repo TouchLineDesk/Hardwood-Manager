@@ -247,11 +247,12 @@ public class Run535SigningDayTests
             m.RestartCommand.Execute(null); Settle();
             SigningDayView.Motion = true;
             var card = board.FindControl<Border>("SdCard")!;
+            using var moved = new Moved();
             m.NextCommand.Execute(null);
             Assert.True(m.EntranceDue);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.False(m.EntranceDue);
-            Assert.NotNull(card.RenderTransform);
+            Assert.True(moved.Did(card));
             var until = DateTime.UtcNow.AddSeconds(15);
             while (card.RenderTransform != null && DateTime.UtcNow < until) { await Task.Delay(30); Settle(); }
             Assert.Null(card.RenderTransform);

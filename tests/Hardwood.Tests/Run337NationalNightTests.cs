@@ -12,6 +12,7 @@ namespace Hardwood.Tests;
 /// <summary>N5a (run 337): a national game's night names its stakes at the tip (the tournament's round and what it's worth, or
 /// the qualifying group's record) and what the result meant at the horn (the group's record, through or home, a medal). H408:
 /// the International page's line names the window's twelves while a window is next.</summary>
+[Collection(SharedUiState.Name)]
 public class Run337NationalNightTests
 {
     private readonly ITestOutputHelper _out;

@@ -624,11 +624,20 @@ public sealed partial class CollegeWorld
             var cohort = NewCohort(gen, rng, age, summer, Math.Max(core, Programs.Count * perAge), core, () => rng.Next(35, 60));
             var taken = cohort.OrderByDescending(p => Destined[p.Id] + rng.NextGaussian(0, 5)).Take(Programs.Count * perAge).ToList();
             foreach (var p in cohort.Except(taken)) Destined.Remove(p.Id);
+            // Run 610: each player goes to the program with room that draws highest (one draw a program with room, in the list's
+            // order; the first of two equals). The places taken are counted once and kept, not counted again for every player.
+            var held = Programs.Select(t => t.Roster.Count(x => x.Age(summer) == age)).ToArray();
             foreach (var p in taken.OrderByDescending(p => Destined[p.Id]))
             {
-                var pick = Programs.Where(t => t.Roster.Count(x => x.Age(summer) == age) < perAge)
-                                   .OrderByDescending(t => Prestige[t.Id] + rng.NextGaussian(0, 18)).First();
-                pick.Roster.Add(p); p.TeamId = pick.Id;
+                int best = -1; double most = 0;
+                for (int i = 0; i < held.Length; i++)
+                {
+                    if (held[i] >= perAge) continue;
+                    double draw = Prestige[Programs[i].Id] + rng.NextGaussian(0, 18);
+                    if (best < 0 || draw > most) (best, most) = (i, draw);
+                }
+                var pick = Programs[best];
+                pick.Roster.Add(p); p.TeamId = pick.Id; held[best]++;
             }
             if (age is GraduateAge - 1 or EnrollAge)
                 foreach (var t in Programs)

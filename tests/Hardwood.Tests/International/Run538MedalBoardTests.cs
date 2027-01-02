@@ -330,13 +330,14 @@ public class Run538MedalBoardTests
             MedalBoard.Motion = true;
             foreach (bool podium in new[] { true, false })
             {
+                using var moved = new Moved();
                 if (podium) page.OpenCeremonyCommand.Execute(null); else b.Tabs[0].Go.Execute(null);
                 Settle();
                 Assert.False(b.EntranceDue);
                 var list = Board().FindControl<ItemsControl>(podium ? "MbSteps" : "MbRows")!;
                 var part = podium ? list.GetVisualDescendants().OfType<Border>().Last(x => Equals(x.Tag, "rise"))
                     : (Control)list.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().Last(x => x.DataContext is MedalRow && x.TemplatedParent == null);
-                Assert.NotNull(part.RenderTransform);
+                Assert.True(moved.Did(part));
                 var until = DateTime.UtcNow.AddSeconds(20);
                 while (part.RenderTransform != null && DateTime.UtcNow < until) { await Task.Delay(40); Settle(); }
                 Assert.Null(part.RenderTransform);

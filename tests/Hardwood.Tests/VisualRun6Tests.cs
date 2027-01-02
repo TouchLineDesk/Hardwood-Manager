@@ -182,6 +182,7 @@ public class VisualRun6Tests
             Settle(); body(w, page, w.GetVisualDescendants().OfType<PixelCourt>().First(c => c.Name == "PixelMatch"), Settle, Shot);
             Assert.Null(PixelCourt.LastRenderError);
         }
+        catch (Exception e) when (PixelCourt.LastRenderError is { } drawing && !e.Message.Contains(drawing)) { throw new InvalidOperationException("The picture failed to draw: " + drawing, e); }   // (run 610: else only "Match is null")
         finally { window?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
 
