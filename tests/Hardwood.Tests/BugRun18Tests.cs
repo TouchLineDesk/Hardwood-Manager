@@ -105,7 +105,7 @@ public class BugRun18Tests
         s.AcceptOffer(s.Job.Vacancies.First(v => v.Status == "offered").TeamId);
         Assert.True(s.InCollege);
         var letter = FirstMonth.LetterOf(s)!;
-        Assert.Contains($"{s.HumanTeam.Owner.Name} wants you to ", letter.Body);
+        Assert.Contains("The AD wants you to ", letter.Body);
         Assert.DoesNotContain(Assistant.WorthReading(s), m => m.Title.StartsWith("Expectations for "));
         Assert.Contains(letter, Assistant.WorthReading(s));
     }
@@ -121,7 +121,7 @@ public class BugRun18Tests
         s.Job.Vacancies.Add(new Vacancy { TeamId = t.Id, Status = "offered", Opened = s.Today, DecideOn = s.Today.AddDays(7) });
         s.AcceptOffer(t.Id);
         Assert.True(s.InCollege && s.MyRecord.Games > 0);
-        Assert.Contains($"{t.Owner.Name} wants you to ", FirstMonth.LetterOf(s)!.Body);
+        Assert.Contains("The AD wants you to ", FirstMonth.LetterOf(s)!.Body);
     }
 
     /// <summary>Sim week ran on past an offer that stands for a week, and Home said "keep pressing Continue" beside it.</summary>
