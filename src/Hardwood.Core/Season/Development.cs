@@ -108,7 +108,7 @@ public sealed class DevelopmentEngine
 
     /// <param name="mpg">Minutes per game in the season just finished (0 if unused).</param>
     /// <param name="trainingQuality">Team training quality 1–20 (stub until staff exist; 10 = average).</param>
-    public DevelopmentReport Develop(Player p, DateOnly offseasonDate, double mpg, double trainingQuality = 10, AttrGroup? focus = null)
+    public DevelopmentReport Develop(Player p, DateOnly offseasonDate, double mpg, double trainingQuality = 10, AttrGroup? focus = null, double practice = 1)
     {
         int age = p.Age(offseasonDate);
         // K110 B (run 581): what the season's months already paid is part of the year, and so is the luck they went by.
@@ -121,7 +121,7 @@ public sealed class DevelopmentEngine
         // busts come from minutes, training, professionalism and luck, not from a moving ceiling.
 
         // --- CA change ---
-        var (growth, decline) = Expected(p, age, mpg, trainingQuality, _cfg, oldCa);
+        var (growth, decline) = Expected(p, age, mpg, trainingQuality, _cfg, oldCa, practice);
         if (year != null) growth = year.Earned + (1 - year.Done) * growth;
         double delta = growth - decline + (year != null ? year.Luck * _cfg.NoiseSd : _rng.NextGaussian(0, _cfg.NoiseSd)) * LuckShare(age);
 
@@ -143,11 +143,11 @@ public sealed class DevelopmentEngine
 
     /// <summary>K110 B (run 581): one month of a pro's year (<see cref="MonthlyGrowth"/>). His ability only rises here; <see cref="Develop"/>
     /// settles the year on July 1 by the same rule, so the total is the one a single summer gave.</summary>
-    internal void DevelopMonth(Player p, DateOnly day, DateOnly summer, double mpg, double trainingQuality, AttrGroup? focus, GrowthYear year)
+    internal void DevelopMonth(Player p, DateOnly day, DateOnly summer, double mpg, double trainingQuality, AttrGroup? focus, GrowthYear year, double practice)
     {
         int age = p.Age(summer), start = p.CurrentAbility - year.Grown;
         double share = MonthlyGrowth.ShareOn(day, year.Done);
-        double earned = year.Earned + share * Expected(p, age, mpg, trainingQuality, _cfg, start).Growth, done = year.Done + share;
+        double earned = year.Earned + share * Expected(p, age, mpg, trainingQuality, _cfg, start, practice).Growth, done = year.Done + share;
         // From 30 only what he worked on is kept for July.
         double soFar = age >= GrowsUntil ? 0 : Math.Min(earned + done * year.Luck * _cfg.NoiseSd * LuckShare(age), p.PotentialAbility - start);
         GrowInSeason(p, year.Next(share, focus) with { Earned = Math.Round(earned, 4) }, soFar, age, focus);
@@ -183,14 +183,15 @@ public sealed class DevelopmentEngine
     /// The change this summer's development is heading for, before luck: growth toward potential (age, minutes, training,
     /// professionalism) and veterans' decline. The Staff page shows it, so training's effect is visible in-season.
     /// </summary>
-    public static (double Growth, double Decline) Expected(Player p, int age, double mpg, double trainingQuality, DevelopmentConfig? cfg = null, int? from = null)
+    /// <param name="practice">H863 (run 609): what the practice load does to growth (<see cref="StaffEffects.LoadGrowth"/>; 1 is a balanced week).</param>
+    public static (double Growth, double Decline) Expected(Player p, int age, double mpg, double trainingQuality, DevelopmentConfig? cfg = null, int? from = null, double practice = 1)
     {
         cfg ??= new DevelopmentConfig();
         int gap = p.PotentialAbility - (from ?? p.CurrentAbility);   // K110 B: from the ability he began the season with
         double minutesMod = cfg.MinMinutesModifier + (cfg.MaxMinutesModifier - cfg.MinMinutesModifier) * Math.Clamp(mpg / cfg.FullMinutes, 0, 1);
         double trainingMod = 0.85 + trainingQuality / 20.0 * 0.30;
         double profMod = 0.85 + p.Hidden.Professionalism / 20.0 * 0.30;
-        double growth = gap * cfg.GapShare(age) * cfg.TalentFactor(p.PotentialAbility) * minutesMod * trainingMod * profMod
+        double growth = gap * cfg.GapShare(age) * cfg.TalentFactor(p.PotentialAbility) * minutesMod * trainingMod * profMod * practice
                         * People.Personalities.GrowthFactor(p, age); // W7b (run 253): a late bloomer grows later
         // D92 review (run 413): no summer closes more than MaxGapClosed of the gap, so an elite late bloomer with the best staff
         // (×1.4 talent × 1.6 late growth) doesn't jump straight to his ceiling at 24.

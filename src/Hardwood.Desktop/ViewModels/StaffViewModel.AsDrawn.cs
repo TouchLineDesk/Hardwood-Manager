@@ -84,8 +84,8 @@ public sealed partial class StaffViewModel
         (double Average, int Rank, int Of)? Rank(Func<Team, double> f, bool high) => StaffRanks.RankOf(t, league, f, high);
         string Place((double Average, int Rank, int Of)? r) => r is { } x ? $"{Drawn.Ord(x.Rank)} of {x.Of}" : "";
 
-        double tq = StaffEffects.TrainingQuality(t), inj = StaffEffects.InjuryRiskFactor(t), rec = StaffEffects.RecoveryFactor(t);
-        var tr = Rank(x => StaffEffects.TrainingQuality(x), true); var ir = Rank(x => StaffEffects.InjuryRiskFactor(x), false);
+        double tq = StaffEffects.TrainingQuality(t), inj = StaffEffects.InjuryRiskFactor(t, college: s.InCollege), rec = StaffEffects.RecoveryFactor(t);
+        var tr = Rank(x => StaffEffects.TrainingQuality(x), true); var ir = Rank(x => StaffEffects.InjuryRiskFactor(x, college: s.InCollege), false);
         var rr = Rank(x => StaffEffects.RecoveryFactor(x), false);
         double injury = inj / (ir?.Average ?? 1) - 1, layoff = rec / (rr?.Average ?? 1) - 1;
         string than = ir != null ? "than average" : "than normal";
@@ -94,9 +94,9 @@ public sealed partial class StaffViewModel
         {
             new("TRAINING", $"{tq:0.0} / 20", StaffTrainsHere ? TierFg(tq) : Drawn.Ink,
                 !StaffTrainsHere ? "not used for growth here" : RatingTiers.Word((int)tq) + (tr != null ? " · " + Place(tr) : ""), Drawn.Line,
-                StaffTrainsHere ? "The quality of your practice sessions: your development coach (70%), your assistant (30%), the week's intensity, your own Development rating and the practice facility." : TrainingNote),
+                StaffTrainsHere ? "The quality of your practice sessions: your development coach (70%), your assistant (30%), your own Development rating and the practice facility." : TrainingNote),
             new("INJURIES", Signed(injury), Fewer(injury), Compare(injury, "fewer", "more"), Drawn.Line,
-                $"Injury risk ×{inj:0.00}" + (ir is { } i ? $" · the league's average is ×{i.Average:0.00} · {Place(ir)}" : " · 1.00 is normal") + ". Your strength coach, the week's intensity and the medical centre set it."),
+                $"Injury risk ×{inj:0.00}" + (ir is { } i ? $" · the league's average is ×{i.Average:0.00} · {Place(ir)}" : " · 1.00 is normal") + ". Your strength coach, your last two weeks of practice and the medical centre set it."),
             new("RECOVERY", Signed(layoff), Fewer(layoff), Compare(layoff, "shorter layoffs", "longer layoffs"), Drawn.Line,
                 $"Time out injured ×{rec:0.00}" + (rr is { } q ? $" · the league's average is ×{q.Average:0.00} · {Place(rr)}" : " · 1.00 is normal") + $". Your {Staff.RoleWords(StaffRole.Physio, college)} and the medical centre set it."),
             new("RATINGS", "Exact", Drawn.Green, s.InCollege ? "every recruit's and rival's ratings known" : "every player's ratings known", Drawn.Line,
@@ -131,7 +131,7 @@ public sealed partial class StaffViewModel
             lines.Add(new(st.Name, Initials(st), StaffCards.RoleBrush(role), title, key, st.KeyAttribute, rank is { } r2 ? r2.Average * 5 : -1, rank is { } r3 ? Drawn.Ord(r3.Rank) : "",
                 rank is { } r4 ? $"{key} {st.KeyAttribute}: {Drawn.Ord(r4.Rank)} of {r4.Of} in the league · average {r4.Average:0.0}" : $"{key} {st.KeyAttribute} of 20. Other {(college ? "programs" : "clubs in this league")} aren't rated coach by coach.",
                 text, fg, row.JobTip + (rank != null && role is StaffRole.StrengthCoach or StaffRole.Physio ? $"\n\nAgainst the league's average man in the post, his style ({st.Style.ToLowerInvariant()}) included." : "")
-                    + (role is StaffRole.StrengthCoach ? "\n\nThe INJURIES tile above is the whole effect: him, the week's intensity and the medical centre."
+                    + (role is StaffRole.StrengthCoach ? "\n\nThe INJURIES tile above is the whole effect: him, your last two weeks of practice and the medical centre."
                        : role is StaffRole.Physio ? "\n\nThe RECOVERY tile above is the whole effect: him and the medical centre." : ""),
                 s.StaffDealEnds(st) is not { } ends ? "No end date" : ending ? "Ends this summer" : $"to {ends}", ending ? Drawn.Amber : Drawn.Grey,
                 (s.StaffDealEnds(st) == null ? "Staff contracts don't run out in this league" : ending ? "Press Profile to extend his deal, or he leaves this summer" : $"His deal ends in the summer of {s.StaffDealEnds(st)}") + $" · {row.Salary} a season",
@@ -162,7 +162,7 @@ public sealed partial class StaffViewModel
     }
 
     /// <summary>K72: the note under "This week" outside the NBA and college, where a day's work doesn't change growth.</summary>
-    public string WeekGrowthNote => StaffTrainsHere ? "" : "In this league a practice day sets the load (the injury risk), not growth: what a day works on doesn't change how players grow.";
+    public string WeekGrowthNote => StaffTrainsHere ? "" : "In this league what a day works on doesn't change how players grow. How hard you practise does, and it sets the injury risk too.";
     public bool HasWeekGrowthNote => !StaffTrainsHere;
 
     /// <summary>"What it does for you": his own part, in plain words, against the league's average man in the post (the NBA) or the
@@ -268,13 +268,13 @@ public sealed partial class StaffViewModel
                 var (word, fg) = own <= 0 ? ("Off", Drawn.Green) : own >= 5 ? ("Hard", Drawn.Red) : own >= 3.5 ? ("Medium", Drawn.Amber) : ("Light", Drawn.Green);
                 string label = ReadyIndex(day) is >= 0 and var i ? ReadyDays[i].Name : kinds.Count == 0 ? "Rest" : kinds[0] + (kinds.Count > 1 ? $" +{kinds.Count - 1}" : "");
                 tiles.Add(new(d, head, label, word, fg, true, Drawn.Row, Drawn.Ink, load / 9 * 100, bar,
-                    string.Join(" · ", day.Select((x, p) => $"{PracticeWeek.PartNames[p]}: {PracticeWeek.Of(x).Name}")) + (StaffTrainsHere ? "" : "\nIn this league a day's work sets its load (the injury risk), not growth.")
+                    string.Join(" · ", day.Select((x, p) => $"{PracticeWeek.PartNames[p]}: {PracticeWeek.Of(x).Name}")) + (StaffTrainsHere ? "" : "\nIn this league only a day's load counts, for growth and for injuries, not what it works on.")
                     + $"\nClick to change every {date:dddd} (your week repeats).", CycleDayCommand) { CanChange = TrainingManual });
             }
         }
         WeekTiles = tiles;
         int intensity = Session.HumanTeam.Training.Intensity;
-        (WeekLoad, WeekLoadFg) = intensity > 70 ? ("Heavy: injury risk up", Drawn.Red)
-            : intensity < 30 ? (StaffTrainsHere ? "Light: fresh legs, slower growth" : "Light: fewer injuries", Drawn.Amber) : ("Balanced", Drawn.Green);
+        (WeekLoad, WeekLoadFg) = intensity > HeavyFrom ? ("Heavy: faster growth, more injuries", Drawn.Red)
+            : intensity < 30 ? ("Light: fewer injuries, slower growth", Drawn.Amber) : ("Balanced", Drawn.Green);
     }
 }

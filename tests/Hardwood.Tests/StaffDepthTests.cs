@@ -108,7 +108,7 @@ public class StaffDepthTests
                 if (developing) Assert.Equal(GameSession.Weakest(p), t.Training.Focus[p.Id]);
                 else Assert.False(t.Training.Focus.ContainsKey(p.Id));
             }
-            Assert.Contains(t.Training.Intensity, new[] { 35, 45, 60 });
+            Assert.Contains(t.Training.Intensity, new[] { 35, 45, 50, 60 });
             Assert.StartsWith("Dec", s.Delegated.LastTraining);
             // Real careers draft college seniors instead of recruiting them (D48 B): a pro assistant courts nobody.
             Assert.False(s.SeniorRecruiting);

@@ -68,7 +68,7 @@ public class Run581MonthlyGrowthTests
             foreach (var d in Months)
             {
                 int was = p.CurrentAbility;
-                MonthlyGrowth.Pro(p, d, mpg, 10, null, 99, cfg);
+                MonthlyGrowth.Pro(p, d, mpg, 10, null, 1, 99, cfg);
                 Assert.True(p.CurrentAbility >= was, "nobody loses ability in season");
                 if (d.Month == 1 && p.CurrentAbility > ca) moved++;
             }
@@ -126,7 +126,7 @@ public class Run581MonthlyGrowthTests
         double Gain(Func<DateOnly, double> mpg, Func<DateOnly, double> quality)
         {
             var men = Men(3000, 21, 100, 160);
-            foreach (var p in men) foreach (var d in Months) MonthlyGrowth.Pro(p, d, mpg(d), quality(d), null, 5, cfg);
+            foreach (var p in men) foreach (var d in Months) MonthlyGrowth.Pro(p, d, mpg(d), quality(d), null, 1, 5, cfg);
             return men.Average(p => p.CurrentAbility - 100);
         }
         double bench = Gain(_ => 5, _ => 10), starter = Gain(_ => 32, _ => 10), good = Gain(_ => 5, _ => 18), goodToMarch = Gain(_ => 5, d => d.Month is >= 11 or <= 2 ? 18 : 10);
@@ -149,7 +149,7 @@ public class Run581MonthlyGrowthTests
             var dev = new DevelopmentEngine(new Rng(3), cfg);
             foreach (var p in men)
             {
-                foreach (var d in Months) MonthlyGrowth.Pro(p, d, 20, 10, on(d) ? g : null, 5, cfg);
+                foreach (var d in Months) MonthlyGrowth.Pro(p, d, 20, 10, on(d) ? g : null, 1, 5, cfg);
                 dev.Develop(p, Summer, 20, 10, july ? g : null);
             }
             return men.Average(p => p.Attributes.Average(g)) - was;

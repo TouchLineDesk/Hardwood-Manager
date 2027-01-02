@@ -918,7 +918,7 @@ public static class Assistant
         "Fit beats raw talent: a system that suits your best two players is worth more than a slightly better bench.",
         "Morale moves slowly. Promises you can't keep cost more than the talk they fixed.",
         "Contracts in a player's final year are cheapest to sell and riskiest to keep.",
-        "Development coaches and playing time do more for young players than training intensity.",
+        "Hard practice grows young players faster and hurts more men. A squad of veterans gains nothing from it.",
         "The board judges the season against the goal they set, not the table. Know the target.",
         "Depth matters in the playoffs: injuries pile up, and an eight-man rotation needs eight real players.",
         "Pace up when you have the athletes and the depth; slow down to hide a short bench.",

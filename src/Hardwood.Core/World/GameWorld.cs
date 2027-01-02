@@ -677,7 +677,7 @@ public sealed class GameWorld
             if (comp.Clubs.Count == 0 || comp.Season.Stats.Count == 0) continue;
             foreach (var team in comp.Clubs)
             foreach (var p in team.Roster)
-                Hardwood.Core.Season.MonthlyGrowth.Pro(p, day, Mpg(p.Id), 10 + StaffEffects.FacilityTraining(team, p, day), null, seed, cfg);
+                Hardwood.Core.Season.MonthlyGrowth.Pro(p, day, Mpg(p.Id), 10 + StaffEffects.FacilityTraining(team, p, day), null, StaffEffects.PracticeGrowth(team), seed, cfg);
         }
         College?.GrowMonth(day, seed);
     }
@@ -1300,7 +1300,7 @@ public sealed class GameWorld
             foreach (var p in team.Roster.ToList())
             {
                 double mpg = Mpg(p.Id);
-                dev.Develop(p, date, mpg, 10 + StaffEffects.FacilityTraining(team, p, date)); // facilities (item M, #281)
+                dev.Develop(p, date, mpg, 10 + StaffEffects.FacilityTraining(team, p, date), practice: StaffEffects.PracticeGrowth(team)); // facilities (item M, #281)
                 bool expiring = p.Contract == null || --p.Contract.Years <= 0;
                 if (p.Contract != null && !expiring) p.Contract.Buyout = BuyoutFor(p, p.Contract.Salary, p.Contract.Years, date);
                 var locals = LocalsOf(comp.Profile, ClubOf(comp, team));

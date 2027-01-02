@@ -67,11 +67,30 @@ public static class MonthlyGrowth
 
     internal static Rng StreamOf(ulong seed, Player p, DateOnly day) => new(seed ^ Salt ^ ((ulong)(uint)p.Id << 20) ^ ((ulong)day.DayNumber << 44));
 
+    /// <summary>H863 (run 609): what practice does to the growth still to come, each part left counting the same: the week's <paramref name="intensity"/>
+    /// until <paramref name="last"/>, the club's last game, and the season's average from then on. With no log yet, the days behind were normal ones.</summary>
+    internal static double PracticeAhead(PracticeLoad? log, int intensity, DateOnly today, DateOnly summer, DateOnly last, bool gamesDone)
+    {
+        if (today >= summer) return StaffEffects.LoadGrowth(log?.MonthAverage ?? PracticeLoad.Normal);
+        var ahead = Days(today, summer.AddDays(-1)).Append(summer).ToList();
+        if (!gamesDone && last < ahead[0]) last = ahead[0];
+        double play = last.DayNumber - today.DayNumber, days = (log?.Days ?? 0) + play;
+        double season = days > 0 ? ((log?.Sum ?? 0) + intensity * play) / days : PracticeLoad.Normal;
+        double sum = 0, done = log?.MonthDays ?? 0, doneSum = log?.MonthSum ?? 0; var from = today;
+        foreach (var day in ahead)
+        {
+            double length = day.DayNumber - from.DayNumber, on = Math.Clamp(last.DayNumber - from.DayNumber, 0, length);
+            sum += StaffEffects.LoadGrowth((doneSum + intensity * on + season * (length - on)) / (done + length));
+            (from, done, doneSum) = (day, 0, 0);
+        }
+        return sum / ahead.Count;
+    }
+
     /// <summary>One pro's month: the clubs of the top league and of every league outside it.</summary>
-    public static void Pro(Player p, DateOnly day, double mpg, double quality, AttrGroup? focus, ulong seed, DevelopmentConfig cfg)
+    public static void Pro(Player p, DateOnly day, double mpg, double quality, AttrGroup? focus, double practice, ulong seed, DevelopmentConfig cfg)
     {
         var summer = SummerOf(day);
-        new DevelopmentEngine(StreamOf(seed, p, day), cfg).DevelopMonth(p, day, summer, mpg, quality, focus, p.Growth ?? Start(seed, p, summer));
+        new DevelopmentEngine(StreamOf(seed, p, day), cfg).DevelopMonth(p, day, summer, mpg, quality, focus, p.Growth ?? Start(seed, p, summer), practice);
     }
 
     /// <summary>The top league's month. Nothing before its first game: the next month pays for both.</summary>
@@ -81,6 +100,6 @@ public static class MonthlyGrowth
         var cfg = new DevelopmentConfig(); var summer = SummerOf(day);
         foreach (var team in league.Teams)
         foreach (var p in team.Roster)
-            Pro(p, day, stats.TryGetValue(p.Id, out var s) ? s.Mpg : 0, StaffEffects.TrainingQualityFor(team, p, summer), team.Training.FocusFor(p.Id), seed, cfg);
+            Pro(p, day, stats.TryGetValue(p.Id, out var s) ? s.Mpg : 0, StaffEffects.TrainingQualityFor(team, p, summer), team.Training.FocusFor(p.Id), StaffEffects.PracticeGrowth(team), seed, cfg);
     }
 }

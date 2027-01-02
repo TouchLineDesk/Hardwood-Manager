@@ -186,20 +186,22 @@ public sealed partial class GameSession
     /// months already played are in his ability, <see cref="GrownThisSeason"/>), and how much your staff add over the whole year
     /// (against average training, quality 10).
     /// </summary>
-    public (double Change, double FromStaff) Projection(Player p)
+    /// <param name="intensity">H863 (run 609): the practice load from today on; null is the week you have now.</param>
+    public (double Change, double FromStaff) Projection(Player p, int? intensity = null)
     {
         var summer = GrowthSummer;
+        double practice = PracticeAhead(intensity ?? HumanTeam.Training.Intensity);
         int age = p.Age(summer);
         double mpg = MyStats.TryGetValue(p.Id, out var s) ? s.Mpg : 0;
         // CP2 (run 131): a college player grows along his path, tilted by minutes, your staff, the program and his professionalism.
         // It reads the minutes the summer will (the box scores over the program's games) and the next July 1.
         if (InCollege && World.College is { } cw)
-            return cw.ExpectedGrowth(HumanTeam, p, summer);
+            return cw.ExpectedGrowth(HumanTeam, p, summer, practice);
         // Run 286: outside the NBA your club grows in the world's summer at the league standard (10 plus facilities, no staff
         // and no focus: `GameWorld`), so the projection reads the same number rather than promising your staff's.
         double q = InNabl ? StaffEffects.TrainingQualityFor(HumanTeam, p, summer) : 10 + StaffEffects.FacilityTraining(HumanTeam, p, summer);
         int start = p.CurrentAbility - GrownThisSeason(p);
-        var (g, d) = DevelopmentEngine.Expected(p, age, mpg, q, from: start);
+        var (g, d) = DevelopmentEngine.Expected(p, age, mpg, q, from: start, practice: practice);
         var (g0, d0) = DevelopmentEngine.Expected(p, age, mpg, 10, from: start);
         double change = Math.Min(g * (1 - (p.Growth?.Done ?? 0)) - d, p.PotentialAbility - p.CurrentAbility);   // K110 B: the months so far are in his ability
         return (change, (g - d) - (g0 - d0));
@@ -225,7 +227,9 @@ public sealed partial class GameSession
         if (!Delegated.Training || !Employed) return;
         var t = HumanTeam;
         int hurt = t.Roster.Count(p => p.IsHurt(Today));
-        t.Training.SetIntensity(hurt >= 3 ? 35 : hurt == 2 ? 45 : 60);   // run 287: his ready week for that intensity
+        // H863 (run 609): hard work is worth its injuries only where there are young players to grow.
+        int growing = t.Roster.Count(p => p.Age(Today) <= 25 && p.PotentialAbility - p.CurrentAbility >= 5);
+        t.Training.SetIntensity(hurt >= 3 ? 35 : hurt == 2 ? 45 : growing >= 3 ? 60 : PracticeLoad.Normal);   // run 287: his ready week for that intensity
         int changed = 0;
         foreach (var p in t.Roster)
         {

@@ -221,10 +221,10 @@ public sealed class SaveFile
                 ("$c", st.Coaching), ("$d", st.Development), ("$f", st.Fitness), ("$m", st.Medical), ("$s", st.Scouting), ("$r", st.Reputation),
                 ("$t", (object?)st.TeamId ?? DBNull.Value), ("$sal", st.Salary), ("$y", st.ContractYears));
         // Clubs abroad only matter once you've coached one (they have staff then).
-        foreach (var t in clubs.Where(t => league.Teams.Contains(t) || t.Staff.Count > 0))
-            Exec(conn, "INSERT INTO training(team_id, intensity, focus, week) VALUES($t, $i, $f, $w)",
+        foreach (var t in clubs.Where(t => league.Teams.Contains(t) || t.Staff.Count > 0 || t.Training.Load != null))
+            Exec(conn, "INSERT INTO training(team_id, intensity, focus, week, load) VALUES($t, $i, $f, $w, $l)",
                 ("$t", t.Id), ("$i", t.Training.Intensity), ("$f", string.Join(",", t.Training.Focus.Select(kv => $"{kv.Key}:{(int)kv.Value}"))),
-                ("$w", (object?)t.Training.Week ?? DBNull.Value));   // run 287 (S2): the practice week you set, or none
+                ("$w", (object?)t.Training.Week ?? DBNull.Value), ("$l", (object?)t.Training.Load?.Encode() ?? DBNull.Value));   // run 287 (S2): the practice week you set, or none
 
         foreach (var c in league.Careers.Values)
             Exec(conn, "INSERT INTO career(player_id, json) VALUES($p, $j)", ("$p", c.PlayerId), ("$j", ToJson(c)));
@@ -534,12 +534,13 @@ public sealed class SaveFile
         using (var cmd = conn.CreateCommand())
         {
             bool hasWeek = HasColumn(conn, "training", "week");   // run 287: an older save has no week column
-            cmd.CommandText = hasWeek ? "SELECT team_id, intensity, focus, week FROM training" : "SELECT team_id, intensity, focus, NULL FROM training";
+            string load = HasColumn(conn, "training", "load") ? "load" : "NULL";   // H863 (run 609): an older save has no practice log
+            cmd.CommandText = $"SELECT team_id, intensity, focus, {(hasWeek ? "week" : "NULL")}, {load} FROM training";
             using var r = cmd.ExecuteReader();
             while (r.Read())
             {
                 // Run 287 (S2): an older save has no week: the calendar shows its intensity's ready week.
-                var plan = new TrainingPlan { Intensity = r.GetInt32(1), Week = r.IsDBNull(3) ? null : r.GetString(3) };
+                var plan = new TrainingPlan { Intensity = r.GetInt32(1), Week = r.IsDBNull(3) ? null : r.GetString(3), Load = r.IsDBNull(4) ? null : PracticeLoad.Decode(r.GetString(4)) };
                 var f = r.GetString(2);
                 if (f.Length > 0) foreach (var kv in f.Split(',')) { var parts = kv.Split(':'); plan.Focus[int.Parse(parts[0])] = (AttrGroup)int.Parse(parts[1]); }
                 if (league.Teams.FirstOrDefault(t => t.Id == r.GetInt32(0)) is { } team) team.Training = plan;
@@ -632,7 +633,7 @@ public sealed class SaveFile
             CREATE TABLE IF NOT EXISTS season_history(season INTEGER PRIMARY KEY, champion_team_id INTEGER, runner_up_team_id INTEGER, mvp_player_id INTEGER, scoring_leader_player_id INTEGER, finals_mvp_player_id INTEGER, awards_json TEXT);
             CREATE TABLE IF NOT EXISTS career(player_id INTEGER PRIMARY KEY, json TEXT);
             CREATE TABLE IF NOT EXISTS staff(id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, birth_date TEXT, role INTEGER, coaching INTEGER, development INTEGER, fitness INTEGER, medical INTEGER, scouting INTEGER, reputation INTEGER, team_id INTEGER, salary INTEGER, years INTEGER);
-            CREATE TABLE IF NOT EXISTS training(team_id INTEGER PRIMARY KEY, intensity INTEGER, focus TEXT, week TEXT);
+            CREATE TABLE IF NOT EXISTS training(team_id INTEGER PRIMARY KEY, intensity INTEGER, focus TEXT, week TEXT, load TEXT);
             CREATE TABLE IF NOT EXISTS hall_of_fame(player_id INTEGER PRIMARY KEY, year INTEGER, score REAL);
             CREATE TABLE IF NOT EXISTS retired_number(team_id INTEGER, player_id INTEGER, PRIMARY KEY(team_id, player_id));
             CREATE TABLE IF NOT EXISTS season_record(season INTEGER, team_id INTEGER, wins INTEGER, losses INTEGER, PRIMARY KEY(season, team_id));
@@ -644,6 +645,7 @@ public sealed class SaveFile
         // added here, on the write path, not in Migrate: a load must leave a save it refuses (a newer college format) untouched,
         // and older saves load unchanged with no format bump (#1372).
         if (!HasColumn(conn, "training", "week")) Exec(conn, "ALTER TABLE training ADD COLUMN week TEXT");
+        if (!HasColumn(conn, "training", "load")) Exec(conn, "ALTER TABLE training ADD COLUMN load TEXT");   // H863 (run 609)
         // D100 (run 565): how readily a man shoots; the same way, and read as 100 when an older save has none.
         if (!HasColumn(conn, "player", "shot_habit")) Exec(conn, "ALTER TABLE player ADD COLUMN shot_habit INTEGER");
     }

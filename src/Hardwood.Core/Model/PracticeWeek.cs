@@ -6,8 +6,8 @@ public enum PracticeSession { Off, Recovery, Walkthrough, Film, Shooting, Skills
 /// <summary>
 /// Run 287 (S2): the weekly practice calendar, FM21's Training Calendar in basketball words. A week is 21 slots (Monday to
 /// Sunday, morning / afternoon / evening) and repeats every week; games, travel and recovery are drawn over it on the page.
-/// <para>It adds no new engine effect (#1370): the week's load <b>is</b> the training intensity the game already reads (growth
-/// and injuries), and a week weighted toward one area tilts the focus of players left on Balanced, the same focus the
+/// <para>The week's load <b>is</b> the training intensity; what the season's weeks add up to drives growth and injuries
+/// (<see cref="PracticeLoad"/>, run 609), and a week weighted toward one area tilts the focus of players left on Balanced, the same focus the
 /// Training tab's table sets by hand.</para>
 /// </summary>
 public static class PracticeWeek
