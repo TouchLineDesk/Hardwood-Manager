@@ -38,7 +38,7 @@ public class Run608CheckedBindingsTests
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")).ToList();
         Assert.True(views.Count > 60, $"only {views.Count} views found");
         var round = views.Where(f => File.ReadAllText(f) is var text
-            && (text.Contains("ReflectionBinding") || text.Contains("x:CompileBindings=\"False\"", StringComparison.OrdinalIgnoreCase)))
+            && (text.Contains("ReflectionBinding") || System.Text.RegularExpressions.Regex.IsMatch(text, "CompileBindings\\s*=\\s*[\"']\\s*false", System.Text.RegularExpressions.RegexOptions.IgnoreCase)))
             .Select(Path.GetFileName).ToList();
         Assert.True(round.Count == 0, "bindings the compiler doesn't check in: " + string.Join(", ", round));
     }

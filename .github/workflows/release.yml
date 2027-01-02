@@ -94,7 +94,8 @@ jobs:
           $audio = "${{ steps.audio.outputs.dir }}"
           $extra = @()
           if ($audio -ne "") { $extra += "-p:LicensedAudioDir=$audio" }
-          dotnet publish src/Hardwood.Desktop -c Release -r win-x64 --self-contained true -p:Version=$v -o $dir @extra
+          # Run 608: warnings stop a PR, not a release: a newer SDK on the runner can bring a warning of its own.
+          dotnet publish src/Hardwood.Desktop -c Release -r win-x64 --self-contained true -p:TreatWarningsAsErrors=false -p:Version=$v -o $dir @extra
           Copy-Item THIRD-PARTY-NOTICES.md $dir
           Compress-Archive -Path $dir -DestinationPath "HardwoodManager-v$v-win-x64.zip"
 
