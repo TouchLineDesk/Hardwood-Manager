@@ -128,7 +128,7 @@ public sealed partial class GameSession
             var r = played.FirstOrDefault(g => g.Home.Team == club || g.Away.Team == club);
             var box = r == null ? null : r.Home.Team == club ? r.Home : r.Away;
             var l = box?.Lines.FirstOrDefault(x => x.Player.Id == p.Id && x.Seconds > 0);
-            Post(title, l != null ? LowerMilestoneNight(m, p, l, club, (box == r!.Home ? r.Away : r.Home).Team, r)
+            Post(title, l != null ? LowerMilestoneNight(m, p, l, club!, (box == r!.Home ? r.Away : r.Home).Team, r)
                 : $"{p.Name} passed {m.Threshold:N0} {m.Stat} {Season.LowerCareers.Where} on {Today:MMM d}.", "League");
         }
         // H680 (run 516): your own man's smaller steps are no longer posted to the digest either.

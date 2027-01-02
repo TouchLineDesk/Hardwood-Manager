@@ -76,8 +76,8 @@
                         <Grid ColumnDefinitions="50,*,32,44,86,166,140">
                           <StackPanel Orientation="Horizontal" Spacing="4">
                             <StackPanel Width="18" VerticalAlignment="Center">
-                              <Button Classes="sumMove" IsVisible="{Binding CanMove}" Command="{Binding #Summer.DataContext.BoardUpCommand}" CommandParameter="{Binding}" ToolTip.Tip="Move up your board"><Path Data="M0,5 L4,0 L8,5 Z" Fill="#C8CDD6"/></Button>
-                              <Button Classes="sumMove" IsVisible="{Binding CanMove}" Command="{Binding #Summer.DataContext.BoardDownCommand}" CommandParameter="{Binding}" ToolTip.Tip="Move down your board"><Path Data="M0,0 L4,5 L8,0 Z" Fill="#C8CDD6"/></Button>
+                              <Button Classes="sumMove" IsVisible="{Binding CanMove}" Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).BoardUpCommand}" CommandParameter="{Binding}" ToolTip.Tip="Move up your board"><Path Data="M0,5 L4,0 L8,5 Z" Fill="#C8CDD6"/></Button>
+                              <Button Classes="sumMove" IsVisible="{Binding CanMove}" Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).BoardDownCommand}" CommandParameter="{Binding}" ToolTip.Tip="Move down your board"><Path Data="M0,0 L4,5 L8,0 Z" Fill="#C8CDD6"/></Button>
                             </StackPanel>
                             <TextBlock Text="{Binding Rank}" Foreground="{Binding RankFg}" FontWeight="Black" VerticalAlignment="Center"/>
                           </StackPanel>
@@ -179,13 +179,13 @@
                       <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,8,0,0" Background="#1D2433" BorderBrush="#9CC4FF" BorderThickness="3,0,0,0" CornerRadius="4" Padding="9,6"><Grid ColumnDefinitions="Auto,*"><TextBlock Text="STAFF" Foreground="#9CC4FF" FontSize="11" FontWeight="ExtraBold" Margin="0,1,8,0"/><TextBlock Grid.Column="1" Text="{Binding Staff}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/></Grid></Border>
                       <Panel Grid.Row="2" Grid.ColumnSpan="2" Margin="0,8,0,0">
                         <WrapPanel IsVisible="{Binding NotAsking}">
-                          <Button Classes="sumAct" Content="Re-sign" Foreground="#7FDCA0" Command="{Binding #Summer.DataContext.OpenDealCommand}" CommandParameter="{Binding}" ToolTip.Tip="Open his contract talks"/>
-                          <Button Classes="sumAct" Content="Let go" Foreground="#F3A0A0" Command="{Binding #Summer.DataContext.AskLetGoCommand}" CommandParameter="{Binding}" ToolTip.Tip="He becomes a free agent"/>
+                          <Button Classes="sumAct" Content="Re-sign" Foreground="#7FDCA0" Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).OpenDealCommand}" CommandParameter="{Binding}" ToolTip.Tip="Open his contract talks"/>
+                          <Button Classes="sumAct" Content="Let go" Foreground="#F3A0A0" Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).AskLetGoCommand}" CommandParameter="{Binding}" ToolTip.Tip="He becomes a free agent"/>
                         </WrapPanel>
                         <WrapPanel IsVisible="{Binding Asking}">
                           <TextBlock Text="He leaves at once, and you can't undo it." FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                          <Button Classes="sumAct" Content="Keep him" Command="{Binding #Summer.DataContext.KeepHimCommand}" CommandParameter="{Binding}"/>
-                          <Button Classes="sumAct" Content="Release him now" Foreground="#F3A0A0" Command="{Binding #Summer.DataContext.LetGoCommand}" CommandParameter="{Binding}"/>
+                          <Button Classes="sumAct" Content="Keep him" Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).KeepHimCommand}" CommandParameter="{Binding}"/>
+                          <Button Classes="sumAct" Content="Release him now" Foreground="#F3A0A0" Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).LetGoCommand}" CommandParameter="{Binding}"/>
                         </WrapPanel>
                       </Panel>
                     </Grid>
@@ -224,8 +224,8 @@
                         <TextBlock Width="190" Text="{Binding Fit.Text}" Foreground="{Binding SquadFg}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
                       </WrapPanel>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
-                        <Button Command="{Binding #Summer.DataContext.OpenOfferCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanOffer}" c:Greyed.Reason="{Binding Shut}" Content="Offer a contract" FontSize="12" FontWeight="Bold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
-                        <Button Command="{Binding #Summer.DataContext.ShortlistRowCommand}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><TextBlock Text="{Binding ListText}" Foreground="{Binding ListFg}" FontSize="12" FontWeight="Bold"/></Button>
+                        <Button Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).OpenOfferCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanOffer}" c:Greyed.Reason="{Binding Shut}" Content="Offer a contract" FontSize="12" FontWeight="Bold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                        <Button Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).ShortlistRowCommand}" CommandParameter="{Binding}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><TextBlock Text="{Binding ListText}" Foreground="{Binding ListFg}" FontSize="12" FontWeight="Bold"/></Button>
                       </StackPanel>
                     </Grid>
                   </Border>
@@ -256,7 +256,7 @@
                   <WrapPanel><TextBlock Text="{Binding YouPay, StringFormat=You pay {0}}" Foreground="#E2C172" FontSize="11" FontWeight="Bold" Margin="0,0,12,0"/><TextBlock Text="{Binding HePays, StringFormat=He pays {0}}" Foreground="#C8CDD6" FontSize="11" Margin="0,0,12,0"/><TextBlock Text="{Binding Buyout, StringFormat=Buyout {0}}" Classes="muted" FontSize="11"/></WrapPanel>
                   <TextBlock Text="{Binding Will}" Foreground="{Binding WillFg}" FontSize="12" FontWeight="Bold" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding NablSalary, StringFormat=He would sign for {0}.}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
-                  <Button Classes="primary" Command="{Binding #Summer.DataContext.BuyOutRowCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanPress}" c:Greyed.Reason="{Binding Blocked}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><TextBlock Text="{Binding Button}" TextWrapping="Wrap" TextAlignment="Center"/></Button>
+                  <Button Classes="primary" Command="{Binding #Summer.((vm:OffseasonViewModel)DataContext).BuyOutRowCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanPress}" c:Greyed.Reason="{Binding Blocked}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"><TextBlock Text="{Binding Button}" TextWrapping="Wrap" TextAlignment="Center"/></Button>
                   <TextBlock Text="{Binding Blocked}" Classes="muted" FontSize="11" TextWrapping="Wrap" IsVisible="{Binding !CanPress}"/>
                 </StackPanel>
               </Border>

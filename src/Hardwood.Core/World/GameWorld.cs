@@ -1631,7 +1631,7 @@ public sealed class GameWorld
                     SignedAbroad.Add((graduate, team));
                     continue;
                 }
-                if (takePick)
+                if (takePick && pick != null)
                 {
                     freeAgents.Remove(pick);
                     pick.TeamId = team.Id;
