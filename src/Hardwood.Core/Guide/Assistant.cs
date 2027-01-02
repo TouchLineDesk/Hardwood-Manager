@@ -304,6 +304,9 @@ public static class Assistant
         Add((bench - theirBench) * 0.25, $"The bench outscored theirs {bench}-{theirBench}.", $"Their bench outscored ours {theirBench}-{bench}.");
         if (ended != null) factors.Add((10, ended));   // K86 (run 502): the exit leads the read
         else if (!live && Math.Abs(us.Points - them.Points) <= 4) factors.Add((3, won ? "A coin flip at the end that went our way." : "Lost a coin flip at the end: nothing to panic about."));
+        // H1116 (bug run B17): after the game the list says why it ended as it did, so what went the other way is left out ("Last game: W 95-89
+        // … Their bench outscored ours. They shot 14/27 from three to our 12/30."). During a game it stays: it is what to watch.
+        if (!live && factors.Any(f => f.weight > 0)) factors.RemoveAll(f => f.weight <= 0);
         return factors.OrderByDescending(f => f.weight).Take(3).Select(f => f.text).ToList();
     }
 

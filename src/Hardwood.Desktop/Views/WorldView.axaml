@@ -87,6 +87,7 @@
             <ComboBox ItemsSource="{Binding GameFilters}" SelectedItem="{Binding GameFilter}" MinWidth="130"/>
             <ComboBox ItemsSource="{Binding TeamFilters}" SelectedItem="{Binding TeamFilter}" MinWidth="260"/>
           </StackPanel>
+          <TextBlock x:Name="GamesNote" DockPanel.Dock="Top" Text="{Binding GamesNote}" Classes="muted" TextWrapping="Wrap" Margin="0,4,0,8" IsVisible="{Binding GamesNote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <DataGrid x:Name="GamesGrid" ItemsSource="{Binding Games}" CanUserSortColumns="False" RowHeight="28">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Date" Binding="{Binding Date}" Width="Auto"/>

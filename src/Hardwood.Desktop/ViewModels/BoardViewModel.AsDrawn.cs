@@ -166,8 +166,8 @@ public sealed partial class BoardViewModel
             : job.Confidence < Hardwood.Core.Guide.Assistant.BoardPatienceLine ? $"Confidence is {job.Confidence:0}: the board needs wins from you."
             // H1060 (bug run B9): 0-19 against a target of 20, with last season's confidence still at 75: "you're well short of the target. The board needs nothing from you."
             : !hiredAfter && !done && games >= 5 && relegatedTo == null && paceTone == bad ? "The board needs wins from you." : "The board needs nothing from you.";   // H536 (runs 400, 422): only what the board needs; below the assistant's "losing patience" line it needs wins
-        BoardLine = (met is { } mm ? $"The season is reviewed: {(promoted ? "short of the goal, but the club goes up" : mm ? "goal met" : "goal missed")}." : s.HiredForNextSeason ? $"Owner {o.Name} starts judging you next season, after five games."
-            : (hiredAfter || games < 5) && !done ? $"Owner {o.Name} starts judging {(judged.Own ? "you after five games of your own" : "the season after five games")}."
+        BoardLine = (met is { } mm ? $"The season is reviewed: {(promoted ? "short of the goal, but the club goes up" : mm ? "goal met" : "goal missed")}." : s.HiredForNextSeason ? $"Owner {o.Name} starts judging you next season, after five {LeagueGames(s)}."
+            : (hiredAfter || games < 5) && !done ? $"Owner {o.Name} starts judging {(judged.Own ? $"you after five {LeagueGames(s)} of your own" : $"the season after five {LeagueGames(s)}")}."
             // Run 474 (H661): a club with no game left hears when the review comes (the summer opens with the top league's Finals).
             : done && s.MySeasonDone ? "Your season is over: the owner's review comes today."   // U2 (run 478): the day the season ends
             : inPlayoffs && !s.StillInPlayoffs ? "The owner's review comes when your last game is played."   // review (run 552): out of them, with a cup still to play
