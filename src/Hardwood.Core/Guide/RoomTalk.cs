@@ -36,8 +36,8 @@ public sealed record RoomTalk(GuideTask Card, string Worry)
     }
 
     /// <summary>He has raised it with you, or taken it to his team-mates, is still that unhappy, can be talked to today, and nobody has spoken to
-    /// him since. A man in despair needs more than one talk (<see cref="PeopleEngine.SettlesAfterEscalation"/> wants his mood at 12).</summary>
-    private static bool WantsWord(GameSession s, Player p) => p.ComplaintStage > 0 && p.ComplaintDate is { } since && p.UnhappyWeeks > 0 && Talks.Unavailable(p, s.Today) == null
+    /// him since. Not a man who is out for weeks: his complaint waits until he is back (H775, run L7). A man in despair needs more than one talk (<see cref="PeopleEngine.SettlesAfterEscalation"/> wants his mood at 12).</summary>
+    private static bool WantsWord(GameSession s, Player p) => p.ComplaintStage > 0 && !PeopleEngine.LongHurt(p, s.Today) && p.ComplaintDate is { } since && p.UnhappyWeeks > 0 && Talks.Unavailable(p, s.Today) == null
         && (!(p.LastTalk >= since) && !(p.LastLeaderTalk >= since) || p.ComplaintStage >= 2 && p.Morale < 12);
 
     private static string WordKey(GameSession s, Player p) => Key(s, $"word-{p.Id}-{p.ComplaintDate!.Value.DayNumber}-{p.ComplaintStage}");
