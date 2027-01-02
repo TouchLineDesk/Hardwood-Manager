@@ -36,6 +36,7 @@ More detail: `docs/phase1-map.md` (the engine and the session; its line counts a
 | National teams and FIBA | `International/` |
 | People, morale, media | `People/PeopleEngine.cs`, `People/Media.cs`, `Season/StudioShow.cs` |
 | The assistant | `Guide/Assistant.cs`; `Guide/FirstMonth.cs` (a college coach's one next step at a time) and `Guide/FirstWeek.cs` (everybody else's first week); "My assistant runs the games" is `Tactic.AssistantRuns`, set in `CoachAi.HandOverGames` and `TakeBackGames` (`Season/GameSession.GamesDuty.cs`) |
+| A bid or a loan request as one choice in the Inbox | `Season/GameSession.Choices.cs` (what an answer would do, which letter it came in, how it ended; it only reads), `Desktop/ViewModels/ChoiceStory.cs`, `Views/ChoiceView.axaml` |
 | Saves | `Persistence/` |
 | Player cards | `Core/Portraits/PlayerLook.cs` (what a man looks like, in the match and on his card), `Desktop/Portraits/PixelCards.cs` and `PortraitService*.cs` (tests set `PortraitService.Off`), `CardRenderer.cs` for the card round him |
 

@@ -303,7 +303,7 @@ public sealed partial class HomeViewModel
             _shownToday[t.Key] = (t.Title, tag);
             var page = t.Page;
             now.Add(Need(tag, t.Title, FirstSentence(t.Detail), t.Button.Length > 0 ? t.Button : ButtonFor(page, t.Key),
-                new RelayCommand(() => { if (t.About is { } man) Shell.OpenTalk(man); else if (page != null) Shell.Navigate(page); }), blocks: false, tip: t.Detail));
+                new RelayCommand(() => { if (t.About is { } man) Shell.OpenTalk(man); else if (Hardwood.Core.Guide.Assistant.OpensChoice(t)) Shell.OpenChoice(Hardwood.Core.Guide.Assistant.IsLoanAsk(t)); else if (page != null) Shell.Navigate(page); }), blocks: false, tip: t.Detail));
         }
         // 3. Handled since this morning: a green Done until the day changes.
         // H658 (run 486): unread mail's key carries the newest message's id, so each new message left a "DONE · N unread messages"

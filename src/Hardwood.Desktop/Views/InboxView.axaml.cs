@@ -20,9 +20,14 @@ public partial class InboxView : UserControl
             if (e.Property != BoundsProperty) return;
             ApplyStacking(InboxPanels.Bounds.Width);
             // B11: what stands over the two panels (it wraps on a narrow page) and the least of both.
-            PageFit.SetLeast(this, System.Math.Ceiling(InboxPanels.Bounds.Y) + (_sideBySide == false ? StackLeast : 0));
+            ListLeast();
         };
+        InboxBody.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty) ListLeast(); };
     }
+
+    private void ListLeast() { if (InboxBody.IsVisible) PageFit.SetLeast(this, System.Math.Ceiling(InboxPanels.Bounds.Y) + (_sideBySide == false ? StackLeast : 0)); }
+    /// <summary>Run 614: the choice takes the whole page, and has a least height of its own.</summary>
+    internal void ChoiceLeast(double height) { if (!InboxBody.IsVisible) PageFit.SetLeast(this, height); }
 
     private void ApplyStacking(double width)
     {

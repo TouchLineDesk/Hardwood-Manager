@@ -270,6 +270,17 @@ public class LayoutCheckTests
             v.Navigate("Transactions");
             ((TransactionsViewModel)v.CurrentPage!).OpenSale(men[1]);
         });
+        // Run 614: a bid as a full-page choice, the side that sells picked, from the club with the longest name for the man with the longest.
+        yield return ("Inbox choice", v =>
+        {
+            var s = v.Session!;
+            var p = s.HumanTeam.Roster.OrderByDescending(x => x.LastName.Length).ThenBy(x => x.Id).First(); var club = s.League.Teams.Where(t => t != s.HumanTeam).OrderByDescending(t => t.Name.Length).First();
+            var bid = new Hardwood.Core.Season.IncomingBid { PlayerId = p.Id, FromTeamId = club.Id, Fee = 123_450_000, Expires = s.Today.AddDays(5), WantsToGo = true };
+            s.IncomingBids.Add(bid);
+            v.OpenChoice();
+            ((InboxViewModel)v.CurrentPage!).Story!.Side = ChoiceStory.Go;
+            s.IncomingBids.Remove(bid);   // only for the picture: the other pages are checked without it
+        });
         // Run 66 (review #13 rank 5): staff cards with a vacant role and "Fills a vacancy" chips; the longest name picked.
         yield return ("Staff cards", v =>
         {

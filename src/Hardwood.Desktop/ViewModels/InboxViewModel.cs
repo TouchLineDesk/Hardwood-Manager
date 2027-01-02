@@ -53,7 +53,15 @@ public sealed partial class InboxItem : ObservableObject
     public bool Urgent { get; init; }
     public bool Answered => Decision is { Open: false };
     public string ReplyState => IsQuestion ? (Urgent ? " · needs your answer today" : " · needs your answer") : Answered ? " · answered" : "";
-    public string SubLine => Date + ReplyState;
+    public string SubLine => Date + ReplyState + (MarketState.Length > 0 ? " · " + MarketState : "");
+    /// <summary>Run 614: where a bid or a loan request stands ("answer by Jan 18", "lapsed Jan 18").</summary>
+    public string MarketState { get; set; } = "";
+    /// <summary>Run 614: what became of it, said over the letter once there is nothing to answer.</summary>
+    public string Settled { get; set; } = "";
+    public bool IsSettled => Settled.Length > 0;
+    /// <summary>Run 614: it can still be answered: the button opens the choice.</summary>
+    public bool CanDecide { get; set; }
+    public IRelayCommand? DecideCommand { get; set; }
     public Avalonia.Media.IBrush Edge => IsQuestion ? (Urgent ? InboxBrushes.Red : InboxBrushes.Amber) : Avalonia.Media.Brushes.Transparent;
     public Avalonia.Media.IBrush DotBrush => IsRead ? Avalonia.Media.Brushes.Transparent : InboxBrushes.Blue;
     public Avalonia.Media.FontWeight TitleWeight => IsRead ? Avalonia.Media.FontWeight.SemiBold : Avalonia.Media.FontWeight.ExtraBold;
@@ -75,7 +83,7 @@ public sealed partial class InboxItem : ObservableObject
     public WeekView? Week { get; init; }
     public bool IsWeek => Week != null;
     public bool ShowBody => Week == null ? Body.Length > 0 : Week.Rest.Length > 0;
-    public string BodyShown => Week?.Rest ?? Body;
+    public string BodyShown => Week?.Rest ?? (IsSettled ? GameSession.WithoutTheAsk(Message) : Body);
 }
 
 public static class InboxBrushes
@@ -185,13 +193,15 @@ public sealed partial class InboxViewModel : PageViewModel
     /// <summary>K77 (run 501): the shell opened the Inbox from another page; the next refresh picks its first message afresh.
     /// Run 603: not on the first visit. The page has just picked its message as it was made, and picking again went on to the second: in a new
     /// career the welcome letter was marked read, and its step done, without ever being shown.</summary>
-    public void NewVisit() { _newVisit = _opened; _opened = true; }
+    public void NewVisit() { _newVisit = _opened; _opened = true; _openOne = true; }
 
     /// <summary>Run 343: open the Inbox on one message (Home's "Answer", the held Continue).</summary>
     public void ShowMessage(int messageId)
     {
         if (Items.All(i => i.Message.Id != messageId) && Filter != "All") Filter = "All";
-        Selected = Items.FirstOrDefault(i => i.Message.Id == messageId) ?? Selected;
+        var target = Items.FirstOrDefault(i => i.Message.Id == messageId);
+        // Run 614: it may be picked already, behind a choice: no change is told then, so it is opened by hand.
+        if (target != null && ReferenceEquals(target, Selected)) OpenLetter(target); else Selected = target ?? Selected;
     }
 
     /// <summary>Mark all read is greyed out with nothing unread, and says so (bug hunt H6).</summary>
@@ -260,7 +270,9 @@ public sealed partial class InboxViewModel : PageViewModel
         Shell.RefreshHeader();
         Selected = null;
         Refresh();
+        _refreshing = true;   // run 614: the next row is read, not opened as a choice in the middle of a clean-up
         if (Items.Count > 0) Selected = Items[Math.Clamp(index, 0, Items.Count - 1)];
+        _refreshing = false;
     }
 
     public List<string> AutoClearOptions { get; } = InboxSettings.AutoClearChoices
@@ -306,6 +318,7 @@ public sealed partial class InboxViewModel : PageViewModel
     partial void OnSelectedChanged(InboxItem? value)
     {
         CanDeleteSelected = value != null && Session.CanDelete(value.Message);
+        OpenLetter(value);   // run 614
         if (value == null || value.IsRead) return;
         value.Message.Read = true;
         value.IsRead = true;
@@ -318,16 +331,19 @@ public sealed partial class InboxViewModel : PageViewModel
     public override void Refresh()
     {
         var selectedId = Selected?.Message.Id;
+        _refreshing = true;
         Team = Session.Employed ? Session.HumanTeam : null;
         Items.Clear();
         foreach (var m in Session.Inbox.Where(Shows)) { var it = MakeItem(m); it.DeleteCommand = DeleteSelectedCommand; Items.Add(it); }
         // K77 (run 501): a new visit opens on a question, else the newest message worth reading, else the newest message;
         // within a visit the message you're reading stays picked.
-        if (_newVisit) { selectedId = null; _newVisit = false; }
+        if (_newVisit) { selectedId = null; _newVisit = false; Story = null; }   // run 614: a choice left open doesn't hide the question you came for
         var worth = Hardwood.Core.Guide.Assistant.WorthReading(Session).Select(m => m.Id).ToList();
         Selected = Items.FirstOrDefault(i => i.Message.Id == selectedId) ?? Items.FirstOrDefault(i => i.IsQuestion)   // run 343: a question first
             ?? worth.Select(id => Items.FirstOrDefault(i => i.Message.Id == id)).FirstOrDefault(i => i != null)
             ?? Items.OrderByDescending(i => i.Message.Date).ThenByDescending(i => i.Message.Id).FirstOrDefault();
+        _refreshing = false;
+        KeepStory();   // run 614
         CanDeleteSelected = Selected != null && Session.CanDelete(Selected.Message);
         int read = Session.Inbox.Count(m => m.Read && Session.CanDelete(m));
         DeleteReadLabel = read > 0 ? $"Delete read ({read})" : "Delete read";
@@ -379,7 +395,7 @@ public sealed partial class InboxViewModel : PageViewModel
     {
         var d = Session.Media.ForMessage(m.Id);
         if (d == null || d.TeamId != Session.HumanTeam.Id)
-            return Session.MessageSubject(m) is { } who ? TalkItem(m, who) : Plain(m);
+            return Session.MessageSubject(m) is { } who ? TalkItem(m, who) : GameSession.IsMarketLetter(m) ? Market(m) : Plain(m);
         InboxItem? item = null;
         void Pick(int i)
         {

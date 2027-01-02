@@ -463,6 +463,13 @@ public sealed partial class MainViewModel : ViewModelBase
         if (CurrentPage is InboxViewModel inbox) inbox.ShowMessage(messageId);
     }
 
+    /// <summary>Run 614: the Inbox, on the first bid (or loan request) that waits for an answer (Home's and the assistant's "Decide").</summary>
+    public void OpenChoice(bool loan = false)
+    {
+        Navigate("Inbox");
+        if (CurrentPage is InboxViewModel inbox) inbox.OpenChoice(loan);
+    }
+
     /// <summary>Run 343: questions holding the game (0: none). The top bar's Sim week and Next game say so in their tooltips.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SimWeekTip)), NotifyPropertyChangedFor(nameof(NextGameTip))] private int _questionsWaiting;
     public string SimWeekTip => QuestionsWaiting > 0 ? $"Answer {QuestionsWaiting} question{(QuestionsWaiting == 1 ? "" : "s")} in the Inbox first" : RotationFix.Length > 0 ? RotationFix : CallUpFix.Length > 0 ? CallUpFix : !LiveGames ? "Sim a week" : GameToday ? OpenTip : "Sim a week, or as far as the day of your next game";

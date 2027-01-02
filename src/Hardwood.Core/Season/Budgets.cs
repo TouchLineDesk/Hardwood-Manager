@@ -309,7 +309,7 @@ public static class Budgets
     /// out without touching the club: the new league's revenue, the parachute (a new one, or the one already being paid), the
     /// owner's wage share, and (a solvent owner) at least the cut contracts. The business plan's change is left out.
     /// </summary>
-    public static long ProjectedWageBudget(Team t, double salaryScale, double typicalArena, double oldScale, long payrollAfter, bool tight = false)
+    public static long ProjectedWageBudget(Team t, double salaryScale, double typicalArena, double oldScale, long payrollAfter, bool tight = false, bool? solvent = null)
     {
         var m = t.Money;
         // L5 (run 485): the new league's money (tight in tiers 3-5) and its owner's share there.
@@ -318,9 +318,10 @@ public static class Budgets
         bool up = oldScale > 0 && oldScale < salaryScale;
         long parachute = oldScale > salaryScale ? (m.ParachuteYears > 0 ? m.Parachute : Round(MediaMoney(oldScale) * ParachuteShares[0])) : up ? 0 : m.Parachute;
         long budget = Round((revenue + parachute) * (tight ? TightWageShare(t.Owner) : WageShare(t.Owner)));
-        if (oldScale > salaryScale && m.Balance >= 0)
+        bool pays = solvent ?? m.Balance >= 0;   // run 614: a fee still to come can clear a debt
+        if (oldScale > salaryScale && pays)
             budget = Math.Max(budget, (long)Math.Ceiling(payrollAfter / 100_000.0) * 100_000);
-        if (up && m.Balance >= 0)
+        if (up && pays)
             budget = Math.Max(budget, Math.Max(m.WageBudget, (long)Math.Ceiling(payrollAfter / 100_000.0) * 100_000));
         return budget;
     }
