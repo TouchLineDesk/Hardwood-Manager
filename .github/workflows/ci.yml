@@ -14,7 +14,7 @@ concurrency:
 jobs:
   plan:
     # Run 610: a push to main whose files just passed every test on their pull request doesn't run them again
-    # (tools/ci/tested.sh). On a pull request everything always runs.
+    # (tools/ci/tested.sh). On a pull request everything always runs, and so does "Re-run all jobs" on main.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -31,7 +31,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "${{ github.event_name }}" = push ]; then tools/ci/tested.sh "${{ github.repository }}" "${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = push ] && [ "${{ github.run_attempt }}" = 1 ]; then tools/ci/tested.sh "${{ github.repository }}" "${{ github.sha }}" >> "$GITHUB_OUTPUT"
           else echo "suite=run" >> "$GITHUB_OUTPUT"; fi
   test-shard:
     needs: plan

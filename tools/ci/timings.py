@@ -5,7 +5,7 @@
     timings.py --compact *.trx          (one line, for CI's "test timings" check)
 
 CI's `timings` job runs this on every run's shard results and posts the merged JSON as
-the "test timings" check run. To refresh the committed file from a green run (run 480):
+the "test timings" check run. To refresh the committed file from a green run (run 480; <sha> is a pull request's last commit: main seldom runs the suite):
 
     gh api "repos/TouchLineDesk/Hardwood-Manager/commits/<sha>/check-runs?check_name=test%20timings" --jq '.check_runs[0].output.text' | python3 tools/ci/timings.py --pretty > tools/ci/timings.json
 """

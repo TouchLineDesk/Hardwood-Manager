@@ -116,6 +116,6 @@ All of the simulation uses `Rng` (`src/Hardwood.Core/Rng.cs`). Never `new Random
 **C# and tests**
 - A record compares list members by reference, so two equal-looking records with lists differ.
 - Format numbers and dates that are read back, or tested, with `CultureInfo.InvariantCulture`.
-- A test that touches app-wide static state (`Brand`, `AppSettings`, a board's `Motion`, the portrait cache) goes in `[Collection(SharedUiState.Name)]`, because classes run in parallel, and sets it back in a `finally` (`Run610TestSuiteTests` looks for it).
+- A test that touches app-wide static state (`Brand`, `AppSettings`, a board's `Motion`, the portrait cache) goes in `[Collection(SharedUiState.Name)]`, because classes run in parallel, and sets it back in a `finally` (`Run610TestSuiteTests` catches the usual ones: settings, text size, `Motion`, the log sink).
 - An entrance runs on the clock, so a test never expects to catch it half way: open a `Moved` before it starts and ask `Did(control)`. A new seeded test checks a rule over several seeds, not one lucky season.
 - The bug finder and other opt-in tests report a pass in under a millisecond when their variable isn't set: read their report file, not the test result.
