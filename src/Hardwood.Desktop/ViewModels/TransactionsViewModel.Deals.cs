@@ -323,7 +323,6 @@ public sealed partial class TransactionsViewModel
             if (p == null || from == null) continue;
             var bid = b;
             long value = s.ValueOf(p, s.MySalaryScale);
-            bool starts = Enum.GetValues<Position>().Any(x => squad.StarterAt(x) == p);
             Incoming.Add(new IncomingCard
             {
                 Bid = b, Player = p, From = from,
@@ -332,8 +331,7 @@ public sealed partial class TransactionsViewModel
                     new DrawnFact("THEIR BID", Budgets.Money(b.Fee), b.Fee >= value ? Drawn.Green : Drawn.Amber), new DrawnFact("YOUR VALUE ON HIM", Budgets.Money(value), Drawn.Ink),
                     new DrawnFact("WAGES IT FREES", $"{Budgets.Money(p.Contract?.Salary ?? 0)} a year", Drawn.Green),
                 },
-                Advice = s.SaleBlocked() is { } blocked ? "Reject. " + blocked : s.UpForSale(p) ? SaleAdvice(b.Fee, s.OpenBids.Where(x => x.PlayerId == p.Id).Max(x => x.Fee), starts, s.NextAnswer(p) != null, s.HumanTeam.Roster.Count <= s.MyRosterMin)
-                    : Advice(b.Fee, value, starts, s.HumanTeam.Roster.Count <= s.MyRosterMin),
+                Advice = AdviceOn(s, b, squad),
                 Foot = $"If you accept, he talks terms with {from.TheFullName}; if they can't agree, he stays. Leave it and it lapses on {b.Expires:MMM d}.",
                 // H592 (run 456): greyed while the sale would leave the roster short; the advice line says why.
                 Accept = new RelayCommand(() => { IncomingReply = Session.AcceptBid(bid); Update(); }, () => Session.SaleBlocked() == null),
@@ -374,6 +372,16 @@ public sealed partial class TransactionsViewModel
                 Reject = new RelayCommand(() => { Session.DeclineLoan(offer); IncomingReply = offer.ForYourPlayer ? $"{p.Name} stays with you." : $"You turned down the loan of {p.Name}."; Update(); }),
             });
         }
+    }
+
+    /// <summary>The staff's advice on an open bid, here and on the Inbox's choice (run 614).</summary>
+    public static string AdviceOn(GameSession s, IncomingBid b, TransferFit? squad = null)
+    {
+        if (s.SaleBlocked() is { } blocked) return "Reject. " + blocked;
+        if (s.HumanTeam.Roster.FirstOrDefault(x => x.Id == b.PlayerId) is not { } p) return "";
+        squad ??= TransferFit.Of(s);
+        bool starts = Enum.GetValues<Position>().Any(x => squad.StarterAt(x) == p), atMinimum = s.HumanTeam.Roster.Count <= s.MyRosterMin;
+        return s.UpForSale(p) ? SaleAdvice(b.Fee, s.OpenBids.Where(x => x.PlayerId == p.Id).Max(x => x.Fee), starts, s.NextAnswer(p) != null, atMinimum) : Advice(b.Fee, s.ValueOf(p, s.MySalaryScale), starts, atMinimum);
     }
 
     /// <summary>K78 (run 612): on a bid for a man you put up yourself. You've decided to sell, and every such bid is under his value.</summary>

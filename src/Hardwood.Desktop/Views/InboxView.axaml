@@ -9,7 +9,12 @@
   <!-- Run 343: the Inbox as drawn (Danny's mock-up, Dec 5): a one-line headline, Mark all read / Clear read / a gear,
        filter chips, the list with coloured tags and a red/amber edge on questions, and the reading pane. A question holds
        the game until it's answered; everything else can be read, skipped or deleted at leisure. -->
-  <DockPanel>
+  <Panel>
+  <!-- Run 614 (Danny, Jan 2, a trial): a bid for your player, or a request to borrow him, as one full-page choice. -->
+  <ContentControl x:Name="ChoiceHost" Content="{Binding Story}" IsVisible="{Binding HasStory}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+    <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:ChoiceStory"><v:ChoiceView/></DataTemplate></ContentControl.ContentTemplate>
+  </ContentControl>
+  <DockPanel x:Name="InboxBody" IsVisible="{Binding ShowList}">
     <!-- Headline row -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
       <TextBlock Text="Inbox" FontSize="22" FontWeight="Bold" VerticalAlignment="Center"/>
@@ -97,6 +102,11 @@
                       Command="{Binding DeleteCommand}" ToolTip.Tip="Delete this message (Delete key)"/>
             </Grid>
             <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+            <!-- Run 614: a bid or a loan request: the way back into the choice, or what became of it -->
+            <Button x:Name="DecideButton" Content="Decide" Command="{Binding DecideCommand}" IsVisible="{Binding CanDecide}" Background="#C9A24A" Foreground="#14171D" FontWeight="Bold" Padding="22,9" HorizontalAlignment="Left"/>
+            <Border x:Name="SettledLine" IsVisible="{Binding IsSettled}" Background="{StaticResource HwPanelAltBrush}" CornerRadius="8" Padding="14,10">
+              <TextBlock Text="{Binding Settled}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </Border>
 
             <!-- The weekly results, drawn (tiles, a row a game, knocks) -->
             <ContentControl Content="{Binding Week}" IsVisible="{Binding IsWeek}">
@@ -228,4 +238,5 @@
       </Border>
     </Grid>
   </DockPanel>
+  </Panel>
 </UserControl>

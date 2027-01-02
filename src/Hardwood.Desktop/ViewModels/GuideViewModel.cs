@@ -268,6 +268,7 @@ public sealed partial class GuideViewModel : ObservableObject
     {
         if (t.Step is { } step) _shell.DoStep(step);
         else if (t.About is { } man) _shell.OpenTalk(man);
+        else if (Assistant.OpensChoice(t)) _shell.OpenChoice(Assistant.IsLoanAsk(t));   // run 614
         else if (t.Page == null) _ = _shell.ContinueCommand.ExecuteAsync(null);
         else _shell.Navigate(t.Page);
     }

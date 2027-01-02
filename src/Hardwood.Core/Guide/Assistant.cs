@@ -480,11 +480,16 @@ public static class Assistant
         // ---- money and the market
         var bids = s.OpenBids.ToList();
         if (bids.Count > 0)
-            yield return new($"bids-{bids.Count}-{today}", 8, $"Answer {bids.Count} transfer bid{(bids.Count == 1 ? "" : "s")}",
+            yield return new($"{BidsKey}{bids.Count}-{today}", 8, $"Answer {bids.Count} transfer bid{(bids.Count == 1 ? "" : "s")}",
                 $"Another club wants {Names(bids.Select(b => s.League.AllActivePlayers.Concat(team.Roster).FirstOrDefault(p => p.Id == b.PlayerId)).OfType<Player>().Distinct().Take(2))}. Accept, reject, or let it expire; "
                 + (bids.Any(b => s.StarsOnShow().Any(p => p.Id == b.PlayerId))
                     ? "a bigger club's fee for one of your best players can fund two signings, or keep him for the push."
-                    : "a fee can fund a replacement."), "Transactions");
+                    : "a fee can fund a replacement."), "Transactions") { Button = s.BidsToAnswer().Count > 0 ? DecideButton : "" };
+        // Run 614: a club that asks to borrow one of your men had no card of its own, only "unread messages worth reading".
+        var borrow = s.RequestsToAnswer();
+        if (borrow.Count > 0)
+            yield return new($"{LoanAskKey}{borrow.Count}-{today}", 12, borrow.Count == 1 ? "Answer a loan request" : $"Answer {borrow.Count} loan requests",
+                $"{s.FindTeam(borrow[0].BorrowerId)!.TheFullNameCap} want to borrow {team.Roster.First(p => p.Id == borrow[0].PlayerId).Name}, for the games he'd get there. Lend him, keep him, or let it lapse on {borrow[0].Expires.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}.", "Transactions") { Button = DecideButton };
         // K78 (run 612): in a relegation place with January's window open, the market is the way out, and nothing here named it.
         if (s.SaleIdea() is { } sell)
             yield return new($"sell-{today.Year}", 31, $"Offer {sell.Name} for sale?",
@@ -732,6 +737,12 @@ public static class Assistant
         ("Transactions", NoTradesFirstStep),
         ("Schedule & Results", "The fixture list and every result, with box scores."),
     };
+
+    /// <summary>Run 614: the cards whose button opens the choice itself in the Inbox (a bid for your player, a request to borrow one).</summary>
+    public const string DecideButton = "Decide";
+    private const string BidsKey = "bids-", LoanAskKey = "loanask-";
+    public static bool OpensChoice(GuideTask t) => t.Button == DecideButton && (t.Key.StartsWith(BidsKey, StringComparison.Ordinal) || t.Key.StartsWith(LoanAskKey, StringComparison.Ordinal));
+    public static bool IsLoanAsk(GuideTask t) => t.Key.StartsWith(LoanAskKey, StringComparison.Ordinal);
 
     /// <summary>The unread mail worth reading: the last fortnight's board, medical, transfer, squad and staff news, newest first.
     /// K77 (run 501): the Inbox's badge and header count the same messages the assistant does.</summary>

@@ -299,7 +299,9 @@ public sealed partial class GameSession
     /// the summer's end (the league above's revenue at the owner's share, never below this budget or the deals carried up for a
     /// solvent owner). Null when you aren't going up.
     /// </summary>
-    public long? MyPromotedBudget()
+    public long? MyPromotedBudget() => MyPromotedBudget(MyCommittedWages);
+    /// <summary>Run 614: the same with other wages committed (what it would be with a man sold).</summary>
+    private long? MyPromotedBudget(long committed)
     {
         // L5 (run 485): an owner in debt (common now in the tight lower divisions) still gets the new league's revenue share,
         // which Rescale sets the same way; only the floors (the old budget, the deals carried up) need a solvent owner, and
@@ -307,7 +309,7 @@ public sealed partial class GameSession
         if (MyPromotion() is not { } up) return null;
         var clubs = up.Key == null ? League.Teams : World.Competitions.FirstOrDefault(c => c.Key == up.Key)?.Clubs;
         double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
-        return Budgets.ProjectedWageBudget(HumanTeam, up.Scale, arena, MySalaryScale, MyCommittedWages, up.Key != null && UsaPyramid.TightMoney(up.Key));
+        return Budgets.ProjectedWageBudget(HumanTeam, up.Scale, arena, MySalaryScale, committed, up.Key != null && UsaPyramid.TightMoney(up.Key));
     }
 
     /// <summary>
@@ -363,7 +365,8 @@ public sealed partial class GameSession
     /// A solvent owner funds at least those contracts, so the cut payroll is the floor of next season's budget. Null when you
     /// aren't going down.
     /// </summary>
-    public (string League, long PayrollAfter, bool OwnerFunds, long BudgetAfter, double Keep)? RelegationOutlook()
+    public (string League, long PayrollAfter, bool OwnerFunds, long BudgetAfter, double Keep)? RelegationOutlook() => RelegationOutlook(null);
+    private (string League, long PayrollAfter, bool OwnerFunds, long BudgetAfter, double Keep)? RelegationOutlook(Player? without)
     {
         if (!GoingDown()) return null;
         string from = InNabl ? "" : HumanLeague?.Key ?? "";
@@ -374,7 +377,7 @@ public sealed partial class GameSession
         if (below == null) return null;
         double oldScale = InNabl ? 1 : Competitions.Get(from).SalaryScale, newScale = Competitions.Get(below).SalaryScale;
         double keep = Budgets.RelegationKeep(newScale, oldScale);
-        long after = HumanTeam.Roster.Where(p => !MyExpiring.Contains(p))
+        long after = HumanTeam.Roster.Where(p => p != without && !MyExpiring.Contains(p))
             .Sum(p => p.Contract is { } c ? Budgets.AfterRelegation(c.Salary, keep) : 0);
         var clubs = World.Competitions.FirstOrDefault(c => c.Key == below)?.Clubs;
         double arena = clubs is { Count: > 0 } ? clubs.Average(t => (double)t.ArenaCapacity) : HumanTeam.ArenaCapacity;
@@ -404,13 +407,23 @@ public sealed partial class GameSession
             var key = (Today, Offseason?.Phase, HumanTeam.Id, HumanTeam.Roster.Count, committed, budget, HumanTeam.Money.Balance >= 0);
             if (_summerRoomKey != key)
             {
-                _summerRoom = RelegationOutlook() is { } down
-                    ? (long)Math.Round(Math.Max(0, down.BudgetAfter - down.PayrollAfter) / Math.Max(0.01, down.Keep) / 1000) * 1000
-                    : (long?)null;
+                _summerRoom = RelegationRoom(null);
                 _summerRoomKey = key;
             }
             return _summerRoom is long room ? Math.Min(budget, committed + room) : budget;
         }
+    }
+    /// <summary>The room a relegation summer leaves, at today's wages (null when you aren't going down).</summary>
+    private long? RelegationRoom(Player? without) => RelegationOutlook(without) is { } down
+        ? (long)Math.Round(Math.Max(0, down.BudgetAfter - down.PayrollAfter) / Math.Max(0.01, down.Keep) / 1000) * 1000 : null;
+
+    /// <summary>Run 614: <see cref="MySummerBudget"/> as it would be with this man gone and <paramref name="committed"/> in wages left.</summary>
+    private long SummerBudgetWithout(Player p, long committed)
+    {
+        long budget = HumanTeam.Money.WageBudget;
+        if (Phase != SessionPhase.Offseason) return budget;
+        if (MyPromotedBudget(committed) is long up) return Math.Max(budget, up);
+        return RelegationRoom(p) is long room ? Math.Min(budget, committed + room) : budget;
     }
     private (DateOnly, OffseasonPhase?, int, int, long, long, bool)? _summerRoomKey;
     private long? _summerRoom;

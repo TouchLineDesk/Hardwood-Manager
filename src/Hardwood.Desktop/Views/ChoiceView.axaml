@@ -1,0 +1,100 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Hardwood.Desktop.ViewModels"
+             xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
+             x:Class="Hardwood.Desktop.Views.ChoiceView"
+             x:DataType="vm:ChoiceStory">
+  <!-- Run 614 (`danny-inbox-decisions-jan2`, step 1): your side says KEEP, theirs SELL or LOAN, his card between them. Picking a side slides
+       the card and moves the bars; only the gold button answers. The code behind sizes the sides, the card and the words to the page. -->
+  <UserControl.Styles>
+    <Style Selector="Button.side">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="VerticalAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Top"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}">
+            <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+    </Style>
+    <Style Selector="Border TextBlock.value"><Setter Property="FontSize" Value="32"/></Style>
+    <Style Selector="Border.narrow TextBlock.value"><Setter Property="FontSize" Value="22"/></Style>
+  </UserControl.Styles>
+  <Grid x:Name="Root" RowDefinitions="Auto,*,Auto">
+    <Grid x:Name="TopRow" ColumnDefinitions="Auto,*" Margin="0,0,0,4">
+      <Button x:Name="BackToList" Content="‹ All messages" Command="{Binding BackCommand}" Margin="0,0,10,6" VerticalAlignment="Top" ToolTip.Tip="Back to the list. This one waits until its last day."/>
+      <ItemsControl Grid.Column="1" ItemsSource="{Binding Chips}" IsVisible="{Binding HasChips}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:ChoiceChip">
+            <Button Command="{Binding Open}" Background="#2A2414" Foreground="#F0C56A" BorderBrush="#5A4520" BorderThickness="1" CornerRadius="16" Padding="12,5" FontSize="12" FontWeight="SemiBold" Margin="0,0,6,6"
+                    ToolTip.Tip="This one waits for your answer too">
+              <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </Grid>
+
+    <Panel x:Name="Stage" Grid.Row="1" ClipToBounds="True">
+      <Button x:Name="KeepSide" Classes="side" HorizontalAlignment="Left" HorizontalContentAlignment="Left" Background="{Binding KeepBrush}" Command="{Binding PickKeepCommand}" ToolTip.Tip="{Binding KeepTip}" ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="Keep him">
+        <StackPanel x:Name="KeepText" Spacing="4">
+          <c:TeamLogo x:Name="KeepCrest" Team="{Binding Mine}" ShowRank="False" HorizontalAlignment="Left"/>
+          <TextBlock x:Name="KeepWord" Text="KEEP" FontFamily="{x:Static g:BroadcastType.Headline}"/>
+          <TextBlock x:Name="KeepSmall" Text="{Binding KeepLine}" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+          <Border x:Name="WantsAway" IsVisible="{Binding WantsAway}" Background="#0E1117" CornerRadius="10" Padding="10,4" Margin="0,4,0,0" HorizontalAlignment="Left">
+            <TextBlock Text="He wants to go" Foreground="#F2B632" FontWeight="ExtraBold" TextWrapping="Wrap"/>
+          </Border>
+        </StackPanel>
+      </Button>
+      <Button x:Name="GoSide" Classes="side" HorizontalAlignment="Right" HorizontalContentAlignment="Right" Background="{Binding GoBrush}" Command="{Binding PickGoCommand}" ToolTip.Tip="{Binding GoTip}" ToolTip.ShowOnDisabled="True"
+              AutomationProperties.Name="Let him go">
+        <StackPanel x:Name="GoText" Spacing="4">
+          <c:TeamLogo x:Name="GoCrest" Team="{Binding Theirs}" ShowRank="False" HorizontalAlignment="Right"/>
+          <TextBlock x:Name="GoWordText" Text="{Binding GoWord}" FontFamily="{x:Static g:BroadcastType.Headline}" TextAlignment="Right"/>
+          <TextBlock x:Name="GoSmall" Text="{Binding GoLine}" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Right"/>
+        </StackPanel>
+      </Button>
+      <!-- A thin white line on the slant, so two sides of near colours are never one. -->
+      <Line x:Name="Slant" Stroke="White" StrokeThickness="3" IsHitTestVisible="False"/>
+      <Panel x:Name="CardAt" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
+        <c:PlayerCard x:Name="Card" Player="{Binding Player}" Team="{Binding Mine}" FlipOnClick="False"/>
+        <Border x:Name="StampBox" IsVisible="{Binding Answered}" Background="#0E1117" BorderBrush="White" BorderThickness="5" CornerRadius="12" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="14,2" RenderTransform="rotate(-9deg) scale(1)">
+          <TextBlock x:Name="StampText" Text="{Binding Stamp}" FontFamily="{x:Static g:BroadcastType.Headline}" Foreground="White"/>
+        </Border>
+      </Panel>
+      <Border x:Name="Pill" Background="#0E1117" CornerRadius="18" Padding="18,8" Margin="0,14,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" IsHitTestVisible="False">
+        <TextBlock x:Name="HeadText" FontSize="15" FontWeight="ExtraBold" TextWrapping="Wrap" TextAlignment="Center"><Run Text="{Binding Head}"/><Run Text="{Binding LeftGap}"/><Run Text="{Binding Left}" Foreground="#F2B632"/></TextBlock>
+      </Border>
+    </Panel>
+
+    <Border x:Name="Bottom" Grid.Row="2" Background="#171B23" Padding="22,16">
+      <Grid x:Name="BottomGrid" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto">
+        <TextBlock x:Name="BlockedLine" Grid.ColumnSpan="2" Text="{Binding Blocked}" IsVisible="{Binding IsBlocked}" Foreground="#F87171" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
+        <ItemsControl x:Name="Bars" Grid.Row="1" ItemsSource="{Binding Meters}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ChoiceMeter">
+              <StackPanel Spacing="5" Margin="0,0,22,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                <TextBlock Text="{Binding Name}" Foreground="#AEB7C6" FontSize="12" FontWeight="ExtraBold" LetterSpacing="0.6" TextWrapping="Wrap"/>
+                <TextBlock Classes="value" Text="{Binding Value}" FontFamily="{x:Static g:BroadcastType.Headline}" Foreground="{Binding Ink}"/>
+                <c:ChoiceBar Meter="{Binding}"/>
+                <TextBlock Text="{Binding Change}" FontSize="13" FontWeight="ExtraBold" Foreground="{Binding Ink}" TextWrapping="Wrap" MinHeight="18"/>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="ActButton" Grid.Row="1" Grid.Column="1" Command="{Binding ActCommand}" Background="#C9A24A" Foreground="#14171D" CornerRadius="12" MinWidth="190" MinHeight="64" VerticalAlignment="Center"
+                HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="{Binding ActTip}" ToolTip.ShowOnDisabled="True">
+          <TextBlock x:Name="ActText" Text="{Binding Label}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="22" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="260"/>
+        </Button>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>
