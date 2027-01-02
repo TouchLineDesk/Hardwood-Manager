@@ -332,7 +332,7 @@ public sealed partial class TransactionsViewModel
                     new DrawnFact("THEIR BID", Budgets.Money(b.Fee), b.Fee >= value ? Drawn.Green : Drawn.Amber), new DrawnFact("YOUR VALUE ON HIM", Budgets.Money(value), Drawn.Ink),
                     new DrawnFact("WAGES IT FREES", $"{Budgets.Money(p.Contract?.Salary ?? 0)} a year", Drawn.Green),
                 },
-                Advice = s.SaleBlocked() is { } blocked ? "Reject. " + blocked : s.UpForSale(p) ? SaleAdvice(b.Fee, s.OpenBids.Where(x => x.PlayerId == p.Id).Max(x => x.Fee), starts, s.NextAnswer(p) != null)
+                Advice = s.SaleBlocked() is { } blocked ? "Reject. " + blocked : s.UpForSale(p) ? SaleAdvice(b.Fee, s.OpenBids.Where(x => x.PlayerId == p.Id).Max(x => x.Fee), starts, s.NextAnswer(p) != null, s.HumanTeam.Roster.Count <= s.MyRosterMin)
                     : Advice(b.Fee, value, starts, s.HumanTeam.Roster.Count <= s.MyRosterMin),
                 Foot = $"If you accept, he talks terms with {from.TheFullName}; if they can't agree, he stays. Leave it and it lapses on {b.Expires:MMM d}.",
                 // H592 (run 456): greyed while the sale would leave the roster short; the advice line says why.
@@ -377,9 +377,10 @@ public sealed partial class TransactionsViewModel
     }
 
     /// <summary>K78 (run 612): on a bid for a man you put up yourself. You've decided to sell, and every such bid is under his value.</summary>
-    public static string SaleAdvice(long fee, long best, bool starts, bool moreToCome) =>
+    public static string SaleAdvice(long fee, long best, bool starts, bool moreToCome, bool atMinimum) =>
         fee < best ? "Take the better bid on the table, or keep him."
-        : (starts ? "Your call. He starts for you, so have a man ready for his place." : "Accept. You put him up, and he doesn't start for you.") + (moreToCome ? " Another club may still come, but this bid can lapse first." : " It's the best you'll get this window.");
+        : (starts ? "Your call. He starts for you, so have a man ready for his place." : "Accept. You put him up, and he doesn't start for you.") + (moreToCome ? " Another club may still come, but this bid can lapse first." : " No other club is expected.")
+        + (atMinimum ? " Sign somebody too: you'd be below the league's minimum roster without him." : "");
 
     /// <summary>The staff's advice on a bid, from what it's worth and what he is to you.</summary>
     public static string Advice(long fee, long value, bool starts, bool atMinimum) =>

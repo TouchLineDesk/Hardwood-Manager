@@ -56,6 +56,8 @@ public sealed partial class GameSession
     private string? MoveDenied(IncomingBid bid, bool ignored)
     {
         if (!bid.WantsToGo || !Employed || HumanTeam.Roster.FirstOrDefault(x => x.Id == bid.PlayerId) is not { } p || FindTeam(bid.FromTeamId) is not { } club) return null;
+        // Run 612: a man open to offers can have several such bids. While another one is on the table, he hasn't been denied anything.
+        if (IncomingBids.Any(b => b != bid && b.PlayerId == p.Id && b.WantsToGo && b.Expires >= Today)) return null;
         if (MovePromise(p) is { } promise)
         {
             if (!MovePromiseDue(p)) return null;   // he has your word for the next window
@@ -158,7 +160,8 @@ public sealed partial class GameSession
     {
         var gone = IncomingBids.Where(lapsed).ToList();
         foreach (var b in gone) IncomingBids.Remove(b);
-        foreach (var b in gone) MoveDenied(b, ignored: true);
+        // Run 612: one "no" a man, for the best of the bids he wanted, when several lapse on one day.
+        foreach (var his in gone.GroupBy(b => b.PlayerId)) MoveDenied(his.OrderByDescending(b => b.WantsToGo).ThenByDescending(b => b.WageThere).First(), ignored: true);
     }
 
     /// <summary>Each day, and each step of the summer: a question about a man who has left lapses, one a week old gets your assistant's

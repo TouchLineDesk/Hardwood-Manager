@@ -74,7 +74,7 @@ public sealed partial class TransactionsViewModel
             new DrawnFact("CLUBS THAT WOULD BID TODAY", buyers.Clubs.ToString(), buyers.Clubs > 0 ? Drawn.Green : Drawn.Red),
             new DrawnFact("HIS MOOD WHILE HE'S UP", mood == 0 ? "No change" : $"{mood:+0;−0}", mood < 0 ? Drawn.Amber : Drawn.Green),
         };
-        SaleText = string.Join(" ", new[] { says, s.WhyNobodyBids(p, buyers), s.OffersStart() ?? "" }.Where(x => x.Length > 0));
+        SaleText = string.Join(" ", new[] { says, s.WhyNobodyBids(p, buyers), s.OffersStart(p) ?? "", s.SaleBlocked() ?? "" }.Where(x => x.Length > 0));
     }
 
     [RelayCommand]

@@ -98,7 +98,7 @@ public class Run612OpenToOffersTests
     {
         WithSave("career-summer-v0558.hwsave.gz", (s, _) =>
         {
-            Assert.Null(s.OffersStart());   // free agency is open: clubs answer at once
+            Assert.Null(s.OffersStart(s.HumanTeam.Roster[0]));   // free agency is open: clubs answer at once
             var men = Wanted(s).Take(3).ToList(); Assert.NotEmpty(men);
             foreach (var p in men)
             {
@@ -133,12 +133,58 @@ public class Run612OpenToOffersTests
 
             var p = Wanted(s).First(); var ids = s.HumanTeam.WeeksTogether;
             foreach (var x in s.HumanTeam.Roster) ids[x.Id] = 40;
+            p.Contract!.StartSeason = s.League.Season;
             ids[p.Id] = 2; Assert.Contains("only just joined", s.CannotOffer(p));
+            int began = p.Contract!.StartSeason;
+            p.Contract.StartSeason = s.League.Season - 1; Assert.Null(s.CannotOffer(p));   // back from a loan: his weeks start again, he isn't new
+            p.Contract.StartSeason = began;
             ids[p.Id] = 12; p.Draft = null; s.TransferLog.RemoveAll(r => r.PlayerId == p.Id);
             p.Contract!.Salary = 1_200_000;
-            Assert.All(s.BuyersFor(p).Offers, o => Assert.True(o.Fee <= 1_200_000));
+            Assert.All(s.BuyersFor(p).Offers, o => Assert.True(o.Fee <= 480_000));
             s.TransferLog.Add(new TransferRecord(s.Today.AddDays(-100), p.Id, p.Name, 1, "x", s.HumanTeam.Id, "y", 2_000_000));
             Assert.NotEmpty(s.BuyersFor(p).Offers); Assert.All(s.BuyersFor(p).Offers, o => Assert.True(o.Fee <= 2_000_000));
+        });
+    }
+
+    /// <summary>Two bigger clubs bid for a man who wants to go: turning one down, with the other still there, denies him nothing; the last one
+    /// does, once, also when both lapse on one day.</summary>
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public void Only_the_last_no_counts(bool lapse)
+    {
+        WithSave("career-abroad-v0558.hwsave.gz", (s, _) =>
+        {
+            var p = s.HumanTeam.Roster.OrderByDescending(x => x.CurrentAbility).First(x => x.Contract is { Years: >= 1 });
+            s.IncomingBids.Clear(); s.Promises.RemoveAll(x => x.PlayerId == p.Id);
+            s.Promises.Add(new Promise { PlayerId = p.Id, TeamId = s.HumanTeam.Id, Made = s.Today.AddDays(-200), Kind = Promise.Move, Until = new DateOnly(s.Today.Year, 1, 31) });
+            IncomingBid Bid(int i) => new() { PlayerId = p.Id, FromTeamId = s.League.Teams[i].Id, Fee = 1_000_000 * (i + 1), Expires = lapse ? s.Today : s.Today.AddDays(5), WantsToGo = true, WageThere = 5_000_000 + i };
+            s.IncomingBids.Add(Bid(0)); s.IncomingBids.Add(Bid(1));
+            bool Broken() => s.Inbox.Any(m => m.Title == $"Promise broken: {p.Name}");
+            if (lapse) Days(s, 2);
+            else
+            {
+                Assert.Null(s.RejectBid(s.IncomingBids[0])); Assert.False(Broken()); Assert.NotNull(s.MovePromise(p));
+                Assert.Contains("broke your promise", s.RejectBid(s.IncomingBids[0]));
+            }
+            Assert.True(Broken());
+            Assert.DoesNotContain(s.OpenDecisions, d => d.Topic == GameSession.DeniedTopic && d.PlayerIds.Contains(p.Id));
+        });
+    }
+
+    /// <summary>A man in his last year can't be sold after January, and late January says that it's too late before you decide.</summary>
+    [Fact]
+    public void Too_late_is_said_first()
+    {
+        WithSave("career-pro-v0558.hwsave.gz", (s, _) =>
+        {
+            var last = s.HumanTeam.Roster.First(p => s.CannotOffer(p) == null && s.EndsThisSummer(p, s.HumanTeam));
+            var longer = s.HumanTeam.Roster.First(p => s.CannotOffer(p) == null && !s.EndsThisSummer(p, s.HumanTeam));
+            Assert.Null(s.OffersStart(longer));
+            Days(s, 28 - s.Today.Day);
+            if (s.HumanTeam.Roster.Contains(longer)) Assert.Contains("too late", s.OffersStart(longer));
+            Assert.Contains("last chance", s.CannotOffer(last));
+            Days(s, 20);
+            Assert.Contains("last chance", s.CannotOffer(last));
+            if (s.HumanTeam.Roster.Contains(longer) && s.CannotOffer(longer) == null) Assert.Contains("in the summer", s.OfferForSale(longer));
         });
     }
 
@@ -160,9 +206,9 @@ public class Run612OpenToOffersTests
     public void The_assistant_points_a_club_going_down_at_the_market()
     {
         var probe = GameSession.NewGame(31, 1, null);
-        var s = GameSession.NewGame(31, probe.League.Teams.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).Last().Id, null);
+        var s = GameSession.NewGame(31, probe.League.Teams.OrderByDescending(t => QuickSim.Strength(t)).ThenBy(t => t.Id).ElementAt(29).Id, null);   // 11-25 by January
         GuideTask? Card() => Assistant.Tasks(s, GuideStage.Experienced, new GuideProgress()).FirstOrDefault(t => t.Key.StartsWith("sell-"));
-        for (int i = 0; i < 120 && !(s.Today.Month == 1 && s.Today.Day == 2); i++) { Assert.Null(s.SaleIdea()); s.AdvanceDay(); }
+        for (int i = 0; i < 120 && !(s.Today.Month == 1 && s.Today.Day == 2); i++) { if (s.Today.Month != 1) Assert.Null(s.SaleIdea()); s.AdvanceDay(); }
         _out.WriteLine($"{s.HumanTeam.FullName} {s.MyRecord}");
         var man = s.SaleIdea(); Assert.NotNull(man);
         Assert.True(s.BuyersFor(man).Clubs >= 2);

@@ -488,7 +488,7 @@ public static class Assistant
         // K78 (run 612): in a relegation place with January's window open, the market is the way out, and nothing here named it.
         if (s.SaleIdea() is { } sell)
             yield return new($"sell-{today.Year}", 31, $"Offer {sell.Name} for sale?",
-                $"We're in a relegation place, and the window shuts on January 31. {s.BuyersFor(sell).Clubs} clubs would bid for him today. He earns {Budgets.Money(sell.Contract!.Salary)} a year: the fee and his wage would pay for help. Offer him on his own page, or under Bids for your players.", "Transactions");
+                $"We're in a relegation place, and the window shuts on January 31. {s.SaleIdeaClubs} clubs would bid for him today. He earns {Budgets.Money(sell.Contract!.Salary)} a year: the fee and his wage would pay for help. Offer him on his own page, or under Bids for your players.", "Transactions");
         if (s.OverWageBudget)
             yield return new($"budget-{today.Year}", 20, "We're over the wage budget",
                 $"Wages of ${s.MyCommittedWages / 1e6:F1}M against a budget of ${team.Money.WageBudget / 1e6:F1}M. The owner notices; trim the bench or sell before signing anyone.", "Board");
