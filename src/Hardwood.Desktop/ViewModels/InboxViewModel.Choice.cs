@@ -16,6 +16,8 @@ public sealed partial class InboxViewModel
     /// <summary>The letters he has gone back to the list from: they don't open again by themselves, only when he picks them.</summary>
     private readonly HashSet<int> _putAside = new();
     private bool _refreshing;
+    /// <summary>The page has just been opened: its first message may open as a choice. Not after a delete, a filter or a day.</summary>
+    private bool _openOne;
 
     private List<(IncomingBid? Bid, LoanOffer? Loan, int? Letter)> Open() =>
         Session.BidsToAnswer().Select(b => ((IncomingBid?)b, (LoanOffer?)null, Session.LetterOf(b)?.Id)).Concat(Session.RequestsToAnswer().Select(o => ((IncomingBid?)null, (LoanOffer?)o, Session.LetterOf(o)?.Id))).ToList();
@@ -113,11 +115,13 @@ public sealed partial class InboxViewModel
     {
         if (Story is { } st)
         {
+            _openOne = false;
             if (st.Answered && st.Day == Session.Today && Session.Employed) { FillChips(); return; }
             if (!st.Answered && Open().Any(x => ReferenceEquals(Key(x.Bid, x.Loan), Key(st)))) { Show(st.Bid, st.Loan, st.Side); return; }
             Story = null;
         }
-        if (Selected is { } item && !_putAside.Contains(item.Message.Id)) TryOpen(item);
+        bool open = _openOne; _openOne = false;
+        if (open && Selected is { } item && !_putAside.Contains(item.Message.Id)) TryOpen(item);
     }
 
     /// <summary>A bid's or a loan request's line in the list, its state over the reader, and the way back into the choice.</summary>

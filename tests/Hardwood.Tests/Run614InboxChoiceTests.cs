@@ -79,8 +79,16 @@ public class Run614InboxChoiceTests
         int sold = SellAll(s, "tier 3");
         for (int i = 0; i < 250 && !(s.Phase == SessionPhase.Offseason && s.WindowOpen); i++) Days(s, 1);
         _out.WriteLine($"{s.Today} {s.Phase} changing league: {s.ChangingLeague}, going down: {s.RelegationOutlook() != null}, sold in January {sold}");
-        sold += SellAll(s, "tier 3, summer");
-        Assert.True(sold > 0);
+        Assert.NotNull(s.RelegationOutlook());
+        // No club bids for its men this summer, so the bids are made by hand; the club is in debt, and the first fee clears it.
+        s.HumanTeam.Money.Balance = -50_000;
+        foreach (var p in s.HumanTeam.Roster.Where(p => p.Contract != null && !s.MyExpiring.Contains(p)).OrderByDescending(p => p.CurrentAbility).ThenBy(p => p.Id).Take(3).ToList())
+        {
+            var club = s.League.Teams[^1]; var b = new IncomingBid { PlayerId = p.Id, FromTeamId = club.Id, Fee = 200_000, Expires = s.Today.AddDays(5) };
+            s.IncomingBids.Add(b); s.Post($"Bid for {p.Name}", $"{club.FullName} (NBA) have bid $0.2M for {p.Name}. Accept or reject on the Transactions page by {b.Expires:MMM d}.", "Transactions");
+        }
+        int summer = SellAll(s, "tier 3, summer");
+        Assert.True(sold + summer > 0 && summer > 0);
     }
 
     private int SellAll(GameSession s, string save)
@@ -146,6 +154,63 @@ public class Run614InboxChoiceTests
         });
     }
 
+    /// <summary>Review: what can't be known isn't said, and a club that comes back has its own letter.</summary>
+    [Fact]
+    public void A_letter_says_only_what_is_known()
+    {
+        WithSave("career-pro-v0558.hwsave.gz", s =>
+        {
+            var b = RealBids(s, 1)[0]; var p = s.HumanTeam.Roster.First(x => x.Id == b.PlayerId); var club = s.FindTeam(b.FromTeamId)!; var letter = s.LetterOf(b)!;
+            foreach (var x in s.BidsToAnswer()) s.RejectBid(x);
+            // The club comes back with a better bid, and he goes: the first letter was turned down, the second sold.
+            var again = new IncomingBid { PlayerId = p.Id, FromTeamId = club.Id, Fee = b.Fee + 1_000_000, Expires = b.Expires };
+            s.IncomingBids.Add(again); s.Post($"Bid for {p.Name}", $"{club.FullName} (NBA) have bid $9.00M for {p.Name}. Accept or reject on the Transactions page by {again.Expires:MMM d}.", "Transactions");
+            var second = s.LetterOf(again)!; Assert.NotSame(letter, second);
+            Assert.StartsWith("turned down", s.WhatBecameOf(letter)!.Value.Short); Assert.Null(s.WhatBecameOf(second));
+            s.RejectBid(again);
+            Assert.Single(System.Text.RegularExpressions.Regex.Matches(s.WhatBecameOf(letter)!.Value.Says, "You turned down " + club.FullName));
+            // The notes of both answers are deleted: after the last day the letter doesn't claim that it lapsed.
+            s.Inbox.RemoveAll(m => m.Title.StartsWith("Bid rejected"));
+            while (s.Today <= b.Expires) Days(s, 1);
+            if (s.HumanTeam.Roster.Contains(p)) Assert.Equal("closed", s.WhatBecameOf(second)!.Value.Short);
+        });
+    }
+
+    /// <summary>Review: the owner's push that paid for him goes with him, and a fee can clear a debt.</summary>
+    [Fact]
+    public void The_wage_room_counts_the_owners_push_and_a_debt()
+    {
+        WithSave("career-pro-v0558.hwsave.gz", s =>
+        {
+            var b = RealBids(s, 1)[0]; var p = s.HumanTeam.Roster.First(x => x.Id == b.PlayerId);
+            s.ContenderPush = new GameSession.PushClaim(s.League.Season, s.HumanTeam.Id, p.Id, 5_000_000, true, 3_000_000);
+            s.HumanTeam.Money.Balance = -1_000_000;
+            var e = s.IfSold(b)!; s.AcceptBid(b); Assert.DoesNotContain(p, s.HumanTeam.Roster);
+            Assert.Equal((e.BankThen, e.RoomThen), (s.HumanTeam.Money.Balance, s.MyWageRoom));
+        });
+    }
+
+    /// <summary>Review: a choice left open must not hide the question the game waits for.</summary>
+    [AvaloniaFact]
+    public void A_question_is_shown_over_a_choice_left_open()
+    {
+        WithSave("career-pro-v0558.hwsave.gz", s =>
+        {
+            RealBids(s, 2);
+            OnScreen(s, (vm, win) =>
+            {
+                vm.OpenChoice(); var inbox = (InboxViewModel)vm.CurrentPage!; Assert.NotNull(inbox.Story);
+                s.Post("Locker room: two men", "Words at practice.", "Squad"); int id = s.Inbox.MaxBy(m => m.Id)!.Id;
+                s.Media.Decisions.Add(new Hardwood.Core.People.PendingDecision { Id = s.Media.NextId++, Kind = "locker", Topic = "feud", TeamId = s.HumanTeam.Id, Created = s.Today, Expires = s.Today.AddDays(7), Title = "Locker room: two men", Text = "Words.", MessageId = id, Options = new() { new() { Label = "Talk", Hint = "Spirit up" } } });
+                vm.Navigate("Home"); Settle(win); vm.OpenQuestion(id); Settle(win);
+                Assert.Null(inbox.Story); Assert.Equal(id, inbox.Selected!.Message.Id);
+                vm.OpenChoice(); Assert.NotNull(inbox.Story); vm.OpenQuestion(id); Settle(win);   // from the Inbox itself
+                Assert.Null(inbox.Story); Assert.Equal(id, inbox.Selected!.Message.Id);
+                inbox.Filter = "League"; Assert.Null(inbox.Story);   // a filter doesn't open one either
+            });
+        });
+    }
+
     /// <summary>White words read on both sides, and the sides are told apart, for every pair of clubs in the NBA and the US leagues.</summary>
     [Fact]
     public void The_sides_read_and_are_told_apart()
@@ -159,6 +224,7 @@ public class Run614InboxChoiceTests
                     var (x, y) = ChoiceStory.Sides(a.PrimaryColor, a.SecondaryColor, b.PrimaryColor, b.SecondaryColor);
                     Assert.True(ThemeService.Contrast(Avalonia.Media.Colors.White, x) >= 4.5 && ThemeService.Contrast(Avalonia.Media.Colors.White, y) >= 4.5, $"{a.FullName} {b.FullName}");
                     Assert.True(ChoiceStory.Apart(x, y) >= ChoiceStory.LeastApart, $"{a.FullName} {x} {b.FullName} {y}");
+                    Assert.True(ChoiceStory.Apart(ChoiceStory.Dim(x, y), y) >= 30 && ChoiceStory.Apart(ChoiceStory.Dim(y, x), x) >= 30, $"dimmed: {a.FullName} {x} {b.FullName} {y}");
                 }
         });
     }

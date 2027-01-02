@@ -25,7 +25,7 @@ public sealed partial class GameSession
         long committed = MyCommittedWages - (counted ? p.Contract?.Salary ?? 0 : 0);
         int signed = HumanTeam.Roster.Count(x => x != p && !MyExpiring.Contains(x)) + (Phase == SessionPhase.Offseason ? PendingCommitments(HumanTeam).count : 0);
         long reserve = Math.Max(0, MyRosterMin - signed - 1) * (long)(League.Finance.MinSalary * MyTalksScale);
-        return new(HumanTeam.Money.Balance, HumanTeam.Money.Balance + bid.Fee, MyWageRoom, SummerBudgetWithout(p, committed) - committed - MyReservedWages - reserve,
+        return new(HumanTeam.Money.Balance, HumanTeam.Money.Balance + bid.Fee, MyWageRoom, SummerBudgetWithout(p, committed, bid.Fee) - committed - MyReservedWages - reserve,
             BestAverage(null), BestAverage(p));
     }
 
@@ -63,7 +63,8 @@ public sealed partial class GameSession
     {
         if (HumanTeam.Roster.FirstOrDefault(x => x.Id == player) is not { } p || FindTeam(club) is not { } t) return null;
         // No bid stands for more than a month (January 1 to 31), so last season's letter from the same club isn't this one's.
-        return Inbox.Where(m => m.Title == kind + p.Name && m.Date >= expires.AddDays(-31) && NamesClub(m.Body, t.FullName)).MaxBy(m => m.Id);
+        string title = kind + p.Name;
+        return Inbox.Where(m => m.Title == title && m.Date >= expires.AddDays(-31) && NamesClub(m.Body, t.FullName)).MaxBy(m => m.Id);
     }
 
     /// <summary>A letter names each club that asks as "Denver Nuggets (NBA)", at the start of a line or a sentence.</summary>
@@ -78,7 +79,7 @@ public sealed partial class GameSession
     public static bool IsMarketLetter(InboxMessage m) => m.Category == "Transactions"
         && (m.Title.StartsWith(BidLetter, StringComparison.Ordinal) || m.Title.StartsWith(LoanLetter, StringComparison.Ordinal));
 
-    [GeneratedRegex(@"\s*Accept or (?:reject|decline) on the Transactions page(?: \(Bids for your players\))? by ([^.\n]+)\.\s*$")]
+    [GeneratedRegex(@"\s*Accept or (?:reject|decline) on the Transactions page(?: \(Bids for your players\))? by ([^\n]+?)\.\s*$")]
     private static partial Regex AskedBy();
 
     /// <summary>The last day a letter can be answered, as it says itself (null when it doesn't).</summary>
@@ -110,8 +111,12 @@ public sealed partial class GameSession
         bool During(DateOnly d) => d >= m.Date && d <= last;
         var after = Inbox.Where(x => x.Id > m.Id && During(x.Date) && (x.Category is "Transactions" or "Roster")).OrderBy(x => x.Id).ToList();
 
+        // A club can come back for the same man while this letter's days still run: what follows its later letter belongs to that one.
+        var later = Inbox.Where(x => x.Id > m.Id && x.Title == m.Title).ToList();
+        bool Ours(string club, int before) => NamesClub(m.Body, club) && !later.Any(x => x.Id < before && NamesClub(x.Body, club));
+
         if (TransferLog.LastOrDefault(r => r.Player == name && r.FromTeamId == HumanTeam.Id && During(r.Date)) is { } sale)
-            return !loan && NamesClub(m.Body, sale.To) ? ($"sold {D(sale.Date)}", $"Sold to {sale.To} for {Budgets.Money(sale.Fee)} on {D(sale.Date)}.")
+            return !loan && Ours(sale.To, int.MaxValue) ? ($"sold {D(sale.Date)}", $"Sold to {sale.To} for {Budgets.Money(sale.Fee)} on {D(sale.Date)}.")
                 : ($"closed {D(sale.Date)}", $"{name} joined {sale.To} on {D(sale.Date)}, so this is closed.");
         if (after.FirstOrDefault(x => x.Title.StartsWith($"On loan: {name} to ", StringComparison.Ordinal)) is { } lent)
         {
@@ -128,9 +133,9 @@ public sealed partial class GameSession
             var clubs = new List<(string Club, string Short, string Says)>();
             foreach (var x in after)
             {
-                if (x.Title == $"Bid rejected: {name}" && Regex.Match(x.Body, @"M bid from (.+) for ") is { Success: true } r && NamesClub(m.Body, r.Groups[1].Value))
+                if (x.Title == $"Bid rejected: {name}" && Regex.Match(x.Body, @"M bid from (.+) for ") is { Success: true } r && Ours(r.Groups[1].Value, x.Id))
                     clubs.Add((r.Groups[1].Value, $"turned down {D(x.Date)}", $"You turned down {r.Groups[1].Value} on {D(x.Date)}."));
-                else if (x.Title == $"{name} stays" && Regex.Match(x.Body, @"couldn't agree terms with (.+)\. He stays") is { Success: true } f && NamesClub(m.Body, f.Groups[1].Value))
+                else if (x.Title == $"{name} stays" && Regex.Match(x.Body, @"couldn't agree terms with (.+)\. He stays") is { Success: true } f && Ours(f.Groups[1].Value, x.Id))
                     clubs.Add((f.Groups[1].Value, $"fell through {D(x.Date)}", $"You accepted {f.Groups[1].Value}'s bid on {D(x.Date)}, but he couldn't agree terms with them and stayed."));
             }
             if (clubs.Count > 0)
@@ -140,7 +145,11 @@ public sealed partial class GameSession
                 return (clubs[^1].Short, string.Join(" ", clubs.Select(x => x.Says)) + rest);
             }
         }
-        if (HumanTeam.Roster.All(p => p.Name != name) && !(by is { } b1 && Today > b1)) return ("closed", $"{name} isn't your player any more, so there is nothing to answer.");
+        if (HumanTeam.Roster.All(p => p.Name != name)) return ("closed", $"{name} isn't your player any more, so there is nothing to answer.");
+        // The answer is only known from the messages after it. Some of those have been deleted: then all that is sure is that its last day has gone.
+        var known = Inbox.Where(x => x.Id >= m.Id && x.Date <= last).ToList();
+        bool whole = known.Count == known.Max(x => x.Id) - m.Id + 1;
+        if (!whole && by is { } end2 && Today > end2) return ("closed", $"Its last day was {D(end2)}.");
         return by is { } gone && Today > gone ? ($"lapsed {D(gone)}", $"It lapsed on {D(gone)}.") : ("closed", "It is off the table, so there is nothing to answer.");
     }
 }

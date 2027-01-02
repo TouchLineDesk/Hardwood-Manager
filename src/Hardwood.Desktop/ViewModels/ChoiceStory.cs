@@ -145,8 +145,8 @@ public sealed partial class ChoiceStory : ObservableObject
         Club = ShortName(s, Theirs);
         KeepLine = GoLine = KeepTip = GoTip = Blocked = "";
         (KeepColour, GoColour) = Sides(Mine.PrimaryColor, Mine.SecondaryColor, Theirs.PrimaryColor, Theirs.SecondaryColor);
-        _keepHot = new ImmutableSolidColorBrush(KeepColour); _keepDim = new ImmutableSolidColorBrush(Mix(KeepColour, Dark, 0.5));
-        _goHot = new ImmutableSolidColorBrush(GoColour); _goDim = new ImmutableSolidColorBrush(Mix(GoColour, Dark, 0.5));
+        _keepHot = new ImmutableSolidColorBrush(KeepColour); _keepDim = new ImmutableSolidColorBrush(Dim(KeepColour, GoColour));
+        _goHot = new ImmutableSolidColorBrush(GoColour); _goDim = new ImmutableSolidColorBrush(Dim(GoColour, KeepColour));
     }
 
     public static string ShortName(GameSession s, Team t) => s.League.Teams.Contains(t) ? t.Name : t.Name.Length == 0 || s.League.Teams.Concat(s.World.Clubs).Any(x => x != t && x.Name == t.Name) ? t.FullName : t.Name;
@@ -159,6 +159,8 @@ public sealed partial class ChoiceStory : ObservableObject
     private static Color Mix(Color a, Color b, double t) => Color.FromRgb((byte)Math.Round(a.R + (b.R - a.R) * t), (byte)Math.Round(a.G + (b.G - a.G) * t), (byte)Math.Round(a.B + (b.B - a.B) * t));
     /// <summary>The colour, darkened until white words read on it (4.5 to 1).</summary>
     private static Color Deep(Color c) { for (double t = 0; t < 1; t += 0.05) if (Mix(c, Dark, t) is var d && ThemeService.Contrast(Colors.White, d) >= 4.5) return d; return Dark; }
+    /// <summary>The side that isn't picked, in shade: still told apart from the one that is.</summary>
+    public static Color Dim(Color c, Color other) => Apart(Mix(c, Dark, 0.5), other) >= 30 ? Mix(c, Dark, 0.5) : Mix(c, Dark, 0.15) is var less && Apart(less, other) >= 30 ? less : Mix(c, Dark, 0.9);
     private static Color Parsed(string hex) => Color.TryParse(hex, out var c) ? Color.FromRgb(c.R, c.G, c.B) : Color.Parse("#1D3FA3");
     public static double Apart(Color a, Color b) => Math.Sqrt(Math.Pow(a.R - b.R, 2) + Math.Pow(a.G - b.G, 2) + Math.Pow(a.B - b.B, 2));
     /// <summary>How far apart two sides' colours have to be to be told apart.</summary>
@@ -207,9 +209,10 @@ public sealed partial class ChoiceStory : ObservableObject
 
     private static ChoiceMeter Money(string name, long now, long then, long sold, string tip)
     {
-        double top = Math.Max(1, Math.Max(now, sold) * 1.2);   // one scale for both sides
+        double low = Math.Min(0, Math.Min(now, sold)), top = Math.Max(low + 1, Math.Max(now, sold) + 0.2 * Math.Max(Math.Abs(now), Math.Abs(sold)));   // one scale for both sides, and room for a debt
+        double At(long x) => Math.Clamp((x - low) / (top - low), 0, 1);
         long by = then - now;
-        return new(name, Budgets.Money(then), Math.Clamp(now / top, 0, 1), Math.Clamp(then / top, 0, 1), by == 0 ? "" : (by > 0 ? "+" : "−") + Budgets.Money(Math.Abs(by)), Math.Sign(by), tip);
+        return new(name, Budgets.Money(then), At(now), At(then), by == 0 ? "" : (by > 0 ? "+" : "−") + Budgets.Money(Math.Abs(by)), Math.Sign(by), tip);
     }
 
     private static ChoiceMeter Best(double now, double then)
@@ -228,10 +231,14 @@ public sealed partial class ChoiceStory : ObservableObject
     [RelayCommand(CanExecute = nameof(Waiting))] private void PickKeep() => Side = Keep;
     [RelayCommand(CanExecute = nameof(Waiting))] private void PickGo() => Side = Go;
 
+    private long _answeredAt;
+
     [RelayCommand(CanExecute = nameof(CanAct))]
     private void Act()
     {
-        if (Answered) { OnNext?.Invoke(); return; }
+        // The second half of a double click must not skip what came of it.
+        if (Answered) { if (!Views.ChoiceView.Motion || Environment.TickCount64 - _answeredAt > 400) OnNext?.Invoke(); return; }
+        _answeredAt = Environment.TickCount64;
         string says, stamp;
         if (IsKeep)
         {

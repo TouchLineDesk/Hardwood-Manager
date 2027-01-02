@@ -193,13 +193,15 @@ public sealed partial class InboxViewModel : PageViewModel
     /// <summary>K77 (run 501): the shell opened the Inbox from another page; the next refresh picks its first message afresh.
     /// Run 603: not on the first visit. The page has just picked its message as it was made, and picking again went on to the second: in a new
     /// career the welcome letter was marked read, and its step done, without ever being shown.</summary>
-    public void NewVisit() { _newVisit = _opened; _opened = true; }
+    public void NewVisit() { _newVisit = _opened; _opened = true; _openOne = true; }
 
     /// <summary>Run 343: open the Inbox on one message (Home's "Answer", the held Continue).</summary>
     public void ShowMessage(int messageId)
     {
         if (Items.All(i => i.Message.Id != messageId) && Filter != "All") Filter = "All";
-        Selected = Items.FirstOrDefault(i => i.Message.Id == messageId) ?? Selected;
+        var target = Items.FirstOrDefault(i => i.Message.Id == messageId);
+        // Run 614: it may be picked already, behind a choice: no change is told then, so it is opened by hand.
+        if (target != null && ReferenceEquals(target, Selected)) OpenLetter(target); else Selected = target ?? Selected;
     }
 
     /// <summary>Mark all read is greyed out with nothing unread, and says so (bug hunt H6).</summary>
@@ -268,7 +270,9 @@ public sealed partial class InboxViewModel : PageViewModel
         Shell.RefreshHeader();
         Selected = null;
         Refresh();
+        _refreshing = true;   // run 614: the next row is read, not opened as a choice in the middle of a clean-up
         if (Items.Count > 0) Selected = Items[Math.Clamp(index, 0, Items.Count - 1)];
+        _refreshing = false;
     }
 
     public List<string> AutoClearOptions { get; } = InboxSettings.AutoClearChoices
@@ -333,7 +337,7 @@ public sealed partial class InboxViewModel : PageViewModel
         foreach (var m in Session.Inbox.Where(Shows)) { var it = MakeItem(m); it.DeleteCommand = DeleteSelectedCommand; Items.Add(it); }
         // K77 (run 501): a new visit opens on a question, else the newest message worth reading, else the newest message;
         // within a visit the message you're reading stays picked.
-        if (_newVisit) { selectedId = null; _newVisit = false; }
+        if (_newVisit) { selectedId = null; _newVisit = false; Story = null; }   // run 614: a choice left open doesn't hide the question you came for
         var worth = Hardwood.Core.Guide.Assistant.WorthReading(Session).Select(m => m.Id).ToList();
         Selected = Items.FirstOrDefault(i => i.Message.Id == selectedId) ?? Items.FirstOrDefault(i => i.IsQuestion)   // run 343: a question first
             ?? worth.Select(id => Items.FirstOrDefault(i => i.Message.Id == id)).FirstOrDefault(i => i != null)

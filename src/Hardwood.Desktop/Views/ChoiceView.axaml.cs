@@ -41,7 +41,7 @@ public partial class ChoiceView : UserControl
             if (_vm != null) _vm.PropertyChanged -= OnVm;
             _vm = DataContext as ChoiceStory;
             if (_vm != null) _vm.PropertyChanged += OnVm;
-            Slide();
+            Lay(); Slide();
         };
         DetachedFromVisualTree += (_, _) => { if (_vm != null) _vm.PropertyChanged -= OnVm; };
         AttachedToVisualTree += (_, _) => { if (_vm != null) { _vm.PropertyChanged -= OnVm; _vm.PropertyChanged += OnVm; } Slide(); };
