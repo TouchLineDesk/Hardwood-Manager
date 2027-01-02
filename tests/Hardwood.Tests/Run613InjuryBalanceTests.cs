@@ -40,6 +40,12 @@ public class Run613InjuryBalanceTests
         bool college = s.InCollege; var cfg = new EngineConfig { InjuryBaseRate = 0.3, CollegeInjuryBaseRate = 0.3 };
         void Same(Team t)
         {
+            // The formulas as they stood before the run, written out: the same number to the last bit.
+            var sc = t.Staff.FirstOrDefault(x => x.Role == StaffRole.StrengthCoach); var ph = t.Staff.FirstOrDefault(x => x.Role == StaffRole.Physio); int empty = t.Coach != null ? 0 : 7;
+            double fit = sc?.Fitness ?? empty, med = ph?.Medical ?? empty, edge = t.Money.Facilities.Medical.Edge; const double normal = 0.85 + 50 / 330.0;
+            Assert.Equal((1.25 - fit / 20.0 * 0.5) * (normal * StaffEffects.LoadRisk(t.Training.RecentLoad, college)) * (sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1)
+                * (ph?.Is("Preventer") == true ? 0.96 : 1) * Math.Clamp(1 - 0.05 * edge, 0.8, 1.2), StaffEffects.InjuryRiskFactor(t, college: college));
+            Assert.Equal((1.25 - med / 20.0 * 0.5) * (ph?.Is("Healer") == true ? 0.93 : 1) * (sc?.Is("Builder") == true ? 0.97 : 1) * Math.Clamp(1 - 0.06 * edge, 0.76, 1.24), StaffEffects.RecoveryFactor(t));
             var b = StaffEffects.Balance(t, college);
             Assert.Equal(StaffEffects.InjuryRiskFactor(t, college: college), b.Injuries, 12);
             Assert.Equal(StaffEffects.RecoveryFactor(t), b.TimeOut, 12);
@@ -58,16 +64,19 @@ public class Run613InjuryBalanceTests
         {
             p.Injury = null;
             int age = p.Age(on);
-            double by = 31 / 30.0 * (0.6 + p.Hidden.InjuryProneness / 20.0 * 0.8) * (age <= 25 ? 0.9 : age <= 30 ? 1 : 1 + (age - 30) * 0.08) * (1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5)
-                * StaffEffects.InjuryRiskFactor(s.HumanTeam, college: college) * (1 + cfg.TiredInjuryWeight * s.TirednessOn(p, on));
-            var risk = s.InjuryRiskOf(p, 31, on);
-            Assert.Equal(by, risk.Total, 12);
+            double by = cfg.InjuryBaseRate * (31 / 30.0) * (0.6 + p.Hidden.InjuryProneness / 20.0 * 0.8) * (age <= 25 ? 0.9 : age <= 30 ? 1 : 1 + (age - 30) * 0.08) * (1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5)
+                * StaffEffects.InjuryRiskFactor(s.HumanTeam, college: college) * (1 + cfg.TiredInjuryWeight * s.TirednessOn(p, on)) * 0.75;
+            var risk = InjuryRisk.Of(p, 31, on, cfg, s.HumanTeam, college, 0.75);
+            Assert.Equal(by, risk.Chance(cfg.InjuryBaseRate));
+            var home = InjuryRisk.Of(p, 31, on);   // a national tournament's
+            Assert.Equal(cfg.TournamentInjuryBaseRate * (31 / 30.0) * home.Proneness * home.Age * home.Durability, home.Chance(cfg.TournamentInjuryBaseRate));
+            Assert.Equal(risk.Total / 0.75 * InjuryEngine.ShortBenchRisk(s.HumanTeam, on), s.InjuryRiskOf(p, 31, on).Total, 9);
             for (ulong seed = 1; seed <= 20; seed++)
             {
                 var kept = Enum.GetValues<Attr>().Select(a => p.Attributes[a]).ToArray(); int history = p.InjuryHistory.Count;
                 var line = new PlayerLine { Player = p, Seconds = 31 * 60 };
-                bool rolled = new InjuryEngine(cfg, college).Roll(p, line, on, new Rng(seed), s.HumanTeam) != null;
-                Assert.Equal(new Rng(seed).Chance(0.3 * risk.Total), rolled);
+                bool rolled = new InjuryEngine(cfg, college).Roll(p, line, on, new Rng(seed), s.HumanTeam, 0.75) != null;
+                Assert.Equal(new Rng(seed).Chance(by), rolled);
                 if (rolled) hurt++;
                 p.Injury = null; if (p.InjuryHistory.Count > history) p.InjuryHistory.RemoveAt(history);
                 foreach (var a in Enum.GetValues<Attr>()) p.Attributes[a] = kept[(int)a];
@@ -137,14 +146,14 @@ public class Run613InjuryBalanceTests
             Assert.Equal((had, week), (plan.Intensity, plan.Week));
             Assert.Contains("Preview", st.BalanceNote);
             Sizes("hardest");
-            st.BalancePills[2].Go.Execute(null); Settle();
+            st.BalancePills[3].Go.Execute(null); Settle();
             Assert.True(Inj() < today); Assert.True(st.BalanceDials[2].Value.Factor < 1);
             Assert.Equal((had, week), (plan.Intensity, plan.Week));
             st.BalanceLoad = 80; Settle();
             Assert.True(Named<Button>("SetBalance").IsEffectivelyEnabled);
             double previewed = Inj();
             st.SetBalanceWeekCommand.Execute(null); Settle();
-            Assert.Equal(80, plan.Intensity); Assert.Equal(previewed, Inj(), 9); Assert.Contains("two weeks", st.BalanceNote); Assert.False(st.CanSetBalance);
+            Assert.Equal(80, plan.Intensity); Assert.Equal(previewed, Inj(), 9); Assert.Contains("keep it up", st.BalanceNote); Assert.False(st.CanSetBalance);
             st.BalancePills[0].Go.Execute(null); Settle();
             Assert.Equal(today, Inj(), 9);   // today's legs haven't changed yet
             // A post emptied moves its own bar, and no other.
@@ -178,6 +187,9 @@ public class Run613InjuryBalanceTests
             Named<Slider>("RiskSlider").Value = 30; Settle();
             Assert.Equal(1, page.RiskRows[0].Value.Factor, 9); Assert.Equal(minutes, man.Minutes);
             Sizes("player");
+            // Benched: his page says 0, as Rotation does.
+            while (man.Minutes > 0) man.LessCommand.Execute(null);
+            var benched = new PlayerViewModel(vm, man.Player); Assert.Equal(0, benched.RiskMinutes); Assert.Equal("NONE", benched.RiskWord);
             foreach (var p in t.Roster.Take(10))
             {
                 var q = new PlayerViewModel(vm, p);
@@ -200,5 +212,61 @@ public class Run613InjuryBalanceTests
         finally { window?.Close(); AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
         foreach (var x in problems) _out.WriteLine(x);
         Assert.Empty(problems);
+    }
+
+    /// <summary>Opening the three pages and moving their sliders changes nothing: the days after are the same as an untouched career's.</summary>
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void Looking_changes_nothing()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        try
+        {
+            string Story(bool look)
+            {
+                var s = Career("nba"); for (int i = 0; i < 30; i++) s.AdvanceDay();
+                if (look)
+                {
+                    var vm = new MainViewModel(); vm.AttachSession(s);
+                    vm.Navigate("Staff & Training"); var st = (StaffViewModel)vm.CurrentPage!; st.Tab = StaffViewModel.BalanceTab;
+                    foreach (int x in new[] { 100, 3, 77 }) st.BalanceLoad = x;
+                    foreach (var pill in st.BalancePills.ToList()) pill.Go.Execute(null);
+                    vm.Navigate("Rotation"); foreach (var r in ((RotationViewModel)vm.CurrentPage!).MinuteRows) _ = (r.RiskLevel, r.RiskTip);
+                    foreach (var p in s.HumanTeam.Roster) { var page = new PlayerViewModel(vm, p); page.RiskMinutes = 41; page.RiskMinutes = 2; }
+                }
+                for (int i = 0; i < 12; i++) s.AdvanceDay();
+                return string.Join("\n", s.League.Teams.SelectMany(t => t.Roster).Select(p => $"{p.Id} {p.Injury?.Name} {p.Injury?.ReturnDate} {p.Tired} {(s.Stats.TryGetValue(p.Id, out var x) ? x.Points : 0)}"))
+                    + $"|{s.MyRecord.Wins}-{s.MyRecord.Losses}|{s.HumanTeam.Training.Intensity}|{s.HumanTeam.Training.Load?.Encode()}|{s.HumanTeam.DepthChart == null}";
+            }
+            Assert.Equal(Story(false), Story(true));
+        }
+        finally { AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
+    }
+
+    /// <summary>After the last game and in the summer nobody practises: the tab says so, and promises nothing from today.</summary>
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void In_the_summer_it_promises_nothing_before_the_autumn()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        try
+        {
+            var s = Career("nba"); while (s.Phase != SessionPhase.Offseason) s.AdvanceDay();
+            var vm = new MainViewModel(); vm.AttachSession(s); vm.Navigate("Staff & Training"); var st = (StaffViewModel)vm.CurrentPage!;
+            Assert.Contains("last season", st.BalanceNote);
+            st.BalanceLoad = 90; Assert.Contains("autumn", st.BalanceNote); Assert.Contains("autumn", st.SetBalanceTip);
+            st.BalancePills[1].Go.Execute(null); Assert.Contains("autumn", st.BalanceNote); Assert.Contains("autumn", st.BalancePills[1].Tip);
+            var page = new PlayerViewModel(vm, s.HumanTeam.Roster[0]);
+            if (s.NextClubGame == null) Assert.DoesNotContain("the game on", page.RiskRows.Single(r => r.Name == "Tired legs").Tip);
+            // A short side is spared, and his page says so.
+            foreach (var p in s.HumanTeam.Roster.Skip(6)) p.Injury = new Injury { Name = "Knee", Severity = InjurySeverity.Severe, Occurred = s.Today, ReturnDate = s.RiskDay.AddDays(60) };
+            page = new PlayerViewModel(vm, s.HumanTeam.Roster[0]);
+            Assert.Equal(0.5, page.RiskRows.Single(r => r.Name == "Short bench").Value.Factor, 9);
+            Assert.Equal(page.Risk.Factor, page.RiskRows.Aggregate(1.0, (x, r) => x * r.Value.Factor), 9);
+            Assert.Contains("when back", new PlayerViewModel(vm, s.HumanTeam.Roster[^1]).Tiles.Single(t => t.Key == "FITNESS").Link);
+        }
+        finally { AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
 }

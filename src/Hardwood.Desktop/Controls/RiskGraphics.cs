@@ -125,8 +125,11 @@ public sealed class RiskBlocks : Control
     static RiskBlocks()
     {
         AffectsRender<RiskBlocks>(LevelProperty);
-        LevelProperty.Changed.AddClassHandler<RiskBlocks>((b, _) => AutomationProperties.SetName(b, $"Injury risk {b.Level} of 5"));
+        LevelProperty.Changed.AddClassHandler<RiskBlocks>((b, _) => b.Say());
     }
+
+    public RiskBlocks() => Say();
+    private void Say() => AutomationProperties.SetName(this, $"Injury risk {Level} of 5");
 
     protected override Size MeasureOverride(Size available) => new(double.IsInfinity(available.Width) ? 58 : Math.Min(available.Width, 58), 11);
 

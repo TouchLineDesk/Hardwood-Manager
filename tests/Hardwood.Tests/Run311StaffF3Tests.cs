@@ -70,7 +70,7 @@ public class Run311StaffF3Tests
             foreach (var r in st.Ours)
             {
                 Assert.False(string.IsNullOrEmpty(r.ImpactChip));
-                Assert.True(r.ImpactChip.Contains(" · empty ") || r.ImpactChip == "Growth: league standard", r.ImpactChip);
+                Assert.True(r.ImpactChip.Contains(" · empty ") || r.ImpactChip is "Growth: league standard" or "No effect in your career", r.ImpactChip);
                     Assert.False(string.IsNullOrEmpty(r.Job));
                 Assert.Contains(r.Impact, r.JobTip);
             }

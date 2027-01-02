@@ -179,7 +179,7 @@ public sealed partial class PlayerViewModel
         var fit = p.Injury is { } inj && inj.IsOut(s.Today) ? new PlayerTile("FITNESS", $"Out {inj.DaysOut(s.Today)}d", Drawn.Red, $"{inj.Name}, back {inj.BackOn(s.Today)}", Drawn.Red, past)
             : p.IsIneligible(s.Today) ? new PlayerTile("FITNESS", "Can't play", Drawn.Red, $"grades, until {p.IneligibleUntil:MMM d}", Drawn.Red, past)
             : new PlayerTile("FITNESS", "Healthy", Drawn.Green, past, Drawn.Muted, p.InjuryHistory.Count == 0 ? "" : string.Join("\n", p.InjuryHistory.TakeLast(5).Select(i => $"{i.Occurred:MMM yyyy}: {i.Name}")));
-        if (HasRisk) fit = fit with { Link = $"Risk: {RiskWord.ToLowerInvariant()} ›", Go = new RelayCommand(() => Tab = RiskTab) };
+        if (HasRisk) fit = fit with { Link = $"Risk{(p.Injury is { } out1 && out1.IsOut(s.Today) ? " when back" : "")}: {RiskWord.ToLowerInvariant()} ›", Go = new RelayCommand(() => Tab = RiskTab) };
         return new()
         {
             first,

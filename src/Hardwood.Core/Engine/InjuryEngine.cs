@@ -32,9 +32,8 @@ public sealed class InjuryEngine
         double staffRecovery = team != null ? StaffEffects.RecoveryFactor(team) : 1.0;
 
         int age = p.Age(gameDate);
-        var risk = InjuryRisk.Of(p, line.Minutes, gameDate, _cfg, team, _college);   // run 613: the pages draw the same parts
-        double prob = risk.Chance(BaseRate) * shortRisk;
-        if (!rng.Chance(prob)) return null;
+        var risk = InjuryRisk.Of(p, line.Minutes, gameDate, _cfg, team, _college, shortRisk);   // run 613: the pages draw the same parts
+        if (!rng.Chance(risk.Chance(BaseRate))) return null;
 
         var kinds = InjuryCatalogue.Kinds;
         var weights = new double[kinds.Length];

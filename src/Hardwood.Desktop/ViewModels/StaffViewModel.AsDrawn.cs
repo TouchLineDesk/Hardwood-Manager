@@ -100,7 +100,7 @@ public sealed partial class StaffViewModel
             new("RECOVERY", Signed(layoff), Fewer(layoff), Compare(layoff, "shorter layoffs", "longer layoffs"), Drawn.Line,
                 $"Time out injured ×{rec:0.00} · 1.00 is normal" + (rr is { } q ? $" · the league's average is ×{q.Average:0.00} · {Place(rr)}" : "") + ". The Injury balance tab shows what sets it."),
             new("RATINGS", "Exact", Drawn.Green, s.InCollege ? "every recruit's and rival's ratings known" : "every player's ratings known", Drawn.Line,
-                $"There is no scouting: every player's attributes, ability and potential are exact on every page. Your {Staff.RoleWords(StaffRole.Scout, college)} keeps his recruiting work."),
+                "There is no scouting: every player's attributes, ability and potential are exact on every page."),
         };
 
         var lines = new List<StaffLine>();
@@ -112,12 +112,12 @@ public sealed partial class StaffViewModel
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             string title = Staff.RoleName(role, college), key = StaffCards.KeyName(role);
-            bool growthOnly = role == StaffRole.DevelopmentCoach && !StaffTrainsHere;   // his rating changes nothing here
+            bool growthOnly = role == StaffRole.DevelopmentCoach && !StaffTrainsHere || role == StaffRole.Scout;   // his rating changes nothing here
             var find = new RelayCommand(() => FindFor(role));
             if (Ours.FirstOrDefault(r => r.Staff.Role == role) is not { } row)
             {
                 empty.Add(role);
-                lines.Add(new("Vacant", "", StaffCards.Neutral, title, key, 0, -1, "", "", VacancyText(role), growthOnly ? Drawn.Grey : Drawn.Red, growthOnly ? "In this league your staff don't change growth." : "An empty post works at 0: worse than any coach.", "–", Drawn.Muted, "", "Find one", true, "Show the staff market for this role", find, null));
+                lines.Add(new("Vacant", "", StaffCards.Neutral, title, key, 0, -1, "", "", VacancyText(role), growthOnly ? Drawn.Grey : Drawn.Red, role == StaffRole.Scout ? NoScouting : growthOnly ? "In this league your staff don't change growth." : "An empty post works at 0: worse than any coach.", "–", Drawn.Muted, "", "Find one", true, "Show the staff market for this role", find, null));
                 continue;
             }
             var st = row.Staff;
@@ -189,7 +189,7 @@ public sealed partial class StaffViewModel
                 double r = StaffEffects.PhysioShare(st) - 1;
                 return (Math.Round(r * 100) == 0 ? "His part of layoffs: about normal" : $"His part: {(r < 0 ? "shorter" : "longer")} layoffs", Math.Round(r * 100) == 0 ? Drawn.Grey : Fewer(r));
             default:
-                return (side > 0 ? "Recruiting work: above average" : side < 0 ? "Recruiting work: below average" : "Recruiting work: average", fg);
+                return ("No effect in your career", Drawn.Grey);
         }
     }
 

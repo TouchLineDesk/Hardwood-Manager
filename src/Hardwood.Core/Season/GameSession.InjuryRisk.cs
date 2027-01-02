@@ -12,7 +12,8 @@ public sealed partial class GameSession
     /// <summary>A man's injury risk at <paramref name="minutes"/> in your club's game on <paramref name="on"/>. A man of another club is read as
     /// if he played for you, when he could (<see cref="RiskCountsYourStaff"/>); otherwise only his own parts count.</summary>
     public InjuryRisk InjuryRiskOf(Player p, double minutes, DateOnly on) =>
-        InjuryRisk.Of(p, minutes, on, _sim.Config, RiskCountsYourStaff(p) ? HumanTeam : null, InCollege);
+        InjuryRisk.Of(p, minutes, on, _sim.Config, RiskCountsYourStaff(p) ? HumanTeam : null, InCollege,
+            Employed && p.TeamId == HumanTeam.Id ? InjuryEngine.ShortBenchRisk(HumanTeam, on) : 1);
 
     /// <summary>Your staff's part belongs in his risk: you have a club, and he is yours or a pro your pro club could sign.</summary>
     public bool RiskCountsYourStaff(Player p) => Employed && (p.TeamId == HumanTeam.Id || !InCollege && ClassYearOf(p) == null);

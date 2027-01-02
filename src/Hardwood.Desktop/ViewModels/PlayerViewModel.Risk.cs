@@ -20,6 +20,8 @@ public sealed partial class PlayerViewModel
     [ObservableProperty] private double _riskMinutes;
     [ObservableProperty] private Impact _risk = new(1);
     [ObservableProperty] private string _riskWord = "";
+    [ObservableProperty] private Avalonia.Media.IBrush _riskInk = Avalonia.Media.Brushes.White;
+    private static readonly Avalonia.Media.IBrush RiskRed = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Impact.Bad), RiskGreen = new Avalonia.Media.Immutable.ImmutableSolidColorBrush(Impact.Good);
     [ObservableProperty] private IReadOnlyList<RiskLine> _riskRows = Array.Empty<RiskLine>();
 
     partial void OnRiskMinutesChanged(double value) => DrawRisk();
@@ -46,7 +48,7 @@ public sealed partial class PlayerViewModel
         var s = Session;
         double Planned(Team t) => (t.DepthChart ?? RotationViewModel.Suggest(t, RotationViewModel.SuggestDate(s, s.HumanTeam))).MinutesTargets.GetValueOrDefault(p.Id) * GameShare(t);
         bool yours = s.Employed && p.TeamId == s.HumanTeam.Id;
-        if (yours && Planned(s.HumanTeam) is > 0 and var set) return set;
+        if (yours && p.PlaysFor(s.HumanTeam, s.RiskDay)) return Planned(s.HumanTeam);   // benched is 0, as the Rotation page says
         int games = 0; double minutes = 0;
         if (s.Stats.TryGetValue(p.Id, out var top) && top.Games > 0) (games, minutes) = (top.Games, top.Minutes);
         else foreach (var stats in s.World.Playing.Select(c => c.Season.Stats).Append(s.World.College?.Season.Stats ?? new()))
@@ -62,18 +64,21 @@ public sealed partial class PlayerViewModel
         var r = s.InjuryRiskOf(p, RiskMinutes, on);
         bool wide = staff && s.InCollege;
         Risk = new(r.Total, Wide: wide);
+        // The word and the number take the blocks' colours, so "normal" is never red.
+        RiskInk = InjuryRisk.Level(r.Total) switch { >= 4 => RiskRed, 3 => Avalonia.Media.Brushes.White, _ => RiskGreen };
         RiskWord = InjuryRisk.Word(r.Total).ToUpperInvariant();
         string legs = Tiredness.Word(s.TirednessOn(p, on)).ToLowerInvariant();
         var rows = new List<RiskLine>
         {
             new("Clock", "Minutes", $"{RiskMinutes:0} a night", new(r.Minutes), "30 minutes is a normal night. Twice the minutes is twice the risk."),
             new("Hourglass", "Age", p.Age(on).ToString(), new(r.Age), "A little safer to 25, normal to 30, then 8% more every year."),
-            new("BatteryLow", "Tired legs", legs, new(r.Tired), $"What he brings into the game on {on:ddd, MMM d}. Days off take it away."),
+            new("BatteryLow", "Tired legs", legs, new(r.Tired), (yours && s.NextClubGame != null && p.PlaysFor(s.HumanTeam, on) ? $"What he brings into the game on {on:ddd, MMM d}." : $"His legs on {on:ddd, MMM d}.") + " Days off take it away."),
             new("Shield", "Durability", $"{p.Attributes[Attr.Durability]} / 20", new(r.Durability), "His Durability rating: 10 is normal."),
             new("Activity", "Injury-prone", InjuryRisk.PronenessWord(p), new(r.Proneness), "Some men get hurt more than others, whatever they do."),
         };
         if (staff) rows.Add(new("Bandage", "Your staff", yours ? "your club today" : "if he joined you", new(r.Staff, Wide: wide),
             $"Your {(s.InCollege ? "strength coach, athletic trainer" : "strength coach, physio, medical center")} and last two weeks of practice: Staff & Training, Injury balance."));
+        if (r.ShortBench != 1) rows.Add(new("Users", "Short bench", "fewer than eight fit", new(r.ShortBench), "The game spares a side with fewer than eight fit men, or it would lose the rest too."));
         RiskRows = rows;
     }
 }

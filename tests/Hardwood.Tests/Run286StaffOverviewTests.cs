@@ -147,7 +147,7 @@ public class Run286StaffOverviewTests
     [Fact]
     public void A_college_staff_reads_in_college_words()
     {
-        Assert.Contains("recruits", StaffViewModel.JobOf(StaffRole.Scout, college: true));
+        Assert.Contains("no effect", StaffViewModel.JobOf(StaffRole.Scout, college: true));
         Assert.Contains("athletic trainer", StaffViewModel.JobOf(StaffRole.Physio, college: true));
     }
 

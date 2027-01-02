@@ -39,8 +39,10 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private double _balanceLoad = PracticeLoad.Normal;
     public bool HasBalance => Session.Employed;
     public bool NoBalance => !HasBalance;
-    public bool CanSetBalance => HasBalance && TrainingManual && _balanceOf == BalanceOf.Preview && PreviewLoad != Session.HumanTeam.Training.Intensity;
-    public string SetBalanceReason => !TrainingManual ? PlannerLock : _balanceOf == BalanceOf.Preview ? "This is your week already" : "Move the practice slider first";
+    public bool CanSetBalance => HasBalance && TrainingManual && PreviewLoad != Session.HumanTeam.Training.Intensity;
+    public string SetBalanceReason => !TrainingManual ? PlannerLock : "This is your week already: move the practice slider to change it";
+    private const string SummerTip = "Your week for the new season: nobody practises until the autumn";
+    [ObservableProperty] private string _setBalanceTip = "";
     private int PreviewLoad => (int)Math.Round(BalanceLoad);
 
     partial void OnBalanceLoadChanged(double value)
@@ -87,7 +89,8 @@ public sealed partial class StaffViewModel
         };
         BalanceLine Line(string icon, string name, string state, BalancePart p, string tip) => new(icon, name, state, Inj(p.Injuries), Out(p.TimeOut), Grow(p.Growth), tip);
         PracticeBalance = Line("CalendarDays", "Practice", load < 0.5 ? "none" : load < 30 ? "light" : load <= HeavyFrom ? "balanced" : "heavy", b.Practice,
-            $"Practice load {load:0} of 100; a balanced week is {PracticeLoad.Normal}.");
+            (_balanceOf == BalanceOf.Today ? $"Practice load of 100: {load:0} over about the last two weeks (injuries), {t.Training.MonthLoad:0} since growth last landed (growth)." : $"Practice load {load:0} of 100.")
+            + $" A balanced week is {PracticeLoad.Normal}.");
         BalanceLine Coach(StaffRole role, string icon, BalancePart p)
         {
             string name = Staff.RoleName(role, college);
@@ -103,20 +106,24 @@ public sealed partial class StaffViewModel
                 $"Level {med.Level} of 5; your league's average is {med.Level - med.Edge:0.0}."));
         }
         StaffBalance = rows;
+        bool resting = s.Phase == SessionPhase.Offseason || s.MyGamesDone;
+        SetBalanceTip = resting ? SummerTip : "Practise at this load from today: a ready-made week takes the place of yours";
         DrawnPill Pill(string label, bool on, Action go, string tip) => new(label, on, new RelayCommand(go), true, tip);
         bool Shows(int at) => _balanceOf == BalanceOf.Preview && PreviewLoad == at;
         BalancePills = new()
         {
             Pill("Today", _balanceOf == BalanceOf.Today, () => ShowBalance(BalanceOf.Today), "The practice your players have really done: about the last two weeks for injuries, the month for growth"),
-            Pill("Your week", _balanceOf == BalanceOf.Week, () => ShowBalance(BalanceOf.Week), "Where the week you have planned takes you, in about two weeks"),
+            Pill("Your week", _balanceOf == BalanceOf.Week, () => ShowBalance(BalanceOf.Week), resting ? SummerTip : "Where the week you have planned takes you, if you keep it up"),
+            Pill("Balanced", Shows(PracticeLoad.Normal), () => ShowBalance(BalanceOf.Preview, PracticeLoad.Normal), "A preview: a balanced week, as every other club practises"),
             Pill("Full rest", Shows(0), () => ShowBalance(BalanceOf.Preview, 0), "A preview: no practice at all"),
             Pill("Hardest week", Shows(100), () => ShowBalance(BalanceOf.Preview, 100), "A preview: the hardest week there is"),
         };
         BalanceNote = _balanceOf switch
         {
+            BalanceOf.Today when s.Phase == SessionPhase.Offseason => "As last season's practice left it: legs start fresh in the autumn",
             BalanceOf.Today => "Your club today",
-            _ when s.Phase != SessionPhase.Offseason && s.MyGamesDone => "Your games are over: a new week counts from autumn",
-            BalanceOf.Week => "Your week, once it has lasted two weeks",
+            _ when resting => "Your games are over: a new week counts from the autumn",
+            BalanceOf.Week => "Your week, if you keep it up",
             _ => "Preview: nothing changes until you set it",
         };
         OnPropertyChanged(nameof(CanSetBalance)); OnPropertyChanged(nameof(SetBalanceReason));

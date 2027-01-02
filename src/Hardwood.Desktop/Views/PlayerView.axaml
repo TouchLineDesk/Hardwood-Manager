@@ -169,8 +169,8 @@
               <StackPanel Spacing="2" Margin="0,0,14,0">
                 <TextBlock Text="INJURY RISK" Foreground="#F2B632" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" HorizontalAlignment="Center" Margin="0,0,0,4"/>
                 <c:ImpactDial x:Name="RiskDial" Value="{Binding Risk}" What="Injury risk" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="RiskNumber" Text="{Binding Risk.Text}" Foreground="{Binding Risk.Ink}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="RiskWordText" Text="{Binding RiskWord}" Foreground="{Binding Risk.Ink}" FontSize="14" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                <TextBlock x:Name="RiskNumber" Text="{Binding Risk.Text}" Foreground="{Binding RiskInk}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="RiskWordText" Text="{Binding RiskWord}" Foreground="{Binding RiskInk}" FontSize="14" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBlock Text="Minutes a night" FontWeight="Bold"/>
                   <TextBlock Grid.Column="1" x:Name="RiskMinutesText" Text="{Binding RiskMinutes, StringFormat={}{0:0}}" Foreground="#F2B632" FontWeight="Bold"/>

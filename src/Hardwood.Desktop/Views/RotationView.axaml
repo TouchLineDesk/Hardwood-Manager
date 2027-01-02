@@ -132,12 +132,12 @@
                   </TextBlock>
                   <TextBlock Grid.Column="2" x:Name="HandOutText" Text="{Binding HandOut}" FontSize="12" FontWeight="SemiBold" Classes.good="{Binding TotalOk}" Classes.warn="{Binding !TotalOk}" VerticalAlignment="Center"/>
                 </Grid>
-                <TextBlock x:Name="RiskHead" Text="INJURY RISK" Classes="muted" FontSize="10" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,84,0" ToolTip.Tip="In the next game, at these minutes: three blocks is normal"/>
+                <TextBlock x:Name="RiskHead" IsVisible="{Binding !ForNation}" Text="INJURY RISK" Classes="muted" FontSize="10" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,84,0" ToolTip.Tip="In the next game, at these minutes: three blocks is normal"/>
                 <ItemsControl x:Name="MinuteBars" ItemsSource="{Binding MinuteRows}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="vm:RotationRow">
                       <Border BorderBrush="#20252F" BorderThickness="0,0,0,1" Padding="0,3">
-                      <Grid ColumnDefinitions="24,106,*,26,26,24,56,84" ToolTip.Tip="{Binding Role}">
+                      <Grid ColumnDefinitions="24,112,*,26,26,24,56,84" ToolTip.Tip="{Binding Role}">
                         <TextBlock Text="{Binding SlotTag}" FontSize="10" FontWeight="ExtraBold" Foreground="#E2C172" VerticalAlignment="Center"/>
                         <TextBlock Grid.Column="1" Text="{Binding ShortName}" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Classes.bad="{Binding !Healthy}" Margin="0,0,6,0" ToolTip.Tip="{Binding Name}"/>
                         <c:RatingBar Grid.Column="2" Value="{Binding Minutes}" Maximum="{Binding Most}" Fill="{Binding BarBrush}" VerticalAlignment="Center"/>
@@ -146,7 +146,7 @@
                         <TextBlock Grid.Column="4" Text="{Binding MinutesText}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Button Grid.Column="5" Content="+" Command="{Binding MoreCommand}" IsEnabled="{Binding Healthy}" Padding="0" Width="22" Height="22"
                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Two minutes more"/>
-                        <Border Grid.Column="6" Background="Transparent" Padding="7,6,0,6" Width="56" VerticalAlignment="Center" ToolTip.Tip="{Binding RiskTip}"><c:RiskBlocks Level="{Binding RiskLevel}"/></Border>
+                        <Border Grid.Column="6" Background="Transparent" Padding="7,6,0,6" Width="56" VerticalAlignment="Center" ToolTip.Tip="{Binding RiskTip}" IsVisible="{Binding ShowRisk}"><c:RiskBlocks Level="{Binding RiskLevel}"/></Border>
                         <TextBlock Grid.Column="7" Text="{Binding Note}" Foreground="{Binding NoteBrush}" FontSize="11" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap"/>
                       </Grid>
                       </Border>

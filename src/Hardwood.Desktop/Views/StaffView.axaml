@@ -613,7 +613,7 @@
                   <TextBlock x:Name="BalanceNote" Text="{Binding BalanceNote}" Foreground="#AEB7C6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
                 </WrapPanel>
                 <Button Grid.Column="1" x:Name="SetBalance" Classes="goldPick" Content="Set as my week" Command="{Binding SetBalanceWeekCommand}" IsEnabled="{Binding CanSetBalance}" c:Greyed.Reason="{Binding SetBalanceReason}"
-                        c:Greyed.Tip="Practise at this load from today: a ready-made week takes the place of yours" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        c:Greyed.Tip="{Binding SetBalanceTip}" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center"/>
               </Grid>
               <Border Classes="recruitCard" Padding="16,14,16,4">
                 <StackPanel>
