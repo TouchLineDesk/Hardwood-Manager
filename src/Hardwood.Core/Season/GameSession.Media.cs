@@ -257,7 +257,8 @@ public sealed partial class GameSession
                     O("\"Unacceptable\"", "Professionals respond, thin-skinned players sulk; the board approves"),
                     O($"Credit {last.Opponent.Abbreviation}", "Spirit up a little for two weeks"),
                 });
-        var sore = HumanTeam.Roster.Where(p => p.Morale < 35 && !(Media.AskedAbout.TryGetValue(p.Id, out var d) && Today.DayNumber - d.DayNumber < 60))
+        // H775 (run L7): not about a man who is out for weeks: he isn't there to look frustrated.
+        var sore = HumanTeam.Roster.Where(p => p.Morale < 35 && !People.PeopleEngine.LongHurt(p, Today) && !(Media.AskedAbout.TryGetValue(p.Id, out var d) && Today.DayNumber - d.DayNumber < 60))
             .OrderByDescending(p => p.CurrentAbility).FirstOrDefault();
         if (sore != null)
         {

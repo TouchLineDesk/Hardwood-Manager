@@ -93,8 +93,8 @@ public static class PeopleEngine
         return false;
     }
 
-    /// <summary>H775 (run 602): an injury of two weeks or more, while he is out. His mood moves as before, but nobody says he "wants more minutes"
-    /// or promises him any: he can't play.</summary>
+    /// <summary>H775 (runs 602, L7): an injury of two weeks or more, while he is out. His minutes say nothing about his mood, good or bad, until he
+    /// is back; he raises no new complaint; and nobody promises him minutes.</summary>
     public static bool LongHurt(Player p, DateOnly today) => p.IsHurt(today) && p.Injury!.ReturnDate.DayNumber - p.Injury.Occurred.DayNumber >= 14;
     public const string MissesPlaying = "Misses playing while he's hurt";
 
@@ -106,8 +106,9 @@ public static class PeopleEngine
     {
         var f = new List<(string, double)>();
         var h = p.Hidden;
-        double involvement = college ? Involvement(p, team, stats) : 1;
-        if (stats is { Games: >= 3 })
+        bool sidelined = LongHurt(p, today);
+        double involvement = college && !sidelined ? Involvement(p, team, stats) : 1;
+        if (!sidelined && stats is { Games: >= 3 })
         {
             double expected = ExpectedMinutes(p, team);
             double gap = stats.Mpg - expected;
@@ -116,7 +117,7 @@ public static class PeopleEngine
             double e = Math.Clamp(gap * 1.7, -32, 4) * weight;
             if (Math.Abs(e) >= 2)
                 f.Add((gap < 0
-                    ? LongHurt(p, today) ? MissesPlaying : (cw >= 1.4 ? $"A senior who wants his turn ({stats.Mpg:0} a game; expects about {expected:0})" : $"Wants more minutes ({stats.Mpg:0} a game; expects about {expected:0})")
+                    ? cw >= 1.4 ? $"A senior who wants his turn ({stats.Mpg:0} a game; expects about {expected:0})" : $"Wants more minutes ({stats.Mpg:0} a game; expects about {expected:0})"
                     : $"Happy with his minutes ({stats.Mpg:0} a game)", e));
         }
         if (stats is { Games: >= 5 } || winPct > 0)
@@ -139,7 +140,7 @@ public static class PeopleEngine
         else if (suits < 0) f.Add(($"Doesn't suit his role ({Roles.Info(team.Tactic.RoleOf(p)).Name})", -6));
         double chem = (team.Chemistry - Neutral) * 0.15;
         if (Math.Abs(chem) >= 2) f.Add((team.Chemistry >= Neutral ? "Likes the team spirit" : "Unsettled in the locker room", chem));
-        if (p.IsHurt(today)) f.Add(("Frustrated by his injury", -3));
+        if (p.IsHurt(today)) f.Add((sidelined ? MissesPlaying : "Frustrated by his injury", -3));
         if (p.IsIneligible(today)) f.Add(("Ineligible: his grades", -4)); // CS7 part 2c (run 175)
         if (p.TradeRequested) f.Add(("Wants out", -8));
         if (team.Coach is { MoraleBonus: var mb } && Math.Abs(mb) >= 1) f.Add((mb > 0 ? "Plays for his coach" : "Not inspired by the coach", mb));
@@ -175,6 +176,8 @@ public static class PeopleEngine
 
     /// <summary>Weeks of unhappiness before a player either asks out or makes his peace (critic review #3: the same players were unhappy all season).</summary>
     public const int DecideWeeks = 4;
+    /// <summary>H775 (run L7): the most unhappy weeks that still count when a man comes back from a long injury.</summary>
+    public const int WaitingWeeks = DecideWeeks - 2;
     /// <summary>Weeks a trade request can stand before it resolves one way or the other.</summary>
     public const int RequestWeeks = 8;
 
@@ -214,7 +217,7 @@ public static class PeopleEngine
     public static string EscalationText(Player p, string? reason, double chemistry) =>
         $"{p.Name} has taken his complaint to his teammates{(reason != null ? $": {char.ToLowerInvariant(reason[0])}{reason[1..]}" : "")}. "
         + $"The room feels it: chemistry {(-EscalationChemistry):0}, now {chemistry:0}. He'll make up his mind in about {ResolveWeeks} weeks: "
-        + $"{(reason == MissesPlaying ? "talk to him, or ask a team leader to have a word" : "talk to him, ask a team leader to have a word, or fix the cause (minutes, role)")}. If nothing changes, he sours for the rest of the season.";
+        + "talk to him, ask a team leader to have a word, or fix the cause (minutes, role). If nothing changes, he sours for the rest of the season.";
 
     /// <summary>A boost that lifts his target to about "content" (48), whatever is still bothering him.</summary>
     private static double SettleBoost(Player p, Team team, double wp, PlayerSeasonStats? st, Finance finance, DateOnly today, double salaryScale, bool college = false)
@@ -323,19 +326,25 @@ public static class PeopleEngine
                 p.Morale = Math.Clamp(p.Morale + (target - p.Morale) * rate, 0, 100);
 
                 bool settled = p.BoostUntil is { } bu && bu > today && p.BoostReason is "Has accepted his situation" or "Withdrew his request to leave" or "Withdrew his trade request" or SouredReason;
-                p.UnhappyWeeks = p.TradeRequested || (p.Morale < 38 && !settled) ? p.UnhappyWeeks + 1 : 0;
+                // H775 (run L7): while he is out for weeks a complaint waits: he says nothing new, the count holds (at WaitingWeeks at most, so he
+                // has a little time on the floor before he decides), and so does the time he gave you. Once somebody has talked to him the date stays,
+                // or the talk would no longer count. A request to leave that he made before still runs its course.
+                bool waits = LongHurt(p, today) && !p.TradeRequested;
+                p.UnhappyWeeks = !p.TradeRequested && (p.Morale >= 38 || settled) ? 0 : waits ? Math.Min(p.UnhappyWeeks, WaitingWeeks) : p.UnhappyWeeks + 1;
+                if (waits && p.ComplaintDate is { } raised && !(p.LastTalk >= raised) && !(p.LastLeaderTalk >= raised)) p.ComplaintDate = raised.AddDays(7);
                 // K37 A (run 442): a spell that ends (the cause fixed, or it resolved) closes its complaint.
                 // In college an escalation stands until he settles, sours or the summer comes (review: a good week then a bad
                 // one must not start a second escalation); his next unhappy month goes straight to the decision.
                 if (p.UnhappyWeeks == 0 && !p.TradeRequested && (allowRequests || p.ComplaintStage < 2)) { p.ComplaintStage = 0; p.ComplaintDate = null; }
                 var season = new DateOnly(today.Month >= 8 ? today.Year + 1 : today.Year, 6, 30); // the boost lasts the season
-                // Every unhappy spell resolves (critic review #3): after about a month he either asks out (egos, ambition,
+                // Every unhappy spell of a man who can play resolves (critic review #3): after about a month he either asks out (egos, ambition,
                 // or real misery) or makes his peace with it; a trade request stands about two months before it resolves.
                 // Danny, Nov 22 (danny-no-college-transfers-nov22): a college player plays where he starts. With requests off
                 // (college), nobody asks out. K37 A (run 442, danny-choices-dec14-evening): instead of nagging all season, his
                 // complaint escalates once (he takes it to the dressing room: chemistry pays), and about three weeks later he
                 // settles or sours for the rest of the season.
                 if (!allowRequests && p.TradeRequested) { p.TradeRequested = false; }
+                if (waits) continue;
                 bool wantsOut = !p.TradeRequested && p.UnhappyWeeks >= DecideWeeks + Personalities.ExtraPatienceWeeks(p) && (p.Hidden.Ego + p.Hidden.Ambition >= 22 || p.Morale < 26);
                 if (wantsOut && !allowRequests)
                 {
@@ -413,7 +422,7 @@ public static class PeopleEngine
     public static (Player first, string text)? DressingRoomNote(Team team, double winPct, Func<Player, PlayerSeasonStats?> statsOf, Finance finance, DateOnly today, double salaryScale = 1)
     {
         var rotation = team.Roster.OrderByDescending(x => x.CurrentAbility).ThenBy(x => x.Id).Take(9).ToHashSet();
-        var sulk = Sulking(team).Where(rotation.Contains).ToList();
+        var sulk = Sulking(team).Where(p => rotation.Contains(p) && !LongHurt(p, today)).ToList();   // H775 (run L7): "change the rotation" can't help him
         if (sulk.Count < 2) return null;
         string Why(Player p)
         {

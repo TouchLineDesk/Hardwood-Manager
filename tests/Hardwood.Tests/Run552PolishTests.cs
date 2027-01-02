@@ -174,6 +174,14 @@ public class Run552PolishTests
             if (s.MyRecord.Wins < s.MyRecord.Losses && !s.GoingUp()) break;   // run 572: a weak division can be won at 24-26
             (f.HomePts, f.AwayPts) = (f.AwayPts, f.HomePts);
         }
+        // Run L7: a re-rolled season left him last all the same. The case is a club that stays up, so a rival (not the one in his series) loses more.
+        var last = comp.Season.Fixtures.Select(f => s.World.FixtureTeam(f.HomeId)).OfType<Team>().Distinct()
+            .Where(t => t.Id != us && t.Id != opp.Id && t.Division == s.HumanTeam.Division).OrderBy(t => t.Id).First();
+        foreach (var f in comp.Season.Fixtures.Where(f => f.Played && f.WinnerId == last.Id && f.HomeId != us && f.AwayId != us && f.Stage == CompetitionSeason.RegularSeason).ToList())
+        {
+            if (s.RelegatedTo() == null) break;
+            (f.HomePts, f.AwayPts) = (f.AwayPts, f.HomePts);
+        }
         int wins = s.MyRecord.Wins;
         Assert.True(wins < s.MyRecord.Losses, $"{wins}-{s.MyRecord.Losses}");
         var e = s.Job.Current!;
