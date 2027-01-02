@@ -598,7 +598,7 @@ public sealed partial class GameSession
                     refused.Add(t);
                 }
             }
-            else if (v.Status == "offered" && !summer && v.DecideOn <= Today) DeclineOffer(v.TeamId);
+            else if (v.Status == "offered" && !summer && v.DecideOn <= Today) LapseOffer(v, t);
         }
         TellRefusals(refused, $" You stay with {HumanTeam.TheFullName}.");
     }

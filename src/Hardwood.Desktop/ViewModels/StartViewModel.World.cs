@@ -187,7 +187,7 @@ public sealed partial class StartViewModel
         _anchor = CompetitionsOf(mine.Team);
         _leftOut.ExceptWith(_anchor); // run 461: a team picked in a league left out brings it back
         WorldTeamTitle = OutOfWork ? "No team: you start out of work" : $"{mine.Name} · {PlayLeague}";
-        WorldTeamSub = OutOfWork ? $"A few {(InCollege ? "programs" : "clubs")} have a job open on day one, the most from {(InCollege ? "college" : PlayLeague)}. Apply on the Board page."
+        WorldTeamSub = OutOfWork ? $"A few {(InCollege ? "programs" : "clubs")} that might take you have a job open on day one. Apply on the Board page."   // H1119 (bug run B18): "the most from NBA", and not one was
             : string.Join(" · ", new[] { mine.Group, mine.Strength, $"{Boss(InCollege)} asks: {Lower(TeamGoal)}" }.Where(x => x.Length > 0));
         StartDay = GameSession.FirstDay(GameSession.OpeningNightOf(_preview.Season), _previewWorld.LeagueOf(mine.Team)).ToString("MMM d, yyyy")
             + (OutOfWork ? " · out of work, jobs open" : " · rosters set, straight into the season");

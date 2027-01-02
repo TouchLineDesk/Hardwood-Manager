@@ -155,6 +155,8 @@ public sealed partial class GameSession
 
     /// <summary>The suffix a lapsed offer's title carries (H277, run 264).</summary>
     public const string LapsedSuffix = " · lapsed";
+    /// <summary>How an offer's letter begins ("Job offer: Leuven Bears").</summary>
+    public const string JobOfferTitle = "Job offer: ";
 
     /// <summary>
     /// H277 (run 264): taking a job ends the other offers, so their inbox messages say so instead of sitting under the
@@ -181,6 +183,13 @@ public sealed partial class GameSession
                 : $"{note}\n\n{m.Body}";
             Inbox[i] = new InboxMessage { Id = m.Id, Date = m.Date, Title = m.Title + LapsedSuffix, Body = body, Category = m.Category, Read = true };
         }
+    }
+
+    /// <summary>H1117 (bug run B18): an offer nobody answered went to another man without a word.</summary>
+    private void LapseOffer(Jobs.Vacancy v, Team t)
+    {
+        DeclineOffer(v.TeamId);
+        Post($"Offer lapsed: {t.FullName}", $"You didn't answer in time. {t.TheFullNameCap} have hired {t.CoachName} instead.", "Board");
     }
 
     public void DeclineOffer(int teamId)
@@ -327,7 +336,8 @@ public sealed partial class GameSession
                     refused.Add(t);
                 }
             }
-            else if (v.Status == "offered" && v.DecideOn <= Today) DeclineOffer(v.TeamId);
+            else if (v.Status == "offered" && v.DecideOn <= Today)
+                LapseOffer(v, t);
             else if (v.Status == "open" && Today.DayNumber - v.Opened.DayNumber >= 21)
             {
                 v.Status = "filled";

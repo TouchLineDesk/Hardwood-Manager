@@ -563,6 +563,7 @@ public sealed partial class HomeViewModel : PageViewModel
         }
         JobsNote = live.Count > Jobs.Count ? $"and {live.Count - Jobs.Count} more on the Board page"
             : live.Count == 0 ? "None yet. Keep pressing Continue: clubs that sack their coach post the job, and college programs post theirs at the end of the season."
+            : offers > 0 ? (s.Phase == Hardwood.Core.Season.SessionPhase.Offseason ? "An offer stands until the new season starts." : "An offer stands for a week, then it lapses.")   // H1117: not "keep pressing Continue"
             : "Keep pressing Continue while you wait: the computer runs every team.";
     }
 
