@@ -43,7 +43,7 @@ Read-only boards (`Season/FinalsShow.cs`, `HotSeat.cs`, `MilestoneChase.cs` ...)
 ## 2. Build and test
 
 - **SDK:** .NET 10 (`global.json`). In a fresh container unpack `dotnet-sdk-10.0.404-linux-x64.tar.gz` from `builds.dotnet.microsoft.com` into `~/.dotnet` and put that on `PATH`.
-- **Build:** `dotnet build Hardwood.sln`. **Run:** `dotnet run --project src/Hardwood.Desktop`.
+- **Build:** `dotnet build Hardwood.sln`. **Run:** `dotnet run --project src/Hardwood.Desktop`. A compiler warning in `src/` is an error (`src/Directory.Build.props`), package advisories apart.
 - **Never run `dotnet test` without a `--filter` locally.** The suite takes well over an hour on two cores; CI runs all of it. Run:
   - your own tests, after a build (`--no-build` runs the last one): `dotnet test tests/Hardwood.Tests --no-build --filter "FullyQualifiedName~MyTests"`;
   - the groups your change touches (for a live-game screen, every file in `grep -l SimToEnd tests/Hardwood.Tests/*.cs`);
@@ -108,7 +108,7 @@ All of the simulation uses `Rng` (`src/Hardwood.Core/Rng.cs`). Never `new Random
 - The session's `Phase` follows the NBA's calendar. For a club abroad, in the pyramid or in college ask about its own season (`MySeasonDone`, `ReviewedThisSeason`).
 
 **Avalonia**
-- Bindings are not compiled by default: a misspelt one fails silently. Test that the text is on screen.
+- The compiler checks every `{Binding}` (run 608): a misspelt one stops the build, and each view and data template needs its `x:DataType`. To reach another control's view model, cast it: `{Binding #Staff.((vm:StaffViewModel)DataContext).StarCommand}`. Never `ReflectionBinding`. A value that is empty or wrong still fails silently: test that the text is on screen.
 - `DrawImage`'s source rectangle is in bitmap pixels, not device-independent units. A Skia `SKBitmap` shared across threads needs `SetImmutable()`.
 - A page's view model is filled before its view exists. An entrance animation is kept as "due" and played when the board is first on screen (`MilestoneChaseBoard`). Boards have a static `Motion` switch: turn it off in tests and pictures.
 - `CaptureRenderedFrame` can be one frame behind after a size change: assert on layout bounds.

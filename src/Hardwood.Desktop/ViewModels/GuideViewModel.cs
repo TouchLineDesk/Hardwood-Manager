@@ -207,9 +207,8 @@ public sealed partial class GuideViewModel : ObservableObject
     {
         if (_shell.Session is not { } s) return;
         var prog = Settings.GuideProgress;
-        bool changed = false;
-        if (_lastDate is { } last && s.Today > last) { prog.DaysPlayed += Math.Min(400, s.Today.DayNumber - last.DayNumber); changed = true; }
-        if (_lastPhase is { } ph && ph != SessionPhase.Offseason && s.Phase == SessionPhase.Offseason) { prog.SeasonsPlayed++; changed = true; }
+        if (_lastDate is { } last && s.Today > last) prog.DaysPlayed += Math.Min(400, s.Today.DayNumber - last.DayNumber);
+        if (_lastPhase is { } ph && ph != SessionPhase.Offseason && s.Phase == SessionPhase.Offseason) prog.SeasonsPlayed++;
         _lastDate = s.Today; _lastPhase = s.Phase;
         Settings.Save(); // days, seasons and strategy-note counts
         Refresh();

@@ -209,7 +209,7 @@
                   <ItemsControl x:Name="CandidateRows" ItemsSource="{Binding Market}">
                     <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:StaffRow">
                       <Grid ColumnDefinitions="*,34" Margin="0,0,0,3">
-                        <Button Classes="candidate" Command="{Binding #Staff.DataContext.PickCandidateCommand}" CommandParameter="{Binding}" Background="{Binding RowBg}" BorderBrush="{Binding RowEdge}" BorderThickness="1" CornerRadius="6" Padding="8,6"
+                        <Button Classes="candidate" Command="{Binding #Staff.((vm:StaffViewModel)DataContext).PickCandidateCommand}" CommandParameter="{Binding}" Background="{Binding RowBg}" BorderBrush="{Binding RowEdge}" BorderThickness="1" CornerRadius="6" Padding="8,6"
                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
                           <c:FoldColumns Columns="*,36,60,92,92,88" Fold="0,3:*;1,2:62;4,5:106" FoldBelow="518">
                             <StackPanel VerticalAlignment="Center">
@@ -226,7 +226,7 @@
                             <TextBlock Text="{Binding Wage}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
                           </c:FoldColumns>
                         </Button>
-                        <Button Grid.Column="1" Classes="star" Content="{Binding Star}" Command="{Binding #Staff.DataContext.StarCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding StarTip}" AutomationProperties.Name="Shortlist"
+                        <Button Grid.Column="1" Classes="star" Content="{Binding Star}" Command="{Binding #Staff.((vm:StaffViewModel)DataContext).StarCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding StarTip}" AutomationProperties.Name="Shortlist"
                                 Width="28" Height="28" Padding="0" Background="Transparent" BorderBrush="#2C3340" BorderThickness="1" CornerRadius="6" Foreground="#E3B341" HorizontalContentAlignment="Center" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                       </Grid>
                     </DataTemplate></ItemsControl.ItemTemplate>
@@ -276,11 +276,11 @@
                   <Border x:Name="HireAnswer" IsVisible="{Binding HasAnswer}" Background="{Binding AnswerBg}" BorderBrush="{Binding AnswerEdge}" BorderThickness="3,0,0,0" CornerRadius="8" Padding="10">
                     <TextBlock Text="{Binding Answer}" Foreground="#E8EBF0" FontSize="12" TextWrapping="Wrap"/>
                   </Border>
-                  <Button x:Name="HireButton" Classes="goldPick" Content="{Binding Button}" Command="{Binding #Staff.DataContext.HireStepCommand}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Why}"
+                  <Button x:Name="HireButton" Classes="goldPick" Content="{Binding Button}" Command="{Binding #Staff.((vm:StaffViewModel)DataContext).HireStepCommand}" IsEnabled="{Binding Enabled}" c:Greyed.Reason="{Binding Why}"
                           FontSize="14" FontWeight="Black" Height="40" CornerRadius="8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
                   <TextBlock Text="{Binding Why}" Foreground="{Binding WhyFg}" FontSize="11" TextWrapping="Wrap"/>
                   <!-- Run 459: or make your own offer (wage, years, post). -->
-                  <ContentControl x:Name="SearchTalk" Content="{Binding #Staff.DataContext.SearchTalk}" HorizontalContentAlignment="Stretch">
+                  <ContentControl x:Name="SearchTalk" Content="{Binding #Staff.((vm:StaffViewModel)DataContext).SearchTalk}" HorizontalContentAlignment="Stretch">
                     <ContentControl.ContentTemplate><DataTemplate x:DataType="vm:StaffTalkViewModel"><v:StaffTalkView/></DataTemplate></ContentControl.ContentTemplate>
                   </ContentControl>
                   </StackPanel></DataTemplate></ContentControl.ContentTemplate>
@@ -481,7 +481,7 @@
                               <Border Background="{Binding Fill}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="4" MinWidth="28" Padding="3,1" HorizontalAlignment="Left" ToolTip.Tip="{Binding Tip}"><TextBlock Text="{Binding Value}" Foreground="{Binding Ink}" FontWeight="ExtraBold" HorizontalAlignment="Center"/></Border>
                             </DataTemplate></ItemsControl.ItemTemplate>
                           </ItemsControl>
-                          <ItemsControl ItemsSource="{Binding Focus}" IsEnabled="{Binding #Staff.DataContext.TrainingManual}" c:Greyed.Reason="{x:Static vm:StaffViewModel.PlannerLock}" VerticalAlignment="Center">
+                          <ItemsControl ItemsSource="{Binding Focus}" IsEnabled="{Binding #Staff.((vm:StaffViewModel)DataContext).TrainingManual}" c:Greyed.Reason="{x:Static vm:StaffViewModel.PlannerLock}" VerticalAlignment="Center">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill"><Button Classes="keep" Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" BorderThickness="1" CornerRadius="14" Padding="7,3" FontSize="10.5" FontWeight="Bold" Margin="0,0,4,4"/></DataTemplate></ItemsControl.ItemTemplate>
                           </ItemsControl>

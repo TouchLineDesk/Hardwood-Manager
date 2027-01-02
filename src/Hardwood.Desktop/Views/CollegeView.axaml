@@ -294,7 +294,7 @@
                     <TextBlock Text=" · yours" FontWeight="SemiBold">
                       <TextBlock.IsVisible>
                         <MultiBinding Converter="{x:Static vm:CollegeViewModel.SameText}">
-                          <ReflectionBinding Path="DataContext.MyRegionName" RelativeSource="{RelativeSource AncestorType=ListBox}"/>
+                          <Binding Path="$parent[ListBox].((vm:CollegeViewModel)DataContext).MyRegionName"/>
                           <Binding/>
                         </MultiBinding>
                       </TextBlock.IsVisible>

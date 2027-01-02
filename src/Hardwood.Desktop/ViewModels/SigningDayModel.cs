@@ -23,7 +23,7 @@ public sealed partial class SigningDayModel : ObservableObject
 {
     private readonly CollegeViewModel _page;
     public SigningDayModel(CollegeViewModel page) => _page = page;
-    private GameSession Session => _page.Shell.Session;
+    private GameSession Session => _page.Shell.Session!;
 
     [ObservableProperty] private bool _hasBoard;
     [ObservableProperty] private string _kicker = "";

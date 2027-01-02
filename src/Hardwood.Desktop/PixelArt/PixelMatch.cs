@@ -13,7 +13,7 @@ namespace Hardwood.Desktop.PixelArt;
 /// </summary>
 public sealed partial class PixelMatch
 {
-    private sealed class Man { public double Vx, Vy; public required PixelMan Art; public double Stride, Turned = -9; public double Fx, Fy = 1, Ex, Ey = 1, Glanced = -9, Bumped = -9, Hit, Rock, Guarded = -9, Wanted, Held; public int Want = -1; public Act Was; public Spot? Left; public bool Known, Watches, Half; public readonly PixelGait Gait = new(); public ShotForm Form; }
+    private sealed class Man { public double Vx, Vy; public required PixelMan Art; public double Turned = -9; public double Fx, Fy = 1, Ex, Ey = 1, Glanced = -9, Bumped = -9, Hit, Rock, Guarded = -9, Wanted, Held; public int Want = -1; public Act Was; public Spot? Left; public bool Known, Watches, Half; public readonly PixelGait Gait = new(); public ShotForm Form; }
 
     private readonly Dictionary<Player, Man> _men = new();
     private readonly PixelArena _arena;

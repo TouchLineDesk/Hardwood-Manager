@@ -71,7 +71,7 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:ShowTab">
-                <Button Command="{Binding #ShowRoot.DataContext.ShowJumpCommand}" CommandParameter="{Binding}"
+                <Button Command="{Binding #ShowRoot.((vm:CollegeViewModel)DataContext).ShowJumpCommand}" CommandParameter="{Binding}"
                         Background="{Binding Fill}" Height="44" Padding="16,0" CornerRadius="8" BorderThickness="0">
                   <TextBlock Text="{Binding Label}" Foreground="{Binding Ink}" FontSize="13" FontWeight="ExtraBold" LetterSpacing="2" VerticalAlignment="Center"/>
                 </Button>

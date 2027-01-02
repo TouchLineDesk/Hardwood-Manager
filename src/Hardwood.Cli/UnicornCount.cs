@@ -47,7 +47,7 @@ internal static class UnicornCount
             if (where != "NBA" && sum.TryGetValue(key, out var have) && have.Count >= 8) continue;
             var rules = where == "NBA" ? league.Rules : college ? Rules.College : Rules.Fiba;
             var rng = new Rng(seed ^ (ulong)t.Id);
-            double margin = 0, pts = 0; int[] w = new int[2]; double[] ast = new double[2], pointsOf = new double[2];
+            double margin = 0; int[] w = new int[2]; double[] ast = new double[2], pointsOf = new double[2];
             for (int i = 0; i < ab; i++)
             {
                 Team opp; do opp = all[rng.Next(all.Count)]; while (opp == t || opp.Roster.Count < 8);

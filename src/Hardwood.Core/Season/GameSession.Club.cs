@@ -477,7 +477,7 @@ public sealed partial class GameSession
         if (Phase != SessionPhase.Postseason) return false;
         if (World.College?.Program(t.Id) != null) return World.College.Season.ChampionId != null;
         if (UsaPyramid.PromotionSeriesOf(World, t.Id) is { Complete: false }) return false;
-        if (League.Teams.Contains(t)) return !Postseason.Series.Any(s => s.Higher == t || s.Lower == t);
+        if (League.Teams.Contains(t)) return Postseason?.Series.Any(s => s.Higher == t || s.Lower == t) != true;
         return World.FixturesOf(t.Id).All(x => x.fixture.Played)
             && !World.Playing.Any(c => c.Season.Series.Any(s => !s.Complete && (s.HighId == t.Id || s.LowId == t.Id)))
             && !World.StillInAny(t.Id);   // H333
