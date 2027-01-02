@@ -493,6 +493,7 @@ public sealed partial class MainViewModel : ViewModelBase
                     int offers = Offers();
                     for (int i = 0; i < 200 && s.Phase != SessionPhase.Offseason && WaitingForSummer(s) && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue; i++)
                     {
+                        if (i > 0 && OfferLastDay(s)) break;
                         s.AdvanceDay();
                         if (Offers() > offers) break;
                         if (toSigningDay && SigningDayAhead(s) == null) break;   // H766 (run 540)
@@ -702,6 +703,9 @@ public sealed partial class MainViewModel : ViewModelBase
         await PlayDays(7, () => LiveGames && StopsToday(s), null);
     }
 
+    /// <summary>The morning of a job offer's last day: once it is played, the offer is gone.</summary>
+    private static bool OfferLastDay(GameSession s) => s.LiveVacancies.Any(v => v.Status == "offered" && v.DecideOn <= s.Today);
+
     /// <summary>
     /// Up to <paramref name="most"/> days, each as Continue plays it with Watch games off. A question, a call-up that is due or the summer
     /// always stops it; so does <paramref name="before"/> in the morning, and <paramref name="after"/> once a day's games are in.
@@ -718,13 +722,15 @@ public sealed partial class MainViewModel : ViewModelBase
             await Task.Run(() =>
             {
                 bool game = toGame || after != null, post = s.Phase == SessionPhase.Postseason, employed = s.Employed, over = WaitingForSummer(s);
-                int offers = Offers();
-                int Offers() => s.Employed ? 0 : s.Job.Vacancies.Count(v => v.Status == "offered");   // H1117 (bug run B18): out of work, a job offer stops the week: it is gone in seven days
+                // H1117 (bug run B18): a job offer is gone in seven days, so the run stops when one comes and on the morning of its last day.
+                var offers = s.LiveVacancies.Where(v => v.Status == "offered").Select(v => v.TeamId).ToHashSet();
+                bool NewOffer() => s.LiveVacancies.Any(v => v.Status == "offered" && !offers.Contains(v.TeamId));
                 for (int i = 0; i < most && s.Phase != SessionPhase.Offseason && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue && before?.Invoke() != true; i++)
                 {
+                    if (i > 0 && OfferLastDay(s)) break;
                     var day = s.AdvanceDay();
                     if (after?.Invoke(day) == true) break;
-                    if (Offers() > offers) break;
+                    if (NewOffer()) break;
                     if (game && (s.InNabl && !post && s.Phase == SessionPhase.Postseason || employed && !s.Employed || !over && WaitingForSummer(s))) break;
                 }
             });

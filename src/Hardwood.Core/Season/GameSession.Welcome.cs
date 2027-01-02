@@ -229,7 +229,7 @@ public sealed partial class GameSession
     {
         var conf = MyConference;
         var text = $"Athletic director {HumanTeam.Owner.Name} has hired you as head coach of {HumanTeam.TheFullName}{(conf != null ? $" ({conf.Name})" : "")}."
-            + (MyRecord.Games == 0 && CollegeGoalLine() is { Length: > 0 } goal ? " " + goal : "")   // H1120 (bug run B18): Home's first step says this letter has the goal; a hire in mid-season has it in the letter under this one
+            + ((MyRecord.Games == 0 || Job.HiredSeason > League.Season) && CollegeGoalLine() is { Length: > 0 } goal ? " " + goal : "")   // H1120 (bug run B18): Home's first step says this letter has the goal; a hire in mid-season has it in the letter under this one
             + (RivalLine() is { } rival ? " " + rival : "")
             + (AssistantRunsGames ? " " + RunsHereToo : "")
             + "\n\n" + CollegeFirstGameLine("");

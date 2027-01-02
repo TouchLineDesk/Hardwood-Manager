@@ -399,7 +399,7 @@ public static class Assistant
             string by = summer ? "before the new season starts" : $"by {On(offers[0].V.DecideOn)}";
             string lapses = offers.Count == 1 ? "it lapses" : summer ? "they lapse" : "the first one lapses";
             return (offers.Count == 1 ? "We have a job offer, coach." : $"We have {offers.Count} job offers, coach.",
-                new($"job-offer-{string.Join("-", offers.Select(x => x.V.TeamId))}", 1, offers.Count == 1 ? $"Answer {offers[0].T!.TheFullName}" : $"Answer {offers.Count} job offers",
+                new($"job-offer-{s.Seed}-{string.Join("-", offers.Select(x => $"{x.V.TeamId}.{x.V.DecideOn?.DayNumber}"))}", 1, offers.Count == 1 ? $"Answer {offers[0].T!.TheFullName}" : $"Answer {offers.Count} job offers",
                     (offers.Count == 1 ? $"They want you as head coach ({s.ContextOf(offers[0].T!).Name})." : $"{string.Join(", ", offers.Select(x => x.T!.FullName))} want you as head coach.")
                     + $" Accept or decline on the Board page {by}, or {lapses}.", "Board"));
         }
@@ -410,15 +410,16 @@ public static class Assistant
             string when = s.ClubsWaiting ? s.WaitsOutSummer ? "Clubs take their time over a coach just sacked: answers come once the summer is over."
                     : $"Clubs take their time over a coach just sacked: no answer before {On(s.Job.ClubsWaitUntil)}."
                 : summer ? "They answer at the next step of the summer."
+                : applied.Min(x => x.V.DecideOn) < s.Today ? "They answer any day now."   // a date from the summer
                 : applied.Count == 1 ? $"They decide by {On(applied[0].V.DecideOn)}." : $"The first answer comes by {On(applied.Min(x => x.V.DecideOn))}.";
-            return ("Our applications are in, coach.", new("job-wait", 30, applied.Count == 1 ? "1 application is out" : $"{applied.Count} applications are out",
+            return ("Our applications are in, coach.", new($"job-wait-{s.Seed}-{applied.Max(x => x.V.DecideOn)?.DayNumber}", 30, applied.Count == 1 ? "1 application is out" : $"{applied.Count} applications are out",
                 when + (open > 0 ? $" {(open == 1 ? "One more job is" : $"{open} more jobs are")} open on the Board page." : " Nothing else is open now: press Continue."), "Board"));
         }
         // H183 (run 176): out of a college job, the assistant speaks college.
         // H785 (run 540): "The board let us go" was said to a coach who never had a job, and to one who resigned.
         string smaller = open == 0 ? "No job is open today. Clubs post one on the Board page when they change coach: press Continue."
             : "Open jobs are on the Board page; clubs choose by your reputation against their prestige, so smaller clubs answer first.";
-        return ("We need a job, coach.", new("job", open == 0 ? 30 : 1, open == 0 ? "Wait for a job to open" : "Apply for a job", s.NeverCoached ? $"You're looking for your first job. {smaller}"
+        return ("We need a job, coach.", new(open == 0 ? "job-none" : "job", open == 0 ? 30 : 1, open == 0 ? "Wait for a job to open" : "Apply for a job", s.NeverCoached ? $"You're looking for your first job. {smaller}"
             : s.Coach.History.LastOrDefault() is { Ended: "Resigned" } ? $"We're between jobs. {smaller}"
             : s.RecentlySackedFromCollege
             ? "The athletic director let us go. " + (open == 0 ? smaller : "Open jobs are on the Board page; programs and clubs choose by your reputation against their prestige, so smaller programs answer first.")
@@ -745,8 +746,13 @@ public static class Assistant
 
     /// <summary>H1118 (bug run B18): "Latest: Job offer: NH Ostrava" stood on Home for two weeks after he took the job. An offer taken, turned down or
     /// lapsed is no longer worth reading.</summary>
-    private static bool AnsweredOffer(GameSession s, InboxMessage m) => m.Title.StartsWith(GameSession.JobOfferTitle, StringComparison.Ordinal)
-        && !s.Job.Vacancies.Any(v => v.Status == "offered" && s.FindTeam(v.TeamId) is { } t && Hardwood.Core.Names.Written.Same.Equals(m.Title, GameSession.JobOfferTitle + t.FullName));
+    private static bool AnsweredOffer(GameSession s, InboxMessage m)
+    {
+        bool one = m.Title.StartsWith(GameSession.JobOfferTitle, StringComparison.Ordinal), several = m.Title.EndsWith(" job offers", StringComparison.Ordinal);
+        if (!one && !several) return false;
+        return !s.Job.Vacancies.Any(v => v.Status == "offered" && s.FindTeam(v.TeamId) is { } t
+            && (one ? Hardwood.Core.Names.Written.Same.Equals(m.Title, GameSession.JobOfferTitle + t.FullName) : Hardwood.Core.Names.Written.Holds(m.Body, t.TheFullName)));
+    }
 
     /// <summary>How far back unread mail still counts as worth reading.</summary>
     public const int WorthReadingDays = 14;

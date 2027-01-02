@@ -16,7 +16,7 @@ using Xunit;
 namespace Hardwood.Tests;
 
 /// <summary>Bug run B18: a career begun without a team. The assistant knows when applications are in and when an offer waits (H1117), an offer
-/// taken is no longer "worth reading" (H1118), and the start screen promises no jobs in the league he looked at (H1119).</summary>
+/// taken is no longer "worth reading" (H1118), and a hired college coach's letter has his goal (H1120).</summary>
 [Collection(SharedUiState.Name)]
 public class BugRun18Tests
 {
@@ -62,11 +62,15 @@ public class BugRun18Tests
         Assert.StartsWith("Answer ", Job(s).Title);
         Assert.Contains(offer.DecideOn!.Value.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture), Job(s).Detail);
         Assert.Equal("We have a job offer, coach.", Headline(s));
-        Offered(s, open[2]);
+        string key = Job(s).Key; offer.DecideOn = offer.DecideOn!.Value.AddDays(40);
+        Assert.NotEqual(key, Job(s).Key);   // another offer from the same club is another card
+        offer.Status = "applied"; offer.DecideOn = s.Today.AddDays(-40);
+        Assert.Contains("any day now", Job(s).Detail);   // an application carried over from the summer
+        Offered(s, open[1]); Offered(s, open[2]);
         Assert.Equal("Answer 2 job offers", Job(s).Title);
 
         foreach (var v in s.Job.Vacancies) v.Status = "filled";
-        Assert.Equal("Wait for a job to open", Job(s).Title);
+        Assert.Equal(("job-none", "Wait for a job to open"), (Job(s).Key, Job(s).Title));   // its own key: put away, it doesn't hide "Apply for a job"
         Assert.DoesNotContain("Open jobs are on", Job(s).Detail);
     }
 
@@ -106,6 +110,20 @@ public class BugRun18Tests
         Assert.Contains(letter, Assistant.WorthReading(s));
     }
 
+    /// <summary>College programs post their jobs in the spring: the letter a man is sent to in the autumn is that one.</summary>
+    [Fact]
+    public void A_spring_hire_has_his_goal_in_the_letter_too()
+    {
+        var s = OutOfWork(77, college: true);
+        for (int i = 0; i < 230 && s.World.College!.Season.ChampionId == null; i++) s.AdvanceDay();
+        Assert.NotEqual(SessionPhase.Offseason, s.Phase);
+        var t = s.World.College!.Programs[150];
+        s.Job.Vacancies.Add(new Vacancy { TeamId = t.Id, Status = "offered", Opened = s.Today, DecideOn = s.Today.AddDays(7) });
+        s.AcceptOffer(t.Id);
+        Assert.True(s.InCollege && s.MyRecord.Games > 0);
+        Assert.Contains($"{t.Owner.Name} wants you to ", FirstMonth.LetterOf(s)!.Body);
+    }
+
     /// <summary>Sim week ran on past an offer that stands for a week, and Home said "keep pressing Continue" beside it.</summary>
     [AvaloniaFact]
     public async Task A_week_stops_at_a_job_offer()
@@ -135,6 +153,9 @@ public class BugRun18Tests
                     Assert.Contains("An offer stands for a week, then it lapses.", words);
                     Assert.DoesNotContain(words, w => w.StartsWith("Keep pressing Continue"));
                     Assert.Contains("We have a job offer, coach.", words);
+                    // Weeks pressed without an answer stop again on the morning of its last day.
+                    for (int again = 0; again < 8 && offer.DecideOn > s.Today; again++) await vm.SimWeek();
+                    Assert.Equal((offer.DecideOn, "offered"), ((DateOnly?)s.Today, offer.Status));
                     if (Environment.GetEnvironmentVariable("HW_SCREENSHOT_DIR") is { Length: > 0 } dir) { using var f = win.CaptureRenderedFrame(); f?.Save(Path.Combine(dir, $"b18-offer-{seed}.png")); }
                     break;
                 }

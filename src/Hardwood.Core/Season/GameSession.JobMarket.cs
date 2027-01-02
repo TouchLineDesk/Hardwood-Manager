@@ -185,6 +185,13 @@ public sealed partial class GameSession
         }
     }
 
+    /// <summary>H1117 (bug run B18): an offer nobody answered went to another man without a word.</summary>
+    private void LapseOffer(Jobs.Vacancy v, Team t)
+    {
+        DeclineOffer(v.TeamId);
+        Post($"Offer lapsed: {t.FullName}", $"You didn't answer in time. {t.TheFullNameCap} have hired {t.CoachName} instead.", "Board");
+    }
+
     public void DeclineOffer(int teamId)
     {
         var v = Job.Vacancies.FirstOrDefault(x => x.TeamId == teamId && x.Status == "offered");
@@ -330,10 +337,7 @@ public sealed partial class GameSession
                 }
             }
             else if (v.Status == "offered" && v.DecideOn <= Today)
-            {
-                DeclineOffer(v.TeamId);
-                Post($"Offer lapsed: {t.FullName}", $"You didn't answer in time. {t.TheFullNameCap} have hired {t.CoachName} instead.", "Board");   // H1117 (bug run B18): it went without a word
-            }
+                LapseOffer(v, t);
             else if (v.Status == "open" && Today.DayNumber - v.Opened.DayNumber >= 21)
             {
                 v.Status = "filled";
