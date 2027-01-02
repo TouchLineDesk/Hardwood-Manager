@@ -87,20 +87,20 @@ public sealed partial class StaffViewModel
         double tq = StaffEffects.TrainingQuality(t), inj = StaffEffects.InjuryRiskFactor(t, college: s.InCollege), rec = StaffEffects.RecoveryFactor(t);
         var tr = Rank(x => StaffEffects.TrainingQuality(x), true); var ir = Rank(x => StaffEffects.InjuryRiskFactor(x, college: s.InCollege), false);
         var rr = Rank(x => StaffEffects.RecoveryFactor(x), false);
-        double injury = inj / (ir?.Average ?? 1) - 1, layoff = rec / (rr?.Average ?? 1) - 1;
-        string than = ir != null ? "than average" : "than normal";
-        string Compare(double change, string less, string more) => Math.Round(change * 100) == 0 ? (ir != null ? "about the league's average" : "about normal") : $"{(change < 0 ? less : more)} {than}";
+        // Run 613: one meaning on the page: against normal (×1.00), as the Injury balance tab; the league's average is in the tooltip.
+        double injury = inj - 1, layoff = rec - 1;
+        string Compare(double change, string less, string more) => Math.Round(change * 100) == 0 ? "about normal" : $"{(change < 0 ? less : more)} than normal";
         Tiles = new()
         {
             new("TRAINING", $"{tq:0.0} / 20", StaffTrainsHere ? TierFg(tq) : Drawn.Ink,
                 !StaffTrainsHere ? "not used for growth here" : RatingTiers.Word((int)tq) + (tr != null ? " · " + Place(tr) : ""), Drawn.Line,
                 StaffTrainsHere ? "The quality of your practice sessions: your development coach (70%), your assistant (30%), your own Development rating and the practice facility." : TrainingNote),
             new("INJURIES", Signed(injury), Fewer(injury), Compare(injury, "fewer", "more"), Drawn.Line,
-                $"Injury risk ×{inj:0.00}" + (ir is { } i ? $" · the league's average is ×{i.Average:0.00} · {Place(ir)}" : " · 1.00 is normal") + ". Your strength coach, your last two weeks of practice and the medical centre set it."),
+                $"Injury risk ×{inj:0.00} · 1.00 is normal" + (ir is { } i ? $" · the league's average is ×{i.Average:0.00} · {Place(ir)}" : "") + ". The Injury balance tab shows what sets it."),
             new("RECOVERY", Signed(layoff), Fewer(layoff), Compare(layoff, "shorter layoffs", "longer layoffs"), Drawn.Line,
-                $"Time out injured ×{rec:0.00}" + (rr is { } q ? $" · the league's average is ×{q.Average:0.00} · {Place(rr)}" : " · 1.00 is normal") + $". Your {Staff.RoleWords(StaffRole.Physio, college)} and the medical centre set it."),
+                $"Time out injured ×{rec:0.00} · 1.00 is normal" + (rr is { } q ? $" · the league's average is ×{q.Average:0.00} · {Place(rr)}" : "") + ". The Injury balance tab shows what sets it."),
             new("RATINGS", "Exact", Drawn.Green, s.InCollege ? "every recruit's and rival's ratings known" : "every player's ratings known", Drawn.Line,
-                $"There is no scouting: every player's attributes, ability and potential are exact on every page. Your {Staff.RoleWords(StaffRole.Scout, college)} keeps his recruiting work."),
+                "There is no scouting: every player's attributes, ability and potential are exact on every page."),
         };
 
         var lines = new List<StaffLine>();
@@ -112,12 +112,12 @@ public sealed partial class StaffViewModel
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             string title = Staff.RoleName(role, college), key = StaffCards.KeyName(role);
-            bool growthOnly = role == StaffRole.DevelopmentCoach && !StaffTrainsHere;   // his rating changes nothing here
+            bool growthOnly = RatingIdle(role);   // his rating changes nothing here
             var find = new RelayCommand(() => FindFor(role));
             if (Ours.FirstOrDefault(r => r.Staff.Role == role) is not { } row)
             {
                 empty.Add(role);
-                lines.Add(new("Vacant", "", StaffCards.Neutral, title, key, 0, -1, "", "", VacancyText(role), growthOnly ? Drawn.Grey : Drawn.Red, growthOnly ? "In this league your staff don't change growth." : "An empty post works at 0: worse than any coach.", "–", Drawn.Muted, "", "Find one", true, "Show the staff market for this role", find, null));
+                lines.Add(new("Vacant", "", StaffCards.Neutral, title, key, 0, -1, "", "", VacancyText(role), growthOnly ? Drawn.Grey : Drawn.Red, role == StaffRole.Scout ? NoScouting : growthOnly ? "In this league your staff don't change growth." : "An empty post works at 0: worse than any coach.", "–", Drawn.Muted, "", "Find one", true, "Show the staff market for this role", find, null));
                 continue;
             }
             var st = row.Staff;
@@ -126,13 +126,11 @@ public sealed partial class StaffViewModel
             // "Find better" is a promise: somebody better is on the market and would come.
             bool better = isWeak && s.League.FreeStaff.Any(x => x.Role == role && x.KeyAttribute > st.KeyAttribute && s.Interview(x).Willing);
             var open = new RelayCommand(() => PickOurs(row));
-            var (text, fg) = EffectOf(st, rank?.Average, league);
+            var (text, fg) = EffectOf(st, rank?.Average);
             bool ending = s.StaffDealEnding(st);
             lines.Add(new(st.Name, Initials(st), StaffCards.RoleBrush(role), title, key, st.KeyAttribute, rank is { } r2 ? r2.Average * 5 : -1, rank is { } r3 ? Drawn.Ord(r3.Rank) : "",
                 rank is { } r4 ? $"{key} {st.KeyAttribute}: {Drawn.Ord(r4.Rank)} of {r4.Of} in the league · average {r4.Average:0.0}" : $"{key} {st.KeyAttribute} of 20. Other {(college ? "programs" : "clubs in this league")} aren't rated coach by coach.",
-                text, fg, row.JobTip + (rank != null && role is StaffRole.StrengthCoach or StaffRole.Physio ? $"\n\nAgainst the league's average man in the post, his style ({st.Style.ToLowerInvariant()}) included." : "")
-                    + (role is StaffRole.StrengthCoach ? "\n\nThe INJURIES tile above is the whole effect: him, your last two weeks of practice and the medical centre."
-                       : role is StaffRole.Physio ? "\n\nThe RECOVERY tile above is the whole effect: him and the medical centre." : ""),
+                text, fg, row.JobTip + (role is StaffRole.StrengthCoach or StaffRole.Physio ? $"\n\nAgainst normal, his style ({st.Style.ToLowerInvariant()}) included. The Injury balance tab shows his part beside the others." : ""),
                 s.StaffDealEnds(st) is not { } ends ? "No end date" : ending ? "Ends this summer" : $"to {ends}", ending ? Drawn.Amber : Drawn.Grey,
                 (s.StaffDealEnds(st) == null ? "Staff contracts don't run out in this league" : ending ? "Press Profile to extend his deal, or he leaves this summer" : $"His deal ends in the summer of {s.StaffDealEnds(st)}") + $" · {row.Salary} a season",
                 better ? "Find better" : "Profile", better, better ? "Better candidates on the market would come" : isWeak ? "Nobody better on the market would come right now" : "His ratings, and extend or release him",
@@ -154,7 +152,7 @@ public sealed partial class StaffViewModel
     private string NoWeakSpotLine(bool college)
     {
         var t = Session.HumanTeam;
-        var lowest = Enum.GetValues<StaffRole>().Where(r => !(r == StaffRole.DevelopmentCoach && !StaffTrainsHere) && StaffRanks.KeyOf(t, r) > 0)
+        var lowest = Enum.GetValues<StaffRole>().Where(r => !RatingIdle(r) && StaffRanks.KeyOf(t, r) > 0)
             .OrderBy(r => StaffRanks.KeyOf(t, r)).Cast<StaffRole?>().FirstOrDefault();
         if (lowest is not { } w || StaffRanks.KeyOf(t, w) >= 14) return "Every post filled. No weak spot.";
         int v = StaffRanks.KeyOf(t, w);
@@ -166,13 +164,12 @@ public sealed partial class StaffViewModel
     public bool HasWeekGrowthNote => !StaffTrainsHere;
 
     /// <summary>"What it does for you": his own part, in plain words, against the league's average man in the post (the NBA) or the
-    /// game's normal (10 of 20).</summary>
-    private (string Text, IBrush Fg) EffectOf(Staff st, double? average, IReadOnlyList<Team> league)
+    /// game's normal (10 of 20); injuries and layoffs are against normal (run 613).</summary>
+    private (string Text, IBrush Fg) EffectOf(Staff st, double? average)
     {
         double normal = average ?? 10;
         int side = st.KeyAttribute >= normal + 2 ? 1 : st.KeyAttribute <= normal - 2 ? -1 : 0;
         IBrush fg = side > 0 ? Drawn.Green : side < 0 ? Drawn.Red : Drawn.Grey;
-        double Average(Func<Staff, double> share) => average == null ? 1 : league.SelectMany(t => t.Staff).Where(x => x.Role == st.Role).Select(share).DefaultIfEmpty(1).Average();
         switch (st.Role)
         {
             case StaffRole.AssistantCoach when !StaffTrainsHere:
@@ -186,13 +183,13 @@ public sealed partial class StaffViewModel
             case StaffRole.StrengthCoach:
                 // K72 (run 501): the row says his part in words; the INJURIES tile above carries the one number (him, the intensity
                 // and the medical centre together), so the page never shows two different percentages for one thing.
-                double i = StaffEffects.StrengthShare(st) / Average(StaffEffects.StrengthShare) - 1;
-                return (Math.Round(i * 100) == 0 ? "His part of injuries: about average" : $"His part: {(i < 0 ? "fewer" : "more")} injuries", Math.Round(i * 100) == 0 ? Drawn.Grey : Fewer(i));
+                double i = StaffEffects.StrengthShare(st) - 1;
+                return (Math.Round(i * 100) == 0 ? "His part of injuries: about normal" : $"His part: {(i < 0 ? "fewer" : "more")} injuries", Math.Round(i * 100) == 0 ? Drawn.Grey : Fewer(i));
             case StaffRole.Physio:
-                double r = StaffEffects.PhysioShare(st) / Average(StaffEffects.PhysioShare) - 1;
-                return (Math.Round(r * 100) == 0 ? "His part of layoffs: about average" : $"His part: {(r < 0 ? "shorter" : "longer")} layoffs", Math.Round(r * 100) == 0 ? Drawn.Grey : Fewer(r));
+                double r = StaffEffects.PhysioShare(st) - 1;
+                return (Math.Round(r * 100) == 0 ? "His part of layoffs: about normal" : $"His part: {(r < 0 ? "shorter" : "longer")} layoffs", Math.Round(r * 100) == 0 ? Drawn.Grey : Fewer(r));
             default:
-                return (side > 0 ? "Recruiting work: above average" : side < 0 ? "Recruiting work: below average" : "Recruiting work: average", fg);
+                return ("No effect in your career", Drawn.Grey);
         }
     }
 

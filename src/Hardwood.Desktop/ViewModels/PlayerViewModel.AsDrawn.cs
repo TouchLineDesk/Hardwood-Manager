@@ -12,6 +12,10 @@ namespace Hardwood.Desktop.ViewModels;
 /// <summary>Run 367: a number tile on the Player page; the ability tile also has a bar out of 200 (<paramref name="Fill"/>, with a mark at his potential).</summary>
 public sealed record PlayerTile(string Key, string Value, IBrush ValueFg, string Note, IBrush NoteFg, string Tip = "", double Fill = -1, double Mark = -1)
 {
+    /// <summary>Run 613: a link at the tile's foot (Fitness opens the Injury risk tab).</summary>
+    public string Link { get; init; } = "";
+    public IRelayCommand? Go { get; init; }
+    public bool HasLink => Go != null;
     public bool HasBar => Fill >= 0;
 }
 
@@ -27,16 +31,17 @@ public sealed record AbilityColumn(string Season, int Value, double Height, IBru
 /// </summary>
 public sealed partial class PlayerViewModel
 {
-    public const int AttributesTab = 0, SeasonTab = 1, CareerTab = 2, MoodTab = 3;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Tabs), nameof(IsAttributes), nameof(IsSeason), nameof(IsCareer), nameof(IsMood))] private int _tab;
+    public const int AttributesTab = 0, SeasonTab = 1, CareerTab = 2, MoodTab = 3, RiskTab = 4;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Tabs), nameof(IsAttributes), nameof(IsSeason), nameof(IsCareer), nameof(IsMood), nameof(IsRisk))] private int _tab;
     public bool IsAttributes => Tab == AttributesTab;
     public bool IsSeason => Tab == SeasonTab;
     public bool IsCareer => Tab == CareerTab;
     public bool IsMood => Tab == MoodTab;
+    public bool IsRisk => Tab == RiskTab && HasRisk;
     /// <summary>A college player has a scholarship, not a contract.</summary>
     public bool InCollegeNow => Session.ClassYearOf(Player) != null;
     public string ContractWord => InCollegeNow ? "Scholarship" : "Contract";
-    public IReadOnlyList<ViewTab> Tabs => new[] { "Attributes", "This season", "Career", $"{ContractWord} & mood" }
+    public IReadOnlyList<ViewTab> Tabs => new[] { "Attributes", "This season", "Career", $"{ContractWord} & mood" }.Concat(HasRisk ? new[] { "Injury risk" } : Array.Empty<string>())
         .Select((label, i) => new ViewTab(label, i == Tab, new RelayCommand(() => Tab = i))).ToList();
     [RelayCommand] private void ShowContract() => Tab = MoodTab;
 
@@ -95,6 +100,7 @@ public sealed partial class PlayerViewModel
         AbilityNote = kept.Count > 1 || done ? "" : "Adds a column after each season in the NBA or with you";
 
         var mood = FillMood(p);
+        FillRisk(p);
         Tiles = BuildTiles(p, k, mood);
         SeasonTiles = BuildSeason(p, career);
         ContractFacts = BuildContract(p);
@@ -173,6 +179,7 @@ public sealed partial class PlayerViewModel
         var fit = p.Injury is { } inj && inj.IsOut(s.Today) ? new PlayerTile("FITNESS", $"Out {inj.DaysOut(s.Today)}d", Drawn.Red, $"{inj.Name}, back {inj.BackOn(s.Today)}", Drawn.Red, past)
             : p.IsIneligible(s.Today) ? new PlayerTile("FITNESS", "Can't play", Drawn.Red, $"grades, until {p.IneligibleUntil:MMM d}", Drawn.Red, past)
             : new PlayerTile("FITNESS", "Healthy", Drawn.Green, past, Drawn.Muted, p.InjuryHistory.Count == 0 ? "" : string.Join("\n", p.InjuryHistory.TakeLast(5).Select(i => $"{i.Occurred:MMM yyyy}: {i.Name}")));
+        if (HasRisk) fit = fit with { Link = $"Risk{(p.Injury is { } out1 && out1.IsOut(s.Today) ? " when back" : "")}: {RiskWord.ToLowerInvariant()} ›", Go = new RelayCommand(() => Tab = RiskTab) };
         return new()
         {
             first,

@@ -145,7 +145,7 @@ public sealed class SquadCells
             statusTip = $"{p.Name}: {word.ToLowerInvariant()} {(tiredDay == s.Today ? "today" : "for " + tiredDay.ToString("ddd, MMM d"))}. "
                 + "A night's minutes add tiredness and days off take it away"
                 + (days > 0 ? $" (about {days} day{(days == 1 ? "" : "s")} off to be fresh). " : ". ")
-                + "Tired legs shoot and defend a little worse and get hurt a little more.";
+                + $"Tired legs shoot and defend a little worse, and he's {(s.TiredRisk(tired) - 1) * 100:0}% likelier to get hurt.";
         }
 
         // Deal ends: "This summer" in amber (college: the final season), else the year it runs to.

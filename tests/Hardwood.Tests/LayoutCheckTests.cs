@@ -290,6 +290,9 @@ public class LayoutCheckTests
             ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.OverviewTab;
         });
         yield return ("Staff yours", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.OverviewTab; st.PickOurs(st.Ours[0]); });
+        // Run 613: the Injury balance, previewing the hardest week, and a player's injury risk.
+        yield return ("Staff balance", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.BalanceTab; st.BalanceLoad = 100; });
+        yield return ("Player risk", v => { v.ShowPlayer(v.Session!.HumanTeam.Roster.OrderByDescending(p => p.Name.Length).First()); ((PlayerViewModel)v.CurrentPage!).Tab = PlayerViewModel.RiskTab; });
         yield return ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; });
         yield return ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; ((StaffViewModel)v.CurrentPage!).TrainingSub = StaffViewModel.WeekView; });
         yield return ("Staff focus", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; ((StaffViewModel)v.CurrentPage!).TrainingSub = StaffViewModel.FocusView; });
@@ -631,6 +634,8 @@ public class LayoutCheckTests
                 ("Staff", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.OverviewTab; }),
                 // Run 286 (S1): the staff tabs in college words (the recruiting department, the athletic trainer).
                 ("Staff yours", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.OverviewTab; st.PickOurs(st.Ours[0]); }),
+                ("Staff balance", v => { v.Navigate("Staff & Training"); var st = (StaffViewModel)v.CurrentPage!; st.Tab = StaffViewModel.BalanceTab; st.BalanceLoad = 100; }),
+                ("Player risk", v => { v.ShowPlayer(v.Session!.HumanTeam.Roster.OrderByDescending(p => p.Name.Length).First()); ((PlayerViewModel)v.CurrentPage!).Tab = PlayerViewModel.RiskTab; }),
                 ("Staff duties", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.DutiesTab; }),
                 ("Staff training", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; }),
                 ("Staff focus", v => { v.Navigate("Staff & Training"); ((StaffViewModel)v.CurrentPage!).Tab = StaffViewModel.TrainingTab; ((StaffViewModel)v.CurrentPage!).TrainingSub = StaffViewModel.FocusView; }),

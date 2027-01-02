@@ -95,7 +95,7 @@ public class Run286StaffOverviewTests
             vm.Navigate("Staff & Training"); Settle();
             var st = Assert.IsType<StaffViewModel>(vm.CurrentPage);
             Assert.Equal(StaffViewModel.OverviewTab, st.Tab);
-            Assert.Equal(new[] { "Overview", "Staff search", "Training plan", "Responsibilities" }, st.Tabs);
+            Assert.Equal(new[] { "Overview", "Staff search", "Training plan", "Responsibilities", "Injury balance" }, st.Tabs);
             var t = s.HumanTeam;
 
             // Your staff: each card says what he does and what his rating changes, from the game's own formulas.
@@ -147,7 +147,7 @@ public class Run286StaffOverviewTests
     [Fact]
     public void A_college_staff_reads_in_college_words()
     {
-        Assert.Contains("recruits", StaffViewModel.JobOf(StaffRole.Scout, college: true));
+        Assert.Contains("no effect", StaffViewModel.JobOf(StaffRole.Scout, college: true));
         Assert.Contains("athletic trainer", StaffViewModel.JobOf(StaffRole.Physio, college: true));
     }
 

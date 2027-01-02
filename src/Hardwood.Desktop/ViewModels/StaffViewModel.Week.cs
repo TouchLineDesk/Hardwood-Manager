@@ -206,6 +206,7 @@ public sealed partial class StaffViewModel
         FillGauges(plan, week);
         FillCard();
         FillGrowTag();
+        FillBalance();   // run 613
         FillDrawn(week, games);   // run 367: the tiles, the table and This week read the same plan
     }
 

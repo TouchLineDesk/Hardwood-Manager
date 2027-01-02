@@ -66,6 +66,22 @@ public sealed partial class RotationRow : ObservableObject
     public Avalonia.Media.IBrush BarBrush => !Healthy ? (Minutes > 0 ? Bad : Bench) : Minutes > TiringFrom ? AmberBrush : GreenBar;
     private static readonly Avalonia.Media.IBrush Bad = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#F85149"));
     private static readonly Avalonia.Media.IBrush Bench = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#6E7C8F"));
+    /// <summary>Run 613: his injury risk in the next game at these minutes, as five blocks (0 when he doesn't play), and its tip.</summary>
+    public int RiskLevel => Healthy && !Owner.ForNation ? InjuryRisk.Level(Risk.Total) : 0;
+    public bool ShowRisk => !Owner.ForNation;
+    private InjuryRisk Risk => Owner.RiskOf(Player, Minutes);
+    public string RiskTip
+    {
+        get
+        {
+            if (!Healthy) return $"{Name} doesn't play in the next game.";
+            if (Owner.ForNation) return "Injury risk is shown for your club's games only.";
+            if (Minutes <= 0) return "No minutes, no risk.";
+            var r = Risk; int legs = new Controls.Impact(r.Tired).Percent;
+            return $"{Name}'s injury risk in the next game at {MinutesText} minutes: {InjuryRisk.Word(r.Total).ToLowerInvariant()}, {new Controls.Impact(r.Total).Text} against normal."
+                + (legs > 0 ? $" Tired legs add {legs}%." : "") + " His page shows every part.";
+        }
+    }
     public string Role => IsStarter ? "Starter" : Minutes > 0 ? "Bench" : "Out of the rotation";
 
     [RelayCommand] private void More() => Minutes = Math.Min(Most, Minutes + 2);
@@ -83,6 +99,7 @@ public sealed partial class RotationRow : ObservableObject
     {
         OnPropertyChanged(nameof(MinutesText)); OnPropertyChanged(nameof(CardLine)); OnPropertyChanged(nameof(ChipLine)); OnPropertyChanged(nameof(Role));
         OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(NoteBrush)); OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(BenchTag)); OnPropertyChanged(nameof(SlotTag)); OnPropertyChanged(nameof(CanLess));
+        OnPropertyChanged(nameof(RiskLevel)); OnPropertyChanged(nameof(RiskTip));
         Owner.Recalc();
     }
     partial void OnIsStarterChanged(bool value) { OnPropertyChanged(nameof(BarBrush)); OnPropertyChanged(nameof(Role)); OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(NoteBrush)); OnPropertyChanged(nameof(SlotTag)); }
@@ -122,6 +139,7 @@ public sealed partial class RotationViewModel : PageViewModel
         "The game follows these targets and adjusts for fatigue and foul trouble.",
         "\"Suggest rotation\" fills it from the best healthy players.",
         "It starts automatic: your assistant picks before every game, and looking here changes nothing. It becomes yours when you change something or press \"Set it myself\"; \"Back to automatic\" hands it back.",
+        "The five blocks are a player's injury risk in the next game: three is normal. More minutes, age and tired legs add to it.",
         "The minutes should add up to five men for the whole game: 240 where a game is 48 minutes, 200 where it is 40. The total turns green when they do.",
     };
 
@@ -188,6 +206,10 @@ public sealed partial class RotationViewModel : PageViewModel
 
     public RotationViewModel(MainViewModel shell) : base(shell) { }
 
+    /// <summary>Run 613: a man's injury risk in your club's next game.</summary>
+    internal InjuryRisk RiskOf(Player p, double minutes) => Session.InjuryRiskOf(p, minutes, _riskOn);
+    private DateOnly _riskOn;
+
 
 
     private bool _keepAuto, _display;
@@ -223,7 +245,7 @@ public sealed partial class RotationViewModel : PageViewModel
         if (!_resetRunsKnown) { _resetRunsKnown = true; _resetOwn = team.AssistantRunsGames && team.Tactic.Own is { } own ? own.Copy() : null; }
         Rows.Clear();
         // Run 344: fitness is read at the next game (a man back by then can start; one out then is "INJURED").
-        var on = SuggestDate(Session, team);
+        var on = _riskOn = SuggestDate(Session, team);
         foreach (var p in team.Roster.OrderByDescending(p => chart.MinutesTargets.GetValueOrDefault(p.Id)).ThenByDescending(p => p.CurrentAbility).ThenByDescending(p => p.Overall))
         {
             bool healthy = p.PlaysFor(team, on); // run 471: away with his nation counts as out

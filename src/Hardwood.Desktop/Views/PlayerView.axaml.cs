@@ -10,6 +10,8 @@ public partial class PlayerView : UserControl
     public PlayerView()
     {
         InitializeComponent();
+        // Run 613: the Fitness tile opens the Injury risk tab, which is under the fold on a small window.
+        RiskPane.PropertyChanged += (_, e) => { if (e.Property == IsVisibleProperty && RiskPane.IsVisible) Avalonia.Threading.Dispatcher.UIThread.Post(() => RiskPane.BringIntoView(), Avalonia.Threading.DispatcherPriority.Background); };
         PlayerBody.SizeChanged += (_, e) =>
         {
             bool narrow = e.NewSize.Width < NarrowPage;

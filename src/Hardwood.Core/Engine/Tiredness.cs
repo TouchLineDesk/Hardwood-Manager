@@ -6,7 +6,7 @@ namespace Hardwood.Core.Engine;
 /// S3 (run 504; Danny, Dec 21: "Fatigue needs to be a mechanic throughout the game"). Players tired only inside a game; now a
 /// night's minutes leave tiredness that carries to the next game and goes with days off. A tired man starts below full energy
 /// and can't get back above it on the bench (<see cref="EnergyCeiling"/>): he shoots and defends a little worse and the bench
-/// sits him sooner. He is a little likelier to get hurt (<see cref="InjuryFactor"/>), a computer coach rests him on the second
+/// sits him sooner. He is likelier to get hurt (<see cref="InjuryFactor"/>), a computer coach rests him on the second
 /// night of a back-to-back rather than at random (<c>Lineups.Sits</c>), and a quick result counts it (<see cref="QuickDrag"/>).
 /// Every game with a date counts: the full engine (yours, the NBA, the pyramid, cups, playoffs, college games played in full)
 /// and the quick results (leagues abroad, college, cup ties). The state is two numbers on the player (the tiredness after his
@@ -64,7 +64,10 @@ public static class Tiredness
         on is { } d ? 1.0 - Math.Min(cfg.TiredEnergyCap, At(p, d, cfg)) : 1.0;
 
     /// <summary>His injury chance tonight against a fresh man's.</summary>
-    public static double InjuryFactor(Player p, DateOnly on, EngineConfig cfg) => 1.0 + cfg.TiredInjuryWeight * At(p, on, cfg);
+    public static double InjuryFactor(Player p, DateOnly on, EngineConfig cfg) => InjuryFactor(At(p, on, cfg), cfg);
+
+    /// <summary>The same at a tiredness already read.</summary>
+    public static double InjuryFactor(double tiredness, EngineConfig cfg) => 1.0 + cfg.TiredInjuryWeight * tiredness;
 
     /// <summary>The strength points a team's tiredness costs a quick result: the same top-eight weights as
     /// <c>QuickSim.Strength</c>, each man's ability times his tiredness times <see cref="EngineConfig.QuickTiredScale"/>.</summary>

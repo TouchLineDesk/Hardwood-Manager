@@ -342,7 +342,7 @@ public sealed partial class PreGameViewModel : PageViewModel
         string value = u == null ? "Season opener" : u == 0 ? "Back-to-back" : Words(u);
         // S3 part 2 (run 505): rest counts now (run 504's tiredness), so the tile says who is tired and goes amber when it bites.
         var tired = CoachAi.Rotation(s.HumanTeam, game.Date).Where(p => s.ShowsTired(p, game.Date)).ToList();
-        string tip = "Days since each side's last game. A night's minutes leave players tired and days off take it away; tired legs shoot and defend a little worse, come off sooner and get hurt a little more."
+        string tip = "Days since each side's last game. A night's minutes leave players tired and days off take it away; tired legs shoot and defend a little worse, come off sooner and get hurt more often."
             + (tired.Count > 0 ? $" Tired in your rotation: {string.Join(", ", tired.Select(p => p.Name))}." : " Nobody in your rotation is tired.");
         return new("REST", value, tired.Count > 0 ? Amber : Grey, $"{game.Opponent.Abbreviation}: {Words(t)}", tired.Count > 0 ? EdgeAmber : EdgeGrey, tip);
     }

@@ -124,7 +124,7 @@ public static class StaffCards
         (StaffRole.DevelopmentCoach, "Dev", "Development: teaching young players, the main driver of growth"),
         (StaffRole.StrengthCoach, "Fit", "Fitness: lowers injury risk"),
         (StaffRole.Physio, "Med", "Medical: shortens injuries"),
-        (StaffRole.Scout, "Sco", "Scouting: his recruiting work (every player's ratings are known)"),
+        (StaffRole.Scout, "Sco", "Scouting: no effect in your career (every player's ratings are known)"),
     };
 
     private static int Value(Staff s, StaffRole r) => r switch
@@ -201,6 +201,7 @@ public sealed partial class StaffViewModel : PageViewModel
     public override void Refresh()
     {
         _loading = true;
+        _balanceOf = BalanceOf.Today;   // run 613: a visit starts from the club as it is
         var s = Session; var team = s.HumanTeam;
         var keepOurs = SelectedOurs?.Staff;
         Ours.Clear();
@@ -235,7 +236,7 @@ public sealed partial class StaffViewModel : PageViewModel
         StaffRole.DevelopmentCoach => "Young players grow slower without him",
         StaffRole.StrengthCoach => "Injury risk is higher without him",
         StaffRole.Physio => "Injuries last longer without him",
-        _ => "You see less of other players' ratings",
+        _ => "Nothing changes without him",
     };
 
     /// <summary>Run 66: pressing a card picks him.</summary>

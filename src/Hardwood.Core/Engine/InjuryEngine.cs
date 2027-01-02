@@ -29,17 +29,11 @@ public sealed class InjuryEngine
     public Injury? Roll(Player p, PlayerLine line, DateOnly gameDate, Rng rng, Team? team = null, double shortRisk = 1)
     {
         if (line.Seconds <= 0 || p.Injury?.IsOut(gameDate) == true) return null;
-        double staffRisk = team != null ? StaffEffects.InjuryRiskFactor(team, college: _college) : 1.0;
         double staffRecovery = team != null ? StaffEffects.RecoveryFactor(team) : 1.0;
 
         int age = p.Age(gameDate);
-        double minutesFactor = line.Minutes / 30.0;
-        double proneness = 0.6 + p.Hidden.InjuryProneness / 20.0 * 0.8;      // 0.64 .. 1.4
-        double ageFactor = age <= 25 ? 0.9 : age <= 30 ? 1.0 : 1.0 + (age - 30) * 0.08;
-        double durability = 1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5; // 1.2 .. 0.75
-        double prob = BaseRate * minutesFactor * proneness * ageFactor * durability * staffRisk
-                      * Tiredness.InjuryFactor(p, gameDate, _cfg) * shortRisk;   // S3 (run 504): a tired man gets hurt a little more
-        if (!rng.Chance(prob)) return null;
+        var risk = InjuryRisk.Of(p, line.Minutes, gameDate, _cfg, team, _college, shortRisk);   // run 613: the pages draw the same parts
+        if (!rng.Chance(risk.Chance(BaseRate))) return null;
 
         var kinds = InjuryCatalogue.Kinds;
         var weights = new double[kinds.Length];
@@ -47,7 +41,7 @@ public sealed class InjuryEngine
         {
             weights[i] = kinds[i].Weight;
             // Proneness and age tilt toward the serious end.
-            if (kinds[i].Severity >= InjurySeverity.Severe) weights[i] *= proneness * (age >= 30 ? 1.3 : 1.0) * (_college ? 1.0 : _cfg.SevereInjuryWeightScale);
+            if (kinds[i].Severity >= InjurySeverity.Severe) weights[i] *= risk.Proneness * (age >= 30 ? 1.3 : 1.0) * (_college ? 1.0 : _cfg.SevereInjuryWeightScale);
         }
         var kind = kinds[rng.WeightedIndex(weights)];
         int drawn = rng.Next(kind.MinDays, kind.MaxDays + 1);

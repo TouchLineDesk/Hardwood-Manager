@@ -15,6 +15,8 @@ public partial class RotationView : UserControl
     public RotationView()
     {
         InitializeComponent();
+        // Run 613: a national side has no injury risk to show; a switch of side makes a new page.
+        DataContextChanged += (_, _) => { if (DataContext is RotationViewModel vm) foreach (var c in RotationTable.Columns) if (Equals(c.Header, "Injury risk")) c.IsVisible = !vm.ForNation; };
         // Run 73: the court needs its full width beside the minutes; narrower, the minutes go underneath.
         var reflow = Controls.Reflow.Watch(DepthGrid, CourtColumn, MinutesPanel, gap: 14, leftNeed: () => RotationViewModel.CourtPanelWidth);
         // Side by side the court keeps its natural width; stacked it takes the page's width (and scrolls if that is narrower).

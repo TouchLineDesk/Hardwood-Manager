@@ -20,9 +20,10 @@ public sealed partial class StaffViewModel
         "Responsibilities: what you hand to your staff (training, recruiting, the press, summer signings).",
         "Training plan: pick a session, then click a slot. Every practice day counts: harder weeks grow players faster and bring more injuries.",
         "Individual focus: what each player works on. It moves which attributes grow, not how much he grows.",
+        "Injury balance: what your practice and your staff do to injuries, time out and growth. Move the practice slider to see another week; nothing changes until you set it.",
     };
-    public string[] Tabs { get; } = { "Overview", "Staff search", "Training plan", "Responsibilities" };
-    public const int OverviewTab = 0, SearchTab = 1, TrainingTab = 2, DutiesTab = 3;
+    public string[] Tabs { get; } = { "Overview", "Staff search", "Training plan", "Responsibilities", "Injury balance" };
+    public const int OverviewTab = 0, SearchTab = 1, TrainingTab = 2, DutiesTab = 3, BalanceTab = 4;
     [ObservableProperty] private int _tab;
     /// <summary>Run 307 (T4): opening the Training tab counts as looking at the practice week for Home's first-week card.</summary>
     partial void OnTabChanged(int value)
@@ -52,8 +53,11 @@ public sealed partial class StaffViewModel
         StaffRole.DevelopmentCoach => "Teaches skills on the practice floor: the biggest staff lever on how fast your players grow. Hand him Training and he sets the focus and intensity every Monday.",
         StaffRole.StrengthCoach => "Keeps bodies fit and strong. The fitter the programme, the fewer players get hurt, at any training intensity.",
         StaffRole.Physio => college ? "Treats injuries and runs rehab: a good athletic trainer gets hurt players back sooner." : "Treats injuries and runs rehab: a good physio gets hurt players back sooner.",
-        _ => college ? "Watches high-school recruits and rival programs: the better his eye, the more of their real ratings you see." : "Watches other clubs' players and draft prospects: the better his eye, the more of their real ratings you see.",
+        _ => NoScouting,
     };
+
+    /// <summary>Run 613: scouting was removed, and the recruiting points a scout still brought belong to senior recruiting, which no real career has.</summary>
+    private const string NoScouting = "Every player's and recruit's ratings are exact, so there is nothing left to scout: his rating has no effect in your career.";
 
     /// <summary>What his ratings change, read from the same formulas the game plays with (with him, and with the post empty).</summary>
     public string ImpactOf(Staff st)
@@ -74,8 +78,7 @@ public sealed partial class StaffViewModel
             case StaffRole.Physio:
                 return $"Medical {st.Medical}: time out injured ×{StaffEffects.RecoveryFactor(t):0.00} with him, ×{StaffEffects.RecoveryFactor(t, st):0.00} with the post empty.";
             default:
-                return $"Scouting {st.Scouting}: +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(st)} recruiting points a month with him, +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(null)} with the post empty; he also courts the seniors when you hand recruiting over. "
-                     + "He no longer changes what you see: every player's ratings are exact (scouting was removed).";
+                return $"Scouting {st.Scouting}. {NoScouting}";
         }
     }
 
@@ -94,7 +97,7 @@ public sealed partial class StaffViewModel
             case StaffRole.Physio:
                 return $"Time out ×{StaffEffects.RecoveryFactor(t):0.00} · empty ×{StaffEffects.RecoveryFactor(t, st):0.00}";
             default:
-                return $"Recruiting +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(st)} · empty +{Hardwood.Core.Season.GameSession.MonthlyRecruitingPoints(null)}";
+                return "No effect in your career";
         }
     }
 
