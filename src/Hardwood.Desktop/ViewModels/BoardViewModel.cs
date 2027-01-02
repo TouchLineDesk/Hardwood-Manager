@@ -21,7 +21,7 @@ public sealed class DemandRow
     /// <summary>H1115 (bug run B17): a wish that only games can answer, before the first one ("Make the playoffs, whatever it takes ✓ Being done" at 0-0).</summary>
     public bool Waiting { get; init; }
     public string State => Waiting ? "Not started" : Reviewed ? Met ? "Done" : "Not done" : Missed ? "Missed" : Met ? "Being done" : "Not yet";
-    public string Icon => Met ? "Smile" : "TriangleAlert";
+    public string Icon => Waiting || Met ? "Smile" : "TriangleAlert";
     public IBrush Brush => new SolidColorBrush(Color.Parse(Waiting ? "#8B96A5" : Met ? "#3FB950" : "#D29922"));
 }
 
@@ -288,7 +288,7 @@ public sealed partial class BoardViewModel : PageViewModel
 
     /// <summary>H1110 (bug run B17): a career starts with a made-up age for every arena, so "18 years old" was wrong for a real one (Denver's
     /// opened in 1999). Only an arena built in this career has an age to tell; the others say how long the owner is content with them.</summary>
-    public static string ArenaAge(Hardwood.Core.Model.ClubFacilities f) => f.ArenasBuilt > 0 ? f.ArenaYears <= 0 ? "brand new" : Drawn.Plural(f.ArenaYears, "year") + " old"
+    public static string ArenaAge(Hardwood.Core.Model.ClubFacilities f) => f.ArenasBuilt > 0 ? f.ArenaYears <= 1 ? "brand new" : Drawn.Plural(f.ArenaYears - 1, "year") + " old"   // the summer that opens it already counts one
         : f.ArenaYears >= Hardwood.Core.Season.Franchise.ArenaLife ? "due for a new one" : $"good for about {Drawn.Plural(Hardwood.Core.Season.Franchise.ArenaLife - f.ArenaYears, "more year")}";
 
     /// <summary>H1114 (bug run B17): only the league's games count towards the first five; a club abroad or in the lower tiers can have played more.</summary>
@@ -362,7 +362,7 @@ public sealed partial class BoardViewModel : PageViewModel
                 foreach (var d in e.Demands)
                 {
                     bool gone = d == Demand.MakePlayoffs && (missedPlayoffs || s.PlayoffsReached == SeasonGoal.PlayIn);   // third place: the playoffs are gone (run 552)
-                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Waiting = d != Demand.StayUnderTax && e.Achieved == null && !gone && (before || s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses == 0), Text = Board.Describe(d, e, t), Met = !gone && !before && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved ?? s.PlayoffsReached, e.WagesSigned) });   // H845 (run 552): in the playoffs, "make the playoffs" is done; H287: the result once reviewed
+                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Waiting = d != Demand.StayUnderTax && e.Achieved == null && !gone && s.PlayoffsReached == null && (before || s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses == 0), Text = Board.Describe(d, e, t), Met = !gone && !before && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved ?? s.PlayoffsReached, e.WagesSigned) });   // H845 (run 552): in the playoffs, "make the playoffs" is done; H287: the result once reviewed
                 }
             }
             Confidence = job.Confidence;

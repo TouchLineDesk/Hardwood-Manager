@@ -53,6 +53,7 @@ public class NamePackTests
 
             Assert.Equal("PBL", Brand.Top);
             Assert.Equal("Liga Prueba", Competitions.All.First(c => c.Key == Competitions.Spain).Name);
+            Assert.Equal("LPR", WorldLeagues.ShortAlone(Competitions.All.First(c => c.Key == Competitions.Spain)));   // H1107: the pack's, not "ACB"
             Assert.Equal("TCC", CollegeWorld.Conferences.First(c => c.Key == "aca").Short);
             Assert.Equal("PBL", LeagueBook.Get(s, LeagueBook.NablKey)!.Name);
             Assert.StartsWith("Test pack", s.NamePackApplied);

@@ -57,11 +57,12 @@ public static class WorldLeagues
     /// Basketball Association of the US third tier, so the Adriatic one keeps its "League".
     /// H1107 (bug run B17): the oldest leagues' codes are a country's or the game's own ("ESP", "EEL"), which nobody knows them by; the code
     /// itself stays, because files and tests use it.</summary>
-    public static string ShortAlone(CompetitionProfile p) => p.Key switch
+    public static string ShortAlone(CompetitionProfile p) => (p.Key, p.Short) switch   // the code too: a name pack's own short name stays
     {
-        Aba => $"{p.Short} League",
-        Competitions.Elite => "EuroLeague", EuroCup => "EuroCup", Americas => "BCL Americas",
-        Competitions.Spain => "ACB", Competitions.Turkey => "BSL", Competitions.China => "CBA", Competitions.Australia => "NBL Australia",   // Czechia has an NBL too
+        (Aba, _) => $"{p.Short} League",
+        (Competitions.Elite, "EEL") => "EuroLeague", (EuroCup, "ECC") => "EuroCup", (Americas, "ACC") => "BCL Americas",
+        (Competitions.Spain, "ESP") => "ACB", (Competitions.Turkey, "TUR") => "BSL", (Competitions.China, "CPL") => "CBA",
+        (Competitions.Australia, "AUS") => "NBL Australia",   // Czechia has an NBL too
         _ => p.Short,
     };
 

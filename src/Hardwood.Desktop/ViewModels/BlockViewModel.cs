@@ -121,8 +121,8 @@ public sealed partial class BlockViewModel : PageViewModel
         {
             Pips = Array.Empty<IBrush>(); CardState = "";
             if (r.NewArena is { } n) { CardLevel = $"{n.Seats:N0} seats, {Opens(n.SummersLeft)}"; CardText = "It opens at level 5. The club moves across the street, and the old lot becomes a park."; }
-            else { CardLevel = "Nothing going up"; CardText = (r.ArenasBuilt > 0 ? $"Seasons in the arena: {Math.Max(1, r.ArenaYears)}. The owner thinks of a new one after about {Franchise.ArenaLife}"
-                : r.ArenaYears >= Franchise.ArenaLife ? "The owner is ready to think of a new one" : $"The owner thinks of a new one in about {Drawn.Plural(Franchise.ArenaLife - r.ArenaYears, "year")}") + ", or sooner for a small building or a rich club."; }
+            else { CardLevel = "Nothing going up"; CardText = (r.ArenasBuilt > 0 ? $"Seasons in the arena: {Math.Max(1, r.ArenaYears)}. The owner thinks of a new one after about {Franchise.ArenaLife}, or sooner for a small building or a rich club."
+                : r.ArenaYears >= Franchise.ArenaLife ? "The owner is ready to think of a new one." : $"The owner thinks of a new one in about {Drawn.Plural(Franchise.ArenaLife - r.ArenaYears, "year")}, or sooner for a small building or a rich club."); }
         }
         else
         {

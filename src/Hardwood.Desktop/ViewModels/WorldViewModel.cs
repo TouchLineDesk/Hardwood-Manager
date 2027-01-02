@@ -344,8 +344,17 @@ public sealed partial class WorldViewModel : PageViewModel
             });
         }
         HasStages = Games.Any(g => g.Stage.Length > 0);
-        GamesNote = Games.Count > 0 ? "" : GameFilter == "Results" ? "No games played yet. Coming up has the schedule." : GameFilter == "Coming up" ? "Nothing left on the schedule." : "No games on the schedule yet.";
+        GamesNote = Games.Count > 0 ? "" : GameFilter == "Results" ? "No games played yet. Coming up has the schedule." : GameFilter != "Coming up" ? "No games on the schedule yet."
+            : SeasonDone(b) ? "Nothing left on the schedule." : "Nothing drawn at the moment. Playoffs & history has the bracket.";
     }
+
+    /// <summary>The league's champion is known (or the summer has begun); before that an empty "Coming up" only means that the next round isn't listed yet.</summary>
+    private bool SeasonDone(LeagueBook b) => b.Key switch
+    {
+        LeagueBook.NablKey => Session.Phase == SessionPhase.Offseason || Session.Postseason?.Champion != null,
+        LeagueBook.CollegeKey => Session.World.College?.Season.ChampionId != null,
+        _ => Session.World.Competitions.FirstOrDefault(c => c.Key == b.Key)?.Season.IsComplete == true,
+    };
 
     /// <summary>The number a stat ranks by.</summary>
     private static Func<BookStat, double> StatKey(string category) => category switch

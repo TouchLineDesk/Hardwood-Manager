@@ -21,7 +21,7 @@ public class BugRun17Tests
     private static GameSession Career(string club)
     {
         var (nba, world) = RealWorldData.NewWorld(2026);
-        var t = nba.Teams.Concat(world.Competitions.SelectMany(c => c.Clubs)).First(x => x.FullName == club);
+        var t = nba.Teams.Concat(world.Competitions.SelectMany(c => c.Clubs)).Concat(world.College!.Programs).First(x => x.FullName == club);
         return GameSession.NewGame(2026, t.Id, null);
     }
 
@@ -31,6 +31,7 @@ public class BugRun17Tests
     [AvaloniaTheory]
     [InlineData("Denver Nuggets")]
     [InlineData("Real Madrid")]
+    [InlineData("Duke Blue Devils")]
     public void A_league_that_has_not_started_shows_what_is_coming(string club)
     {
         var s = Career(club); var page = new WorldViewModel(Shell(s)); page.Refresh();
@@ -42,7 +43,7 @@ public class BugRun17Tests
 
         while (s.MyRecord.Games == 0) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
         page = new WorldViewModel(Shell(s)); page.Refresh();
-        Assert.Contains("Regular season", page.Heading); Assert.Equal("Results", page.GameFilter); Assert.NotEmpty(page.Games);
+        Assert.DoesNotContain("Opens", page.Heading); Assert.Equal("Results", page.GameFilter); Assert.NotEmpty(page.Games);
     }
 
     /// <summary>H1107: "ESP" and "EEL" for the Liga ACB and the EuroLeague where the table's league chips are short.</summary>
@@ -63,8 +64,8 @@ public class BugRun17Tests
         Assert.Equal("good for about 12 more years", BoardViewModel.ArenaAge(new ClubFacilities { ArenaYears = Franchise.ArenaLife - 12 }));
         Assert.Equal("good for about 1 more year", BoardViewModel.ArenaAge(new ClubFacilities { ArenaYears = Franchise.ArenaLife - 1 }));
         Assert.Equal("due for a new one", BoardViewModel.ArenaAge(new ClubFacilities { ArenaYears = Franchise.ArenaLife }));
-        Assert.Equal("brand new", BoardViewModel.ArenaAge(new ClubFacilities { ArenasBuilt = 1 }));
-        Assert.Equal("4 years old", BoardViewModel.ArenaAge(new ClubFacilities { ArenasBuilt = 1, ArenaYears = 4 }));
+        Assert.Equal("brand new", BoardViewModel.ArenaAge(new ClubFacilities { ArenasBuilt = 1, ArenaYears = 1 }));
+        Assert.Equal("3 years old", BoardViewModel.ArenaAge(new ClubFacilities { ArenasBuilt = 1, ArenaYears = 4 }));
     }
 
     /// <summary>H1112 and H1114: a club abroad has no All-Stars of its own, and the board counts league games only.</summary>
@@ -115,16 +116,17 @@ public class BugRun17Tests
     [Fact]
     public void The_reasons_for_a_result_all_point_its_way()
     {
-        var (nba, _) = RealWorldData.NewWorld(2026); int wins = 0;
+        var (nba, _) = RealWorldData.NewWorld(2026); int wins = 0, losses = 0;
         for (int i = 0; i < 12; i++)
         {
             var r = new Hardwood.Core.Engine.GameSimulator().Simulate(nba.Teams[2 * i], nba.Teams[2 * i + 1], Hardwood.Core.Model.Rules.Nba, (ulong)(900 + i), false, null);
             var (w, l) = r.Home.Points > r.Away.Points ? (r.Home, r.Away) : (r.Away, r.Home);
             var won = Hardwood.Core.Guide.Assistant.Factors(w, l, true, live: false); var lost = Hardwood.Core.Guide.Assistant.Factors(l, w, false, live: false);
             Assert.NotEmpty(won); Assert.NotEmpty(lost);
+            if (lost.Any(x => x.StartsWith("They ") || x.StartsWith("Their ") || x.StartsWith("Turnovers: we gave"))) { losses++; Assert.DoesNotContain(lost, x => x.StartsWith("We ") || x.StartsWith("The bench") || x.StartsWith("Shooting")); }
             if (won.Any(x => x.StartsWith("We ") || x.StartsWith("The bench") || x.StartsWith("Shooting") || x.Contains("carried us") || x.Contains("went our way"))) { wins++; Assert.DoesNotContain(won, x => x.StartsWith("They ") || x.StartsWith("Their ") || x.StartsWith("Turnovers: we gave")); }
         }
-        Assert.True(wins > 6);
+        Assert.True(wins > 6 && losses > 6, $"{wins}, {losses}");
     }
 
     /// <summary>H1109: "2 hurt: Illness, back Oct 28 · High ankle sprain, back Jan 1" didn't say who.</summary>
@@ -138,7 +140,20 @@ public class BugRun17Tests
         string Tile() => new BoxScoreViewModel(Shell(s), g).AfterTiles.Single(t => t.Label == "INJURIES").Sub;
         Injury Hurt(int days) => new() { Name = "Ankle sprain", Occurred = new(2026, 10, 21), ReturnDate = new DateOnly(2026, 10, 21).AddDays(days) };
         g.Injuries.Add((men[0], Hurt(5))); Assert.Equal("Ankle sprain, back Oct 26", Tile());
-        g.Injuries.Add((men[1], Hurt(7))); Assert.Equal($"{men[0].LastName} back Oct 26 · {men[1].LastName} back Oct 28", Tile());
-        g.Injuries.Add((men[2], Hurt(9))); Assert.EndsWith(" · 1 more", Tile());
+        g.Injuries.Add((men[1], Hurt(7))); Assert.Equal($"{men[0].LastName}, Oct 26\n{men[1].LastName}, Oct 28", Tile());
+        g.Injuries.Add((men[2], Hurt(9))); Assert.Equal($"{men[0].LastName}, Oct 26\n{men[1].LastName}, Oct 28", Tile());
+    }
+
+    /// <summary>H1106: an empty "Coming up" between two playoff rounds isn't the end of the season, and another league has its own start.</summary>
+    [AvaloniaFact]
+    public void The_list_follows_the_league_and_the_playoffs()
+    {
+        var s = Career("Real Madrid");
+        while (s.MyRecord.Games == 0) { foreach (var d in s.OpenDecisions.ToList()) s.Answer(d.Id, d.SafeOption); s.AdvanceDay(); }
+        var page = new WorldViewModel(Shell(s)); page.Refresh(); Assert.Equal("Results", page.GameFilter);
+        page.Region = "USA"; page.Selected = page.Competitions.First(c => c.Key == LeagueBook.NablKey);   // the NBA opens in October
+        Assert.Equal("Coming up", page.GameFilter); Assert.NotEmpty(page.Games); Assert.Contains("· Opens Oct ", page.Heading);
+        s.Schedule.Clear();
+        page.Refresh(); Assert.StartsWith("Nothing drawn at the moment", page.GamesNote);
     }
 }

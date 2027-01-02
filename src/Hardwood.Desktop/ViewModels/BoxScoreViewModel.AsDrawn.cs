@@ -352,7 +352,7 @@ public sealed partial class BoxScoreViewModel
         AfterTiles.Add(hurt.Count == 0
             ? new("INJURIES", "None new", Green, "Nobody hurt tonight", EdgeGreen, "Injuries picked up in this game")
             : new("INJURIES", hurt.Count == 1 ? hurt[0].player.Name : $"{hurt.Count} hurt", Red,
-                string.Join(" · ", hurt.Take(2).Select(x => hurt.Count == 1 ? $"{x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}" : $"{x.player.LastName} back {x.injury.BackOn(x.injury.Occurred)}")) + (hurt.Count > 2 ? $" · {hurt.Count - 2} more" : ""), EdgeRed,
+                string.Join("\n", hurt.Take(2).Select(x => hurt.Count == 1 ? $"{x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}" : $"{x.player.LastName}, {x.injury.BackOn(x.injury.Occurred)}")), EdgeRed,
                 string.Join("\n", hurt.Select(x => $"{x.player.Name}: {x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}"))));
     }
 

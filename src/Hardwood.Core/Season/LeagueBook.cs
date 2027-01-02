@@ -437,7 +437,7 @@ public sealed class LeagueBook
         return new LeagueBook
         {
             Key = CollegeKey, Name = "College basketball", Region = "USA", Season = $"{se.Year}-{(se.Year + 1) % 100:00}",
-            Status = col.StageText, Teams = col.Programs,
+            Status = se.Games.Count > 0 && !se.Games.Any(g => g.Played) && se.Games.Min(g => g.Date) is var first && s.Today < first ? $"Opens {Day(first)}" : col.StageText, Teams = col.Programs,
             Table = () => Hardwood.Core.College.CollegeWorld.Conferences.SelectMany(conf => col.ConferenceTable(conf.Key).Select(r =>
             {
                 var (w, l) = col.Record(r.TeamId);
