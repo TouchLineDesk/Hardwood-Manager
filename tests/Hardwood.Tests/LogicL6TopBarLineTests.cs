@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Hardwood.Tests;
 
-/// <summary>H1103 (run L6): the top bar's live line lost its last letters at some scores, in a bar with room to spare.</summary>
+/// <summary>H1104 (run L6): the top bar's live line lost its last letters at some scores, in a bar with room to spare.</summary>
 public class LogicL6TopBarLineTests
 {
     [AvaloniaFact]

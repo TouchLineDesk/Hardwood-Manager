@@ -13,14 +13,16 @@ public sealed class DemandRow
     public string Text { get; init; } = "";
     public bool Met { get; init; }
     /// <summary>Run 360: the drawn Board pairs the colour with a tick and a word (H344).</summary>
-    public string Tick => Met ? "✓" : "!";
+    public string Tick => Waiting ? "·" : Met ? "✓" : "!";
     /// <summary>H494 (run 375): the season is reviewed, so nothing is "not yet".</summary>
     public bool Reviewed { get; init; }
     /// <summary>H561 (run 422): the regular season is over and the club isn't in the playoffs, so "make the playoffs" is missed before the review.</summary>
     public bool Missed { get; init; }
-    public string State => Reviewed ? Met ? "Done" : "Not done" : Missed ? "Missed" : Met ? "Being done" : "Not yet";
+    /// <summary>H1115 (bug run B17): a wish that only games can answer, before the first one ("Make the playoffs, whatever it takes ✓ Being done" at 0-0).</summary>
+    public bool Waiting { get; init; }
+    public string State => Waiting ? "Not started" : Reviewed ? Met ? "Done" : "Not done" : Missed ? "Missed" : Met ? "Being done" : "Not yet";
     public string Icon => Met ? "Smile" : "TriangleAlert";
-    public IBrush Brush => new SolidColorBrush(Color.Parse(Met ? "#3FB950" : "#D29922"));
+    public IBrush Brush => new SolidColorBrush(Color.Parse(Waiting ? "#8B96A5" : Met ? "#3FB950" : "#D29922"));
 }
 
 /// <summary>Staff F3 (run 311): one short pill on the Job Centre for what holds your job hunt back; the sentence is its tooltip.</summary>
@@ -284,6 +286,14 @@ public sealed partial class BoardViewModel : PageViewModel
     public static (string Label, string Colour) MoodNow(Hardwood.Core.Season.GameSession s) =>
         s.NotYetJudged ? ("New", "#8B96A5") : Board.Mood(s.Job.Confidence, WinningForMood(s));
 
+    /// <summary>H1110 (bug run B17): a career starts with a made-up age for every arena, so "18 years old" was wrong for a real one (Denver's
+    /// opened in 1999). Only an arena built in this career has an age to tell; the others say how long the owner is content with them.</summary>
+    public static string ArenaAge(Hardwood.Core.Model.ClubFacilities f) => f.ArenasBuilt > 0 ? f.ArenaYears <= 0 ? "brand new" : Drawn.Plural(f.ArenaYears, "year") + " old"
+        : f.ArenaYears >= Hardwood.Core.Season.Franchise.ArenaLife ? "due for a new one" : $"good for about {Drawn.Plural(Hardwood.Core.Season.Franchise.ArenaLife - f.ArenaYears, "more year")}";
+
+    /// <summary>H1114 (bug run B17): only the league's games count towards the first five; a club abroad or in the lower tiers can have played more.</summary>
+    internal static string LeagueGames(Hardwood.Core.Season.GameSession s) => s.Abroad && !s.InCollege ? "league games" : "games";
+
     /// <summary>H608 (run B4): the mood word for everything under 35, so the gauge's and the bar's legends say what the page's big word says
     /// ("25 Under pressure" stood over "0–32 Sack zone · 32–35 Critical").</summary>
     internal static string LowWord(Hardwood.Core.Season.GameSession s) => Board.Mood(0, WinningForMood(s)).Label;
@@ -352,7 +362,7 @@ public sealed partial class BoardViewModel : PageViewModel
                 foreach (var d in e.Demands)
                 {
                     bool gone = d == Demand.MakePlayoffs && (missedPlayoffs || s.PlayoffsReached == SeasonGoal.PlayIn);   // third place: the playoffs are gone (run 552)
-                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Text = Board.Describe(d, e, t), Met = !gone && !before && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved ?? s.PlayoffsReached, e.WagesSigned) });   // H845 (run 552): in the playoffs, "make the playoffs" is done; H287: the result once reviewed
+                    Demands.Add(new DemandRow { Reviewed = e.Achieved != null, Missed = gone, Waiting = d != Demand.StayUnderTax && e.Achieved == null && !gone && (before || s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses == 0), Text = Board.Describe(d, e, t), Met = !gone && !before && Board.Meeting(d, ctx, t, s.MyStats, s.Today, s.MyJudgedRecord.Wins, s.MyJudgedRecord.Wins + s.MyJudgedRecord.Losses, e.Achieved ?? s.PlayoffsReached, e.WagesSigned) });   // H845 (run 552): in the playoffs, "make the playoffs" is done; H287: the result once reviewed
                 }
             }
             Confidence = job.Confidence;
@@ -400,7 +410,7 @@ public sealed partial class BoardViewModel : PageViewModel
             ConfidenceHeading = reviewed
                 ? "Season reviewed · weekly judging resumes with next season's games."
                 : outlook == null
-                ? $"The {(s.InCollege ? "athletic director" : "board")} starts judging the season after five games."
+                ? $"The {(s.InCollege ? "athletic director" : "board")} starts judging the season after five {LeagueGames(s)}."
                 : $"Heading toward {outlook.Level:0} (now {job.Confidence:0}): each week it closes {outlook.Rate * 100:0}% of the gap. "
                   + (o.Impatient ? $"An impatient {s.BossTitle}: it moves fast." : o.IsPatient ? $"A patient {s.BossTitle}: it moves slowly." : "");
             ConfidenceRecent = Recent(job);
@@ -925,7 +935,7 @@ public sealed partial class BoardViewModel : PageViewModel
             new("Running costs", M(s.MyRunningCosts), "a season", ""),
             // H99 (run 109): money spent this summer reads "this summer" until the season starts.
             new("Invested", M(f.LastInvested), s.Phase is Hardwood.Core.Season.SessionPhase.Offseason or Hardwood.Core.Season.SessionPhase.Preseason ? "this summer" : "last summer", ""),
-            new("Arena", $"{t.ArenaCapacity:N0}", $"seats · {f.ArenaYears} years old", f.ArenaYears >= Hardwood.Core.Season.Franchise.ArenaLife ? "warn" : "team"),
+            new("Arena", $"{t.ArenaCapacity:N0}", $"seats · {ArenaAge(f)}", f.ArenaYears >= Hardwood.Core.Season.Franchise.ArenaLife ? "warn" : "team"),
         };
         Facilities.Clear();
         foreach (var k in Hardwood.Core.Season.Franchise.Kept(yours: true)) // the analytics department is gone with scouting (Dec 11, 2026)

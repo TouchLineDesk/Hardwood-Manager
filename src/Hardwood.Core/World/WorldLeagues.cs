@@ -54,8 +54,16 @@ public static class WorldLeagues
     };
 
     /// <summary>H578 (bug run B10): the league's short name where it stands alone. "ABA" is both the Adriatic's ABA League and the American
-    /// Basketball Association of the US third tier, so the Adriatic one keeps its "League".</summary>
-    public static string ShortAlone(CompetitionProfile p) => p.Key == Aba ? $"{p.Short} League" : p.Short;
+    /// Basketball Association of the US third tier, so the Adriatic one keeps its "League".
+    /// H1107 (bug run B17): the oldest leagues' codes are a country's or the game's own ("ESP", "EEL"), which nobody knows them by; the code
+    /// itself stays, because files and tests use it.</summary>
+    public static string ShortAlone(CompetitionProfile p) => p.Key switch
+    {
+        Aba => $"{p.Short} League",
+        Competitions.Elite => "EuroLeague", EuroCup => "EuroCup", Americas => "BCL Americas",
+        Competitions.Spain => "ACB", Competitions.Turkey => "BSL", Competitions.China => "CBA", Competitions.Australia => "NBL Australia",   // Czechia has an NBL too
+        _ => p.Short,
+    };
 
     private static ClubSeed[] Clubs(string country, params (string City, string Name, string Abbr)[] c) =>
         c.Select(x => new ClubSeed(x.City, x.Name, x.Abbr, country)).ToArray();

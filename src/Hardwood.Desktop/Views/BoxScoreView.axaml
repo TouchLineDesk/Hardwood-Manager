@@ -209,7 +209,7 @@
           </Border>
           <Border x:Name="CallsPanel" Classes="panel" Padding="12" IsVisible="{Binding HasCalls}" ToolTip.Tip="{Binding CallsTip}">
             <StackPanel Spacing="8">
-              <TextBlock Text="YOUR CALLS FROM THE BENCH" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
+              <TextBlock Text="YOUR SIDE'S TIMEOUTS" Classes="muted" FontSize="11" FontWeight="Bold" LetterSpacing="0.5"/>
               <ItemsControl ItemsSource="{Binding Calls}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:BoxStoryLine">

@@ -189,7 +189,7 @@ public sealed partial class StartViewModel
     {
         get
         {
-            static DrawnFact P(string name, bool on) => new("", on ? $"✓ {name}" : $"— {name} not installed", on ? Drawn.Green : Drawn.Muted);
+            static DrawnFact P(string name, bool on) => new("", on ? $"✓ {name}" : $"— {name} (optional)", on ? Drawn.Green : Drawn.Muted);
             return new[]
             {
                 P("Logo pack", Graphics.LogoPackService.Pack.FileCount > 0 || !Graphics.GraphicsPackService.Pack.IsEmpty),

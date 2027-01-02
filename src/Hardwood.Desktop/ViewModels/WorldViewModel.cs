@@ -174,7 +174,24 @@ public sealed partial class WorldViewModel : PageViewModel
         TeamFilter = "All teams";
         Refresh();
     }
-    partial void OnGameFilterChanged(string value) => FillGames();
+    /// <summary>H1106 (bug run B17): until a league has played a game the list opens on what is coming, not on an empty table; a choice
+    /// the coach makes himself stays.</summary>
+    private bool _filterPicked, _settingFilter;
+    private void FirstFilter(LeagueBook b)
+    {
+        if (_filterPicked) return;
+        _settingFilter = true;
+        GameFilter = b.Games().Any(g => g.Played) ? "Results" : "Coming up";
+        _settingFilter = false;
+    }
+    /// <summary>Why the list of games is empty ("" when it isn't).</summary>
+    [ObservableProperty] private string _gamesNote = "";
+    partial void OnGameFilterChanged(string value)
+    {
+        if (_settingFilter) return;
+        _filterPicked = true;
+        FillGames();
+    }
     partial void OnTeamFilterChanged(string value) => FillGames();
     partial void OnCategoryChanged(string value) => FillLeaders();
 
@@ -204,6 +221,7 @@ public sealed partial class WorldViewModel : PageViewModel
         TeamFilters.Add("All teams");
         foreach (var t in b.Teams.OrderBy(t => t.FullName)) TeamFilters.Add(t.FullName);
         TeamFilter = TeamFilters.Contains(keep) ? keep : "All teams";
+        FirstFilter(b);
         FillGames();
         FillLeaders();
 
@@ -326,6 +344,7 @@ public sealed partial class WorldViewModel : PageViewModel
             });
         }
         HasStages = Games.Any(g => g.Stage.Length > 0);
+        GamesNote = Games.Count > 0 ? "" : GameFilter == "Results" ? "No games played yet. Coming up has the schedule." : GameFilter == "Coming up" ? "Nothing left on the schedule." : "No games on the schedule yet.";
     }
 
     /// <summary>The number a stat ranks by.</summary>

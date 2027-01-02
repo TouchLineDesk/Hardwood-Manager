@@ -158,7 +158,7 @@ public sealed partial class BoxScoreViewModel
     public string StatsThemAbbr => Them.Team.Abbreviation;
     public List<BoxStoryLine> Calls { get; } = new();
     public bool HasCalls => Calls.Count > 0;
-    public string CallsTip => "What you did from the bench in this game. Timeouts are kept for the game you just played; an older game's box score has none.";
+    public string CallsTip => "Your side's timeouts in this game, called by you or by your assistant. They are kept for the game just played; an older game's box score has none.";
 
     private void BuildAsDrawn()
     {
@@ -352,7 +352,7 @@ public sealed partial class BoxScoreViewModel
         AfterTiles.Add(hurt.Count == 0
             ? new("INJURIES", "None new", Green, "Nobody hurt tonight", EdgeGreen, "Injuries picked up in this game")
             : new("INJURIES", hurt.Count == 1 ? hurt[0].player.Name : $"{hurt.Count} hurt", Red,
-                string.Join(" · ", hurt.Take(2).Select(x => $"{x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}")), EdgeRed,
+                string.Join(" · ", hurt.Take(2).Select(x => hurt.Count == 1 ? $"{x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}" : $"{x.player.LastName} back {x.injury.BackOn(x.injury.Occurred)}")) + (hurt.Count > 2 ? $" · {hurt.Count - 2} more" : ""), EdgeRed,
                 string.Join("\n", hurt.Select(x => $"{x.player.Name}: {x.injury.Name}, back {x.injury.BackOn(x.injury.Occurred)}"))));
     }
 
@@ -471,7 +471,7 @@ public sealed partial class BoxScoreViewModel
         Add("Bench points", Bench(u).ToString(), Bench(t).ToString(), Bench(u), Bench(t));
     }
 
-    /// <summary>YOUR CALLS FROM THE BENCH: the timeouts you called (kept for the game just played, not saved).</summary>
+    /// <summary>YOUR SIDE'S TIMEOUTS (H1108, bug run B17: "your calls" when the assistant made them): each one and why (kept for the game just played, not saved).</summary>
     private void BuildCalls()
     {
         if (_mine == null || Result.Timeouts.Count == 0) return;

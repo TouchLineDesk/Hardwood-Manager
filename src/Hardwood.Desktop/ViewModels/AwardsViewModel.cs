@@ -213,7 +213,10 @@ public sealed partial class AwardsViewModel : PageViewModel
         {
             if (Season == null)
             {
-                Headline = "No awards yet"; Summary = "Awards are voted after the regular season; All-Stars are named in February."; AllLeague = ""; AllStars = "";
+                // H1112 (bug run B17): a club abroad has neither awards nor All-Stars on this page, so the line says whose they are.
+                Headline = "No awards yet"; Summary = s.Employed && s.InNabl ? "Awards are voted after the regular season; All-Stars are named in February."
+                    : $"{Hardwood.Core.Names.Brand.TopShort} awards are voted after its regular season; its All-Stars are named in February.";
+                AllLeague = ""; AllStars = "";
                 EmptyNote = RealLastSeason();
                 return;
             }
@@ -417,8 +420,8 @@ public sealed partial class AwardsViewModel : PageViewModel
         if (!Hardwood.Core.RealWorld.RealWorldData.IsReal(Session.League)) return "";
         var last = Hardwood.Core.RealWorld.RealWorldData.Seasons.Where(x => x.Season < Session.League.Season).OrderByDescending(x => x.Season).FirstOrDefault();
         if (last == null) return "";
-        return $"Last season, for real ({last.Label}): MVP {last.Mvp ?? "-"} · {last.Champion} beat {last.RunnerUp} in the Finals · Finals MVP {last.FinalsMvp ?? "-"}. "
-             + "This career's first All-Stars are named in February, and its awards are voted after the regular season.";
+        return $"Last season, for real ({last.Label}): MVP {last.Mvp ?? "-"} · {last.Champion} beat {last.RunnerUp} in the Finals · Finals MVP {last.FinalsMvp ?? "-"}."
+             + (Session.Employed && Session.InNabl ? " This career's first All-Stars are named in February, and its awards are voted after the regular season." : "");
     }
 
     private void FillHall()
