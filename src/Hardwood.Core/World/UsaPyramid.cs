@@ -722,19 +722,30 @@ public static class UsaPyramid
     private static void BreakVenueRuns(List<List<(int h, int a)>> rounds)
     {
         var clubs = rounds[0].SelectMany(g => new[] { g.h, g.a }).Distinct().ToList();
-        int Over(int club)
+        // Run 610: who is at home in each round, a row a round (every club plays once in each), so that a club's run is read
+        // straight down instead of looked for among the round's games. Same answer, same swaps.
+        var place = new Dictionary<int, int>();
+        foreach (int c in clubs) place[c] = place.Count;
+        var homes = new List<bool[]>();
+        foreach (var r in rounds)
         {
-            int run = 0, over = 0; bool? last = null;
-            foreach (var r in rounds)
-                foreach (var (h, a) in r)
-                {
-                    if (h != club && a != club) continue;
-                    bool home = h == club;
-                    run = home == last ? run + 1 : 1; last = home;
-                    if (run > 2) over += run > 3 ? 10 * (run - 2) : 1;   // a fourth in a row costs most; a third a little
-                }
+            var row = new bool[clubs.Count];
+            foreach (var (h, _) in r) row[place[h]] = true;
+            homes.Add(row);
+        }
+        int OverAt(int at)
+        {
+            int run = 0, over = 0; bool last = false;
+            foreach (var row in homes)
+            {
+                bool home = row[at];
+                run = run > 0 && home == last ? run + 1 : 1; last = home;
+                if (run > 2) over += run > 3 ? 10 * (run - 2) : 1;   // a fourth in a row costs most; a third a little
+            }
             return over;
         }
+        int Over(int club) => OverAt(place[club]);
+        void Seat(int r, (int h, int a) g) { homes[r][place[g.h]] = true; homes[r][place[g.a]] = false; }
         var meetings = new Dictionary<(int, int), List<(int r, int i)>>();
         for (int r = 0; r < rounds.Count; r++)
             for (int i = 0; i < rounds[r].Count; i++)
@@ -757,19 +768,21 @@ public static class UsaPyramid
                         int before = Over(g1.h) + Over(g1.a);
                         if (before == 0) continue;
                         rounds[r1][i1] = (g1.a, g1.h); rounds[r2][i2] = (g2.a, g2.h);
+                        Seat(r1, rounds[r1][i1]); Seat(r2, rounds[r2][i2]);
                         if (Over(g1.h) + Over(g1.a) < before) improved = true;
-                        else { rounds[r1][i1] = g1; rounds[r2][i2] = g2; }
+                        else { rounds[r1][i1] = g1; rounds[r2][i2] = g2; Seat(r1, g1); Seat(r2, g2); }
                     }
             // Then neighbouring rounds trade places (the kinds stay spread through the season) while that shortens them.
-            int Total() => clubs.Sum(Over);
+            int Total() { int sum = 0; for (int c = 0; c < clubs.Count; c++) sum += OverAt(c); return sum; }
+            void Trade(int r, int k) { (rounds[r], rounds[k]) = (rounds[k], rounds[r]); (homes[r], homes[k]) = (homes[k], homes[r]); }
             int total = Total();
             for (int r = 0; r + 1 < rounds.Count && total > 0; r++)
                 for (int k = r + 1; k < rounds.Count && k <= r + 3; k++)
                 {
-                    (rounds[r], rounds[k]) = (rounds[k], rounds[r]);
+                    Trade(r, k);
                     int t = Total();
                     if (t < total) { total = t; improved = true; }
-                    else (rounds[r], rounds[k]) = (rounds[k], rounds[r]);
+                    else Trade(r, k);
                 }
             if (!improved) break;
             // The meetings' round numbers moved with their rounds.

@@ -166,6 +166,7 @@ public class VisualRun10Tests
             void Shot(string name) { Settle(); if (Dir is not { } dir) { w.CaptureRenderedFrame()?.Dispose(); return; } Directory.CreateDirectory(dir); using var f = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(width, height)); f.Render(w); f.Save(Path.Combine(dir, $"v10-page-{name}.png")); }
             Settle(); body(w, page, s, w.GetVisualDescendants().OfType<PixelCourt>().First(c => c.Name == "PixelMatch"), Settle, Shot); Assert.Null(PixelCourt.LastRenderError);
         }
+        catch (Exception e) when (PixelCourt.LastRenderError is { } drawing && !e.Message.Contains(drawing)) { throw new InvalidOperationException("The picture failed to draw: " + drawing, e); }   // (run 610: else only "Match is null")
         finally { window?.Close(); try { File.Delete(AppSettings.FilePath); } catch { } AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
     private static string Box(LiveGameViewModel p) => $"{p.Result.Away.Points}-{p.Result.Home.Points}|{string.Join(",", p.Result.Home.Lines.Concat(p.Result.Away.Lines).Select(l => $"{l.Player.Id}:{l.Points}:{l.Rebounds}:{l.Seconds:0.0}"))}|{p.Result.Plays.Count}";

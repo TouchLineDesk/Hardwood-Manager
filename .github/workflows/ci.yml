@@ -12,13 +12,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  plan:
+    # Run 610: a push to main whose files just passed every test on their pull request doesn't run them again
+    # (tools/ci/tested.sh). On a pull request everything always runs, and so does "Re-run all jobs" on main.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      suite: ${{ steps.look.outputs.suite }}
+    steps:
+      - if: github.event_name == 'push'
+        uses: actions/checkout@v4
+      - name: Has this been tested?
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = push ] && [ "${{ github.run_attempt }}" = 1 ]; then tools/ci/tested.sh "${{ github.repository }}" "${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          else echo "suite=run" >> "$GITHUB_OUTPUT"; fi
   test-shard:
+    needs: plan
+    if: needs.plan.outputs.suite == 'run'
     # Danny, Nov 21, 2026: the suite runs in parallel shards (about 30 min in one job by run 146).
-    # Danny, Dec 26, 2026: 8 of them, not 3 (each of the 3 had grown to 40-53 min).
+    # Danny, Dec 26, 2026: 8 of them, not 3 (each of the 3 had grown to 40-53 min). Run 610: 9, so that two pull requests
+    # (9 and the Windows job each) fill the 20 machines we may use at once and neither waits.
     # tools/ci/shard.py splits the test classes by their recorded time (tools/ci/timings.json);
     # every class lands in exactly one shard. The "test" job below keeps the old check's name
     # and says whether all of them passed.
-    name: test (${{ matrix.shard }}/8)
+    name: test (${{ matrix.shard }}/9)
     runs-on: ubuntu-latest
     # Each shard took about 10 minutes on PR #215 and 26-40 by run 479 (split by class count);
     # 55 left room for a slow runner (runs 478-479 timed out at 45 with no failing test). Run 534: 43-51
@@ -27,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -41,10 +65,16 @@ jobs:
         id: pick
         run: |
           dotnet test tests/Hardwood.Tests --no-build -c Release --list-tests > tests-list.txt
-          filter=$(python3 tools/ci/shard.py $(( ${{ matrix.shard }} - 1 )) 8 tests-list.txt)
+          filter=$(python3 tools/ci/shard.py $(( ${{ matrix.shard }} - 1 )) 9 tests-list.txt)
           echo "filter=$filter" >> "$GITHUB_OUTPUT"
+          echo "$(nproc) processors, $(free -g | awk '/^Mem/ {print $2}') GB"
       - name: Test
-        run: dotnet test tests/Hardwood.Tests --no-build -c Release --filter "${{ steps.pick.outputs.filter }}" --logger "trx;LogFileName=results-${{ matrix.shard }}.trx" --results-directory test-results
+        # Run 610: if the test program dies (Dec 21, Dec 31, run 601) or a test stands still for 15 minutes, the log names the
+        # tests that were running and the results keep a small dump.
+        run: >-
+          dotnet test tests/Hardwood.Tests --no-build -c Release --filter "${{ steps.pick.outputs.filter }}"
+          --blame-crash --blame-crash-dump-type mini --blame-hang --blame-hang-timeout 15m --blame-hang-dump-type mini
+          --logger "trx;LogFileName=results-${{ matrix.shard }}.trx" --results-directory test-results
       - name: Keep test results
         if: always()
         uses: actions/upload-artifact@v4
@@ -52,12 +82,16 @@ jobs:
           name: test-results-${{ matrix.shard }}
           path: test-results
   test:
-    # One check for all the shards (red if any shard failed or was cancelled).
+    # One check for all the shards (red if any shard failed or was cancelled). Green without them only on a push whose files
+    # were tested already.
     if: always()
-    needs: test-shard
+    needs: [plan, test-shard]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.test-shard.result }}" = "success"
+      - run: |
+          echo "plan: ${{ needs.plan.result }}, ${{ needs.plan.outputs.suite }}; shards: ${{ needs.test-shard.result }}"
+          if [ "${{ github.event_name }}" = push ] && [ "${{ needs.plan.result }}" = success ] && [ "${{ needs.plan.outputs.suite }}" = seen ]; then exit 0; fi
+          test "${{ needs.test-shard.result }}" = "success"
   timings:
     # Run 480: merges the shards' .trx into seconds per test class and posts them as the
     # "test timings" check run, so a later run can refresh tools/ci/timings.json without the
@@ -105,6 +139,8 @@ jobs:
   windows-build:
     # The game ships for Windows; make sure it still publishes, and (S1, run 606) that the real program starts, plays,
     # saves and loads.
+    needs: plan
+    if: needs.plan.outputs.suite == 'run'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:

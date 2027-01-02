@@ -286,10 +286,11 @@ public class Run537JerseyBoardTests
             JerseyBoard.Motion = true;
             b.RaiseCommand.Execute(null); Settle();
             Assert.True(b.EntranceDue);
+            using var moved = new Moved();
             page.SelectedTab = TeamViewModel.LegacyTab; Settle();
             Assert.False(b.EntranceDue);
             var banner = Board().FindControl<Panel>("JbBanner")!;
-            Assert.NotNull(banner.RenderTransform);
+            Assert.True(moved.Did(banner));
             var until = DateTime.UtcNow.AddSeconds(20);
             while (banner.RenderTransform != null && DateTime.UtcNow < until) { await Task.Delay(40); Settle(); }
             Assert.Null(banner.RenderTransform);
