@@ -176,7 +176,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </Border>
-          <DataGrid ItemsSource="{Binding Rows}" IsReadOnly="False" CanUserSortColumns="False">
+          <DataGrid x:Name="RotationTable" ItemsSource="{Binding Rows}" IsReadOnly="False" CanUserSortColumns="False">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="170" IsReadOnly="True"/>
               <DataGridTextColumn Header="Pos" Binding="{Binding Pos}" Width="76" IsReadOnly="True"/>

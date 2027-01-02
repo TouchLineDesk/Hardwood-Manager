@@ -137,13 +137,17 @@ public sealed partial class StaffViewModel
         FillHire();
     }
 
+    /// <summary>Run 613: a post whose rating changes nothing in your career: the scout (scouting was removed), and the development coach where
+    /// your staff don't change growth.</summary>
+    private bool RatingIdle(StaffRole role) => role == StaffRole.Scout || role == StaffRole.DevelopmentCoach && !StaffTrainsHere;
+
     /// <summary>Run 367's rule for a weak post (#1645), read by the Overview and by Staff search: a Weak or Poor rating, or the bottom quarter
     /// of the NBA. Null for an empty post, a strong one, or one whose rating changes nothing here; the lowest score is the weak spot.</summary>
     private double? WeakScore(StaffRole role)
     {
         var t = Session.HumanTeam;
         int v = StaffRanks.KeyOf(t, role);
-        if (v == 0 || role == StaffRole.DevelopmentCoach && !StaffTrainsHere) return null;
+        if (v == 0 || RatingIdle(role)) return null;
         var rank = Session.InNabl ? StaffRanks.Post(t, Session.League.Teams, role) : null;
         // K72 (run 501): where the assistant's job is the game plan (outside the NBA and college), his row reads his Coaching as the
         // plan's words (CoachAi.CoachingWord), and under 12 that's "patchy, often misreads": a weak spot, not "No weak spot".
@@ -160,7 +164,7 @@ public sealed partial class StaffViewModel
     /// <summary>The post to open on: an empty one, else the weak spot, else the lowest key rating.</summary>
     private StaffRole NeedsYouMost()
     {
-        var posts = Enum.GetValues<StaffRole>().OrderBy(r => r == StaffRole.DevelopmentCoach && !StaffTrainsHere ? 1 : 0).ThenBy(r => StaffRanks.KeyOf(Session.HumanTeam, r)).ToList();
+        var posts = Enum.GetValues<StaffRole>().OrderBy(r => RatingIdle(r) ? 1 : 0).ThenBy(r => StaffRanks.KeyOf(Session.HumanTeam, r)).ToList();
         return StaffRanks.KeyOf(Session.HumanTeam, posts[0]) == 0 ? posts[0] : WeakSpot() ?? posts[0];
     }
 
@@ -199,13 +203,13 @@ public sealed partial class StaffViewModel
         OnPropertyChanged(nameof(TabLine));
     }
 
-    private static string KeyMeans(StaffRole r, bool trains, bool college) => r switch
+    private static string KeyMeans(StaffRole r, bool trains) => r switch
     {
         StaffRole.AssistantCoach => trains ? "better practice, and better game plans when he makes them" : "better game plans when he makes them",
         StaffRole.DevelopmentCoach => trains ? "faster growth, the young most of all" : "no effect on growth in this league",
         StaffRole.StrengthCoach => "fewer injuries",
         StaffRole.Physio => "injured players back sooner",
-        _ => college ? "clearer reads on recruits and rivals" : "clearer reads on other players",
+        _ => "no effect in your career",
     };
 
     /// <summary>The candidate (or the man just hired) against the one in the post.</summary>
@@ -220,12 +224,12 @@ public sealed partial class StaffViewModel
         var a = hired ? new StaffAnswer(true, him.Salary, him.ContractYears, "") : s.Interview(him);
         bool asked = hired || _interviewed.Contains(him.Id);
         long wage = post != him.Role && !hired ? s.StaffOpening(him, post).Wage : asked && a.Willing ? a.Wage : s.StaffPayFor(him);
-        string key = StaffCards.KeyName(post), means = KeyMeans(post, StaffTrainsHere, college);
+        string key = StaffCards.KeyName(post), means = KeyMeans(post, StaffTrainsHere);
         int rate = StaffTalks.Rating(him, post);
         string M(long v) => PlayerViewModel.Money(v);
         var adds = new List<PlanChip>(); var costs = new List<PlanChip>();
         int gap = StaffTalks.Rating(him, post) - (yours?.KeyAttribute ?? 0);
-        bool idle = post == StaffRole.DevelopmentCoach && !StaffTrainsHere;
+        bool idle = RatingIdle(post);
         if (idle) adds.Add(PlanChip.Plain($"{key} {rate}: {means}"));
         else if (yours == null) adds.Add(PlanChip.Add($"{key} {rate}: {means}"));
         else if (gap > 0) adds.Add(PlanChip.Add($"{gap} {key}: {means}"));

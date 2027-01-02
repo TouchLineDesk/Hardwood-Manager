@@ -156,6 +156,7 @@ public class Run613InjuryBalanceTests
             Assert.Equal(80, plan.Intensity); Assert.Equal(previewed, Inj(), 9); Assert.Contains("keep it up", st.BalanceNote); Assert.False(st.CanSetBalance);
             st.BalancePills[0].Go.Execute(null); Settle();
             Assert.Equal(today, Inj(), 9);   // today's legs haven't changed yet
+            Assert.False(st.CanSetBalance);   // today's legs aren't the week's load, and nothing was previewed: one click mustn't replace the week
             // A post emptied moves its own bar, and no other.
             double physioWas = st.StaffBalance[1].TimeOut.Factor, strength = st.StaffBalance[0].Injuries.Factor;
             s.FireStaff(t.Staff.First(x => x.Role == StaffRole.Physio)); st.Refresh(); Settle();
@@ -259,14 +260,43 @@ public class Run613InjuryBalanceTests
             st.BalanceLoad = 90; Assert.Contains("autumn", st.BalanceNote); Assert.Contains("autumn", st.SetBalanceTip);
             st.BalancePills[1].Go.Execute(null); Assert.Contains("autumn", st.BalanceNote); Assert.Contains("autumn", st.BalancePills[1].Tip);
             var page = new PlayerViewModel(vm, s.HumanTeam.Roster[0]);
-            if (s.NextClubGame == null) Assert.DoesNotContain("the game on", page.RiskRows.Single(r => r.Name == "Tired legs").Tip);
+            Assert.Null(s.NextClubGame); Assert.DoesNotContain("the game on", page.RiskRows.Single(r => r.Name == "Tired legs").Tip);
             // A short side is spared, and his page says so.
             foreach (var p in s.HumanTeam.Roster.Skip(6)) p.Injury = new Injury { Name = "Knee", Severity = InjurySeverity.Severe, Occurred = s.Today, ReturnDate = s.RiskDay.AddDays(60) };
-            page = new PlayerViewModel(vm, s.HumanTeam.Roster[0]);
-            Assert.Equal(0.5, page.RiskRows.Single(r => r.Name == "Short bench").Value.Factor, 9);
+            foreach (var p in s.HumanTeam.Roster.Take(6)) { p.Injury = null; p.AwayUntil = null; }
+            page = new PlayerViewModel(vm, s.HumanTeam.Roster[0]) { RiskMinutes = 30 };
+            Assert.True(page.Risk.Factor > 0); Assert.Equal(0.5, page.RiskRows.Single(r => r.Name == "Short bench").Value.Factor, 9);
             Assert.Equal(page.Risk.Factor, page.RiskRows.Aggregate(1.0, (x, r) => x * r.Value.Factor), 9);
             Assert.Contains("when back", new PlayerViewModel(vm, s.HumanTeam.Roster[^1]).Tiles.Single(t => t.Key == "FITNESS").Link);
         }
         finally { AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
+    }
+
+    /// <summary>A national side's games don't read the club's risk: no blocks in either view, and the club's come back with the switch.</summary>
+    [Avalonia.Headless.XUnit.AvaloniaFact]
+    public void A_national_side_shows_no_blocks()
+    {
+        var oldSettings = AppSettings.Current; var oldPath = AppSettings.FilePath; MainWindow? window = null;
+        AppSettings.FilePath = Path.Combine(Path.GetTempPath(), $"hw-settings-{Guid.NewGuid():N}.json");
+        AppSettings.Use(new AppSettings { AutoPortraits = false });
+        try
+        {
+            var s = Career("college"); while (s.Today < new DateOnly(2026, 10, 16)) s.AdvanceDay();
+            Assert.True(s.AcceptNationalOffer(s.NationalJobState.Offers[0].Code));
+            var vm = new MainViewModel(); var w = window = new MainWindow { DataContext = vm, Width = 1480, Height = 900 }; w.Show(); vm.AttachSession(s);
+            (int Blocks, bool Head, bool Column) Seen(string view)
+            {
+                vm.Navigate("Rotation"); ((RotationViewModel)vm.CurrentPage!).View = view;
+                for (int i = 0; i < 4; i++) { Avalonia.Threading.Dispatcher.UIThread.RunJobs(); w.UpdateLayout(); }
+                var all = w.GetVisualDescendants().ToList();
+                return (all.OfType<RiskBlocks>().Count(b => b.IsEffectivelyVisible), all.OfType<TextBlock>().Any(x => x.Name == "RiskHead" && x.IsEffectivelyVisible),
+                    all.OfType<DataGrid>().Single(g => g.Name == "RotationTable").Columns.Single(c => Equals(c.Header, "Injury risk")).IsVisible);
+            }
+            var club = Seen("Cards"); Assert.True(club.Blocks > 8 && club.Head && club.Column); Assert.True(Seen("Full table").Blocks > 0);
+            vm.ToggleNationCommand.Execute(null); Assert.True(vm.NationActive);
+            Assert.Equal((0, false, false), Seen("Cards")); Assert.Equal((0, false, false), Seen("Full table"));
+            vm.SetNationActive(false); Assert.Equal(club, Seen("Cards"));
+        }
+        finally { window?.Close(); AppSettings.Use(oldSettings); AppSettings.FilePath = oldPath; }
     }
 }

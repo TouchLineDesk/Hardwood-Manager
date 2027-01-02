@@ -112,7 +112,7 @@ public sealed partial class StaffViewModel
         foreach (var role in Enum.GetValues<StaffRole>())
         {
             string title = Staff.RoleName(role, college), key = StaffCards.KeyName(role);
-            bool growthOnly = role == StaffRole.DevelopmentCoach && !StaffTrainsHere || role == StaffRole.Scout;   // his rating changes nothing here
+            bool growthOnly = RatingIdle(role);   // his rating changes nothing here
             var find = new RelayCommand(() => FindFor(role));
             if (Ours.FirstOrDefault(r => r.Staff.Role == role) is not { } row)
             {
@@ -152,7 +152,7 @@ public sealed partial class StaffViewModel
     private string NoWeakSpotLine(bool college)
     {
         var t = Session.HumanTeam;
-        var lowest = Enum.GetValues<StaffRole>().Where(r => !(r == StaffRole.DevelopmentCoach && !StaffTrainsHere) && StaffRanks.KeyOf(t, r) > 0)
+        var lowest = Enum.GetValues<StaffRole>().Where(r => !RatingIdle(r) && StaffRanks.KeyOf(t, r) > 0)
             .OrderBy(r => StaffRanks.KeyOf(t, r)).Cast<StaffRole?>().FirstOrDefault();
         if (lowest is not { } w || StaffRanks.KeyOf(t, w) >= 14) return "Every post filled. No weak spot.";
         int v = StaffRanks.KeyOf(t, w);

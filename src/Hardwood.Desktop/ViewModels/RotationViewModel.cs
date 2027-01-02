@@ -75,7 +75,7 @@ public sealed partial class RotationRow : ObservableObject
         get
         {
             if (!Healthy) return $"{Name} doesn't play in the next game.";
-            if (Owner.ForNation) return "Your club's games only: a national team's qualifiers bring no injuries.";
+            if (Owner.ForNation) return "Injury risk is shown for your club's games only.";
             if (Minutes <= 0) return "No minutes, no risk.";
             var r = Risk; int legs = new Controls.Impact(r.Tired).Percent;
             return $"{Name}'s injury risk in the next game at {MinutesText} minutes: {InjuryRisk.Word(r.Total).ToLowerInvariant()}, {new Controls.Impact(r.Total).Text} against normal."

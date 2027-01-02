@@ -39,8 +39,8 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private double _balanceLoad = PracticeLoad.Normal;
     public bool HasBalance => Session.Employed;
     public bool NoBalance => !HasBalance;
-    public bool CanSetBalance => HasBalance && TrainingManual && PreviewLoad != Session.HumanTeam.Training.Intensity;
-    public string SetBalanceReason => !TrainingManual ? PlannerLock : "This is your week already: move the practice slider to change it";
+    public bool CanSetBalance => HasBalance && TrainingManual && _balanceOf == BalanceOf.Preview && PreviewLoad != Session.HumanTeam.Training.Intensity;
+    public string SetBalanceReason => !TrainingManual ? PlannerLock : _balanceOf == BalanceOf.Preview ? "This is your week already" : "Move the practice slider first";
     private const string SummerTip = "Your week for the new season: nobody practises until the autumn";
     [ObservableProperty] private string _setBalanceTip = "";
     private int PreviewLoad => (int)Math.Round(BalanceLoad);
