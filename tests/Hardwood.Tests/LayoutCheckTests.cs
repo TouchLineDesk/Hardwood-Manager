@@ -262,6 +262,14 @@ public class LayoutCheckTests
             tx.PickTarget(tx.Rows.OrderByDescending(r => r.Name.Length + (r.Club?.FullName.Length ?? 0)).First());
         });
         yield return ("Release", v => { v.Navigate("Transactions"); var tx = (TransactionsViewModel)v.CurrentPage!; tx.ClearAllCommand.Execute(null); tx.Tab = TransactionsViewModel.ReleaseTab; tx.Waive(tx.Ours.First()); });
+        // Run 612: the longest name open to offers (the window is shut here, so the card says when bids come), and another picked.
+        yield return ("Open to offers", v =>
+        {
+            var men = v.Session!.HumanTeam.Roster.Where(p => v.Session.CannotOffer(p) == null).OrderByDescending(p => p.Name.Length).ToList();
+            v.Session.OfferForSale(men[0]);
+            v.Navigate("Transactions");
+            ((TransactionsViewModel)v.CurrentPage!).OpenSale(men[1]);
+        });
         // Run 66 (review #13 rank 5): staff cards with a vacant role and "Fills a vacancy" chips; the longest name picked.
         yield return ("Staff cards", v =>
         {

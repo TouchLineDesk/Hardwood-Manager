@@ -520,6 +520,7 @@ public sealed partial class GameSession
     {
         StarBidsLapsed(b => b.Expires < Today);
         DeniedMovesDay();
+        OffersDay();   // K78 (run 612): bids for the men you've made open to offers
         if (!WindowOpen)
         {
             if (AgreedFees.Count > 0 || IncomingBids.Count > 0)

@@ -70,8 +70,9 @@ public sealed partial class GameSession
 
     /// <summary>H942, H943 (run 572): a man nobody bids for just now. In the season: one out for a month or more (he'd miss the run-in he is
     /// bought for). Any time: one who joined you for a fee in the last <see cref="JustBoughtDays"/> days.</summary>
-    private bool NoBidNow(Player p) => Phase != SessionPhase.Offseason && p.Injury is { } i && i.DaysOut(Today) >= 30
-        || TransferLog.Any(r => r.PlayerId == p.Id && r.ToTeamId == HumanTeam.Id && r.Date > Today.AddDays(-JustBoughtDays) && r.Date <= Today);
+    private bool NoBidNow(Player p) => MissesTheRunIn(p) || JustBought(p);
+    private bool MissesTheRunIn(Player p) => Phase != SessionPhase.Offseason && p.Injury is { } i && i.DaysOut(Today) >= 30;
+    private bool JustBought(Player p) => TransferLog.Any(r => r.PlayerId == p.Id && r.ToTeamId == HumanTeam.Id && r.Date > Today.AddDays(-JustBoughtDays) && r.Date <= Today);
 
     /// <summary>H943 (run 572): how long a man you bought is left alone, about one window.</summary>
     public const int JustBoughtDays = 45;

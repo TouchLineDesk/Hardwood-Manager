@@ -263,7 +263,8 @@
         </c:SplitPanel>
 
         <!-- BIDS FOR YOUR PLAYERS -->
-        <StackPanel Spacing="10" MaxWidth="760" HorizontalAlignment="Left" IsVisible="{Binding IsIncoming}">
+        <c:SplitPanel Ratio="1.9" StackBelow="1090" IsVisible="{Binding IsIncoming}">
+        <StackPanel Spacing="10">
           <TextBlock Text="BIDS AND LOANS · A BID LAPSES AFTER FIVE DAYS, A LOAN AFTER SEVEN" Classes="drawnHead"/>
           <TextBlock x:Name="IncomingReply" Text="{Binding IncomingReply}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#F0C56A" IsVisible="{Binding IncomingReply, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
           <Border Classes="recruitCard" Padding="14" IsVisible="{Binding NoIncoming}"><TextBlock Text="{Binding IncomingEmpty}" TextWrapping="Wrap"/></Border>
@@ -285,6 +286,31 @@
             </DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </StackPanel>
+          <!-- K78 (run 612): open to offers -->
+          <Border x:Name="SaleCard" Classes="recruitCard" Padding="14" VerticalAlignment="Top">
+            <StackPanel Spacing="10">
+              <TextBlock Text="OPEN TO OFFERS" Classes="drawnHead"/>
+              <TextBlock Text="Put a player up for sale and clubs that want him bid in the transfer window, for less than he's worth to you." Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap"/>
+              <ItemsControl x:Name="SaleRows" ItemsSource="{Binding ForSale}" IsVisible="{Binding HasForSale}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:SaleRow">
+                  <Border Background="#1D222C" CornerRadius="6" Padding="10,8" Margin="0,0,0,5">
+                    <Grid ColumnDefinitions="2*,3*,Auto">
+                      <StackPanel Margin="0,0,8,0"><c:PlayerLink Wrap="True" Player="{Binding Player}" FontWeight="Bold" HorizontalAlignment="Left"/><TextBlock Text="{Binding Sub}" Classes="muted" FontSize="11" TextWrapping="Wrap"/></StackPanel>
+                      <TextBlock Grid.Column="1" Text="{Binding Status}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                      <Button Grid.Column="2" Content="Take him off" Command="{Binding TakeOff}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <WrapPanel>
+                <ComboBox x:Name="SalePicker" ItemsSource="{Binding SalePicks}" SelectedItem="{Binding SalePick}" PlaceholderText="Pick one of your players" MinWidth="280" Margin="0,0,8,6"/>
+                <Button x:Name="OfferButton" Classes="primary" Content="Make him open to offers" Command="{Binding OfferHimCommand}" IsEnabled="{Binding CanOffer}" c:Greyed.Reason="{Binding SaleBlocked}" Margin="0,0,0,6"/>
+              </WrapPanel>
+              <ItemsControl x:Name="SaleFacts" ItemsSource="{Binding SaleFacts}" IsVisible="{Binding HasSalePick}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+              <TextBlock x:Name="SaleText" Text="{Binding SaleText}" Foreground="#C8CDD6" FontSize="12" TextWrapping="Wrap" IsVisible="{Binding SaleText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
+          </Border>
+        </c:SplitPanel>
 
         <!-- RELEASE -->
         <Border Classes="recruitCard" Padding="12" IsVisible="{Binding IsRelease}">

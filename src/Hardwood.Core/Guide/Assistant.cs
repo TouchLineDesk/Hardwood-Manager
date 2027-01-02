@@ -485,6 +485,10 @@ public static class Assistant
                 + (bids.Any(b => s.StarsOnShow().Any(p => p.Id == b.PlayerId))
                     ? "a bigger club's fee for one of your best players can fund two signings, or keep him for the push."
                     : "a fee can fund a replacement."), "Transactions");
+        // K78 (run 612): in a relegation place with January's window open, the market is the way out, and nothing here named it.
+        if (s.SaleIdea() is { } sell)
+            yield return new($"sell-{today.Year}", 31, $"Offer {sell.Name} for sale?",
+                $"We're in a relegation place, and the window shuts on January 31. {s.BuyersFor(sell).Clubs} clubs would bid for him today. He earns {Budgets.Money(sell.Contract!.Salary)} a year: the fee and his wage would pay for help. Offer him on his own page, or under Bids for your players.", "Transactions");
         if (s.OverWageBudget)
             yield return new($"budget-{today.Year}", 20, "We're over the wage budget",
                 $"Wages of ${s.MyCommittedWages / 1e6:F1}M against a budget of ${team.Money.WageBudget / 1e6:F1}M. The owner notices; trim the bench or sell before signing anyone.", "Board");
@@ -1041,7 +1045,7 @@ public static class Assistant
                        "Track the best 21-year-olds in Prospects; they're free agents next summer at 22."),
         ["Awards race"] = ($"Who would win the {Hardwood.Core.Names.Brand.TopShort}'s awards if the season ended today, drawn up every Monday by the rule that decides them.", "Coach of the Year goes to the club furthest above where its roster ranks; a losing club only if there is no other."),
         ["League Leaders"] = ("The best players in the league by points, rebounds, assists and more.", "Spot breakout players before their value rises."),
-        ["Transactions"] = ("Sign free agents, bid for players at other clubs, and answer bids for yours (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.",
+        ["Transactions"] = ("Sign free agents, bid for players at other clubs, answer bids for yours and put your own up for sale (there are no trades: players move for a fee). Free agents need contract talks: offer wage and years, and they accept, counter or walk.",
                             "Bid when the window is open; players with a year left are cheaper. Mind the wage budget."),
         ["Offseason"] = ("The summer, in steps: re-sign or release expiring players, then free agency. Continue moves to the next step.",
                          "Decide on every expiring player, then fill the roster before the season starts."),

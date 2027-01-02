@@ -17,6 +17,9 @@ public partial class PlayerView : UserControl
             Grid.SetColumn(PlayerPanes, narrow ? 0 : 1);
             Grid.SetColumnSpan(PlayerPanes, narrow ? 2 : 1);
             PlayerPanes.Margin = new(0, narrow ? 12 : 0, 0, 0);
+            // Run 612: three buttons beside his name left it about 70 px at 130% text: they go under it.
+            Grid.SetRow(HeadButtons, narrow ? 1 : 0); Grid.SetColumn(HeadButtons, narrow ? 0 : 2); Grid.SetColumnSpan(HeadButtons, narrow ? 3 : 1);
+            HeadButtons.Margin = narrow ? new(0, 10, 0, 0) : new(10, 0, 0, 0);
         };
     }
 }

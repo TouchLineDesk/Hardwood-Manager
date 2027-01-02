@@ -148,6 +148,7 @@ public static class PeopleEngine
         // some back. Your club only (team.Coach is you), and only a week you set: a ready week (the slider) costs nothing.
         if (team.Coach != null && PracticeWeek.MoraleFactor(team.Training) is { } practice) f.Add(practice);
         if (p.BoostUntil is { } until && until > today && p.MoodBoost != 0) f.Add((p.BoostReason ?? "Settled", p.MoodBoost));
+        if (p.ForSaleMood != 0) f.Add((p.ForSaleMood > 0 ? "You're finding him a club" : "You've put him up for sale", p.ForSaleMood));   // K78 (run 612)
         // I5 (run 213): his summer with his country, its own line (run 196's lesson: a Boost would be swallowed by a bigger one).
         if (p.International is { } intl && today >= intl.From && today < intl.Until) f.Add((intl.Reason, intl.Effect));
         if (college) // run 196: captains, a lost captaincy and Senior Night, each its own line
@@ -527,5 +528,5 @@ public static class PeopleEngine
                 : p.RookieSeason is { } r && r >= season;
 
     /// <summary>A player joining a new team gets a fresh start.</summary>
-    public static void Joined(Player p) { p.Morale = Math.Max(p.Morale, 58); p.TradeRequested = false; p.UnhappyWeeks = 0; p.ComplaintStage = 0; p.ComplaintDate = null; p.MoodBoost = 0; p.BoostUntil = null; p.BoostReason = null; }
+    public static void Joined(Player p) { p.Morale = Math.Max(p.Morale, 58); p.TradeRequested = false; p.UnhappyWeeks = 0; p.ComplaintStage = 0; p.ComplaintDate = null; p.MoodBoost = 0; p.BoostUntil = null; p.BoostReason = null; p.ForSaleMood = 0; }
 }

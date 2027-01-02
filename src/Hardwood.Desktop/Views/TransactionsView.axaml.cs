@@ -35,9 +35,17 @@ public partial class TransactionsView : UserControl
 
     private void Watch(TransactionsViewModel? vm)
     {
-        if (_vm != null) _vm.PickedByYou -= ShowDesk;
+        if (_vm != null) { _vm.PickedByYou -= ShowDesk; _vm.SaleOpened -= ShowSale; }
         _vm = vm;
-        if (_vm != null) _vm.PickedByYou += ShowDesk;
+        if (_vm != null) { _vm.PickedByYou += ShowDesk; _vm.SaleOpened += ShowSale; ShowSale(); }
+    }
+
+    /// <summary>K78 (run 612): sent here from a player's page: the "open to offers" card comes into view, below the bids on a narrow page.</summary>
+    private void ShowSale()
+    {
+        if (_vm is not { SaleAsked: true } vm) return;
+        vm.SaleAsked = false;
+        Dispatcher.UIThread.Post(() => SaleCard.BringIntoView(), DispatcherPriority.Background);
     }
 
     /// <summary>H917 (run B2): below this height (in the page's own units: 1280x800 at 130% text is about 560) the conditions start folded.</summary>
