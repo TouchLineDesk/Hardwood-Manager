@@ -28,7 +28,7 @@ public class LogicL7HurtMoodTests
         var all = new List<PeopleEvent>();
         for (int w = from; w < to; w++)
             all.AddRange(PeopleEngine.Weekly(new[] { team }, league.Finance, 1, id => league.Teams.FirstOrDefault(t => t.Id == id), On.AddDays(7 * w), _ => 0.3, stats, team.Id,
-                new List<Promise>(), allowRequests: !college).Where(e => e.Player == man));
+                new List<Promise>(), allowRequests: !college, college: college).Where(e => e.Player == man));
         return all;
     }
 
@@ -55,9 +55,36 @@ public class LogicL7HurtMoodTests
 
         var (league, team, man, stats) = Benched(seed);
         man.Morale = 20; man.UnhappyWeeks = 3; man.Injury = Out(On.AddDays(-1), 12 * 7);
-        Assert.Empty(Weeks(league, team, man, stats, 0, 12, college));
-        Assert.False(man.TradeRequested); Assert.True(man.UnhappyWeeks <= 3); Assert.True(man.Morale > 20);
-        Assert.NotEmpty(Weeks(league, team, man, stats, 12, 26, college));   // fit again and still on the bench: he says so
+        Assert.Empty(Weeks(league, team, man, stats, 0, 1, college)); Assert.Equal(PeopleEngine.WaitingWeeks, man.UnhappyWeeks);   // still unhappy: the count waits
+        Assert.Empty(Weeks(league, team, man, stats, 1, 12, college));
+        Assert.False(man.TradeRequested); Assert.True(man.Morale > 20);
+        Assert.Empty(Weeks(league, team, man, stats, 12, 13, college).Where(e => e.Kind != PeopleEventKind.WantsTalk));   // back: nothing is decided in his first week
+        Assert.NotEmpty(Weeks(league, team, man, stats, 13, 26, college));   // and still on the bench: he says so
+    }
+
+    [Theory] [InlineData(3)] [InlineData(11)] [InlineData(31)]
+    public void The_time_he_gave_you_waits_too(ulong seed)
+    {
+        foreach (bool talked in new[] { false, true })
+        {
+            var (league, team, man, stats) = Benched(seed);
+            man.Morale = 15; man.UnhappyWeeks = 5; man.ComplaintStage = 2; man.ComplaintDate = On.AddDays(-7); man.Injury = Out(On.AddDays(-1), 3 * 7);
+            man.LastTalk = talked ? On.AddDays(-3) : null;
+            Assert.Empty(Weeks(league, team, man, stats, 0, 3, college: true)); Assert.Equal(2, man.ComplaintStage);
+            Assert.Equal(talked ? On.AddDays(-7) : On.AddDays(14), man.ComplaintDate);   // a talk still counts when he is back
+            Assert.DoesNotContain(Weeks(league, team, man, stats, 3, 5, college: true), e => e.Kind == PeopleEventKind.Soured);
+        }
+    }
+
+    [Fact]
+    public void Winning_lifts_a_hurt_reserve_as_it_lifts_a_hurt_starter()
+    {
+        double Lift(double mpg, bool hurt)
+        {
+            var (league, team, man, stats) = Benched(3, mpg); man.Injury = hurt ? Out(On.AddDays(-2), 200) : null;
+            return PeopleEngine.Factors(man, team, 0.8, stats[man.Id], league.Finance, On, college: true).Where(f => f.reason is "Enjoying winning" or "Winning, but he isn't part of it").Sum(f => f.effect);
+        }
+        Assert.True(Lift(5, false) < Lift(38, false)); Assert.Equal(Lift(38, true), Lift(5, true));
     }
 
     [Fact]

@@ -112,6 +112,7 @@ public sealed record RoomTalk(GuideTask Card, string Worry)
     {
         var r when Losing(r) => "The losing gets to him",
         var r when Minutes(r) => "He wants to play more",
+        PeopleEngine.MissesPlaying => "He's hurt, and not playing gets to him",
         var r when r.StartsWith("Doesn't suit his role", StringComparison.Ordinal) => "He doesn't like his role",
         var r when r.StartsWith("Unsettled in the locker room", StringComparison.Ordinal) => "The mood in the locker room gets to him",
         var r when r.StartsWith("Frustrated by his injury", StringComparison.Ordinal) => "His injury gets to him",

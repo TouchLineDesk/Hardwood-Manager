@@ -94,7 +94,7 @@ public static class PeopleEngine
     }
 
     /// <summary>H775 (runs 602, L7): an injury of two weeks or more, while he is out. His minutes say nothing about his mood, good or bad, until he
-    /// is back; he raises no complaint; and nobody promises him minutes.</summary>
+    /// is back; he raises no new complaint; and nobody promises him minutes.</summary>
     public static bool LongHurt(Player p, DateOnly today) => p.IsHurt(today) && p.Injury!.ReturnDate.DayNumber - p.Injury.Occurred.DayNumber >= 14;
     public const string MissesPlaying = "Misses playing while he's hurt";
 
@@ -106,8 +106,8 @@ public static class PeopleEngine
     {
         var f = new List<(string, double)>();
         var h = p.Hidden;
-        double involvement = college ? Involvement(p, team, stats) : 1;
         bool sidelined = LongHurt(p, today);
+        double involvement = college && !sidelined ? Involvement(p, team, stats) : 1;
         if (!sidelined && stats is { Games: >= 3 })
         {
             double expected = ExpectedMinutes(p, team);
@@ -176,6 +176,8 @@ public static class PeopleEngine
 
     /// <summary>Weeks of unhappiness before a player either asks out or makes his peace (critic review #3: the same players were unhappy all season).</summary>
     public const int DecideWeeks = 4;
+    /// <summary>H775 (run L7): the most unhappy weeks that still count when a man comes back from a long injury.</summary>
+    public const int WaitingWeeks = DecideWeeks - 2;
     /// <summary>Weeks a trade request can stand before it resolves one way or the other.</summary>
     public const int RequestWeeks = 8;
 
@@ -324,16 +326,18 @@ public static class PeopleEngine
                 p.Morale = Math.Clamp(p.Morale + (target - p.Morale) * rate, 0, 100);
 
                 bool settled = p.BoostUntil is { } bu && bu > today && p.BoostReason is "Has accepted his situation" or "Withdrew his request to leave" or "Withdrew his trade request" or SouredReason;
-                // H775 (run L7): while he is out for weeks a complaint waits: the count holds, and he says nothing new until he is back. A request to
-                // leave that he made before still runs its course.
+                // H775 (run L7): while he is out for weeks a complaint waits: he says nothing new, the count holds (at WaitingWeeks at most, so he
+                // has a little time on the floor before he decides), and so does the time he gave you. Once somebody has talked to him the date stays,
+                // or the talk would no longer count. A request to leave that he made before still runs its course.
                 bool waits = LongHurt(p, today) && !p.TradeRequested;
-                p.UnhappyWeeks = p.TradeRequested || (p.Morale < 38 && !settled) ? p.UnhappyWeeks + (waits ? 0 : 1) : 0;
+                p.UnhappyWeeks = !p.TradeRequested && (p.Morale >= 38 || settled) ? 0 : waits ? Math.Min(p.UnhappyWeeks, WaitingWeeks) : p.UnhappyWeeks + 1;
+                if (waits && p.ComplaintDate is { } raised && !(p.LastTalk >= raised) && !(p.LastLeaderTalk >= raised)) p.ComplaintDate = raised.AddDays(7);
                 // K37 A (run 442): a spell that ends (the cause fixed, or it resolved) closes its complaint.
                 // In college an escalation stands until he settles, sours or the summer comes (review: a good week then a bad
                 // one must not start a second escalation); his next unhappy month goes straight to the decision.
                 if (p.UnhappyWeeks == 0 && !p.TradeRequested && (allowRequests || p.ComplaintStage < 2)) { p.ComplaintStage = 0; p.ComplaintDate = null; }
                 var season = new DateOnly(today.Month >= 8 ? today.Year + 1 : today.Year, 6, 30); // the boost lasts the season
-                // Every unhappy spell resolves (critic review #3): after about a month he either asks out (egos, ambition,
+                // Every unhappy spell of a man who can play resolves (critic review #3): after about a month he either asks out (egos, ambition,
                 // or real misery) or makes his peace with it; a trade request stands about two months before it resolves.
                 // Danny, Nov 22 (danny-no-college-transfers-nov22): a college player plays where he starts. With requests off
                 // (college), nobody asks out. K37 A (run 442, danny-choices-dec14-evening): instead of nagging all season, his
@@ -418,7 +422,7 @@ public static class PeopleEngine
     public static (Player first, string text)? DressingRoomNote(Team team, double winPct, Func<Player, PlayerSeasonStats?> statsOf, Finance finance, DateOnly today, double salaryScale = 1)
     {
         var rotation = team.Roster.OrderByDescending(x => x.CurrentAbility).ThenBy(x => x.Id).Take(9).ToHashSet();
-        var sulk = Sulking(team).Where(rotation.Contains).ToList();
+        var sulk = Sulking(team).Where(p => rotation.Contains(p) && !LongHurt(p, today)).ToList();   // H775 (run L7): "change the rotation" can't help him
         if (sulk.Count < 2) return null;
         string Why(Player p)
         {
