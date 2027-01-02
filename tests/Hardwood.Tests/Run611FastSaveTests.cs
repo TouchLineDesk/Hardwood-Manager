@@ -66,6 +66,8 @@ public class Run611FastSaveTests
         Assert.Throws<InvalidOperationException>(() => SaveFile.Exec(conn, "INSERT INTO t(id) VALUES($i)", ("$i", 2), ("$v", 1)));
         Assert.Throws<InvalidOperationException>(() => SaveFile.Exec(conn, "INSERT INTO t(id, plain) VALUES($i, $v)", ("$i", 2)));
         if (keep) Assert.Throws<InvalidOperationException>(() => SaveFile.Exec(conn, Insert, ("$v", "x"), ("$i", 2)));
+        // A second statement in the same text.
+        Assert.Throws<InvalidOperationException>(() => SaveFile.Exec(conn, "INSERT INTO t(id) VALUES($i); DELETE FROM t;", ("$i", 2)));
         Put(3, "last");
         Assert.Equal(2, Rows(conn).Count);
     }

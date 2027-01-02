@@ -61,10 +61,16 @@ internal sealed class SaveRows : IDisposable
         {
             _db = conn.Handle!;
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            int rc; sqlite3_stmt stmt;
-            while (Busy(rc = raw.sqlite3_prepare_v2(_db, sql, out stmt)) && clock.Elapsed < Patience) { stmt?.Dispose(); Thread.Sleep(50); }
+            int rc; sqlite3_stmt stmt; string rest;
+            while (Busy(rc = raw.sqlite3_prepare_v2(_db, sql, out stmt, out rest)) && clock.Elapsed < Patience) { stmt?.Dispose(); Thread.Sleep(50); }
             SqliteException.ThrowExceptionForRC(rc, _db);
             _stmt = stmt;
+            // SQLite reads one statement at a time: a second one in the same text would be dropped without a word (review of #756).
+            if (!string.IsNullOrWhiteSpace(rest))
+            {
+                Dispose();
+                throw new InvalidOperationException($"One statement at a time: {sql}");
+            }
             _names = args.Select(a => a.name).ToArray();
             _places = _names.Select(n => raw.sqlite3_bind_parameter_index(_stmt, n)).ToArray();
             // A value with no place, or a place with no value, would be stored as nothing without a word.
