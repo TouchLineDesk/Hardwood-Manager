@@ -71,6 +71,9 @@ public sealed partial class StaffViewModel
     [ObservableProperty] private List<DrawnPill> _readyWeeks = new();
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasWeekMorale))] private string _weekMorale = "";
     public bool HasWeekMorale => WeekMorale.Length > 0;
+    /// <summary>H863 (run 609): the practice done this season (empty before its first day, and in a save from before it was counted).</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPracticeSoFar))] private string _practiceSoFar = "";
+    public bool HasPracticeSoFar => PracticeSoFar.Length > 0;
     [ObservableProperty] private string _weekSummary = "";
     [ObservableProperty] private string _planLine = "";
     [ObservableProperty] private bool _weekIsYours;
@@ -87,16 +90,22 @@ public sealed partial class StaffViewModel
     public string[] HowTrainingWorks => StaffTrainsHere
         ? new[]
         {
-            "1 · Load → how fast everyone develops, and the injury risk in every game. Growth lands on the first of each month, November to July, at the week in place that day.",
-            "2 · The week's lean → if one kind is 40% of your own week's work (load 6 or more), players set to \"Follow the week\" develop that area faster. A skill lean slows the other two skills.",
-            "3 · Game nights → training doesn't change how you play tonight. Only hard days you set do, through morale.",
+            LoadLine, TradeLine,
+            "3 · The week's lean → if one kind is 40% of your own week's work (load 6 or more), players set to \"Follow the week\" develop that area faster. A skill lean slows the other two skills.",
+            "4 · Game nights → training doesn't change how you play tonight. Only hard days you set do, through morale.",
         }
         : new[]
         {
-            "1 · Load → the injury risk in every game.",
-            "2 · Growth → in this league every club grows at the league's standard rate, whatever you train.",
-            "3 · Game nights → training doesn't change how you play tonight. Only hard days you set do, through morale.",
+            LoadLine, TradeLine,
+            "3 · What a day works on → nothing in this league: focus and your staff don't change growth here, only how hard you practise does.",
+            "4 · Game nights → training doesn't change how you play tonight. Only hard days you set do, through morale.",
         };
+
+    // H863 (run 609): every practice day counts, and the trade has a price on both sides.
+    private const string LoadLine = "1 · Every practice day counts → growth lands on the first of each month, November to July, and reads all your practice since the last one. A game's injury risk reads about your last two weeks.";
+    private string TradeLine => $"2 · The trade → the hardest week: players grow {StaffEffects.HardGrowth * 100:0}% faster, with "
+        + (Session.InCollege ? $"{1 + StaffEffects.CollegeHardRisk:0} times the injuries" : $"{StaffEffects.HardRisk * 100:0}% more injuries")
+        + $". No practice at all: {StaffEffects.RestGrowth * 100:0}% slower, with {(Session.InCollege ? StaffEffects.CollegeRestRisk : StaffEffects.RestRisk) * 100:0}% fewer.";
 
     internal static string AreaName(AttrGroup g) => g == AttrGroup.Defense ? "Defence" : g.ToString();
     private static bool IsSkill(AttrGroup? g) => g is AttrGroup.Shooting or AttrGroup.Playmaking or AttrGroup.Defense;
@@ -217,19 +226,34 @@ public sealed partial class StaffViewModel
         var lean = plan.Week != null ? PracticeWeek.Tilt(week) : null;
         int follow = Session.HumanTeam.Roster.Count(p => !plan.Focus.ContainsKey(p.Id));
         var list = new List<PlanGauge>();
+        double pace = StaffEffects.LoadGrowth(plan.Intensity) - 1, risk = StaffEffects.LoadRisk(plan.Intensity, Session.InCollege) - 1;
+        list.Add(new("Development pace", "every month", Against(pace), pace < -0.005 ? Drawn.Amber : Drawn.Green, Steps(step, step == 1 ? Drawn.AmberBar : Drawn.GreenBar), WorthLine()));
         if (StaffTrainsHere)
-        {
-            list.Add(new("Development pace", "every month", new[] { "Slow", "Normal", "Fast" }[step - 1], step == 1 ? Drawn.Amber : Drawn.Green, Steps(step, step == 1 ? Drawn.AmberBar : Drawn.GreenBar),
-                step == 1 ? "A light week: everyone develops slower for every month that starts with it in place." : step == 2 ? "Normal development for everyone." : "Heavy work: the fastest development, at a price in injuries."));
             list.Add(new("The week's lean", "every month", lean is { } l ? AreaName(l) : "None", lean != null ? Drawn.Gold : Drawn.Muted, Steps(lean != null ? 3 : 1, lean != null ? Drawn.Gold : Idle),
                 lean is not { } a ? "Players who follow the week develop evenly. Put 40% of your own week's work (load 6 or more) on one kind to lean it."
                 : IsSkill(a) ? $"Players who follow the week ({follow}) develop {AreaName(a)} faster and the other two skills slower. Players with their own focus ignore the lean."
                 : $"Players who follow the week ({follow}) get extra {AreaName(a)} growth. Players with their own focus ignore the lean."));
-        }
-        else list.Add(new("Development pace", "every month", "League standard", Drawn.Muted, Steps(2, Drawn.Bar), "Every club here grows at the league's standard rate. Training changes injuries, and morale if you set hard days."));
-        list.Add(new("Injury risk", "every game", new[] { "Low", "Normal", "High" }[step - 1], new[] { Drawn.Green, Drawn.Muted, Drawn.Red }[step - 1], Steps(step, new[] { Drawn.GreenBar, Drawn.Bar, Drawn.RedBar }[step - 1]),
-            step == 3 ? "A heavy week: more injuries in games. Swap a heavy slot for Recovery or Film." : step == 2 ? "The usual risk for a normal week." : "Low risk: good in a heavy schedule."));
+        list.Add(new("Injury risk", "every game", Against(risk), new[] { Drawn.Green, Drawn.Muted, Drawn.Red }[step - 1], Steps(step, new[] { Drawn.GreenBar, Drawn.Bar, Drawn.RedBar }[step - 1]),
+            (step == 3 ? "More injuries in games. " : step == 2 ? "" : "Fewer injuries: good in a heavy schedule. ")
+            + (plan.Load is { } done && done.Season == Session.League.Season ? $"Your players carry about two weeks of work, so a change shows little by little: {Against(StaffEffects.LoadRisk(done.Recent, Session.InCollege) - 1).ToLowerInvariant()} today." : "A change takes about two weeks to show in full.")));
         Gauges = list;
+        PracticeSoFar = plan.Load is { SeasonAverage: { } season, MonthAverage: { } month } log && log.Season == Session.League.Season
+            ? $"Your practice so far: {(log.MonthDays > 0 ? $"load {month:0} since growth last landed, " : "")}{season:0} over the season (a balanced week is {PracticeLoad.Normal})."
+              + (Session.MyGamesDone ? " Your games are over, so the growth still to come reads the season's." : "") : "";
+    }
+
+    /// <summary>A rate against a balanced week's: "+12%", or "Normal".</summary>
+    private static string Against(double change) => Math.Round(change * 100) == 0 ? "Normal" : $"{(change > 0 ? "+" : "−")}{Math.Abs(change) * 100:0}%";
+
+    /// <summary>H863 (run 609): what this week is worth to this squad, so the coach can weigh it against the injuries.</summary>
+    private string WorthLine()
+    {
+        var s = Session;
+        if (!s.Employed) return "";
+        if (s.HumanTeam.Training.Intensity == PracticeLoad.Normal) return "The usual pace for everyone. A harder week grows your players faster, at a price in injuries.";
+        var (points, most) = s.PracticeWorth();
+        if (most == null || Math.Abs(points) < 0.05) return "Worth nothing to this squad now: nobody here has growth left this year.";
+        return $"Kept up until July, {(points > 0 ? "it is worth" : "it costs")} about {Math.Abs(points).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} ability points across your squad, against a balanced week. {most.Name} {(points > 0 ? "gains" : "loses")} the most.";
     }
 
     private void FillCard()
@@ -237,14 +261,13 @@ public sealed partial class StaffViewModel
         var b = Brush; var i = PracticeWeek.Of(b.Session);
         var adds = new List<PlanChip>(); var costs = new List<PlanChip>();
         if (i.Load <= 0) adds.Add(PlanChip.Add("Rest: lowers the week's load"));
-        else if (!StaffTrainsHere) adds.Add(PlanChip.Plain("No growth effect in this league"));
         else
         {
             string little = i.Load <= 1 ? " (small)" : "";
-            adds.Add(PlanChip.Add(i.Trains is { } g ? (IsSkill(g) ? $"{AreaName(g)} skills" : $"{AreaName(g)} attributes{little}") : "Every area: no lean"));
+            if (StaffTrainsHere) adds.Add(PlanChip.Add(i.Trains is { } g ? (IsSkill(g) ? $"{AreaName(g)} skills" : $"{AreaName(g)} attributes{little}") : "Every area: no lean"));
             adds.Add(PlanChip.Add($"Development pace for everyone{little}"));
         }
-        if (i.Load <= 0) costs.Add(StaffTrainsHere ? PlanChip.Cost("No work toward growth") : PlanChip.Plain("Nothing"));
+        if (i.Load <= 0) costs.Add(PlanChip.Cost("No work toward growth"));
         else costs.Add(PlanChip.Cost($"Load {i.Load:0.#}: " + (i.Load >= 3 ? "the most injury risk" : i.Load <= 1 ? "almost no injury risk" : "injury risk")));
         if (StaffTrainsHere && i.Trains is { } t && IsSkill(t)) costs.Add(PlanChip.Cost($"{Others(t)} grow slower if the week leans {AreaName(t)}"));
         SessionCard = new(i.Name, _placed.Length > 0 ? $"Placed: {_placed}" : "Your brush: click slots to place it", i.Text, b.Fill, adds, costs,

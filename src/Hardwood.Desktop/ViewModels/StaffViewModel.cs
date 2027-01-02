@@ -177,7 +177,7 @@ public sealed partial class StaffViewModel : PageViewModel
     /// <summary>Run 459: the new-deal strip for the picked man when his deal ends this summer (his own wage and years).</summary>
     [ObservableProperty] private StaffTalkViewModel? _renewTalk;
     /// <summary>Run 286: outside the NBA and college, what training does and doesn't change here (empty where it all counts).</summary>
-    public string TrainingNote => StaffTrainsHere ? "" : "In this league every club grows at the league's standard plus its practice facility: focus and your staff's training ratings don't change growth here yet. Intensity still changes the injury risk.";
+    public string TrainingNote => StaffTrainsHere ? "" : "In this league every club grows at the league's standard plus its practice facility: focus and your staff's training ratings don't change growth here yet. How hard you practise does, and it sets the injury risk too.";
     public bool TrainingManual => !DelegateTraining;
     partial void OnSelectedMarketChanged(StaffRow? value) => FillHire();
     partial void OnSelectedMarketChanged(StaffRow? oldValue, StaffRow? newValue) { if (oldValue != null) oldValue.Picked = false; if (newValue != null) newValue.Picked = true; }

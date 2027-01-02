@@ -53,7 +53,7 @@ public static class MonthlyGrowth
     public static DateOnly SummerOf(DateOnly day) => new(day.Month >= 7 ? day.Year + 1 : day.Year, 7, 1);
 
     /// <summary>The parts still to pay on <paramref name="day"/>, itself and July 1 included (November 1: nine).</summary>
-    private static int PartsLeft(DateOnly day) => (7 - day.Month + 12) % 12 + 1;
+    internal static int PartsLeft(DateOnly day) => (7 - day.Month + 12) % 12 + 1;
 
     /// <summary>The share of the year that lands on <paramref name="day"/> for a man with <paramref name="done"/> behind him.</summary>
     internal static double ShareOn(DateOnly day, double done) => (1 - done) / PartsLeft(day);
@@ -68,10 +68,10 @@ public static class MonthlyGrowth
     internal static Rng StreamOf(ulong seed, Player p, DateOnly day) => new(seed ^ Salt ^ ((ulong)(uint)p.Id << 20) ^ ((ulong)day.DayNumber << 44));
 
     /// <summary>One pro's month: the clubs of the top league and of every league outside it.</summary>
-    public static void Pro(Player p, DateOnly day, double mpg, double quality, AttrGroup? focus, ulong seed, DevelopmentConfig cfg)
+    public static void Pro(Player p, DateOnly day, double mpg, double quality, AttrGroup? focus, double practice, ulong seed, DevelopmentConfig cfg)
     {
         var summer = SummerOf(day);
-        new DevelopmentEngine(StreamOf(seed, p, day), cfg).DevelopMonth(p, day, summer, mpg, quality, focus, p.Growth ?? Start(seed, p, summer));
+        new DevelopmentEngine(StreamOf(seed, p, day), cfg).DevelopMonth(p, day, summer, mpg, quality, focus, p.Growth ?? Start(seed, p, summer), practice);
     }
 
     /// <summary>The top league's month. Nothing before its first game: the next month pays for both.</summary>
@@ -81,6 +81,6 @@ public static class MonthlyGrowth
         var cfg = new DevelopmentConfig(); var summer = SummerOf(day);
         foreach (var team in league.Teams)
         foreach (var p in team.Roster)
-            Pro(p, day, stats.TryGetValue(p.Id, out var s) ? s.Mpg : 0, StaffEffects.TrainingQualityFor(team, p, summer), team.Training.FocusFor(p.Id), seed, cfg);
+            Pro(p, day, stats.TryGetValue(p.Id, out var s) ? s.Mpg : 0, StaffEffects.TrainingQualityFor(team, p, summer), team.Training.FocusFor(p.Id), StaffEffects.PracticeGrowth(team), seed, cfg);
     }
 }

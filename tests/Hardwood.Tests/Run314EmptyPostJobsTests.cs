@@ -45,12 +45,12 @@ public class Run314EmptyPostJobsTests
             var ai = s.League.Teams.First(x => x != t);
             var aiDev = ai.Staff.Single(x => x.Role == StaffRole.DevelopmentCoach);
             double q7 = 7 * 0.7 + (ai.Staff.Single(x => x.Role == StaffRole.AssistantCoach).Coaching) * 0.3
-                + StaffEffects.IntensityQuality(ai.Training.Intensity) + 0.4 * ai.Money.Facilities.Practice.Edge;
+                + 0.4 * ai.Money.Facilities.Practice.Edge;
             Assert.Equal(q7, StaffEffects.TrainingQuality(ai, aiDev), 9);
             // And the club you leave goes back to it.
             var dev0 = Post(StaffRole.DevelopmentCoach);
             s.Fire();
-            Assert.Equal(7 * 0.7 + Post(StaffRole.AssistantCoach).Coaching * 0.3 + StaffEffects.IntensityQuality(t.Training.Intensity)
+            Assert.Equal(7 * 0.7 + Post(StaffRole.AssistantCoach).Coaching * 0.3
                 + 0.4 * t.Money.Facilities.Practice.Edge, StaffEffects.TrainingQuality(t, dev0), 9);
         }
     }

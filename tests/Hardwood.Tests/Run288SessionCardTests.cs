@@ -89,13 +89,4 @@ public class Run288SessionCardTests
         Assert.Equal(0, Count(team));
     }
 
-    [Fact]
-    public void The_intensity_helpers_are_the_old_formulas()
-    {
-        for (int i = 0; i <= 100; i++)
-        {
-            Assert.Equal((i - 50) / 50.0 * 2.0, StaffEffects.IntensityQuality(i));
-            Assert.Equal(0.85 + i / 330.0, StaffEffects.IntensityRisk(i));
-        }
-    }
 }

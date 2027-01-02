@@ -87,8 +87,15 @@ public sealed class Staff
 /// <summary>Weekly training setup for a team.</summary>
 public sealed class TrainingPlan
 {
-    /// <summary>0 = light, 100 = brutal. Growth and injuries both scale with it.</summary>
-    public int Intensity { get; set; } = 50;
+    /// <summary>0 = light, 100 = brutal. Growth and injuries both scale with it (<see cref="Load"/>).</summary>
+    public int Intensity { get; set; } = PracticeLoad.Normal;
+    /// <summary>H863 (run 609): the practice done so far this season (null: a club you don't coach, or a save from before it, which reads
+    /// <see cref="Intensity"/> instead).</summary>
+    public PracticeLoad? Load { get; set; }
+    /// <summary>The load a game's injury risk reads: about the last two weeks'.</summary>
+    public double RecentLoad => Load?.Recent ?? Intensity;
+    /// <summary>The load a month's growth reads: the average since growth last landed.</summary>
+    public double MonthLoad => Load?.MonthAverage ?? Intensity;
     /// <summary>Attribute group each player works on; missing = balanced.</summary>
     public Dictionary<int, AttrGroup> Focus { get; set; } = new();
 
@@ -134,12 +141,29 @@ public static class StaffEffects
 {
     private static Staff? Find(Team t, StaffRole role, Staff? without = null) => t.Staff.FirstOrDefault(s => s.Role == role && s != without);
 
-    /// <summary>Run 288 (S3): what the intensity adds to training quality (±2 at 0 and 100), read by <see cref="TrainingQuality"/>
-    /// and by the session card, so the card's numbers are the game's.</summary>
-    public static double IntensityQuality(int intensity) => (intensity - 50) / 50.0 * 2.0;
+    /// <summary>H863 (run 609): how fast players grow at a practice load, against a balanced week (1 at 50): a quarter slower with no practice,
+    /// a fifth faster at the hardest. It was ±3%, so the week you planned all season did nothing you could see. Rest costs more than the
+    /// last hard sessions bring, and the injuries go the other way.</summary>
+    public const double RestGrowth = 0.25, HardGrowth = 0.20, RestRisk = 0.30, HardRisk = 0.50;
+    /// <summary>College games hurt far fewer men (two or three a program in a season, a pro club thirty), so the same price takes a bigger share:
+    /// at the pros' +50% the hardest week cost about one more injury a season for a fifth more growth, and nobody would ever practise less.</summary>
+    public const double CollegeRestRisk = 0.50, CollegeHardRisk = 2.0;
+    public static double LoadGrowth(double load) => Bend(load, RestGrowth, HardGrowth);
 
-    /// <summary>Run 288 (S3): the intensity's share of the injury risk (<see cref="InjuryRiskFactor"/>).</summary>
-    public static double IntensityRisk(int intensity) => 0.85 + intensity / 330.0;
+    /// <summary>H863 (run 609): the injury risk at a practice load, against a balanced week: 30% lower with no practice, half as high again
+    /// at the hardest (it was ±15%); in college half as high, and three times as high.</summary>
+    public static double LoadRisk(double load, bool college = false) => college ? Bend(load, CollegeRestRisk, CollegeHardRisk) : Bend(load, RestRisk, HardRisk);
+    private static double Bend(double load, double rest, double hard)
+    {
+        double off = (Math.Clamp(load, 0, 100) - PracticeLoad.Normal) / 50.0;   // -1 with no practice, 0 at a balanced week, 1 at the hardest
+        return 1 + off * (off < 0 ? rest : hard);
+    }
+
+    /// <summary>How fast this club's players grow for the practice they did since growth last landed.</summary>
+    public static double PracticeGrowth(Team t) => LoadGrowth(t.Training.MonthLoad);
+
+    /// <summary>The injury risk of a balanced week, which every club you don't coach has.</summary>
+    private const double NormalRisk = 0.85 + PracticeLoad.Normal / 330.0;
 
     /// <summary>H358 (run 314): the rating an empty post works at: 0, below the worst coach (ratings run 1-20), so a weak coach
     /// is never worse than nobody and firing him never improves the staff's work. It was 7, so any coach under 7 made his post
@@ -168,8 +192,7 @@ public static class StaffEffects
         var dev = Find(t, StaffRole.DevelopmentCoach, without);
         var asst = Find(t, StaffRole.AssistantCoach, without);
         double q = ((dev?.Development ?? Empty(t)) * 0.7 + (asst?.Coaching ?? Empty(t)) * 0.3);
-        return q + IntensityQuality(t.Training.Intensity)  // intensity shifts it ±2
-               + (t.Coach?.TrainingBonus ?? 0)                  // your Development rating (decision #70)
+        return q + (t.Coach?.TrainingBonus ?? 0)                // your Development rating (decision #70)
                + 0.4 * t.Money.Facilities.Practice.Edge;        // the practice facility against the league's (item M, #281)
     }
 
@@ -194,11 +217,12 @@ public static class StaffEffects
     public static double FacilityTraining(Team t, Player p, DateOnly on) => 0.4 * t.Money.Facilities.Practice.Edge;
 
     /// <summary>Injury probability multiplier.</summary>
-    public static double InjuryRiskFactor(Team t, Staff? without = null)
+    /// <param name="college">A college game, where practice weighs more (<see cref="LoadRisk"/>).</param>
+    public static double InjuryRiskFactor(Team t, Staff? without = null, bool college = false)
     {
         var sc = Find(t, StaffRole.StrengthCoach, without);
         double fit = sc?.Fitness ?? Empty(t); // H358: no strength coach is the worst case (×1.25)
-        return (1.25 - fit / 20.0 * 0.5) * IntensityRisk(t.Training.Intensity)
+        return (1.25 - fit / 20.0 * 0.5) * (NormalRisk * LoadRisk(t.Training.RecentLoad, college))
                * (sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1) * (Find(t, StaffRole.Physio, without)?.Is("Preventer") == true ? 0.96 : 1)
                * Math.Clamp(1 - 0.05 * t.Money.Facilities.Medical.Edge, 0.8, 1.2); // sports science (item M, #281)
     }

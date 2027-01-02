@@ -29,7 +29,7 @@ public sealed class InjuryEngine
     public Injury? Roll(Player p, PlayerLine line, DateOnly gameDate, Rng rng, Team? team = null, double shortRisk = 1)
     {
         if (line.Seconds <= 0 || p.Injury?.IsOut(gameDate) == true) return null;
-        double staffRisk = team != null ? StaffEffects.InjuryRiskFactor(team) : 1.0;
+        double staffRisk = team != null ? StaffEffects.InjuryRiskFactor(team, college: _college) : 1.0;
         double staffRecovery = team != null ? StaffEffects.RecoveryFactor(team) : 1.0;
 
         int age = p.Age(gameDate);

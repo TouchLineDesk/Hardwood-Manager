@@ -495,10 +495,11 @@ public sealed partial class CollegeWorld
     public int PathStep(Player p, int age) => Destined.TryGetValue(p.Id, out var g) ? (int)Math.Round(g * (Share(age) - Share(age - 1))) : 0;
 
     /// <summary>The CA points this summer's growth gains (or loses) against an average program, at these minutes.</summary>
-    public double ProgramEdge(Team t, Player p, DateOnly summer, double mpg, double pivot)
+    /// <param name="practice">What the practice load does to growth; null reads what the program has done (<see cref="StaffEffects.PracticeGrowth"/>).</param>
+    public double ProgramEdge(Team t, Player p, DateOnly summer, double mpg, double pivot, double? practice = null)
     {
         if (!Growing(p, summer)) return 0;
-        return PathStep(p, p.Age(summer)) * (GrowthFactor(mpg, ProgramQuality(t, p, summer), p.Hidden.Professionalism, pivot) - 1);
+        return PathStep(p, p.Age(summer)) * (GrowthFactor(mpg, ProgramQuality(t, p, summer), p.Hidden.Professionalism, pivot) * (practice ?? StaffEffects.PracticeGrowth(t)) - 1);
     }
 
     /// <summary>
@@ -506,12 +507,12 @@ public sealed partial class CollegeWorld
     /// will: the CA change at his minutes so far, and how much of it the program adds against average coaching and staff.
     /// Zero for a player who turns pro this summer.
     /// </summary>
-    public (double Change, double FromProgram) ExpectedGrowth(Team t, Player p, DateOnly summer)
+    public (double Change, double FromProgram) ExpectedGrowth(Team t, Player p, DateOnly summer, double? practice = null)
     {
         if (!Growing(p, summer)) return (0, 0);
         var (mpg, pivot) = Minutes(t, summer);
         int g = Destined[p.Id], age = p.Age(summer);
-        double edge = ProgramEdge(t, p, summer, mpg[p.Id], pivot);
+        double edge = ProgramEdge(t, p, summer, mpg[p.Id], pivot, practice);
         // K110 B (run 581): the part of the year still to come; the months so far are in his ability.
         double change = Math.Max(0, Math.Min(g * Share(age) + YearEdge(p.Growth, edge), p.PotentialAbility) - (p.CurrentAbility - (p.Growth?.Grown ?? 0))) * (1 - (p.Growth?.Done ?? 0));
         double average = PathStep(p, age) * (GrowthFactor(mpg[p.Id], AverageQuality, p.Hidden.Professionalism, pivot) - 1);

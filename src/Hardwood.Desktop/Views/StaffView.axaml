@@ -411,6 +411,7 @@
                       </DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock x:Name="WeekMorale" Text="{Binding WeekMorale}" IsVisible="{Binding HasWeekMorale}" Foreground="#F3A0A0" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PracticeSoFar" Text="{Binding PracticeSoFar}" IsVisible="{Binding HasPracticeSoFar}" Classes="muted" FontSize="12" TextWrapping="Wrap"/>
                   </StackPanel>
                 </Border>
                 <ContentControl x:Name="SessionCard" Content="{Binding SessionCard}" HorizontalContentAlignment="Stretch">

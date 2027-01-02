@@ -70,7 +70,7 @@ public sealed partial class StaffViewModel
                 string share = st.Role == StaffRole.AssistantCoach ? "30%" : "70%";
                 return $"{key} {st.KeyAttribute} is {share} of your staff's training: training quality {with:0.0} with him, {without:0.0} with the post empty.";
             case StaffRole.StrengthCoach:
-                return $"Fitness {st.Fitness}: injury risk ×{StaffEffects.InjuryRiskFactor(t):0.00} with him, ×{StaffEffects.InjuryRiskFactor(t, st):0.00} with the post empty.";
+                return $"Fitness {st.Fitness}: injury risk ×{StaffEffects.InjuryRiskFactor(t, college: Session.InCollege):0.00} with him, ×{StaffEffects.InjuryRiskFactor(t, st, Session.InCollege):0.00} with the post empty.";
             case StaffRole.Physio:
                 return $"Medical {st.Medical}: time out injured ×{StaffEffects.RecoveryFactor(t):0.00} with him, ×{StaffEffects.RecoveryFactor(t, st):0.00} with the post empty.";
             default:
@@ -90,7 +90,7 @@ public sealed partial class StaffViewModel
                 if (!StaffTrainsHere) return "Growth: league standard";
                 return $"Training {StaffEffects.TrainingQuality(t):0.0} · empty {StaffEffects.TrainingQuality(t, st):0.0}";
             case StaffRole.StrengthCoach:
-                return $"Injury risk ×{StaffEffects.InjuryRiskFactor(t):0.00} · empty ×{StaffEffects.InjuryRiskFactor(t, st):0.00}";
+                return $"Injury risk ×{StaffEffects.InjuryRiskFactor(t, college: Session.InCollege):0.00} · empty ×{StaffEffects.InjuryRiskFactor(t, st, Session.InCollege):0.00}";
             case StaffRole.Physio:
                 return $"Time out ×{StaffEffects.RecoveryFactor(t):0.00} · empty ×{StaffEffects.RecoveryFactor(t, st):0.00}";
             default:

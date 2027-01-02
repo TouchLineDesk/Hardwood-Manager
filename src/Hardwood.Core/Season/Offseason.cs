@@ -243,7 +243,7 @@ public sealed class Offseason
             {
                 double mpg = _stats.TryGetValue(p.Id, out var s) ? s.Mpg : 0;
                 // Run 287 (S2): a week you set that leans toward one area tilts the players left on Balanced (#1370).
-                Report.Development.Add(_dev.Develop(p, Date, mpg, quality + StaffEffects.TrainingQualityFor(team, p, Date) - StaffEffects.TrainingQuality(team), team.Training.FocusFor(p.Id)));
+                Report.Development.Add(_dev.Develop(p, Date, mpg, quality + StaffEffects.TrainingQualityFor(team, p, Date) - StaffEffects.TrainingQuality(team), team.Training.FocusFor(p.Id), StaffEffects.PracticeGrowth(team)));
             }
         }
         foreach (var p in _league.FreeAgents.ToList())

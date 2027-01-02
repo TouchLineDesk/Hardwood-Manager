@@ -264,6 +264,7 @@ public sealed partial class GameSession
 
     private List<GameResult> EndDay(List<GameResult> played)
     {
+        PracticeDay();   // H863 (run 609): before anything can end your season or your job; it draws nothing
         GradeStudioPicks(played);
         bool inSeries = MyLeagueSeries != null;
         PlayWorld(Today);

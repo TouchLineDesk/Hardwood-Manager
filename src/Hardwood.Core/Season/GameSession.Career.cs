@@ -413,7 +413,7 @@ public sealed partial class GameSession
     {
         var club = HumanTeam;
         club.Coach = null;
-        club.Training.SetIntensity(club.Training.Intensity);   // run 288 review: your practice week leaves with you (its lean, its hard days)
+        club.Training.SetIntensity(PracticeLoad.Normal); club.Training.Load = null;   // H863 (run 609): and its load, which used to stay for good. Run 288 review: your practice week leaves with you (its lean, its hard days)
         Delegated.Games = club.AssistantRunsGames;   // SA1 (run 579): before the club forgets it
         club.Tactic.Auto = true;
         club.Tactic.Levers = null; club.Tactic.Assignments = null; club.Tactic.Matchups = null;   // TX2 review; run 349 review: the matchups too (PR #405): the computer plays at Normal (#TX-a)
