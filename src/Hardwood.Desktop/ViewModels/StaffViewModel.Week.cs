@@ -227,7 +227,7 @@ public sealed partial class StaffViewModel
         int follow = Session.HumanTeam.Roster.Count(p => !plan.Focus.ContainsKey(p.Id));
         var list = new List<PlanGauge>();
         bool over = Session.Phase != SessionPhase.Offseason && Session.MyGamesDone;   // no practice left to count: the season you had decides
-        double pace = (over ? StaffEffects.PracticeGrowth(Session.HumanTeam) : StaffEffects.LoadGrowth(plan.Intensity)) - 1, risk = StaffEffects.LoadRisk(plan.Intensity, Session.InCollege) - 1;
+        double pace = (over ? Session.PracticeAhead(plan.Intensity) : StaffEffects.LoadGrowth(plan.Intensity)) - 1, risk = StaffEffects.LoadRisk(plan.Intensity, Session.InCollege) - 1;
         list.Add(new("Development pace", "every month", Against(pace), pace < -0.005 ? Drawn.Amber : Drawn.Green, Steps(over ? 2 : step, step == 1 && !over ? Drawn.AmberBar : Drawn.GreenBar), WorthLine(over)));
         if (StaffTrainsHere)
             list.Add(new("The week's lean", "every month", lean is { } l ? AreaName(l) : "None", lean != null ? Drawn.Gold : Drawn.Muted, Steps(lean != null ? 3 : 1, lean != null ? Drawn.Gold : Idle),

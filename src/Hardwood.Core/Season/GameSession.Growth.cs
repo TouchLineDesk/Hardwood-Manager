@@ -25,25 +25,13 @@ public sealed partial class GameSession
     }
 
     /// <summary>H863: what practice does to the growth still to come this year, if the week stands at <paramref name="intensity"/>: the month under
-    /// way is part done, and the months after the club's last game read the season's average (the regular season's end stands for it).</summary>
+    /// way is part done, and the months after the club's last game read the season's average (the regular season's end stands for it; a team still playing then practises on to the next growth day at least).</summary>
     public double PracticeAhead(int intensity)
     {
         if (Phase == SessionPhase.Offseason) return StaffEffects.LoadGrowth(intensity);
-        if (MyGamesDone) return StaffEffects.PracticeGrowth(HumanTeam);
-        var summer = GrowthSummer; var last = InCollege ? new DateOnly(summer.Year, 3, 8) : new DateOnly(summer.Year, 4, 12);
-        if (last < Today) last = Today;
+        var summer = GrowthSummer;
         var log = HumanTeam.Training.Load is { } own && own.Season == League.Season ? own : null;
-        double days = last.DayNumber - Today.DayNumber, season = ((log?.Sum ?? 0) + intensity * days) / Math.Max(1, (log?.Days ?? 0) + days);
-        double sum = 0; int parts = 0; DateOnly from = Today;
-        foreach (var day in MonthlyGrowth.Days(Today, summer.AddDays(-1)).Append(summer))
-        {
-            // The days of this month still played, and those after the last game.
-            double on = Math.Clamp(last.DayNumber - from.DayNumber, 0, day.DayNumber - from.DayNumber), after = day.DayNumber - from.DayNumber - on;
-            double done = parts == 0 ? log?.MonthDays ?? 0 : 0, doneSum = parts == 0 ? log?.MonthSum ?? 0 : 0;
-            sum += StaffEffects.LoadGrowth((doneSum + intensity * on + season * after) / Math.Max(1, done + on + after));
-            parts++; from = day;
-        }
-        return sum / parts;
+        return MonthlyGrowth.PracticeAhead(log, intensity, Today, summer, MyGamesDone ? Today : InCollege ? new DateOnly(summer.Year, 3, 8) : new DateOnly(summer.Year, 4, 12), MyGamesDone);
     }
 
     /// <summary>H863: the ability points this week brings (or costs) your whole squad by July 1, against a balanced week, and who gains or loses the most.</summary>

@@ -67,6 +67,25 @@ public static class MonthlyGrowth
 
     internal static Rng StreamOf(ulong seed, Player p, DateOnly day) => new(seed ^ Salt ^ ((ulong)(uint)p.Id << 20) ^ ((ulong)day.DayNumber << 44));
 
+    /// <summary>H863 (run 609): what practice does to the growth still to come, each part left counting the same: the week's <paramref name="intensity"/>
+    /// until <paramref name="last"/>, the club's last game, and the season's average from then on. With no log yet, the days behind were normal ones.</summary>
+    internal static double PracticeAhead(PracticeLoad? log, int intensity, DateOnly today, DateOnly summer, DateOnly last, bool gamesDone)
+    {
+        if (today >= summer) return StaffEffects.LoadGrowth(log?.MonthAverage ?? PracticeLoad.Normal);
+        var ahead = Days(today, summer.AddDays(-1)).Append(summer).ToList();
+        if (!gamesDone && last < ahead[0]) last = ahead[0];
+        double play = last.DayNumber - today.DayNumber, days = (log?.Days ?? 0) + play;
+        double season = days > 0 ? ((log?.Sum ?? 0) + intensity * play) / days : PracticeLoad.Normal;
+        double sum = 0, done = log?.MonthDays ?? 0, doneSum = log?.MonthSum ?? 0; var from = today;
+        foreach (var day in ahead)
+        {
+            double length = day.DayNumber - from.DayNumber, on = Math.Clamp(last.DayNumber - from.DayNumber, 0, length);
+            sum += StaffEffects.LoadGrowth((doneSum + intensity * on + season * (length - on)) / (done + length));
+            (from, done, doneSum) = (day, 0, 0);
+        }
+        return sum / ahead.Count;
+    }
+
     /// <summary>One pro's month: the clubs of the top league and of every league outside it.</summary>
     public static void Pro(Player p, DateOnly day, double mpg, double quality, AttrGroup? focus, double practice, ulong seed, DevelopmentConfig cfg)
     {

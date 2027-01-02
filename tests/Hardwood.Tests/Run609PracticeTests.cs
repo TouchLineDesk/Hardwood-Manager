@@ -61,6 +61,27 @@ public class Run609PracticeTests
         Assert.Equal((1, 50.0), (next.Days, next.Recent));
     }
 
+    [Fact]
+    public void The_growth_ahead_reads_the_week_while_the_club_plays_and_the_season_after()
+    {
+        var summer = new DateOnly(2027, 7, 1); var end = new DateOnly(2027, 4, 12);
+        double Ahead(PracticeLoad? log, int load, DateOnly today, bool done) => MonthlyGrowth.PracticeAhead(log, load, today, summer, done ? today : end, done);
+        PracticeLoad? log = null;
+        for (var d = new DateOnly(2026, 10, 1); d < new DateOnly(2027, 4, 20); d = d.AddDays(1)) { if (d.Day == 1 && log != null) log = log.MonthPaid(); log = PracticeLoad.Add(log, 2026, d, 50); }
+        var april = new DateOnly(2027, 4, 20);
+        // Still in the playoffs: the week counts. Out: it doesn't, and neither does a month's last hard fortnight for the months after.
+        Assert.True(Ahead(log, 100, april, false) > Ahead(log, 50, april, false) + 0.01);
+        Assert.Equal(1, Ahead(log, 50, april, false), 9);
+        Assert.Equal(Ahead(log, 0, april, true), Ahead(log, 100, april, true));
+        for (int i = 0; i < 10; i++) log = PracticeLoad.Add(log, 2026, april.AddDays(i), 100);
+        Assert.InRange(Ahead(log, 50, april.AddDays(10), true), 1.01, 1.05);
+        // No log yet: normal days behind, and nothing to divide by.
+        Assert.Equal(1, Ahead(null, 50, april, false), 9); Assert.Equal(1, Ahead(null, 100, april, true), 9);
+        // A full year at one load, and a season abroad that runs past July 1.
+        Assert.Equal(1.2, Ahead(null, 100, new DateOnly(2026, 9, 30), false), 9);
+        Assert.InRange(Ahead(log, 100, new DateOnly(2027, 7, 5), false), 1, 1.2);
+    }
+
     private static GameSession Career(string kind, string? path = null)
     {
         var (league, world) = Hardwood.Core.RealWorld.RealWorldData.NewWorld(31);
