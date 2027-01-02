@@ -100,6 +100,8 @@ public sealed class Player
     public DateOnly? BoostUntil { get; set; }
     /// <summary>Why the boost exists, shown among his mood factors.</summary>
     public string? BoostReason { get; set; }
+    /// <summary>K78 (run 612): what being open to offers does to his mood (0 when he isn't). Filled from the session's listings, not saved on him.</summary>
+    public double ForSaleMood { get; set; }
     /// <summary>I5 (run 213): the latest summer's international line (picked, a medal, left out), re-derived from the saved
     /// tournaments by the session; never saved itself.</summary>
     public global::Hardwood.Core.International.InternationalMood? International { get; set; }

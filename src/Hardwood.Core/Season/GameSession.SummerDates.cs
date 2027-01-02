@@ -134,9 +134,10 @@ public sealed partial class GameSession
         foreach (var m in MyBids.Where(m => m.Open))
             lines.Add(m.Status == MyBidStatus.FeeAgreed ? $"{m.Club} accepted your fee for {m.Player}: agree his terms by January 31, or the deal falls through."
                 : $"{m.Club} countered at {Budgets.Money(m.Counter)} for {m.Player}: bid again by January 31, or he stays.");
-        var unbid = ExpiringVeterans().Where(p => !IncomingBids.Any(b => b.PlayerId == p.Id)).Take(3).ToList();
+        foreach (var p in ForSaleNow().Where(p => !IncomingBids.Any(b => b.PlayerId == p.Id))) lines.Add($"{p.Name} is open to offers, with no bid on the table.");   // K78 (run 612)
+        var unbid = ExpiringVeterans().Where(p => !IncomingBids.Any(b => b.PlayerId == p.Id) && !UpForSale(p)).Take(3).ToList();
         if (unbid.Count > 0)
-            lines.Add($"Expiring and 30 or over, with no bid on the table: {string.Join(", ", unbid.Select(p => $"{p.Name} ({p.Age(Today)}, CA {p.CurrentAbility})"))}. {(unbid.Count == 1 ? "He stays" : "They stay")} for the run-in, and can leave for nothing in the summer.");   // H832 (run 550): the page has no way to list a man
+            lines.Add($"Expiring and 30 or over, with no bid on the table: {string.Join(", ", unbid.Select(p => $"{p.Name} ({p.Age(Today)}, CA {p.CurrentAbility})"))}. {(unbid.Count == 1 ? "He stays" : "They stay")} for the run-in, and can leave for nothing in the summer.");   // H832 (run 550); a man open to offers has his own line
         var rec = MyRecord;
         string head = $"The January window closes on the night of January 31. After that nobody joins or leaves until the summer. You're {rec.Wins}-{rec.Losses}.";
         Post(WindowEveTitle, head + (lines.Count == 0 ? "\n\nNothing is open: no bids for your players and none of yours waiting." : "\n\n" + string.Join("\n", lines)), "Transactions");

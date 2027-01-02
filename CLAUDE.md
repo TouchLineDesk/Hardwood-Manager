@@ -28,7 +28,7 @@ More detail: `docs/phase1-map.md` (the engine and the session; its line counts a
 | A career | `Season/GameSession.cs` and its partials, `Season/GameSession.<Topic>.cs` |
 | The day loop | `Season/GameSession.Day.cs` (`AdvanceDay`) |
 | Your job and the board | `Jobs/Board.cs`, `Season/GameSession.SeasonFate.cs`, `GameSession.JobMarket.cs`, `GameSession.Career.cs` |
-| The summer, contracts, market | `Season/Offseason.cs`, `GameSession.Offseason.cs`, `ContractMarket.cs`, `TransferMarket.cs`, `Budgets.cs` |
+| The summer, contracts, market | `Season/Offseason.cs`, `GameSession.Offseason.cs`, `ContractMarket.cs`, `TransferMarket.cs`, `Budgets.cs`; putting your own men up for sale: `GameSession.OpenToOffers.cs` |
 | Player growth | `Season/Development.cs` (`Expected`, and `Develop` on July 1), `MonthlyGrowth.cs` (a ninth of the year on the first of each month, November to June), `CollegeWorld.Grow` and `GrowMonth`; how hard your club has practised: `Model/PracticeLoad.cs` (`StaffEffects.LoadGrowth`, `LoadRisk`; every other club is at 1) |
 | Every league but the NBA | `World/GameWorld.cs`, `CompetitionSeason.cs`, `UsaPyramid.cs`; quick results in `World/QuickSim.cs` |
 | College | `College/CollegeWorld.cs` and the files beside it |

@@ -58,6 +58,7 @@ public sealed partial class GameSession
                 + (grads.Count > 0 ? $"\n\nThe best of this year's college graduates still available: {string.Join(", ", grads.Select(p => $"{p.Name} ({p.PrimaryPosition}, {p.CurrentAbility})"))}." : ""), "Roster");
         }
         StarBidsSummerDay();   // run 484 (L4): bigger clubs bid for a lower club's best players as free agency opens
+        OffersSummerDay();   // K78 (run 612)
     }
 
     /// <summary>H59 (run 109): the same for a club below the NBA or abroad, which never drafts unless it is promoted into it.</summary>

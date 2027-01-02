@@ -291,7 +291,7 @@ public sealed partial class GameSession
         if (Delegated.Games) HandOverGames();   // SA1 (run 579): your assistant ran the games at your last club, so he does here
         Promises.Clear();
         MoodHistory.Clear();
-        AgreedFees.Clear(); MyBids.Clear(); IncomingBids.Clear(); LoanOffers.Clear();   // run 364 (review): the old club's bids stay with the old club
+        AgreedFees.Clear(); MyBids.Clear(); IncomingBids.Clear(); LoanOffers.Clear(); DropListings();   // run 364 (review): the old club's bids stay with the old club
         // H56 (run 87): the contracts you inherit were signed before you came, so an owner who isn't in debt funds them.
         long funded = Budgets.OwnerFunds(team, MyCommittedWages);
         if (Phase == SessionPhase.Offseason) Job.Current.WagesSigned = null; else Jobs.Board.MarkWages(Job.Current, ContextOf(team), team);   // H583 (run 564)

@@ -50,6 +50,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
     public override void Refresh()
     {
         Stale = false;
+        if (_repliesOf != Session.Today) { _repliesOf = Session.Today; IncomingReply = ""; }   // run 612: an answer is about its own day
         PendingWaive = null;   // H24: a question left open doesn't outlive the page as it was (code review)
         var s = Session;
         if (s.RosterMovesClosed is { } closed)
@@ -58,7 +59,7 @@ public sealed partial class TransactionsViewModel : PageViewModel
             ClosedText = closed + (s.Employed ? "" : " Open jobs are on the Board page.");
             Headline = WaiveStatus = IncomingReply = "";
             _all.Clear(); Rows.Clear(); Conditions.Clear(); _team = null; _selected = null; _held = false; TalksOpen = false; Desk = null;
-            Ours.Clear(); Incoming.Clear(); MyBids.Clear(); Feed.Clear(); Tiles = Array.Empty<TxTile>(); Tabs = Array.Empty<TxTab>();
+            Ours.Clear(); Incoming.Clear(); ForSale.Clear(); MyBids.Clear(); Feed.Clear(); Tiles = Array.Empty<TxTile>(); Tabs = Array.Empty<TxTab>();
             _deadline = null; if (Tab == DeadlineTab) Tab = FindTab; DrawDeadline();   // run 521
             Talk.Show(null);
             return;
@@ -76,11 +77,12 @@ public sealed partial class TransactionsViewModel : PageViewModel
         else BuildPool();
         Find();
         Talk.RefreshBudget();   // H84 (run 103): the panel's budget is the page's, after a signing too
-        FillIncoming(); FillMyBids(); FillFeed(); FillRelease();
+        FillIncoming(); FillSale(); FillMyBids(); FillFeed(); FillRelease();
         ReadDeadline(); DrawDeadline();   // run 521: the deadline board, before the tabs (its tab shows only in season)
         BuildTiles(); BuildTabs(); BuildHeadline();
     }
     private Team? _team;
+    private DateOnly _repliesOf;
 
     private void BuildTabs()
     {

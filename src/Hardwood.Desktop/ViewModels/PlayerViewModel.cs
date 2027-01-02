@@ -75,6 +75,17 @@ public sealed partial class PlayerViewModel : PageViewModel
         if (Shell.CurrentPage is SquadViewModel squad)
             squad.Selected = squad.Players.FirstOrDefault(r => r.Player == player) ?? squad.Selected;
     }
+    /// <summary>K78 (run 612): your own pro: opens Transactions with him picked for "open to offers".</summary>
+    public bool CanSell => CanTalk && !Session.InCollege;
+    public string SaleWord => Session.UpForSale(Player) ? "Open to offers" : "Offer for sale";
+    [RelayCommand]
+    public void OpenSale()
+    {
+        var player = Player;
+        if (Shell.NationActive) Shell.SetNationActive(false);
+        Shell.Navigate("Transactions");
+        (Shell.CurrentPage as TransactionsViewModel)?.OpenSale(player);
+    }
     /// <summary>His club (opens its team page), or null for a free agent.</summary>
     public Hardwood.Core.Model.Team? Club => Player.TeamId is { } id ? Session.FindTeam(id) : null;
 
