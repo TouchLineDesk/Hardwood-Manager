@@ -18,22 +18,32 @@ public sealed partial class GameSession
     /// <summary>H863 (run 609): today's practice goes on your club's log, from its first day back until its last game.</summary>
     private void PracticeDay()
     {
-        if (!Employed || Phase == SessionPhase.Offseason || MyGamesDone) return;
-        HumanTeam.Training.Load = PracticeLoad.Add(HumanTeam.Training.Load, League.Season, Today, HumanTeam.Training.Intensity);
+        if (!Employed || Phase == SessionPhase.Offseason) return;
+        var plan = HumanTeam.Training;
+        if (!MyGamesDone) plan.Load = PracticeLoad.Add(plan.Load, League.Season, Today, plan.Intensity);
+        else if (plan.Load is { } log && log.Season == League.Season) plan.Load = log.SeasonOver(Today);
     }
 
-    /// <summary>H863: what practice does to the growth still to come this year, if the week stands at <paramref name="intensity"/> until July:
-    /// the month under way is part done, and once your games are over the season's average counts.</summary>
+    /// <summary>H863: what practice does to the growth still to come this year, if the week stands at <paramref name="intensity"/>: the month under
+    /// way is part done, and the months after the club's last game read the season's average (the regular season's end stands for it).</summary>
     public double PracticeAhead(int intensity)
     {
-        var log = HumanTeam.Training.Load;
-        if (log == null || Phase == SessionPhase.Offseason || log.Season != GrowthSummer.Year - 1) return StaffEffects.LoadGrowth(intensity);
+        if (Phase == SessionPhase.Offseason) return StaffEffects.LoadGrowth(intensity);
         if (MyGamesDone) return StaffEffects.PracticeGrowth(HumanTeam);
-        var next = new DateOnly(Today.Year, Today.Month, 1).AddMonths(1);
-        while (!MonthlyGrowth.FallsOn(next) && next.Month != 7) next = next.AddMonths(1);
-        int left = next.DayNumber - Today.DayNumber, parts = MonthlyGrowth.PartsLeft(next);
-        double month = (log.MonthSum + (double)intensity * left) / Math.Max(1, log.MonthDays + left);
-        return (StaffEffects.LoadGrowth(month) + (parts - 1) * StaffEffects.LoadGrowth(intensity)) / parts;
+        var summer = GrowthSummer; var last = InCollege ? new DateOnly(summer.Year, 3, 8) : new DateOnly(summer.Year, 4, 12);
+        if (last < Today) last = Today;
+        var log = HumanTeam.Training.Load is { } own && own.Season == League.Season ? own : null;
+        double days = last.DayNumber - Today.DayNumber, season = ((log?.Sum ?? 0) + intensity * days) / Math.Max(1, (log?.Days ?? 0) + days);
+        double sum = 0; int parts = 0; DateOnly from = Today;
+        foreach (var day in MonthlyGrowth.Days(Today, summer.AddDays(-1)).Append(summer))
+        {
+            // The days of this month still played, and those after the last game.
+            double on = Math.Clamp(last.DayNumber - from.DayNumber, 0, day.DayNumber - from.DayNumber), after = day.DayNumber - from.DayNumber - on;
+            double done = parts == 0 ? log?.MonthDays ?? 0 : 0, doneSum = parts == 0 ? log?.MonthSum ?? 0 : 0;
+            sum += StaffEffects.LoadGrowth((doneSum + intensity * on + season * after) / Math.Max(1, done + on + after));
+            parts++; from = day;
+        }
+        return sum / parts;
     }
 
     /// <summary>H863: the ability points this week brings (or costs) your whole squad by July 1, against a balanced week, and who gains or loses the most.</summary>

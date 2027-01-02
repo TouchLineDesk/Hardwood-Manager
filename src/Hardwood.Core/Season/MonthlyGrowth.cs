@@ -53,7 +53,7 @@ public static class MonthlyGrowth
     public static DateOnly SummerOf(DateOnly day) => new(day.Month >= 7 ? day.Year + 1 : day.Year, 7, 1);
 
     /// <summary>The parts still to pay on <paramref name="day"/>, itself and July 1 included (November 1: nine).</summary>
-    internal static int PartsLeft(DateOnly day) => (7 - day.Month + 12) % 12 + 1;
+    private static int PartsLeft(DateOnly day) => (7 - day.Month + 12) % 12 + 1;
 
     /// <summary>The share of the year that lands on <paramref name="day"/> for a man with <paramref name="done"/> behind him.</summary>
     internal static double ShareOn(DateOnly day, double done) => (1 - done) / PartsLeft(day);

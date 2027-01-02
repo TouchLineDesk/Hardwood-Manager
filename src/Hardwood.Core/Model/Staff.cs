@@ -89,13 +89,13 @@ public sealed class TrainingPlan
 {
     /// <summary>0 = light, 100 = brutal. Growth and injuries both scale with it (<see cref="Load"/>).</summary>
     public int Intensity { get; set; } = PracticeLoad.Normal;
-    /// <summary>H863 (run 609): the practice done so far this season (null: a club you don't coach, or a save from before it, which reads
-    /// <see cref="Intensity"/> instead).</summary>
+    /// <summary>H863 (run 609): the practice done so far this season (null: a club you don't coach, one you joined after its last game, or a save
+    /// from before it; all read as a balanced week, whatever <see cref="Intensity"/> a coach left behind).</summary>
     public PracticeLoad? Load { get; set; }
     /// <summary>The load a game's injury risk reads: about the last two weeks'.</summary>
-    public double RecentLoad => Load?.Recent ?? Intensity;
+    public double RecentLoad => Load?.Recent ?? PracticeLoad.Normal;
     /// <summary>The load a month's growth reads: the average since growth last landed.</summary>
-    public double MonthLoad => Load?.MonthAverage ?? Intensity;
+    public double MonthLoad => Load?.MonthAverage ?? PracticeLoad.Normal;
     /// <summary>Attribute group each player works on; missing = balanced.</summary>
     public Dictionary<int, AttrGroup> Focus { get; set; } = new();
 

@@ -20,24 +20,30 @@ public sealed record PracticeLoad(int Season, DateOnly Day, double Recent, int D
     /// <summary>How much of <see cref="Recent"/> one day is: a new week is half of it after a week and nearly three quarters after two.</summary>
     public const double DayShare = 0.1;
 
-    /// <summary>One more day of practice at <paramref name="intensity"/>. A day is counted once, and a new season starts from normal.</summary>
+    /// <summary>One more day of practice at <paramref name="intensity"/>. A day is counted once. A new log (a new season, a new job, a save from
+    /// before it was kept) starts from normal legs, and the days of its first month before it were normal ones: a man hired on the 27th doesn't
+    /// decide the whole month in three days.</summary>
     public static PracticeLoad Add(PracticeLoad? log, int season, DateOnly day, int intensity)
     {
-        if (log == null || log.Season != season) log = new(season, day.AddDays(-1), Normal, 0, 0, 0, 0);
+        if (log == null || log.Season != season) log = new(season, day.AddDays(-1), Normal, day.Day - 1, (day.Day - 1) * Normal, day.Day - 1, (day.Day - 1) * Normal);
         if (day <= log.Day) return log;
         // Four places, as the save writes it, so playing on equals loading.
         return log with { Day = day, Recent = Math.Round(log.Recent + (intensity - log.Recent) * DayShare, 4),
             Days = log.Days + 1, Sum = log.Sum + intensity, MonthDays = log.MonthDays + 1, MonthSum = log.MonthSum + intensity };
     }
 
+    /// <summary>A day after your last game: nobody practises, and the growth still to come reads the season you had.</summary>
+    public PracticeLoad SeasonOver(DateOnly day) => day <= Day || SeasonAverage is not { } usual ? this
+        : this with { Day = day, MonthDays = MonthDays + 1, MonthSum = Math.Round(MonthSum + usual, 4) };
+
     /// <summary>The month's growth has landed: the next one starts a new count.</summary>
     public PracticeLoad MonthPaid() => this with { MonthDays = 0, MonthSum = 0 };
 
     public double? SeasonAverage => Days > 0 ? Sum / Days : null;
-    /// <summary>The average since growth last landed; with no practice in it (your season is over), the whole season's.</summary>
+    /// <summary>The average since growth last landed; with no day in it yet, the whole season's.</summary>
     public double? MonthAverage => MonthDays > 0 ? MonthSum / MonthDays : SeasonAverage;
 
-    public string Encode() => string.Create(CultureInfo.InvariantCulture, $"{Season};{Day:yyyy-MM-dd};{Recent:0.####};{Days};{Sum:0};{MonthDays};{MonthSum:0}");
+    public string Encode() => string.Create(CultureInfo.InvariantCulture, $"{Season};{Day:yyyy-MM-dd};{Recent:0.####};{Days};{Sum:0};{MonthDays};{MonthSum:0.####}");
 
     /// <summary>Reads a saved log; anything malformed reads as none.</summary>
     public static PracticeLoad? Decode(string? text)

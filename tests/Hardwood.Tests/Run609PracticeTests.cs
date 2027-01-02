@@ -45,6 +45,17 @@ public class Run609PracticeTests
         Assert.Equal(log.SeasonAverage, log.MonthAverage);
         Assert.Equal(log, PracticeLoad.Decode(log.Encode()));
         Assert.Null(PracticeLoad.Decode("2026;nonsense")); Assert.Null(PracticeLoad.Decode(null));
+        // After the last game the season's average fills the month, so three hard days at the end don't decide it.
+        var end = PracticeLoad.Add(log, 2026, log.Day.AddDays(1), 100).SeasonOver(log.Day.AddDays(2)); double usual = end.SeasonAverage!.Value;
+        for (int i = 3; i < 31; i++) end = end.SeasonOver(log.Day.AddDays(i));
+        Assert.InRange(end.MonthAverage!.Value, usual, usual + 3);
+        Assert.Equal(end, PracticeLoad.Decode(end.Encode()));
+        // Hired on the 27th: the month was a normal one until then.
+        var late = PracticeLoad.Add(null, 2026, new DateOnly(2027, 2, 27), 100);
+        Assert.InRange(late.MonthAverage!.Value, 50, 55);
+        // No log: a balanced week, whatever intensity a coach left behind.
+        var left = new TrainingPlan { Intensity = 90 };
+        Assert.Equal((50.0, 50.0), (left.MonthLoad, left.RecentLoad));
         // A new season starts from normal legs.
         var next = PracticeLoad.Add(log, 2027, new DateOnly(2027, 10, 1), 50);
         Assert.Equal((1, 50.0), (next.Days, next.Recent));
@@ -90,7 +101,7 @@ public class Run609PracticeTests
             for (int i = 0; i < 12; i++) s.AdvanceDay();
             s.SaveNow();
             var log = s.HumanTeam.Training.Load;
-            Assert.Equal(12, log!.Days); Assert.True(log.Recent > 75);
+            Assert.Equal(s.Today.AddDays(-1), log!.Day); Assert.True(log.Recent > 75);
             var back = GameSession.Load(path);
             Assert.Equal(log, back.HumanTeam.Training.Load);
             Assert.Equal(StaffEffects.InjuryRiskFactor(s.HumanTeam), StaffEffects.InjuryRiskFactor(back.HumanTeam));
@@ -104,9 +115,9 @@ public class Run609PracticeTests
             SqliteConnection.ClearAllPools();
             var old = GameSession.Load(path);
             Assert.Null(old.HumanTeam.Training.Load);
-            Assert.Equal(90, old.HumanTeam.Training.RecentLoad);   // as it was: the week in place
-            old.AdvanceDay(); old.SaveNow();
-            Assert.Equal(1, GameSession.Load(path).HumanTeam.Training.Load!.Days);
+            Assert.Equal(PracticeLoad.Normal, old.HumanTeam.Training.RecentLoad);   // no log: normal legs, whatever week is set
+            var day = old.Today; old.AdvanceDay(); old.SaveNow();
+            Assert.Equal((day, day.Day), (GameSession.Load(path).HumanTeam.Training.Load!.Day, old.HumanTeam.Training.Load!.Days));
 
             var club = s.HumanTeam; s.Fire();
             Assert.Null(club.Training.Load); Assert.Equal(PracticeLoad.Normal, club.Training.Intensity);

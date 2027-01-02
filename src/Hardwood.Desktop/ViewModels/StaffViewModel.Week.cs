@@ -222,12 +222,13 @@ public sealed partial class StaffViewModel
     private void FillGauges(TrainingPlan plan, PracticeSession[] week)
     {
         static IBrush[] Steps(int n, IBrush on) => Enumerable.Range(0, 3).Select(i => i < n ? on : Drawn.Track).ToArray();
-        int step = plan.Intensity < 30 ? 1 : plan.Intensity > 70 ? 3 : 2;
+        int step = plan.Intensity < 30 ? 1 : plan.Intensity > HeavyFrom ? 3 : 2;
         var lean = plan.Week != null ? PracticeWeek.Tilt(week) : null;
         int follow = Session.HumanTeam.Roster.Count(p => !plan.Focus.ContainsKey(p.Id));
         var list = new List<PlanGauge>();
-        double pace = StaffEffects.LoadGrowth(plan.Intensity) - 1, risk = StaffEffects.LoadRisk(plan.Intensity, Session.InCollege) - 1;
-        list.Add(new("Development pace", "every month", Against(pace), pace < -0.005 ? Drawn.Amber : Drawn.Green, Steps(step, step == 1 ? Drawn.AmberBar : Drawn.GreenBar), WorthLine()));
+        bool over = Session.Phase != SessionPhase.Offseason && Session.MyGamesDone;   // no practice left to count: the season you had decides
+        double pace = (over ? StaffEffects.PracticeGrowth(Session.HumanTeam) : StaffEffects.LoadGrowth(plan.Intensity)) - 1, risk = StaffEffects.LoadRisk(plan.Intensity, Session.InCollege) - 1;
+        list.Add(new("Development pace", "every month", Against(pace), pace < -0.005 ? Drawn.Amber : Drawn.Green, Steps(over ? 2 : step, step == 1 && !over ? Drawn.AmberBar : Drawn.GreenBar), WorthLine(over)));
         if (StaffTrainsHere)
             list.Add(new("The week's lean", "every month", lean is { } l ? AreaName(l) : "None", lean != null ? Drawn.Gold : Drawn.Muted, Steps(lean != null ? 3 : 1, lean != null ? Drawn.Gold : Idle),
                 lean is not { } a ? "Players who follow the week develop evenly. Put 40% of your own week's work (load 6 or more) on one kind to lean it."
@@ -235,25 +236,28 @@ public sealed partial class StaffViewModel
                 : $"Players who follow the week ({follow}) get extra {AreaName(a)} growth. Players with their own focus ignore the lean."));
         list.Add(new("Injury risk", "every game", Against(risk), new[] { Drawn.Green, Drawn.Muted, Drawn.Red }[step - 1], Steps(step, new[] { Drawn.GreenBar, Drawn.Bar, Drawn.RedBar }[step - 1]),
             (step == 3 ? "More injuries in games. " : step == 2 ? "" : "Fewer injuries: good in a heavy schedule. ")
-            + (plan.Load is { } done && done.Season == Session.League.Season ? $"Your players carry about two weeks of work, so a change shows little by little: {Against(StaffEffects.LoadRisk(done.Recent, Session.InCollege) - 1).ToLowerInvariant()} today." : "A change takes about two weeks to show in full.")));
+            + (Session.Phase != SessionPhase.Offseason && plan.Load is { } done && done.Season == Session.League.Season ? $"Your players carry about two weeks of work, so a change shows little by little: {Against(StaffEffects.LoadRisk(done.Recent, Session.InCollege) - 1).ToLowerInvariant()} today." : "A change takes about two weeks to show in full.")));
         Gauges = list;
-        PracticeSoFar = plan.Load is { SeasonAverage: { } season, MonthAverage: { } month } log && log.Season == Session.League.Season
-            ? $"Your practice so far: {(log.MonthDays > 0 ? $"load {month:0} since growth last landed, " : "")}{season:0} over the season (a balanced week is {PracticeLoad.Normal})."
-              + (Session.MyGamesDone ? " Your games are over, so the growth still to come reads the season's." : "") : "";
+        PracticeSoFar = Session.Phase != SessionPhase.Offseason && plan.Load is { SeasonAverage: { } season, MonthAverage: { } month } log && log.Season == Session.League.Season
+            ? $"Your practice so far: {(log.MonthDays > 0 && !over ? $"load {month:0} since growth last landed, " : "load ")}{season:0} over the season (a balanced week is {PracticeLoad.Normal})." : "";
     }
+
+    /// <summary>The load above which a week is called heavy. College legs pay for it sooner (<see cref="StaffEffects.CollegeHardRisk"/>).</summary>
+    private int HeavyFrom => Session.InCollege ? 60 : 70;
 
     /// <summary>A rate against a balanced week's: "+12%", or "Normal".</summary>
     private static string Against(double change) => Math.Round(change * 100) == 0 ? "Normal" : $"{(change > 0 ? "+" : "−")}{Math.Abs(change) * 100:0}%";
 
     /// <summary>H863 (run 609): what this week is worth to this squad, so the coach can weigh it against the injuries.</summary>
-    private string WorthLine()
+    private string WorthLine(bool over)
     {
         var s = Session;
         if (!s.Employed) return "";
+        if (over) return "Your games are over, so a new week changes nothing until autumn. The growth still to come this year reads the season's practice.";
         if (s.HumanTeam.Training.Intensity == PracticeLoad.Normal) return "The usual pace for everyone. A harder week grows your players faster, at a price in injuries.";
         var (points, most) = s.PracticeWorth();
         if (most == null || Math.Abs(points) < 0.05) return "Worth nothing to this squad now: nobody here has growth left this year.";
-        return $"Kept up until July, {(points > 0 ? "it is worth" : "it costs")} about {Math.Abs(points).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} ability points across your squad, against a balanced week. {most.Name} {(points > 0 ? "gains" : "loses")} the most.";
+        return $"{(s.Phase == SessionPhase.Offseason ? "Kept up next season" : "Kept up for the rest of the season")}, {(points > 0 ? "it is worth" : "it costs")} about {Math.Abs(points).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} ability points across your squad, against a balanced week. {most.Name} {(points > 0 ? "gains" : "loses")} the most.";
     }
 
     private void FillCard()

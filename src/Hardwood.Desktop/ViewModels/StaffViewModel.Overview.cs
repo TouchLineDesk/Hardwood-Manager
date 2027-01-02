@@ -18,7 +18,7 @@ public sealed partial class StaffViewModel
         "This week: click a practice day to change it. Your week repeats, so a Monday you change is every Monday.",
         "Staff search: press a post for its candidates, then a candidate to compare him with your man. An interview is free.",
         "Responsibilities: what you hand to your staff (training, recruiting, the press, summer signings).",
-        "Training plan: pick a session, then click a slot. The week's load sets the injury risk and, in the NBA and college, how fast players grow.",
+        "Training plan: pick a session, then click a slot. Every practice day counts: harder weeks grow players faster and bring more injuries.",
         "Individual focus: what each player works on. It moves which attributes grow, not how much he grows.",
     };
     public string[] Tabs { get; } = { "Overview", "Staff search", "Training plan", "Responsibilities" };

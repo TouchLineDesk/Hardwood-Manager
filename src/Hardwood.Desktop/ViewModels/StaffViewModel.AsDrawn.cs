@@ -274,7 +274,7 @@ public sealed partial class StaffViewModel
         }
         WeekTiles = tiles;
         int intensity = Session.HumanTeam.Training.Intensity;
-        (WeekLoad, WeekLoadFg) = intensity > 70 ? ("Heavy: faster growth, more injuries", Drawn.Red)
+        (WeekLoad, WeekLoadFg) = intensity > HeavyFrom ? ("Heavy: faster growth, more injuries", Drawn.Red)
             : intensity < 30 ? ("Light: fewer injuries, slower growth", Drawn.Amber) : ("Balanced", Drawn.Green);
     }
 }
