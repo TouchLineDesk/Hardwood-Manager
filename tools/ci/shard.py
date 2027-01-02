@@ -11,6 +11,8 @@ Run 610: a shard can't end before its one-at-a-time classes have: the UI tests s
 [Collection(SharedUiState.Name)] runs class after class. On run 609's CI the slowest shard had 31
 minutes of them and the quickest 19, and both took just that long. So those classes are read from the
 test sources and spread first, and the rest fill up beside them.
+
+Run 611: a shard is now one of the two test programs on a machine (run-tests.sh asks for 18 of them for 9 machines).
 """
 import glob, json, os, re, statistics, sys
 

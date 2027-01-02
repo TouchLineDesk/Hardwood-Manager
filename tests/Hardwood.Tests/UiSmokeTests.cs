@@ -1,7 +1,10 @@
+using System.Collections;
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using Hardwood.Core.Season;
 using Hardwood.Desktop;
 using Hardwood.Desktop.ViewModels;
@@ -20,8 +23,45 @@ public class TestAppBuilder
         // The boards that play their entrance on opening are measured at rest (a scan mid-slide reads a moving row as cut).
         AwardsLadderBoard.Motion = FinalsView.Motion = HotSeatBoard.Motion = FinalFourBoardView.Motion = BubbleWatchView.Motion
             = PlayoffRaceView.Motion = DeadlineDayView.Motion = FreeAgencyTrackerView.Motion = SelectionShowView.Motion = MilestoneChaseBoard.Motion = YearReviewBoard.Motion = PowerRankingsView.Motion = AllStarBoard.Motion = SeasonPreviewView.Motion = SigningDayView.Motion = JerseyBoard.Motion = MedalBoard.Motion = false;
-        return AppBuilder.Configure<App>().UseSkia().WithInterFont()
+        var app = AppBuilder.Configure<App>().UseSkia().WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        var start = app.WindowingSubsystemInitializer!;
+        return app.UseWindowingSubsystem(() => OwnRendering(start), app.WindowingSubsystemName!);
+    }
+
+    /// <summary>Run 611: each UI test sets up its own Avalonia inside what is there between tests, and draws with the rendering state
+    /// (MediaContext) it finds first. Something that wakes an old window between tests (a plain [Fact] that changes a setting the window
+    /// listens to) made one out there. The next UI test then either ran that window's drawing with no fonts, or used that state, tied to
+    /// a dispatcher nobody runs: its windows were laid out and never drawn ("Match is null" in VisualRun5, by the order of the classes).
+    /// So each UI test has its own from the start, and what is asked for between tests goes to one that never draws.</summary>
+    private static void OwnRendering(Action start)
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        object Make(object dispatcher) => RenderingState.GetConstructors(any).Single().Invoke(new[] { dispatcher, TimeSpan.FromSeconds(1) });   // (Avalonia's own default)
+        var scopes = Scopes().ToList();
+        object? own = null;
+        scopes[0][RenderingState] = (Func<object?>)(() => own ??= Make(Dispatcher.UIThread));   // before the start, which asks for it
+        start();
+        // Only now: making a rendering state asks for the dispatcher, and before the start that is one that never runs (review of #756).
+        if (!Dispatcher.UIThread.SupportsRunLoops) throw new InvalidOperationException("This UI test has no working dispatcher.");
+        if (_between == null)
+        {
+            var still = typeof(Window).Assembly.GetType("Avalonia.Controls.Platform.ManagedDispatcherImpl", throwOnError: true)!.GetConstructors(any).Single().Invoke(new object?[] { null });
+            _between = Make(typeof(Dispatcher).GetConstructors(any).Single().Invoke(new[] { still }));
+        }
+        scopes[^1][RenderingState] = (Func<object?>)(() => _between);
+    }
+    private static object? _between;
+
+    internal static readonly Type RenderingState = typeof(Avalonia.Media.Brush).Assembly.GetType("Avalonia.Media.MediaContext", throwOnError: true)!;
+
+    /// <summary>What Avalonia has on file: this UI test's first, what is there between tests last.</summary>
+    internal static IEnumerable<IDictionary> Scopes()
+    {
+        const BindingFlags any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        var locator = typeof(AvaloniaObject).Assembly.GetType("Avalonia.AvaloniaLocator", throwOnError: true)!;
+        for (var scope = locator.GetProperty("CurrentMutable", any)!.GetValue(null); scope?.GetType() == locator; scope = locator.GetField("_parentScope", any)!.GetValue(scope))
+            yield return (IDictionary)locator.GetField("_registry", any)!.GetValue(scope)!;
     }
 }
 
@@ -231,6 +271,7 @@ public class UiSmokeTests
             vm.Navigate("History");
             window.UpdateLayout();
             Assert.Single(((HistoryViewModel)vm.CurrentPage!).Rows);
+            window.Close();
         }
         finally { if (File.Exists(path)) File.Delete(path); }
     }

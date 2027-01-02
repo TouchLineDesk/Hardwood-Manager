@@ -23,6 +23,7 @@ public static class SaveAllStore
         PeopleStore.CreateSchema(conn);
         CareerStore.CreateSchema(conn);
         using var tx = conn.BeginTransaction();
+        using var rows = SaveRows.Keep(conn);   // run 611: let go of before the transaction and the connection
         SaveFile.WriteLeague(conn, s.League, seasonStats, prospects, overseas, worldClubs, college);
         file.AfterStoreWrite?.Invoke("league");
         SessionStore.WriteSession(conn, s);

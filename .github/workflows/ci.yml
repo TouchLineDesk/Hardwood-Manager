@@ -40,7 +40,7 @@ jobs:
     # Danny, Dec 26, 2026: 8 of them, not 3 (each of the 3 had grown to 40-53 min). Run 610: 9, so that two pull requests
     # (9 and the Windows job each) fill the 20 machines we may use at once and neither waits.
     # tools/ci/shard.py splits the test classes by their recorded time (tools/ci/timings.json);
-    # every class lands in exactly one shard. The "test" job below keeps the old check's name
+    # every class lands in exactly one part. The "test" job below keeps the old check's name
     # and says whether all of them passed.
     name: test (${{ matrix.shard }}/9)
     runs-on: ubuntu-latest
@@ -61,20 +61,9 @@ jobs:
         run: dotnet restore Hardwood.sln
       - name: Build
         run: dotnet build Hardwood.sln --no-restore -c Release
-      - name: Pick this shard's tests
-        id: pick
-        run: |
-          dotnet test tests/Hardwood.Tests --no-build -c Release --list-tests > tests-list.txt
-          filter=$(python3 tools/ci/shard.py $(( ${{ matrix.shard }} - 1 )) 9 tests-list.txt)
-          echo "filter=$filter" >> "$GITHUB_OUTPUT"
-          echo "$(nproc) processors, $(free -g | awk '/^Mem/ {print $2}') GB"
       - name: Test
-        # Run 610: if the test program dies (Dec 21, Dec 31, run 601) or a test stands still for 15 minutes, the log names the
-        # tests that were running and the results keep a small dump.
-        run: >-
-          dotnet test tests/Hardwood.Tests --no-build -c Release --filter "${{ steps.pick.outputs.filter }}"
-          --blame-crash --blame-crash-dump-type mini --blame-hang --blame-hang-timeout 15m --blame-hang-dump-type mini
-          --logger "trx;LogFileName=results-${{ matrix.shard }}.trx" --results-directory test-results
+        # Run 611: two test programs side by side (tools/ci/run-tests.sh), each with its own part of 18.
+        run: tools/ci/run-tests.sh ${{ matrix.shard }} 9 test-results
       - name: Keep test results
         if: always()
         uses: actions/upload-artifact@v4

@@ -42,7 +42,6 @@ public static class SessionStore
             using var r = c.ExecuteReader();
             while (r.Read()) stored.Add(r.GetInt32(0));
         }
-        using var boxCmd = BoxCommand(conn);
         void Box(int idx, GameResult r, bool ours)
         {
             if (r.Home.FixedPoints != null || r.Home.Lines.Count == 0) return;
@@ -51,7 +50,7 @@ public static class SessionStore
                 if (!ours) return;
                 SaveFile.Exec(conn, "DELETE FROM box_line WHERE game_idx = $g", ("$g", idx));
             }
-            SaveBox(boxCmd, idx, r);
+            SaveBox(conn, idx, r);
         }
 
         SaveFile.Exec(conn, "INSERT INTO session(id, human_team_id, today, phase, seed, rng_seed, next_message_id, postseason_stage, midseason_json) VALUES(1, $t, $d, $p, $s, $r, $m, $ps, $mid)",
@@ -132,31 +131,18 @@ public static class SessionStore
     /// <summary>Run 499: a National Cup tie's key in <c>box_line</c> (yours only), below the NBA Cup's.</summary>
     internal static int NationalCupBoxIndex(int tie) => -(200_000 + tie);
 
-    private static readonly string[] BoxParams = { "$g", "$t", "$p", "$st", "$sec", "$pts", "$fgm", "$fga", "$tpm", "$tpa", "$ftm", "$fta", "$oreb", "$dreb", "$ast", "$stl", "$blk", "$tov", "$pf", "$pm" };
-
-    /// <summary>One prepared insert for every box line of a save (about 27,000 a season the first time).</summary>
-    private static SqliteCommand BoxCommand(SqliteConnection conn)
-    {
-        var cmd = conn.CreateCommand();
-        cmd.CommandText = """
-            INSERT INTO box_line(game_idx, team_id, player_id, started, seconds, pts, fgm, fga, tpm, tpa, ftm, fta, oreb, dreb, ast, stl, blk, tov, pf, pm)
-            VALUES($g, $t, $p, $st, $sec, $pts, $fgm, $fga, $tpm, $tpa, $ftm, $fta, $oreb, $dreb, $ast, $stl, $blk, $tov, $pf, $pm)
-            """;
-        foreach (var name in BoxParams) cmd.Parameters.Add(new SqliteParameter(name, 0));
-        cmd.Prepare();
-        return cmd;
-    }
-
-    private static void SaveBox(SqliteCommand cmd, int gameIndex, GameResult r)
+    /// <summary>A game's box lines (about 27,000 rows a season the first time).</summary>
+    private static void SaveBox(SqliteConnection conn, int gameIndex, GameResult r)
     {
         foreach (var box in new[] { r.Home, r.Away })
         foreach (var l in box.Lines.Where(l => l.Seconds > 0))
-        {
-            object[] v = { gameIndex, box.Team.Id, l.Player.Id, l.Started ? 1 : 0, l.Seconds, l.Points, l.FGM, l.FGA, l.ThreePM, l.ThreePA, l.FTM, l.FTA,
-                l.OReb, l.DReb, l.Assists, l.Steals, l.Blocks, l.Turnovers, l.Fouls, l.PlusMinus };
-            for (int i = 0; i < v.Length; i++) cmd.Parameters[i].Value = v[i];
-            cmd.ExecuteNonQuery();
-        }
+            SaveFile.Exec(conn, """
+                INSERT INTO box_line(game_idx, team_id, player_id, started, seconds, pts, fgm, fga, tpm, tpa, ftm, fta, oreb, dreb, ast, stl, blk, tov, pf, pm)
+                VALUES($g, $t, $p, $st, $sec, $pts, $fgm, $fga, $tpm, $tpa, $ftm, $fta, $oreb, $dreb, $ast, $stl, $blk, $tov, $pf, $pm)
+                """,
+                ("$g", gameIndex), ("$t", box.Team.Id), ("$p", l.Player.Id), ("$st", l.Started ? 1 : 0), ("$sec", l.Seconds), ("$pts", l.Points),
+                ("$fgm", l.FGM), ("$fga", l.FGA), ("$tpm", l.ThreePM), ("$tpa", l.ThreePA), ("$ftm", l.FTM), ("$fta", l.FTA),
+                ("$oreb", l.OReb), ("$dreb", l.DReb), ("$ast", l.Assists), ("$stl", l.Steals), ("$blk", l.Blocks), ("$tov", l.Turnovers), ("$pf", l.Fouls), ("$pm", l.PlusMinus));
     }
 
     public static GameSession LoadSession(this SaveFile file, League league, World.GameWorld? world = null)

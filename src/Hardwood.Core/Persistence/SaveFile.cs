@@ -138,6 +138,7 @@ public sealed class SaveFile
         using var conn = Open();
         CreateSchema(conn);
         using var tx = conn.BeginTransaction();
+        using var rows = SaveRows.Keep(conn);
         WriteLeague(conn, league, seasonStats, prospects, overseas, worldClubs, college);
         tx.Commit();
     }
@@ -697,41 +698,12 @@ public sealed class SaveFile
         if (teamCols.Count > 0 && !teamCols.Contains("tactic_json")) Exec(conn, "ALTER TABLE team ADD COLUMN tactic_json TEXT");
     }
 
-    /// <summary>Prepared statements per connection: a save writes thousands of rows with the same few statements, and
-    /// re-parsing each one was most of a 0.5s daily save once the USA pyramid added ~5,000 players.</summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SqliteConnection, Dictionary<string, SqliteCommand>> Prepared = new();
-
+    /// <summary>Runs one statement. With values it goes through <see cref="SaveRows"/>; without, it may hold several statements.</summary>
     internal static void Exec(SqliteConnection conn, string sql, params (string name, object value)[] args)
     {
-        if (args.Length == 0)
-        {
-            using var plain = conn.CreateCommand();
-            plain.CommandText = sql;
-            plain.ExecuteNonQuery();
-            return;
-        }
-        var cache = Prepared.GetOrCreateValue(conn);
-        if (!cache.TryGetValue(sql, out var cmd))
-        {
-            cmd = conn.CreateCommand();
-            cmd.CommandText = sql;
-            foreach (var (name, _) in args) cmd.Parameters.Add(new SqliteParameter { ParameterName = name });
-            cache[sql] = cmd;
-        }
-        if (cmd.Parameters.Count != args.Length)
-        {
-            cmd.Parameters.Clear();
-            foreach (var (name, _) in args) cmd.Parameters.Add(new SqliteParameter { ParameterName = name });
-        }
-        // A new command picks up the connection's current transaction; copy it (cached commands outlive transactions).
-        using (var probe = conn.CreateCommand()) cmd.Transaction = probe.Transaction;
-        // Same call site, same order: set by position (a name lookup per parameter per row added up).
-        for (int i = 0; i < args.Length; i++)
-        {
-            var prm = cmd.Parameters[i];
-            if (prm.ParameterName != args[i].name) prm = cmd.Parameters[args[i].name];
-            prm.Value = args[i].value ?? DBNull.Value;
-        }
-        cmd.ExecuteNonQuery();
+        if (args.Length > 0) { SaveRows.Run(conn, sql, args); return; }
+        using var plain = conn.CreateCommand();
+        plain.CommandText = sql;
+        plain.ExecuteNonQuery();
     }
 }
