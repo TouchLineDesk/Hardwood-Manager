@@ -10,10 +10,13 @@ public sealed class SplitPanel : Panel
     public static readonly StyledProperty<double> RatioProperty = AvaloniaProperty.Register<SplitPanel, double>(nameof(Ratio), 2);
     public static readonly StyledProperty<double> StackBelowProperty = AvaloniaProperty.Register<SplitPanel, double>(nameof(StackBelow), 820);
     public static readonly StyledProperty<double> GapProperty = AvaloniaProperty.Register<SplitPanel, double>(nameof(Gap), 12);
+    /// <summary>Run 613: side by side, the lower part sits in the middle of the taller one.</summary>
+    public static readonly StyledProperty<bool> CentredProperty = AvaloniaProperty.Register<SplitPanel, bool>(nameof(Centred));
+    public bool Centred { get => GetValue(CentredProperty); set => SetValue(CentredProperty, value); }
     public double Ratio { get => GetValue(RatioProperty); set => SetValue(RatioProperty, value); }
     public double StackBelow { get => GetValue(StackBelowProperty); set => SetValue(StackBelowProperty, value); }
     public double Gap { get => GetValue(GapProperty); set => SetValue(GapProperty, value); }
-    static SplitPanel() => AffectsMeasure<SplitPanel>(RatioProperty, StackBelowProperty, GapProperty);
+    static SplitPanel() => AffectsMeasure<SplitPanel>(RatioProperty, StackBelowProperty, GapProperty, CentredProperty);
 
     private List<(Control C, Rect R)> Places(double width, Func<Control, double, double> height)
     {
@@ -22,8 +25,9 @@ public sealed class SplitPanel : Panel
         if (shown.Count == 2 && width >= StackBelow)
         {
             double second = Math.Floor((width - Gap) / (Ratio + 1)), first = width - Gap - second;
-            list.Add((shown[0], new Rect(0, 0, first, height(shown[0], first))));
-            list.Add((shown[1], new Rect(first + Gap, 0, second, height(shown[1], second))));
+            double a = height(shown[0], first), b = height(shown[1], second), tall = Centred ? Math.Max(a, b) : 0;
+            list.Add((shown[0], new Rect(0, Math.Max(0, (tall - a) / 2), first, a)));
+            list.Add((shown[1], new Rect(first + Gap, Math.Max(0, (tall - b) / 2), second, b)));
             return list;
         }
         double y = 0;

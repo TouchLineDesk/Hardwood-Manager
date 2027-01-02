@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
              x:Class="Hardwood.Desktop.Views.PlayerView"
              x:DataType="vm:PlayerViewModel">
   <!-- Run 367 (`danny-staff-player-mockup-approved-dec5`): the player, as drawn. Every number is the game's. -->
@@ -16,6 +17,9 @@
           </Viewbox>
           <c:GoalBar Height="12" Fill="{Binding Fill}" Mark="{Binding Mark}" Bar="{Binding ValueFg}" IsVisible="{Binding HasBar}"/>
           <TextBlock Text="{Binding Note}" Foreground="{Binding NoteFg}" FontSize="11" TextWrapping="Wrap"/>
+          <Button Classes="link" Command="{Binding Go}" IsVisible="{Binding HasLink}" ToolTip.Tip="His injury risk, and what makes it">
+            <TextBlock Text="{Binding Link}" Foreground="#F3D892" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          </Button>
         </StackPanel>
       </Border>
     </DataTemplate>
@@ -158,6 +162,37 @@
               </StackPanel>
             </Border>
           </c:SplitPanel>
+
+          <!-- Run 613 (`danny-injury-balance-jan2`): his injury risk, what makes it, and the minutes to try. -->
+          <Border x:Name="RiskPane" Classes="recruitCard" Padding="16,14" IsVisible="{Binding IsRisk}">
+            <c:SplitPanel Ratio="0.6" StackBelow="520">
+              <StackPanel Spacing="2" Margin="0,0,14,0">
+                <TextBlock Text="INJURY RISK" Foreground="#F2B632" FontSize="12" FontWeight="ExtraBold" LetterSpacing="1" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                <c:ImpactDial x:Name="RiskDial" Value="{Binding Risk}" What="Injury risk" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="RiskNumber" Text="{Binding Risk.Text}" Foreground="{Binding Risk.Ink}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="42" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="RiskWordText" Text="{Binding RiskWord}" Foreground="{Binding Risk.Ink}" FontSize="14" FontWeight="ExtraBold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="Minutes a night" FontWeight="Bold"/>
+                  <TextBlock Grid.Column="1" x:Name="RiskMinutesText" Text="{Binding RiskMinutes, StringFormat={}{0:0}}" Foreground="#F2B632" FontWeight="Bold"/>
+                </Grid>
+                <Slider x:Name="RiskSlider" Minimum="0" Maximum="{Binding RiskMost}" Value="{Binding RiskMinutes, Mode=TwoWay}" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="4" Foreground="#C9A24A"
+                        AutomationProperties.Name="Minutes a night to preview" ToolTip.Tip="Drag to preview other minutes: this changes nothing in your rotation"/>
+              </StackPanel>
+              <ItemsControl x:Name="RiskRows" ItemsSource="{Binding RiskRows}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:RiskLine">
+                  <Grid ColumnDefinitions="32,120,*,54" MinHeight="46" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                    <c:Icon Kind="{Binding Icon}" Foreground="#F2B632" Width="20" Height="20" HorizontalAlignment="Left"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                      <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap"/>
+                      <TextBlock Text="{Binding State}" Foreground="#AEB7C6" FontSize="12" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <c:ImpactBar Grid.Column="2" Value="{Binding Value}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Value.Short}" Foreground="{Binding Value.ShortInk}" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                  </Grid>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </c:SplitPanel>
+          </Border>
 
           <c:SplitPanel Ratio="1" StackBelow="640">
             <Border x:Name="StrengthsCard" Classes="recruitCard" Padding="14">

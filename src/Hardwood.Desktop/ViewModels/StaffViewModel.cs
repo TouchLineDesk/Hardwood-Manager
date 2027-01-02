@@ -201,6 +201,7 @@ public sealed partial class StaffViewModel : PageViewModel
     public override void Refresh()
     {
         _loading = true;
+        _balanceOf = BalanceOf.Today;   // run 613: a visit starts from the club as it is
         var s = Session; var team = s.HumanTeam;
         var keepOurs = SelectedOurs?.Staff;
         Ours.Clear();
@@ -235,7 +236,7 @@ public sealed partial class StaffViewModel : PageViewModel
         StaffRole.DevelopmentCoach => "Young players grow slower without him",
         StaffRole.StrengthCoach => "Injury risk is higher without him",
         StaffRole.Physio => "Injuries last longer without him",
-        _ => "You see less of other players' ratings",
+        _ => "Fewer recruiting points a month without him",
     };
 
     /// <summary>Run 66: pressing a card picks him.</summary>

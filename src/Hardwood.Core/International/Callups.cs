@@ -96,13 +96,10 @@ public static class Callups
             if (a.Minutes <= 0 || done.Contains(a.Player.Id)) continue;
             var p = a.Player;
             int age = p.Age(a.Day);
-            double proneness = 0.6 + p.Hidden.InjuryProneness / 20.0 * 0.8;
-            double ageFactor = age <= 25 ? 0.9 : age <= 30 ? 1.0 : 1.0 + (age - 30) * 0.08;
-            double durability = 1.25 - p.Attributes[Attr.Durability] / 20.0 * 0.5;
-            double prob = cfg.TournamentInjuryBaseRate * (a.Minutes / 30.0) * proneness * ageFactor * durability;
-            if (!rng.Chance(prob)) continue;
+            var risk = InjuryRisk.Of(p, a.Minutes, a.Day);   // run 613: one formula
+            if (!rng.Chance(risk.Chance(cfg.TournamentInjuryBaseRate))) continue;
             var kinds = InjuryCatalogue.Kinds;
-            var weights = kinds.Select(k => k.Severity >= InjurySeverity.Severe ? k.Weight * proneness * (age >= 30 ? 1.3 : 1.0) : k.Weight).ToArray();
+            var weights = kinds.Select(k => k.Severity >= InjurySeverity.Severe ? k.Weight * risk.Proneness * (age >= 30 ? 1.3 : 1.0) : k.Weight).ToArray();
             var kind = kinds[rng.WeightedIndex(weights)];
             int days = Math.Max(1, rng.Next(kind.MinDays, kind.MaxDays + 1));
             hurt.Add(new CupInjury(p.Id, p.Name, a.Code, kind.Name, kind.Severity, a.Day, a.Day.AddDays(days)));

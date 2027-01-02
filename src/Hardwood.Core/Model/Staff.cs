@@ -221,25 +221,55 @@ public static class StaffEffects
     public static double InjuryRiskFactor(Team t, Staff? without = null, bool college = false)
     {
         var sc = Find(t, StaffRole.StrengthCoach, without);
-        double fit = sc?.Fitness ?? Empty(t); // H358: no strength coach is the worst case (×1.25)
-        return (1.25 - fit / 20.0 * 0.5) * (NormalRisk * LoadRisk(t.Training.RecentLoad, college))
-               * (sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1) * (Find(t, StaffRole.Physio, without)?.Is("Preventer") == true ? 0.96 : 1)
-               * Math.Clamp(1 - 0.05 * t.Money.Facilities.Medical.Edge, 0.8, 1.2); // sports science (item M, #281)
+        return Work(sc?.Fitness ?? Empty(t)) * PracticeRisk(t.Training.RecentLoad, college)   // H358: no strength coach is the worst case (×1.25)
+               * StrengthStyle(sc) * PhysioRisk(Find(t, StaffRole.Physio, without)) * MedicalRisk(t);
     }
 
     /// <summary>Injury duration multiplier.</summary>
     public static double RecoveryFactor(Team t, Staff? without = null)
     {
         var ph = Find(t, StaffRole.Physio, without);
-        double med = ph?.Medical ?? Empty(t); // H358: no physio is the worst case (×1.25)
-        return (1.25 - med / 20.0 * 0.5) * (ph?.Is("Healer") == true ? 0.93 : 1) * (Find(t, StaffRole.StrengthCoach, without)?.Is("Builder") == true ? 0.97 : 1)
-               * Math.Clamp(1 - 0.06 * t.Money.Facilities.Medical.Edge, 0.76, 1.24); // the medical centre (item M, #281)
+        return Work(ph?.Medical ?? Empty(t)) * PhysioStyle(ph) * StrengthTime(Find(t, StaffRole.StrengthCoach, without)) * MedicalTime(t);   // H358: no physio is the worst case (×1.25)
     }
+
+    // The parts of the two factors above (run 613: the Injury balance draws them one by one).
+    private static double Work(double rating) => 1.25 - rating / 20.0 * 0.5;
+    private static double PracticeRisk(double load, bool college) => NormalRisk * LoadRisk(load, college);
+    private static double StrengthStyle(Staff? sc) => sc?.Is("Conditioner") == true ? 0.95 : sc?.Is("Builder") == true ? 0.97 : 1;
+    private static double StrengthTime(Staff? sc) => sc?.Is("Builder") == true ? 0.97 : 1;
+    private static double PhysioStyle(Staff? ph) => ph?.Is("Healer") == true ? 0.93 : 1;
+    private static double PhysioRisk(Staff? ph) => ph?.Is("Preventer") == true ? 0.96 : 1;
+    private static double MedicalRisk(Team t) => Math.Clamp(1 - 0.05 * t.Money.Facilities.Medical.Edge, 0.8, 1.2);    // sports science (item M, #281)
+    private static double MedicalTime(Team t) => Math.Clamp(1 - 0.06 * t.Money.Facilities.Medical.Edge, 0.76, 1.24);  // the medical centre (item M, #281)
 
     /// <summary>Run 367: one strength coach's own part of <see cref="InjuryRiskFactor"/> (his Fitness and style), so the Staff page
     /// can compare men rather than clubs.</summary>
-    public static double StrengthShare(Staff s) => (1.25 - s.Fitness / 20.0 * 0.5) * (s.Is("Conditioner") ? 0.95 : s.Is("Builder") ? 0.97 : 1);
+    public static double StrengthShare(Staff s) => Work(s.Fitness) * StrengthStyle(s);
 
     /// <summary>Run 367: one physio's own part of <see cref="RecoveryFactor"/> (his Medical and style).</summary>
-    public static double PhysioShare(Staff s) => (1.25 - s.Medical / 20.0 * 0.5) * (s.Is("Healer") ? 0.93 : 1);
+    public static double PhysioShare(Staff s) => Work(s.Medical) * PhysioStyle(s);
+
+    /// <summary>Run 613 (Danny, Jan 2): your practice, staff and medical center part by part, each against normal (1).</summary>
+    /// <param name="load">A practice load to preview, as if it had been kept up; null reads the practice really done.</param>
+    public static InjuryBalance Balance(Team t, bool college, double? load = null)
+    {
+        var sc = Find(t, StaffRole.StrengthCoach); var ph = Find(t, StaffRole.Physio);
+        return new(new(PracticeRisk(load ?? t.Training.RecentLoad, college), 1, load is { } l ? LoadGrowth(l) : PracticeGrowth(t)),
+            new(Work(sc?.Fitness ?? Empty(t)) * StrengthStyle(sc), StrengthTime(sc)),
+            new(PhysioRisk(ph), Work(ph?.Medical ?? Empty(t)) * PhysioStyle(ph)),
+            new(MedicalRisk(t), MedicalTime(t)));
+    }
+}
+
+/// <summary>Run 613: what one thing does to injuries, time out and player growth, each against normal (1).</summary>
+public sealed record BalancePart(double Injuries, double TimeOut, double Growth = 1);
+
+/// <summary>Run 613: the Injury balance: its four parts, and the three totals (the first two are <see cref="StaffEffects.InjuryRiskFactor"/> and
+/// <see cref="StaffEffects.RecoveryFactor"/>).</summary>
+public sealed record InjuryBalance(BalancePart Practice, BalancePart Strength, BalancePart Physio, BalancePart Medical)
+{
+    private IEnumerable<BalancePart> Parts => new[] { Practice, Strength, Physio, Medical };
+    public double Injuries => Parts.Aggregate(1.0, (x, p) => x * p.Injuries);
+    public double TimeOut => Parts.Aggregate(1.0, (x, p) => x * p.TimeOut);
+    public double Growth => Parts.Aggregate(1.0, (x, p) => x * p.Growth);
 }

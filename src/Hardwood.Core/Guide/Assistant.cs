@@ -797,7 +797,7 @@ public static class Assistant
         string words = playing.Count == 1 ? Engine.Tiredness.Word(s.TirednessOn(playing[0], nextGame.Date)).ToLowerInvariant() : "tired";
         yield return new($"{(resting.Count > 0 ? "rest" : "tired")}-{nextGame.Date:yyyyMMdd}-{ids}", TiredPriority,
             $"{Names(playing)} {(playing.Count == 1 ? "is" : "are")} {words} for {when}'s game" + (b2b ? ", the second night running" : ""),
-            "Tired legs shoot and defend a little worse, come off sooner and get hurt a little more. "
+            "Tired legs shoot and defend a little worse, come off sooner and get hurt more often. "
             + (resting.Count > 0 ? $"I'm resting {Names(resting)}. " : "")
             + (team.AssistantRunsGames ? $"I set the minutes; change {(playing.Count == 1 ? "his" : "theirs")} on the Rotation page if you want to. "   // run 582
                 : $"Resting {(playing.Count == 1 ? "him" : "them")} or cutting {(playing.Count == 1 ? "his" : "their")} minutes is your call on the Rotation page. ")

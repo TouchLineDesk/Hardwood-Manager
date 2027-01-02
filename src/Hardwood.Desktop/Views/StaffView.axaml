@@ -3,8 +3,37 @@
              xmlns:vm="using:Hardwood.Desktop.ViewModels"
              xmlns:c="using:Hardwood.Desktop.Controls"
              xmlns:v="using:Hardwood.Desktop.Views"
+             xmlns:g="using:Hardwood.Desktop.Graphics"
              x:Class="Hardwood.Desktop.Views.StaffView"
              x:DataType="vm:StaffViewModel" x:Name="Staff">
+  <UserControl.Resources>
+    <!-- Run 613: one row of the Injury balance: a bar under each of the three dials. -->
+    <DataTemplate x:Key="BalanceCell" x:DataType="c:Impact">
+      <Grid ColumnDefinitions="*,54" Margin="10,0,4,0">
+        <c:ImpactBar Value="{Binding}" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Text="{Binding Short}" Foreground="{Binding ShortInk}" FontWeight="ExtraBold" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+      </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="BalanceRow" x:DataType="vm:BalanceLine">
+      <Border BorderBrush="#262C38" BorderThickness="0,1,0,0" Padding="0,14" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+        <c:SplitPanel Ratio="0.27" StackBelow="640" Gap="8" Centred="True">
+          <Grid ColumnDefinitions="34,*" VerticalAlignment="Center">
+            <c:Icon Kind="{Binding Icon}" Foreground="#F2B632" Width="22" Height="22" HorizontalAlignment="Left"/>
+            <StackPanel Grid.Column="1" Spacing="3">
+              <TextBlock Text="{Binding Name}" FontWeight="Bold" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding State}" Foreground="#AEB7C6" FontSize="12" TextWrapping="Wrap"/>
+              <c:RatingBar Maximum="100" Value="{Binding Rating}" Fill="{Binding RatingInk}" IsVisible="{Binding HasRating}" Margin="0,2,20,0"/>
+            </StackPanel>
+          </Grid>
+          <UniformGrid Rows="1" VerticalAlignment="Center">
+            <ContentControl Content="{Binding Injuries}" ContentTemplate="{StaticResource BalanceCell}" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"/>
+            <ContentControl Content="{Binding TimeOut}" ContentTemplate="{StaticResource BalanceCell}" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"/>
+            <ContentControl Content="{Binding Growth}" ContentTemplate="{StaticResource BalanceCell}" HorizontalContentAlignment="Stretch" VerticalAlignment="Center"/>
+          </UniformGrid>
+        </c:SplitPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <UserControl.Styles>
     <!-- Run 286: five tabs at the College page's size, so they stay on one row at 1280 and 130%. -->
     <Style Selector="TabControl#StaffTabs > TabItem">
@@ -567,6 +596,57 @@
                   </StackPanel>
                 </Border>
           </StackPanel>
+        </TabItem>
+        <TabItem Header="Injury balance">
+          <!-- Run 613 (`danny-injury-balance-jan2`): three dials, and what practice and the staff each do to them. -->
+          <Panel>
+            <TextBlock x:Name="NoBalance" Text="Out of work: no club to balance." Classes="muted" IsVisible="{Binding NoBalance}"/>
+            <StackPanel x:Name="BalancePane" Spacing="10" IsVisible="{Binding HasBalance}">
+              <Grid ColumnDefinitions="*,Auto">
+                <WrapPanel VerticalAlignment="Center">
+                  <ItemsControl x:Name="BalancePills" ItemsSource="{Binding BalancePills}" Margin="0,0,8,0">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:DrawnPill">
+                      <Button Content="{Binding Label}" Command="{Binding Go}" Background="{Binding Bg}" Foreground="{Binding Fg}" BorderBrush="{Binding Edge}" FontWeight="Bold" FontSize="12" Padding="12,6" CornerRadius="6" Margin="0,2,6,2" ToolTip.Tip="{Binding Tip}"/>
+                    </DataTemplate></ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock x:Name="BalanceNote" Text="{Binding BalanceNote}" Foreground="#AEB7C6" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </WrapPanel>
+                <Button Grid.Column="1" x:Name="SetBalance" Classes="goldPick" Content="Set as my week" Command="{Binding SetBalanceWeekCommand}" IsEnabled="{Binding CanSetBalance}" c:Greyed.Reason="{Binding SetBalanceReason}"
+                        c:Greyed.Tip="Practise at this load from today: a ready-made week takes the place of yours" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+              <Border Classes="recruitCard" Padding="16,14,16,4">
+                <StackPanel>
+                  <!-- Narrower than this, the names go over the bars, so the three dials keep the width. -->
+                  <c:SplitPanel Ratio="0.27" StackBelow="640" Gap="8" Centred="True">
+                    <WrapPanel VerticalAlignment="Center">
+                      <WrapPanel.Styles>
+                        <Style Selector="WrapPanel > StackPanel"><Setter Property="Orientation" Value="Horizontal"/><Setter Property="Spacing" Value="9"/><Setter Property="MinWidth" Value="110"/><Setter Property="Margin" Value="0,4"/></Style>
+                        <Style Selector="WrapPanel > StackPanel > TextBlock"><Setter Property="Foreground" Value="#AEB7C6"/><Setter Property="FontSize" Value="12"/></Style>
+                      </WrapPanel.Styles>
+                      <StackPanel><Border Width="24" Height="11" CornerRadius="3" Background="#34D399"/><TextBlock Text="helps you"/></StackPanel>
+                      <StackPanel><Border Width="24" Height="11" CornerRadius="3" Background="#F87171"/><TextBlock Text="costs you"/></StackPanel>
+                      <StackPanel><Panel Width="24"><Border Width="2" Height="14" Background="White"/></Panel><TextBlock Text="normal"/></StackPanel>
+                    </WrapPanel>
+                    <ItemsControl x:Name="BalanceDials" ItemsSource="{Binding BalanceDials}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:BalanceDial">
+                        <StackPanel Margin="2,0" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+                          <TextBlock Text="{Binding Name}" Foreground="#F2B632" FontSize="12" FontWeight="ExtraBold" LetterSpacing="0.6" TextWrapping="Wrap" TextAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                          <c:ImpactDial Value="{Binding Value}" What="{Binding Name}" HorizontalAlignment="Center"/>
+                          <TextBlock Text="{Binding Value.Text}" Foreground="{Binding Value.Ink}" FontFamily="{x:Static g:BroadcastType.Headline}" FontSize="38" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                      </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </c:SplitPanel>
+                  <ContentControl x:Name="PracticeBalance" Content="{Binding PracticeBalance}" ContentTemplate="{StaticResource BalanceRow}" HorizontalContentAlignment="Stretch"/>
+                  <Slider x:Name="BalanceSlider" Minimum="0" Maximum="100" Value="{Binding BalanceLoad, Mode=TwoWay}" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10" Width="190" HorizontalAlignment="Left" Foreground="#C9A24A"
+                          AutomationProperties.Name="Practice load to preview" ToolTip.Tip="Drag to preview a lighter or a harder week"/>
+                  <ItemsControl x:Name="StaffBalance" ItemsSource="{Binding StaffBalance}" ItemTemplate="{StaticResource BalanceRow}"/>
+                </StackPanel>
+              </Border>
+            </StackPanel>
+          </Panel>
         </TabItem>
       </TabControl>
     </StackPanel>
