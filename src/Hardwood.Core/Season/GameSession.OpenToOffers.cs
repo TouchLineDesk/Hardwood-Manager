@@ -87,10 +87,9 @@ public sealed partial class GameSession
     private bool SummerOffersOpen => Phase == SessionPhase.Offseason && Offseason is { Phase: OffseasonPhase.FreeAgency };
 
     /// <summary>Came to you not long ago: weeks with you far fewer than the rest of the squad's (the men already there when you took over aren't new).</summary>
-    /// A man back from a loan starts his weeks again, but not on a new deal.
     private bool CameLately(Player p, int weeks)
     {
-        if (p.Contract is { } c && c.StartSeason < League.Season) return false;
+        if (p.Contract is { } c && c.StartSeason < League.Season) return false;   // a deal from before this season: he didn't come in it
         int his = HumanTeam.WeeksTogether.GetValueOrDefault(p.Id), most = HumanTeam.Roster.Max(q => HumanTeam.WeeksTogether.GetValueOrDefault(q.Id));
         return his < weeks && most - his >= 4;
     }
@@ -104,7 +103,7 @@ public sealed partial class GameSession
         if (MyExpiring.Contains(p) || p.Contract is not { Years: >= 1 } c) return "His deal is up, so there's nothing to sell: he can leave for nothing.";
         if (Phase == SessionPhase.Offseason && c.StartSeason > League.Season) return "He has just signed his deal: no club asks about him before January.";
         // Before the summer the last chance of a fee for him is January, while a club still has time to answer.
-        if (Phase != SessionPhase.Offseason && EndsThisSummer(p, HumanTeam) && (Today.Month is >= 2 and <= 7 || Today.Month == 1 && TooLateInJanuary(p))) return "His deal ends this summer, so January was the last chance of a fee for him.";
+        if (LastChanceGone(p) || Phase != SessionPhase.Offseason && EndsThisSummer(p, HumanTeam) && Today.Month == 1 && TooLateInJanuary(p)) return "His deal ends this summer, so January was the last chance of a fee for him.";
         if (JustBought(p) || CameLately(p, OpenOffers.SettlingWeeks)) return "He has only just joined: no club asks about him this soon.";
         return null;
     }
@@ -168,7 +167,7 @@ public sealed partial class GameSession
         if (MissesTheRunIn(p)) return "Nobody bids for a man who is out for a month or more.";
         if (i.WouldPlay == 0) return "No club he would join has a place for him.";
         string many = $"{i.WouldPlay} club{(i.WouldPlay == 1 ? "" : "s")} would play him";
-        if (i.Asked > 0 && i.CanPay == 0) return "The clubs that would take him have bid already.";
+        if (i.Asked > 0 && i.CanPay == 0) return i.Asked == i.WouldPlay ? "The clubs that would take him have bid already." : $"{many}. {i.Asked} {(i.Asked == 1 ? "has" : "have")} bid already, and none of the others has the fee and a free place.";
         if (i.CanPay == 0) return $"{many}, but none has the fee and a free place for him now.";
         return i.TooDear * 2 > i.CanPay || i.LeastWage == 0 ? $"{many}, but {wage} a year is more than they have room for, or more than they'd pay a man like him."
             : $"{many}, but he'd cost them about {Budgets.Money(i.LeastWage)} a year, and none of those with the fee has the wage room.";
@@ -187,11 +186,15 @@ public sealed partial class GameSession
     private bool WantsAway(Player p) => !p.TradeRequested && (MovePromise(p) != null || p.BoostReason == PeopleEngine.DeniedReason && p.BoostUntil > Today);
 
     /// <summary>In January: no club could answer before the window shuts (for a man who isn't up, or who was put up too late).</summary>
-    private bool TooLateInJanuary(Player p) => ListingOf(p) is { Off: false, Clubs.Count: 0 } ? NextAnswer(p) == null : Today.Day + OpenOffers.AnswerDays[0] >= LastAnswerDay;
+    private bool TooLateInJanuary(Player p) => UpForSale(p) ? NextAnswer(p) == null : Today.Day + OpenOffers.AnswerDays[0] >= LastAnswerDay;
+
+    /// <summary>His deal ends this summer, and January is over: nobody pays a fee for him any more.</summary>
+    private bool LastChanceGone(Player p) => Phase != SessionPhase.Offseason && Today.Month is >= 2 and <= 7 && EndsThisSummer(p, HumanTeam);
 
     /// <summary>When the bids come, for the page: null while they can come now.</summary>
     public string? OffersStart(Player p) => SummerOffersOpen ? null
-        : WindowOpen && Phase != SessionPhase.Offseason ? TooLateInJanuary(p) ? "It's too late for a club to answer this January. Bids come in the summer, when free agency opens." : null
+        : WindowOpen && Phase != SessionPhase.Offseason ? !TooLateInJanuary(p) ? null
+            : "It's too late for a club to answer this January." + (EndsThisSummer(p, HumanTeam) ? " His deal ends this summer, so it was the last chance of a fee." : " Bids come in the summer, when free agency opens.")
         : Phase == SessionPhase.Offseason && Offseason is not { Phase: OffseasonPhase.Complete } ? "Bids come when free agency opens."
         : Today.Month is >= 2 and <= 6 && Phase != SessionPhase.Offseason ? "Bids come in the summer, when free agency opens." : "Bids come in January.";
 
@@ -213,11 +216,16 @@ public sealed partial class GameSession
     {
         int open = OpenBids.Count(b => b.PlayerId == p.Id);
         if (open > 0) return open == 1 ? "1 bid is waiting for your answer." : $"{open} bids are waiting for your answer.";
-        if (ListingOf(p) is { Clubs.Count: > 0 } && Phase != SessionPhase.Offseason && Today.Month == 1 && NextAnswer(p) == null) return "No more clubs will bid this January.";
+        const string again = "Clubs could take him now: take him off and offer him again to ask them.";
+        if (ListingOf(p) is { } l && Phase != SessionPhase.Offseason && Today.Month == 1 && NextAnswer(p) == null)
+        {
+            if (l.Clubs.Count >= OpenOffers.MostClubs) return "No more clubs will bid this January.";
+            if (Today.Day + OpenOffers.AnswerDays[0] < LastAnswerDay) return WhyNobodyBids(p, BuyersFor(p)) is { Length: > 0 } stops ? stops : again;
+        }
         if (OffersStart(p) is { } later) return later;
         if (WhyNobodyBids(p, BuyersFor(p)) is { Length: > 0 } why) return why;
         return NextAnswer(p) is { } day ? $"The next club should answer by {day.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture)}."
-            : ListingOf(p) is { Clubs.Count: 0 } ? "Clubs could take him now: take him off and offer him again to ask them." : "No more clubs will bid this summer.";
+            : ListingOf(p) is { Clubs.Count: < OpenOffers.SummerClubs } ? again : "No more clubs will bid this summer.";
     }
 
     /// <summary>Put a player up for sale. Returns what happened, for the page.</summary>
@@ -331,15 +339,13 @@ public sealed partial class GameSession
         {
             var p = HumanTeam.Roster.FirstOrDefault(x => x.Id == l.PlayerId);
             bool newWindow = WindowOpen && l.Window != WindowName;
-            if (p == null || !Employed || p.Contract?.StartSeason != l.DealStart || newWindow && l.Off)
+            if (p == null || !Employed || p.Contract?.StartSeason != l.DealStart || newWindow && l.Off || LastChanceGone(p))
             {
                 Listings.Remove(l);
                 if ((p ?? Anywhere(l.PlayerId)) is { } gone) gone.ForSaleMood = 0;
                 continue;
             }
             if (newWindow) { l.Window = WindowName; l.Clubs.Clear(); l.ToldNone = false; }
-            // A club whose own bid (for a star, a veteran, or out of the blue) is on the table has bid too.
-            foreach (var b in IncomingBids.Where(b => b.PlayerId == p.Id && !l.Clubs.Contains(b.FromTeamId))) l.Clubs.Add(b.FromTeamId);
             // He asks to leave while he's up, or makes his peace: his view of it turns with him.
             double mood = p.TradeRequested ? OpenOffers.Mood(p, 1) : WantsAway(p) ? 0 : Math.Min(0, l.Mood);
             if (mood != l.Mood) { l.Mood = mood; if (!l.Off) p.ForSaleMood = mood; }
@@ -354,7 +360,7 @@ public sealed partial class GameSession
         Listings.Clear();
     }
 
-    private Player? Anywhere(int id) => League.AllActivePlayers.Concat(World.Competitions.SelectMany(c => c.Clubs).SelectMany(t => t.Roster)).FirstOrDefault(p => p.Id == id);
+    private Player? Anywhere(int id) => League.AllActivePlayers.Concat(League.FreeAgents).Concat(World.Competitions.SelectMany(c => c.Clubs).SelectMany(t => t.Roster)).FirstOrDefault(p => p.Id == id);
 
     /// <summary>After a load: the mood line isn't saved on the player.</summary>
     internal void RestoreListings(IEnumerable<SaleListing> saved)

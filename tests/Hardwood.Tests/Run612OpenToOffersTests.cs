@@ -188,6 +188,28 @@ public class Run612OpenToOffersTests
         });
     }
 
+    /// <summary>A man you lent is no new face when he's back; a man in his last year comes off the list when January is over.</summary>
+    [Fact]
+    public void Back_from_a_loan_and_after_January()
+    {
+        WithSave("career-pro-v0558.hwsave.gz", (s, _) =>
+        {
+            foreach (var x in s.HumanTeam.Roster) s.HumanTeam.WeeksTogether[x.Id] = 40;
+            var last = s.HumanTeam.Roster.First(p => s.CannotOffer(p) == null && s.EndsThisSummer(p, s.HumanTeam));
+            last.Contract!.Salary = 60_000_000;   // nobody buys him
+            s.OfferForSale(last);
+            var lent = s.HumanTeam.Roster.OrderBy(p => p.CurrentAbility).First(p => p != last && s.CannotOffer(p) == null && p.Contract!.Years >= 2);
+            lent.Contract!.StartSeason = s.League.Season;
+            var borrower = s.World.Competitions.First(c => c.Key == UsaPyramid.Tier2).Clubs[0];
+            s.StartLoan(lent, s.HumanTeam, borrower, 100_000);
+            Assert.Contains("isn't your player", s.CannotOffer(lent));
+            for (int i = 0; i < 400 && lent.TeamId != s.HumanTeam.Id; i++) { if (s.Phase == SessionPhase.Offseason) break; Days(s, 1); if (s.Today is { Month: 2, Day: 2 }) { Assert.Empty(s.Listings); Assert.Equal(0, last.ForSaleMood); } }
+            Assert.Equal(s.HumanTeam.Id, lent.TeamId);
+            Assert.True(s.HumanTeam.WeeksTogether[lent.Id] >= 40);
+            Assert.Null(s.CannotOffer(lent));
+        });
+    }
+
     /// <summary>A new job leaves the listings behind, and a man who asks out while he's up is glad of it.</summary>
     [Fact]
     public void His_view_turns_when_he_asks_out()

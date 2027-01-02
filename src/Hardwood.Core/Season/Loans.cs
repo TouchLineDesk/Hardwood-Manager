@@ -111,6 +111,8 @@ public sealed class LoanDeal
     public double MinutesAtJudge { get; set; }
     /// <summary>Run 489: the parent has warned that he isn't playing (a second short block brings him home).</summary>
     public bool Warned { get; set; }
+    /// <summary>Run 612: the weeks he had been with you when you lent him, given back when he returns: he isn't a new face. Optional in the save.</summary>
+    public int WeeksHere { get; set; }
 }
 
 /// <summary>An open loan offer (a club offers you its player) or request (a club asks to borrow yours).</summary>

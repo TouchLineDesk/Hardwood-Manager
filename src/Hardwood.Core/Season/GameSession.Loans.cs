@@ -250,7 +250,7 @@ public sealed partial class GameSession
         long now = Loans.PaidNow(pays, LeagueShareLeft(borrower));
         borrower.Money.Balance -= now; parent.Money.Balance += now;
         int before = LeagueGamesPlayed(borrower);
-        ActiveLoans.Add(new LoanDeal { PlayerId = p.Id, ParentId = parent.Id, BorrowerId = borrower.Id, FullSalary = full, BorrowerPays = pays, Since = Today, GamesBefore = before,
+        ActiveLoans.Add(new LoanDeal { PlayerId = p.Id, ParentId = parent.Id, BorrowerId = borrower.Id, FullSalary = full, BorrowerPays = pays, Since = Today, GamesBefore = before, WeeksHere = parent == HumanTeam ? parent.WeeksTogether.GetValueOrDefault(p.Id) : 0,
             // run 489: you promise him minutes when you borrow him; checked every few games (JudgeLoanMinutes)
             PromisedMinutes = borrower == HumanTeam ? Loans.PromisedMinutes : 0, JudgedAt = before,
             MinutesAtJudge = borrower == HumanTeam ? MyStats.GetValueOrDefault(p.Id)?.Minutes ?? 0 : 0 });
@@ -283,6 +283,7 @@ public sealed partial class GameSession
         parent.Roster.Add(p);
         p.TeamId = parent.Id;
         if (p.Contract != null) p.Contract.Salary = l.FullSalary;
+        if (l.WeeksHere > 0 && parent == HumanTeam) parent.WeeksTogether[p.Id] = l.WeeksHere;   // run 612
         Engine.Lineups.Departed(borrower, p, Today); Engine.Lineups.Joined(parent, p, Today);
         string spell = games > 0 ? $" {borrower.FullName} played {games} {(games == 1 ? "game" : "games")} while he was there." : "";
         if (recalled != null)
