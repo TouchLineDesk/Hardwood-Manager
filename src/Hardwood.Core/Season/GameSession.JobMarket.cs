@@ -155,6 +155,8 @@ public sealed partial class GameSession
 
     /// <summary>The suffix a lapsed offer's title carries (H277, run 264).</summary>
     public const string LapsedSuffix = " · lapsed";
+    /// <summary>How an offer's letter begins ("Job offer: Leuven Bears").</summary>
+    public const string JobOfferTitle = "Job offer: ";
 
     /// <summary>
     /// H277 (run 264): taking a job ends the other offers, so their inbox messages say so instead of sitting under the
@@ -327,7 +329,11 @@ public sealed partial class GameSession
                     refused.Add(t);
                 }
             }
-            else if (v.Status == "offered" && v.DecideOn <= Today) DeclineOffer(v.TeamId);
+            else if (v.Status == "offered" && v.DecideOn <= Today)
+            {
+                DeclineOffer(v.TeamId);
+                Post($"Offer lapsed: {t.FullName}", $"You didn't answer in time. {t.TheFullNameCap} have hired {t.CoachName} instead.", "Board");   // H1117 (bug run B18): it went without a word
+            }
             else if (v.Status == "open" && Today.DayNumber - v.Opened.DayNumber >= 21)
             {
                 v.Status = "filled";

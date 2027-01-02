@@ -358,7 +358,7 @@ public static class Assistant
 
     private static string Headline(GameSession s, List<GuideTask> tasks, bool rotationHolds, bool firstWeek = false)
     {
-        if (!s.Employed) return "We need a job, coach.";
+        if (!s.Employed) return JobSearch(s).Headline;
         // H388 (run 374): only a question, a call-up that's due or a hurt player in your rotation holds the game, so only they "need you before we play on"; the
         // rest reads as Home's headline does.
         int holding = s.WaitingQuestions().Count + (s.CallUpStopDue ? 1 : 0) + (rotationHolds ? 1 : 0);
@@ -386,20 +386,52 @@ public static class Assistant
     public static bool QuestionDueToday(GameSession s, People.PendingDecision d) =>
         d.Expires <= s.Today.AddDays(1) || s.NextMyGame is { } g && g.Date <= s.Today.AddDays(1);
 
+    /// <summary>Out of work: what the search needs today. H1117 (bug run B18): "Apply for a job" stayed the one urgent card when every application was
+    /// in, and with an offer waiting, which is gone after a week.</summary>
+    private static (string Headline, GuideTask Task) JobSearch(GameSession s)
+    {
+        static string On(DateOnly? d) => d is { } x ? x.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture) : "";
+        bool summer = s.Phase == SessionPhase.Offseason;
+        var live = s.Job.Vacancies.Where(v => v.Status is "offered" or "applied" or "open").Select(v => (V: v, T: s.FindTeam(v.TeamId))).Where(x => x.T != null).ToList();
+        var offers = live.Where(x => x.V.Status == "offered").OrderBy(x => x.V.DecideOn).ThenBy(x => x.V.TeamId).ToList();
+        if (offers.Count > 0)
+        {
+            string by = summer ? "before the new season starts" : $"by {On(offers[0].V.DecideOn)}";
+            string lapses = offers.Count == 1 ? "it lapses" : summer ? "they lapse" : "the first one lapses";
+            return (offers.Count == 1 ? "We have a job offer, coach." : $"We have {offers.Count} job offers, coach.",
+                new($"job-offer-{string.Join("-", offers.Select(x => x.V.TeamId))}", 1, offers.Count == 1 ? $"Answer {offers[0].T!.TheFullName}" : $"Answer {offers.Count} job offers",
+                    (offers.Count == 1 ? $"They want you as head coach ({s.ContextOf(offers[0].T!).Name})." : $"{string.Join(", ", offers.Select(x => x.T!.FullName))} want you as head coach.")
+                    + $" Accept or decline on the Board page {by}, or {lapses}.", "Board"));
+        }
+        var applied = live.Where(x => x.V.Status == "applied").ToList();
+        int open = live.Count(x => x.V.Status == "open");
+        if (applied.Count > 0)
+        {
+            string when = s.ClubsWaiting ? s.WaitsOutSummer ? "Clubs take their time over a coach just sacked: answers come once the summer is over."
+                    : $"Clubs take their time over a coach just sacked: no answer before {On(s.Job.ClubsWaitUntil)}."
+                : summer ? "They answer at the next step of the summer."
+                : applied.Count == 1 ? $"They decide by {On(applied[0].V.DecideOn)}." : $"The first answer comes by {On(applied.Min(x => x.V.DecideOn))}.";
+            return ("Our applications are in, coach.", new("job-wait", 30, applied.Count == 1 ? "1 application is out" : $"{applied.Count} applications are out",
+                when + (open > 0 ? $" {(open == 1 ? "One more job is" : $"{open} more jobs are")} open on the Board page." : " Nothing else is open now: press Continue."), "Board"));
+        }
+        // H183 (run 176): out of a college job, the assistant speaks college.
+        // H785 (run 540): "The board let us go" was said to a coach who never had a job, and to one who resigned.
+        string smaller = open == 0 ? "No job is open today. Clubs post one on the Board page when they change coach: press Continue."
+            : "Open jobs are on the Board page; clubs choose by your reputation against their prestige, so smaller clubs answer first.";
+        return ("We need a job, coach.", new("job", open == 0 ? 30 : 1, open == 0 ? "Wait for a job to open" : "Apply for a job", s.NeverCoached ? $"You're looking for your first job. {smaller}"
+            : s.Coach.History.LastOrDefault() is { Ended: "Resigned" } ? $"We're between jobs. {smaller}"
+            : s.RecentlySackedFromCollege
+            ? "The athletic director let us go. " + (open == 0 ? smaller : "Open jobs are on the Board page; programs and clubs choose by your reputation against their prestige, so smaller programs answer first.")
+            : $"The board let us go. {smaller}", "Board"));
+    }
+
     public static IEnumerable<GuideTask> Tasks(GameSession s, GuideStage stage, GuideProgress progress)
     {
         var team = s.HumanTeam;
         var today = s.Today;
         if (!s.Employed)
         {
-            // H183 (run 176): out of a college job, the assistant speaks college.
-            // H785 (run 540): "The board let us go" was said to a coach who never had a job, and to one who resigned.
-            string smaller = "Open jobs are on the Board page; clubs choose by your reputation against their prestige, so smaller clubs answer first.";
-            yield return new("job", 1, "Apply for a job", s.NeverCoached ? $"You're looking for your first job. {smaller}"
-                : s.Coach.History.LastOrDefault() is { Ended: "Resigned" } ? $"We're between jobs. {smaller}"
-                : s.RecentlySackedFromCollege
-                ? "The athletic director let us go. Open jobs are on the Board page; programs and clubs choose by your reputation against their prestige, so smaller programs answer first."
-                : $"The board let us go. {smaller}", "Board");
+            yield return JobSearch(s).Task;
         }
 
         // Run 366: your nation's call-up: it holds the game once it's due. H389 (run 374): out of work too.
@@ -703,13 +735,18 @@ public static class Assistant
         int from = s.Today.DayNumber - WorthReadingDays;
         return s.Inbox.Where(m => !m.Read && m.Date.DayNumber >= from && m.Category is "Board" or "Medical" or "Transactions" or "Squad" or "Staff")
             .Where(m => m.Title != GameSession.WindowEveTitle || s.Today.DayNumber <= m.Date.DayNumber + 1)   // H719 (run B6): the night before the window shut is no news once it has
-            .Where(m => !InTheLetter(s, m))
+            .Where(m => !InTheLetter(s, m) && !AnsweredOffer(s, m))
             .OrderByDescending(m => m.Date).ThenByDescending(m => m.Id).ToList();
     }
 
     /// <summary>Run 603: a new college career's goal comes twice on its first day, and the welcome letter has it: the second message isn't a second thing to do.</summary>
     private static bool InTheLetter(GameSession s, InboxMessage m) => s.InCollege && m.Date == s.Job.HiredOn && m.Title.StartsWith("Expectations for ", StringComparison.Ordinal)
-        && s.Inbox.Any(x => x.Date == m.Date && x.Title == "Welcome to the job");
+        && s.Inbox.Any(x => x.Date == m.Date && x.Title.StartsWith("Welcome to ", StringComparison.Ordinal) && x.Body.Contains(" wants you to ", StringComparison.Ordinal));   // H1120: a new job's letter too
+
+    /// <summary>H1118 (bug run B18): "Latest: Job offer: NH Ostrava" stood on Home for two weeks after he took the job. An offer taken, turned down or
+    /// lapsed is no longer worth reading.</summary>
+    private static bool AnsweredOffer(GameSession s, InboxMessage m) => m.Title.StartsWith(GameSession.JobOfferTitle, StringComparison.Ordinal)
+        && !s.Job.Vacancies.Any(v => v.Status == "offered" && s.FindTeam(v.TeamId) is { } t && Hardwood.Core.Names.Written.Same.Equals(m.Title, GameSession.JobOfferTitle + t.FullName));
 
     /// <summary>How far back unread mail still counts as worth reading.</summary>
     public const int WorthReadingDays = 14;

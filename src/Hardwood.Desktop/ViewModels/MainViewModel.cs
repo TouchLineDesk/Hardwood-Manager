@@ -718,10 +718,13 @@ public sealed partial class MainViewModel : ViewModelBase
             await Task.Run(() =>
             {
                 bool game = toGame || after != null, post = s.Phase == SessionPhase.Postseason, employed = s.Employed, over = WaitingForSummer(s);
+                int offers = Offers();
+                int Offers() => s.Employed ? 0 : s.Job.Vacancies.Count(v => v.Status == "offered");   // H1117 (bug run B18): out of work, a job offer stops the week: it is gone in seven days
                 for (int i = 0; i < most && s.Phase != SessionPhase.Offseason && InboxRules.Waiting(s) == 0 && !s.CallUpStopDue && before?.Invoke() != true; i++)
                 {
                     var day = s.AdvanceDay();
                     if (after?.Invoke(day) == true) break;
+                    if (Offers() > offers) break;
                     if (game && (s.InNabl && !post && s.Phase == SessionPhase.Postseason || employed && !s.Employed || !over && WaitingForSummer(s))) break;
                 }
             });
