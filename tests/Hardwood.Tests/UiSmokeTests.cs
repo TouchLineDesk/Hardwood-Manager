@@ -26,7 +26,7 @@ public class TestAppBuilder
         var app = AppBuilder.Configure<App>().UseSkia().WithInterFont()
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
         var start = app.WindowingSubsystemInitializer!;
-        return app.UseWindowingSubsystem(() => { OwnRendering(); start(); }, app.WindowingSubsystemName!);
+        return app.UseWindowingSubsystem(() => OwnRendering(start), app.WindowingSubsystemName!);
     }
 
     /// <summary>Run 611: each UI test sets up its own Avalonia inside what is there between tests, and draws with the rendering state
@@ -34,13 +34,16 @@ public class TestAppBuilder
     /// listens to) made one out there. The next UI test then either ran that window's drawing with no fonts, or used that state, tied to
     /// a dispatcher nobody runs: its windows were laid out and never drawn ("Match is null" in VisualRun5, by the order of the classes).
     /// So each UI test has its own from the start, and what is asked for between tests goes to one that never draws.</summary>
-    private static void OwnRendering()
+    private static void OwnRendering(Action start)
     {
         const BindingFlags any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
         object Make(object dispatcher) => RenderingState.GetConstructors(any).Single().Invoke(new[] { dispatcher, TimeSpan.FromSeconds(1) });   // (Avalonia's own default)
         var scopes = Scopes().ToList();
         object? own = null;
-        scopes[0][RenderingState] = (Func<object?>)(() => own ??= Make(Dispatcher.UIThread));   // when first asked for: the dispatcher isn't there yet
+        scopes[0][RenderingState] = (Func<object?>)(() => own ??= Make(Dispatcher.UIThread));   // before the start, which asks for it
+        start();
+        // Only now: making a rendering state asks for the dispatcher, and before the start that is one that never runs (review of #756).
+        if (!Dispatcher.UIThread.SupportsRunLoops) throw new InvalidOperationException("This UI test has no working dispatcher.");
         if (_between == null)
         {
             var still = typeof(Window).Assembly.GetType("Avalonia.Controls.Platform.ManagedDispatcherImpl", throwOnError: true)!.GetConstructors(any).Single().Invoke(new object?[] { null });
