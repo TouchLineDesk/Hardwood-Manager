@@ -155,7 +155,7 @@ public class Run550PolishTests
                 Assert.Contains("starts judging you next season", board.BoardLine);
                 Assert.DoesNotContain("Missed", board.BoardLine);
                 Assert.DoesNotContain("wants more", board.BoardLine);
-                Assert.All(board.Demands, d => Assert.Equal("Not yet", d.State));
+                Assert.All(board.Demands, d => Assert.Equal("Not started", d.State));   // H1115 (bug run B17): it was "Not yet", with a warning mark, for a season that hasn't begun
                 Assert.EndsWith("New", board.BoardTiles[0].Value);
                 Assert.Equal("BOARD APPROVAL RATING", board.BoardTiles[0].Key);   // H762
                 Assert.Equal("BOARD APPROVAL RATING", board.HsYours);

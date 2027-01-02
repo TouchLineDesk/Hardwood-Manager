@@ -158,6 +158,8 @@ public sealed class LeagueBook
 
     // ---- the NABL
 
+    private static string Day(DateOnly d) => d.ToString("MMM d", System.Globalization.CultureInfo.InvariantCulture);
+
     private static LeagueBook Nabl(GameSession s)
     {
         var lg = s.League;
@@ -167,7 +169,8 @@ public sealed class LeagueBook
         return new LeagueBook
         {
             Key = NablKey, Name = Hardwood.Core.Names.Brand.Top, Region = "USA", Season = $"{lg.Season}-{(lg.Season + 1) % 100:00}",
-            Status = post?.Champion is { } ch ? $"Champions: {ch.FullName}" : post != null ? post.Stage : s.Phase == SessionPhase.Offseason ? "Offseason" : "Regular season",
+            Status = post?.Champion is { } ch ? $"Champions: {ch.FullName}" : post != null ? post.Stage : s.Phase == SessionPhase.Offseason ? "Offseason"
+                : s.Phase == SessionPhase.Preseason && s.Today < s.OpeningNight ? $"Opens {Day(s.OpeningNight)}" : "Regular season",   // H1106 (bug run B17)
             Teams = lg.Teams,
             Table = () =>
             {
@@ -256,7 +259,7 @@ public sealed class LeagueBook
         return new LeagueBook
         {
             Key = p.Key, Name = p.Name, Region = Competitions.RegionOf(p), Season = $"{se.Year}-{(se.Year + 1) % 100:00}",
-            Status = se.IsComplete && se.ChampionId is { } ch ? $"Champions: {T(ch).FullName}" : se.Stage,
+            Status = se.IsComplete && se.ChampionId is { } ch ? $"Champions: {T(ch).FullName}" : se.Stage == CompetitionSeason.RegularSeason && se.Fixtures.Count > 0 && se.Fixtures.Min(f => f.Date) is var first && s.Today < first ? $"Opens {Day(first)}" : se.Stage,
             Teams = teams,
             Table = () =>
             {
@@ -434,7 +437,7 @@ public sealed class LeagueBook
         return new LeagueBook
         {
             Key = CollegeKey, Name = "College basketball", Region = "USA", Season = $"{se.Year}-{(se.Year + 1) % 100:00}",
-            Status = col.StageText, Teams = col.Programs,
+            Status = se.Games.Count > 0 && !se.Games.Any(g => g.Played) && se.Games.Min(g => g.Date) is var first && s.Today < first ? $"Opens {Day(first)}" : col.StageText, Teams = col.Programs,
             Table = () => Hardwood.Core.College.CollegeWorld.Conferences.SelectMany(conf => col.ConferenceTable(conf.Key).Select(r =>
             {
                 var (w, l) = col.Record(r.TeamId);

@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace Hardwood.Desktop.Controls;
 
-/// <summary>A line that trims when it is too long, and asks for one pixel more than its words. H1103 (run L6): a plain TextBlock in a panel as wide
+/// <summary>A line that trims when it is too long, and asks for one pixel more than its words. H1104 (run L6): a plain TextBlock in a panel as wide
 /// as itself is given exactly its own width, and at some widths the rounding of that number cut a line that fits ("Now: 31-36 vs USA · Half…").</summary>
 public sealed class SnugText : TextBlock
 {

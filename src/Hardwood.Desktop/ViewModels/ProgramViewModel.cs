@@ -206,6 +206,8 @@ public sealed partial class ProgramViewModel : PageViewModel
             foreach (var d in e.Demands)
             {
                 bool ok = Board.Meeting(d, ctx, t, s.MyStats, s.Today, rec.Wins, rec.Games, e.Achieved, e.WagesSigned);
+                if (!reviewed && rec.Games == 0 && d != Demand.StayUnderTax)   // H1115 (bug run B17): as on the Board
+                { goals.Add(new ProgramGoal(Board.Describe(d, e, t), "TOO EARLY", RecruitingViewModel.ChipGreyBg, RecruitingViewModel.Grey, false, 0, 0, SquadHeaderModel.Green, "")); continue; }
                 goals.Add(new ProgramGoal(Board.Describe(d, e, t), reviewed ? ok ? "MET" : "MISSED" : ok ? "ON COURSE" : "AT RISK", ok ? RecruitingViewModel.ChipGreenBg : RecruitingViewModel.ChipAmberBg,
                     ok ? SquadHeaderModel.SoftGreen : SquadHeaderModel.SoftAmber, false, 0, 0, SquadHeaderModel.Green, ""));
             }
